@@ -1,19 +1,31 @@
 import { env } from 'cloudflare:workers';
 import { getChatGPTUser } from '../../chatgpt-auth';
-const err=(message:string,status=400)=>Response.json({error:message},{status});
+const err=(message:string,status=400)=>Response.json({error:message},{status,headers:{'Cache-Control':'no-store'}});
+const json=(data:unknown,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
 async function allowed(){const user=await getChatGPTUser();const admin=(env as unknown as {ADMIN_EMAIL?:string}).ADMIN_EMAIL;return !!(user&&admin&&user.email.toLowerCase()===admin.toLowerCase());}
+function validDate(value:string){if(!value)return true;if(!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;const d=new Date(value+'T00:00:00Z');return !Number.isNaN(d.valueOf())&&d.toISOString().slice(0,10)===value;}
 export async function GET(request:Request){
  if(!await allowed())return err('Not authorized',403);if(!env.DB)return err('Storage unavailable',503);
  const u=new URL(request.url);const id=u.searchParams.get('id');const file=u.searchParams.get('file');
- if(file){const row=await env.DB.prepare('SELECT file_key,file_name FROM enquiries WHERE id=?').bind(file).first<{file_key:string,file_name:string}>();if(!row?.file_key||!env.BUCKET)return err('Not found',404);const object=await env.BUCKET.get(row.file_key);if(!object)return err('Not found',404);return new Response(object.body,{headers:{'Content-Type':'application/octet-stream','Content-Disposition':`attachment; filename="download"`,'X-Content-Type-Options':'nosniff'}});}
- if(id){const enquiry=await env.DB.prepare('SELECT * FROM enquiries WHERE id=?').bind(id).first();if(!enquiry)return err('Not found',404);const quotes=await env.DB.prepare('SELECT * FROM quotes WHERE enquiry_id=? ORDER BY created_at DESC').bind(id).all();return Response.json({enquiry,quotes:quotes.results});}
- const rows=await env.DB.prepare('SELECT id,name,email,service,status,created_at FROM enquiries ORDER BY created_at DESC LIMIT 500').all();return Response.json({enquiries:rows.results});
+ if(file){const row=await env.DB.prepare('SELECT file_key FROM enquiries WHERE id=?').bind(file).first<{file_key:string}>();if(!row?.file_key||!env.BUCKET)return err('Not found',404);const object=await env.BUCKET.get(row.file_key);if(!object)return err('Not found',404);return new Response(object.body,{headers:{'Content-Type':'application/octet-stream','Content-Disposition':'attachment; filename="download"','X-Content-Type-Options':'nosniff','Cache-Control':'no-store'}});}
+ if(id){const enquiry=await env.DB.prepare('SELECT * FROM enquiries WHERE id=?').bind(id).first();if(!enquiry)return err('Not found',404);const quotes=await env.DB.prepare('SELECT * FROM quotes WHERE enquiry_id=? ORDER BY created_at DESC').bind(id).all();return json({enquiry,quotes:quotes.results});}
+ const rows=await env.DB.prepare('SELECT id,name,email,service,status,language,created_at FROM enquiries ORDER BY created_at DESC LIMIT 500').all();return json({enquiries:rows.results});
 }
 export async function POST(request:Request){
  if(!await allowed())return err('Not authorized',403);if(!env.DB)return err('Storage unavailable',503);
- try{const d=await request.json() as {action:string,id:string,status?:string,notes?:string,items?:{description:string,quantity:number,price:number}[],terms?:string};
+ const origin=request.headers.get('origin');if(origin&&origin!==new URL(request.url).origin)return err('Invalid origin',403);
+ try{const d=await request.json() as {action:string,id:string,status?:string,notes?:string,items?:{description:string,quantity:number,price:number}[],terms?:string,language?:string,validUntil?:string,deliveryMinor?:number,revisionOf?:string,quoteId?:string};
  const exists=await env.DB.prepare('SELECT id FROM enquiries WHERE id=?').bind(d.id).first();if(!exists)return err('Enquiry not found',404);
- if(d.action==='update'){if(!['new','reviewing','quoted','accepted','declined'].includes(d.status||''))return err('Invalid status');await env.DB.prepare('UPDATE enquiries SET status=?,notes=? WHERE id=?').bind(d.status,String(d.notes||'').slice(0,5000),d.id).run();return Response.json({ok:true});}
- if(d.action==='quote'){if(!Array.isArray(d.items)||!d.items.length||d.items.length>50)return err('Add at least one quote item');const items=d.items.map(x=>({description:String(x.description||'').trim().slice(0,300),quantity:Number(x.quantity),price:Number(x.price)}));if(items.some(x=>!x.description||!Number.isFinite(x.quantity)||x.quantity<=0||x.quantity>100000||!Number.isFinite(x.price)||x.price<0||x.price>10000000))return err('Invalid quote item');const id=crypto.randomUUID();await env.DB.prepare('INSERT INTO quotes (id,enquiry_id,currency,items,terms,status,created_at) VALUES (?,?,?,?,?,?,?)').bind(id,d.id,'QAR',JSON.stringify(items),String(d.terms||'').slice(0,5000),'draft',Date.now()).run();return Response.json({id},{status:201});}
+ if(d.action==='update'){if(!['new','reviewing','quoted','accepted','declined'].includes(d.status||''))return err('Invalid status');await env.DB.prepare('UPDATE enquiries SET status=?,notes=? WHERE id=?').bind(d.status,String(d.notes||'').slice(0,5000),d.id).run();return json({ok:true});}
+ if(d.action==='quote-status'){if(!['draft','issued','accepted','declined'].includes(d.status||''))return err('Invalid quote status');const result=await env.DB.prepare('UPDATE quotes SET status=? WHERE id=? AND enquiry_id=?').bind(d.status,d.quoteId||'',d.id).run();if(!result.meta.changes)return err('Quote not found',404);return json({ok:true});}
+ if(d.action==='quote'){
+  if(!Array.isArray(d.items)||!d.items.length||d.items.length>50)return err('Add at least one quote item');
+  const items=d.items.map(x=>({description:String(x.description||'').trim().slice(0,300),quantity:Number(x.quantity),price:Number(x.price)}));
+  if(items.some(x=>!x.description||!Number.isFinite(x.quantity)||x.quantity<=0||x.quantity>100000||!Number.isFinite(x.price)||x.price<0||x.price>10000000||Math.abs(x.price*100-Math.round(x.price*100))>0.00001))return err('Invalid quote item');
+  const delivery=Number(d.deliveryMinor??0),validUntil=String(d.validUntil||'');if(!Number.isSafeInteger(delivery)||delivery<0||delivery>1000000000||!validDate(validUntil))return err('Invalid quote details');
+  const language=d.language==='ar'?'ar':'en';let revisionOf:string|null=null;
+  if(d.revisionOf){const original=await env.DB.prepare('SELECT id FROM quotes WHERE id=? AND enquiry_id=?').bind(d.revisionOf,d.id).first();if(!original)return err('Original quote not found',404);revisionOf=d.revisionOf;}
+  const id=crypto.randomUUID();await env.DB.prepare('INSERT INTO quotes (id,enquiry_id,currency,items,terms,status,created_at,language,valid_until,delivery_minor,revision_of) VALUES (?,?,?,?,?,?,?,?,?,?,?)').bind(id,d.id,'QAR',JSON.stringify(items),String(d.terms||'').slice(0,5000),'draft',Date.now(),language,validUntil,delivery,revisionOf).run();return json({id},201);
+ }
  return err('Invalid action');}catch{return err('Unable to save',500)}
 }

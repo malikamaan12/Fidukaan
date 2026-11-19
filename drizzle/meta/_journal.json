@@ -8,6 +8,13 @@
       "when": 1795123195323,
       "tag": "0000_bright_captain_britain",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1795125921459,
+      "tag": "0001_volatile_vision",
+      "breakpoints": true
     }
   ]
 }
