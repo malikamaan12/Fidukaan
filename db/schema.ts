@@ -5,3 +5,7 @@ export const enquiries = sqliteTable('enquiries', {
 export const quotes = sqliteTable('quotes', {
  id: text('id').primaryKey(), enquiryId: text('enquiry_id').notNull(), currency: text('currency').notNull().default('QAR'), items: text('items').notNull(), terms: text('terms').notNull().default(''), status: text('status').notNull().default('draft'), createdAt: integer('created_at').notNull(), language: text('language').notNull().default('en'), validUntil: text('valid_until').notNull().default(''), deliveryMinor: integer('delivery_minor').notNull().default(0), revisionOf: text('revision_of')
 });
+
+export const quoteDeliveries = sqliteTable('quote_deliveries', {
+ id: text('id').primaryKey(), quoteId: text('quote_id').notNull().unique(), tokenHash: text('token_hash').notNull().unique(), status: text('status').notNull(), createdAt: integer('created_at').notNull(), expiresAt: integer('expires_at').notNull(), sentAt: integer('sent_at'), respondedAt: integer('responded_at'), providerId: text('provider_id').notNull().default('')
+});

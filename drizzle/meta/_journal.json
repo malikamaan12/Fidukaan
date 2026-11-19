@@ -15,6 +15,13 @@
       "when": 1795125921459,
       "tag": "0001_volatile_vision",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1795128045680,
+      "tag": "0002_goofy_the_watchers",
+      "breakpoints": true
     }
   ]
 }
