@@ -33,6 +33,7 @@ function studioNavigation() {
           <a href="#/services">${labels.navServices}</a>
           <a href="#/approach">${labels.navWork}</a>
           <a href="#/builder">${labels.navCreate}</a>
+          <a href="#/jewellery">${studioText('Design a name necklace','صمّم قلادة باسمك')}</a>
           <a href="#/contact">${labels.navContact}</a>
           <a href="#/admin">${studioText('Team workspace','مساحة الفريق')}</a>
         </div>
@@ -62,7 +63,7 @@ function studioServiceHero(service) {
   const world = worlds[service.id];
   const arabic = lang === 'ar';
   const tool = service.id === 'gifts'
-    ? `<a class="specimen-link" href="#/builder">${t().build}</a>`
+    ? `<a class="specimen-link" href="#/builder">${t().build}</a><a class="specimen-link" href="#/jewellery">${studioText('Design a name necklace','صمّم قلادة باسمك')}</a>`
     : service.id === '3d-printing'
       ? `<button class="specimen-link" type="button" id="view-model-link">${studioText('Preview your model','عاين نموذجك')}</button>`
       : '';

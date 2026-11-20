@@ -12,15 +12,16 @@ export function giftCanvasRenderer(canvas, artwork, getFinish) {
   const key = new Vector3(-.47, .66, .74).normalize(), halfway = key.clone().add(new Vector3(0, 0, 1)).normalize();
   let width = 1, height = 1;
   function palette(material) {
-    if (palettes.has(material)) return palettes.get(material);
-    const hex = material.color.getHex(), metal = material.metalness;
+    const hex = material.color.getHex(), metal = material.metalness, roughness = material.roughness;
+    const previous = palettes.get(material);
+    if (previous && previous.hex === hex && previous.metal === metal && previous.roughness === roughness) return previous.table;
     const table = Array.from({ length: 96 }, (_, i) => {
-      const light = .39 + i / 95 * .82;
-      const sheen = Math.pow(i / 95, metal > .5 ? 7 : 16) * (metal * 83 + 28);
+      const light = (metal > .8 ? .29 + .23 * roughness : .39) + i / 95 * .82;
+      const sheen = Math.pow(i / 95, metal > .5 ? 4 + (1-roughness)*4 : 16) * (metal * 111 * (1-roughness) + 28);
       const channel = n => Math.min(255, Math.round(((hex >> n) & 255) * light + sheen));
       return 'rgb(' + channel(16) + ',' + channel(8) + ',' + channel(0) + ')';
     });
-    palettes.set(material, table);
+    palettes.set(material, { hex, metal, roughness, table });
     return table;
   }
   function geometryData(geometry) {
@@ -95,11 +96,16 @@ export function giftCanvasRenderer(canvas, artwork, getFinish) {
         const material = mesh.material, shades = palette(material);
         for (const face of faces) {
           const { a, b, c } = face;
+          if ((points[a] < 0 && points[b] < 0 && points[c] < 0) ||
+              (points[a] > width && points[b] > width && points[c] > width) ||
+              (points[a+1] < 0 && points[b+1] < 0 && points[c+1] < 0) ||
+              (points[a+1] > height && points[b+1] > height && points[c+1] > height)) continue;
           const area = (points[b] - points[a]) * (points[c+1] - points[a+1]) - (points[b+1] - points[a+1]) * (points[c] - points[a]);
           if (area >= -.015) continue;
           normal.copy(face.axis).applyMatrix3(normals).normalize();
           const diffuse = Math.max(0, normal.dot(key)), spec = Math.max(0, normal.dot(halfway));
-          const intensity = .18 + .63 * diffuse + .13 * Math.max(0, normal.z) + Math.pow(spec, 22) * (.06 + .20 * material.metalness);
+          const intensity = .18 + .63 * diffuse + .13 * Math.max(0, normal.z) +
+            Math.pow(spec, 7 + 20*(1-material.roughness)) * (.06 + .30 * material.metalness);
           face.z = points[a+2] + points[b+2] + points[c+2];
           face.fill = shades[Math.min(95, Math.round(intensity * 95))];
           face.alpha = material.transparent ? .65 : 1;

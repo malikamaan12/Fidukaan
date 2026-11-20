@@ -1,0 +1,177 @@
+import * as T from 'three';
+
+export const metals = { gold: '#efc378', silver: '#dce4ef', rose: '#e9ae9c' };
+export function finishMetal(material, metal, finish) {
+  material.color.set(metals[metal]);
+  material.metalness = .93;
+  material.roughness = finish === 'satin' ? .48 : .17;
+  material.clearcoat = finish === 'satin' ? .08 : .58;
+  material.clearcoatRoughness = finish === 'satin' ? .44 : .12;
+  material.envMapIntensity = finish === 'satin' ? .94 : 1.25;
+}
+
+const point = ([x,y]) => new T.Vector2(x,y);
+// A shallow crown across the name gives polished faces moving reflections.
+function crown(profile) {
+  return { x:.22/Math.max(.7,profile.width), y:.075/Math.max(.4,profile.height) };
+}
+function depthAt(profile,x,y) {
+  const k=crown(profile);
+  return -k.x*x*x-k.y*y*y;
+}
+function extrude(profile) {
+  const shapes = profile.polygons.map(([outside,...counters]) => {
+    const shape = new T.Shape(outside.map(point));
+    shape.holes = counters.map(ring => new T.Path(ring.map(point)));
+    return shape;
+  });
+  const bevel = Math.min(.011,profile.height*.014);
+  const geometry = new T.ExtrudeGeometry(shapes,{
+    depth:.067, bevelEnabled:true, bevelThickness:bevel, bevelSize:bevel, bevelSegments:2, steps:1
+  });
+  geometry.translate(0,0,-.0335);
+  const positions=geometry.attributes.position, normals=geometry.attributes.normal;
+  const k=crown(profile), n=new T.Vector3();
+  for (let i=0;i<positions.count;i++) {
+    const x=positions.getX(i), y=positions.getY(i);
+    positions.setZ(i,positions.getZ(i)-k.x*x*x-k.y*y*y);
+    n.fromBufferAttribute(normals,i);
+    n.set(n.x+2*k.x*x*n.z,n.y+2*k.y*y*n.z,n.z).normalize();
+    normals.setXYZ(i,n.x,n.y,n.z);
+  }
+  return geometry;
+}
+
+// A light bridge behind each separate island supports dots and unjoined letters.
+// Use the shortest available gap to the already attached portion of the name.
+export function nameBridges(polygons) {
+  if (polygons.length < 2) return [];
+  const samples = polygons.map(([ring]) => {
+    const stride=Math.max(1,Math.ceil(ring.length/34));
+    return ring.filter((_,i)=>i%stride===0);
+  });
+  const attached = new Set([0]), nearest = [], connections = [];
+  let last=0;
+  while (attached.size < samples.length) {
+    let chosen=-1;
+    for (let j=0;j<samples.length;j++) {
+      if (attached.has(j)) continue;
+      let best=nearest[j] || {distance:Infinity};
+      for (const a of samples[last]) for (const b of samples[j]) {
+        const d=(a[0]-b[0])**2+(a[1]-b[1])**2;
+        if (d<best.distance) best={a,b,distance:d};
+      }
+      nearest[j]=best;
+      if (chosen===-1 || best.distance < nearest[chosen].distance) chosen=j;
+    }
+    connections.push(nearest[chosen]); attached.add(chosen); last=chosen;
+  }
+  return connections;
+}
+
+function wireRing(rx,ry,gauge,steps,sides) {
+  const vertices=[], normals=[], indices=[];
+  for (let i=0;i<steps;i++) {
+    const angle=i/steps*Math.PI*2, c=Math.cos(angle), s=Math.sin(angle);
+    const len=Math.hypot(ry*c,rx*s), nx=ry*c/len, ny=rx*s/len;
+    for (let j=0;j<sides;j++) {
+      const phi=j/sides*Math.PI*2, across=Math.cos(phi), z=Math.sin(phi);
+      vertices.push(rx*c+nx*across*gauge,ry*s+ny*across*gauge,z*gauge);
+      normals.push(nx*across,ny*across,z);
+      const a=i*sides+j, b=((i+1)%steps)*sides+j, d=i*sides+(j+1)%sides, e=((i+1)%steps)*sides+(j+1)%sides;
+      indices.push(a,b,d,b,e,d);
+    }
+  }
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+  geometry.setAttribute('normal',new T.Float32BufferAttribute(normals,3));
+  geometry.setIndex(indices);
+  return geometry;
+}
+
+function chainGeometry(left,right) {
+  // Match tangents at both shoulders so even a short or asymmetrical name hangs smoothly.
+  const at=(x,y,z)=>new T.Vector3(x,y,z);
+  const leftShoulder=at(-1.97,2.45,-.50), rightShoulder=at(1.97,2.45,-.50), top=at(0,4.17,-1.03);
+  const curve=new T.CurvePath();
+  curve.add(new T.CubicBezierCurve3(left,at(left.x-.53,left.y+.54,left.z-.06),at(leftShoulder.x,1.46,-.31),leftShoulder));
+  curve.add(new T.CubicBezierCurve3(leftShoulder,at(leftShoulder.x,3.47,-.70),at(-1.02,top.y,top.z),top));
+  curve.add(new T.CubicBezierCurve3(top,at(1.02,top.y,top.z),at(rightShoulder.x,3.47,-.70),rightShoulder));
+  curve.add(new T.CubicBezierCurve3(rightShoulder,at(rightShoulder.x,1.46,-.31),at(right.x+.53,right.y+.54,right.z-.06),right));
+  const count=Math.max(2,Math.round(curve.getLength()/.107));
+  const link=wireRing(.043,.074,.011,16,6);
+  const src=link.attributes.position, ns=link.attributes.normal, index=link.index.array;
+  const positions=new Float32Array(count*src.count*3), normals=new Float32Array(positions.length);
+  const indices=new Uint32Array(count*index.length);
+  const position=new T.Vector3(), dir=new T.Vector3(), up=new T.Vector3(0,1,0), v=new T.Vector3();
+  const orient=new T.Quaternion(), twist=new T.Quaternion();
+  for (let n=0;n<count;n++) {
+    const t=(n+.5)/count;
+    curve.getPointAt(t,position); curve.getTangentAt(t,dir);
+    orient.setFromUnitVectors(up,dir).multiply(twist.setFromAxisAngle(up,n%2 ? 1.06 : -.25));
+    for (let i=0;i<src.count;i++) {
+      const offset=(n*src.count+i)*3;
+      v.fromBufferAttribute(src,i).applyQuaternion(orient).add(position).toArray(positions,offset);
+      v.fromBufferAttribute(ns,i).applyQuaternion(orient).toArray(normals,offset);
+    }
+    for (let i=0;i<index.length;i++) indices[n*index.length+i]=index[i]+n*src.count;
+  }
+  link.dispose();
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute('position',new T.BufferAttribute(positions,3));
+  geometry.setAttribute('normal',new T.BufferAttribute(normals,3));
+  geometry.setIndex(new T.BufferAttribute(indices,1)); geometry.computeBoundingSphere();
+  return geometry;
+}
+
+export function necklaceEyelets(profile) {
+  const bodies=profile.polygons.map(([outside])=>{
+    const ys=outside.map(p=>p[1]);
+    return {outside, area:Math.abs(T.ShapeUtils.area(outside.map(point))), minY:Math.min(...ys), maxY:Math.max(...ys)};
+  });
+  const largest=Math.max(...bodies.map(body=>body.area));
+  const line=profile.baseline, band=profile.height*.10;
+  const edges=bodies.filter(body=>body.area>=largest*.48 ||
+    (body.area>=largest*.018 && body.minY<=line+band && body.maxY>=line-band)).flatMap(body=>body.outside);
+  const allEdges=bodies.flatMap(body=>body.outside);
+  return [-1,1].map(side=>{
+    const end=Math.max(...edges.map(p=>side*p[0]));
+    const tips=edges.filter(p=>side*p[0]>=end-profile.width*.20);
+    const tip=tips.reduce((best,p)=>side*p[0]+p[1]*.72 > side*best[0]+best[1]*.72 ? p : best);
+    // The ring bears on a letter body and clears accents alongside its connection.
+    const y=tip[1]+.035;
+    let limit=side*tip[0];
+    for (const p of allEdges) if (p[1]>=y-.052 && p[1]<=y+.15) limit=Math.max(limit,side*p[0]);
+    return { tip, x:side*(limit+.074), y, side };
+  });
+}
+
+export function makeNecklace(profile, material) {
+  const model=new T.Group();
+  const add=(geometry) => { const mesh=new T.Mesh(geometry,material); model.add(mesh); return mesh; };
+  const letters=add(extrude(profile)); letters.name='name pendant';
+  function bridge(a,b,radius,z) {
+    const start=new T.Vector3(a[0],a[1],z+depthAt(profile,...a));
+    const end=new T.Vector3(b[0],b[1],z+depthAt(profile,...b));
+    const v=new T.Vector3().subVectors(end,start), length=v.length();
+    if (length < .0001) return;
+    const pin=add(new T.CylinderGeometry(radius,radius,length+radius*1.5,8));
+    pin.position.lerpVectors(start,end,.5);
+    pin.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),v.divideScalar(length));
+  }
+  const gauge=Math.min(.017,profile.height*.025);
+  for (const {a,b} of nameBridges(profile.polygons)) bridge(a,b,gauge,-.028);
+  const anchors=necklaceEyelets(profile).map(({tip,x,y,side}) => {
+    const eye = new T.Vector3(x,y,depthAt(profile,...tip));
+    bridge(tip,[eye.x-side*.033,eye.y-.027],.019,-.008);
+    const ring=add(wireRing(.056,.066,.014,20,8));
+    ring.position.copy(eye); ring.rotation.z=-side*.35;
+    return eye.clone().add(new T.Vector3(side*.021,.058,0));
+  });
+  const chain=add(chainGeometry(...anchors)); chain.name='linked chain';
+  return model;
+}
+
+export function disposeNecklace(model) {
+  model.traverse(part => { if (part.isMesh) part.geometry.dispose(); });
+}

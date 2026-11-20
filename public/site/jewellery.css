@@ -1,0 +1,75 @@
+@font-face {
+  font-family:"Dukaan Names"; src:url("fonts/necklace/Allura-Regular.ttf") format("truetype");
+  font-style:normal; font-weight:400; font-display:swap;
+  unicode-range:U+0000-052F,U+1E00-1EFF,U+2000-206F;
+}
+@font-face {
+  font-family:"Dukaan Names"; src:url("fonts/necklace/ArefRuqaa-Bold.ttf") format("truetype");
+  font-style:normal; font-weight:400; font-display:swap;
+  unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+FB50-FDFF,U+FE70-FEFF;
+}
+.builder-heading-links { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:6px; }
+.builder-switch { display:inline-flex; gap:2px; padding:3px; border:1px solid #cecad1; border-radius:99px; font-size:14px; }
+.builder-switch a { display:inline-grid; place-items:center; min-height:34px; padding:3px 13px; border-radius:99px; color:#474352; }
+.builder-switch a[aria-current=page] { background:#282638; color:#fff; }
+.builder-switch a:not([aria-current]):hover { background:#e4e0e7; }
+.jewellery-studio { --gift-paper:#f5f3f7; --gift-line:#d8d2de; --gift-ink:#252337; }
+.jewellery-studio .studio-lang,.jewellery-studio .studio-menu summary { background:#e4e1eb; }
+.jewellery-service-link { font-size:14px; font-weight:650; color:#4e495c; text-underline-offset:3px; text-decoration:underline; }
+.jewellery-studio .gift-heading h1 { font-size:clamp(48px,5.8vw,91px); }
+.jewellery-studio .gift-heading { padding-block:clamp(18px,2.2vw,36px) clamp(19px,1.8vw,29px); }
+.jewellery-studio .necklace-stage {
+  background:radial-gradient(ellipse at 30% 19%,#475675 0%,#354260 29%,#25304d 59%,#171d36 88%,#14182e 100%);
+  color:#f9f4ea; border:1px solid #262a48; box-shadow:inset 0 0 60px #0e10231f;
+}
+.necklace-stage::after { inset:76% auto auto 24%; width:52%; height:5%; background:radial-gradient(ellipse,#0c112d6b 0%,transparent 72%); filter:blur(9px); }
+.necklace-stage .gift-stage-heading { align-items:center; }
+.necklace-stage .gift-surface { inset:0; }
+.necklace-stage .gift-finish-chip { border-color:#e5ddfa57; background:#19223b52; font-size:13px; }
+.necklace-view-picker { pointer-events:auto; display:inline-flex; background:#1c243ed9; padding:3px; border-radius:99px; }
+.necklace-view-picker button { border:0; border-radius:99px; min-height:35px; padding:4px 13px; background:transparent; color:#e7e8f2; font:inherit; font-size:14px; font-weight:600; cursor:pointer; }
+.necklace-view-picker button[aria-pressed=true] { background:#ecebf4; color:#242237; }
+.necklace-stage .gift-camera { background:#202945ee; border-color:#e2e4ef4a; }
+.necklace-stage .gift-camera button { color:#f6f0f4; padding:2px 12px; font-size:13px; }
+.necklace-stage .gift-camera button:is(:hover,:focus-visible) { background:#495572; }
+.necklace-stage .necklace-sample { display:block; margin:0 0 2px; opacity:.83; font-size:12px; }
+.necklace-stage .gift-gesture { font-size:14px; }
+.necklace-stage .necklace-lettering { position:absolute; inset:0 8%; display:grid; place-content:center; text-align:center; color:#ecd197;
+  font:400 clamp(36px,6vw,84px)/1.2 "Dukaan Names",Georgia,serif; overflow-wrap:anywhere; }
+.necklace-stage[data-metal=silver] .necklace-lettering { color:#dfe5ef; }
+.necklace-stage[data-metal=rose] .necklace-lettering { color:#e8b6a9; }
+.necklace-stage[data-model-name] .necklace-lettering { display:none; }
+.necklace-editor .gift-block h2,.necklace-choices legend { font-size:clamp(21px,1.65vw,28px); font-weight:700; letter-spacing:-.04em; line-height:1.25; margin:0 0 12px; }
+.necklace-editor .necklace-inscription h2 label[for] { font:inherit; }
+.necklace-editor input#necklace-name { font-size:19px; min-height:50px; border-color:#b6aec0; padding:9px 14px; }
+.necklace-hint { font-size:14px; line-height:1.5; color:#585163; margin:9px 0 0; }
+.necklace-choices .gift-options { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.necklace-finish .gift-options { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.necklace-choices .gift-option > span { gap:7px; padding:10px 5px; justify-content:center; flex-direction:column; background:#fefcff; }
+.necklace-finish .gift-option > span { flex-direction:row; padding:9px; }
+.necklace-choices .gift-option strong { text-align:center; font-size:14px; font-weight:650; }
+.necklace-choices [data-metal-sample] { --low:#956523; --mid:#d5ab62; --light:#ffedbb; --edge:#ad8344; flex:none; display:block;
+  width:34px; height:34px; border-radius:50%; border:1px solid var(--edge);
+  background:linear-gradient(138deg,var(--low),var(--mid) 26%,var(--light) 42%,var(--mid) 52%,var(--low) 72%,var(--light));
+  box-shadow:inset 0 0 0 2px #ffffff3d; }
+.necklace-choices [data-metal-sample=silver] { --low:#75808e; --mid:#bac3d0; --light:#fafcff; --edge:#9ba6b3; }
+.necklace-choices [data-metal-sample=rose] { --low:#a26559; --mid:#d8a291; --light:#ffe0ce; --edge:#b77e70; }
+.necklace-finish [data-metal-sample] { width:25px; height:25px; }
+.necklace-choices [data-sheen-sample=satin] { background:linear-gradient(125deg,var(--low),var(--mid) 34%,var(--light) 65%,var(--mid)); box-shadow:inset 0 0 8px #ffffff2e; }
+[dir=rtl] .necklace-choices legend { letter-spacing:0; }
+@media(max-width:780px) {
+  .jewellery-studio .gift-heading { padding-top:17px; }
+  .builder-heading-links { margin-bottom:4px; }
+  .builder-switch { font-size:13px; } .builder-switch a { padding-inline:9px; min-height:30px; }
+  .jewellery-studio .gift-heading h1 { font-size:clamp(40px,7.5vw,59px); }
+  .jewellery-studio .necklace-stage { height:clamp(230px,36svh,330px); box-shadow:0 4px 0 var(--gift-paper); }
+  .necklace-stage .gift-stage-heading { inset-inline:12px; inset-block-start:9px; }
+  .necklace-view-picker button { min-height:31px; padding:3px 9px; font-size:13px; }
+  .necklace-stage .gift-finish-chip { font-size:12px; padding:4px 7px; }
+  .necklace-stage .gift-gesture { font-size:13px; } .necklace-stage .gift-camera button { padding-inline:9px; }
+  .jewellery-studio .gift-workspace :is(input,button) { scroll-margin-block-start:calc(min(36svh,330px) + 12px); }
+}
+@media(max-width:370px) {
+  .builder-heading-links { gap:6px; }
+  .necklace-stage .gift-finish-chip { max-width:38%; white-space:normal; text-align:center; }
+}

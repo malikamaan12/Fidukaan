@@ -47,6 +47,7 @@ async function setGiftLogo(file) {
   }
 }
 function giftDesignValue(design, key, value) {
+  if (design.kind === 'jewellery') return jewelleryLabel(key,design[key+'Code']) ?? value;
   return design.kind === 'gift' ? (giftLabel(key, design[key + 'Code']) ?? value) : value;
 }
 function giftBuilderPage() {
@@ -62,7 +63,7 @@ function giftBuilderPage() {
   }
   return `<main class="gift-studio" data-gift-builder>
     ${studioNavigation()}
-    <header class="gift-heading gift-shell"><a href="#/service/gifts" class="gift-back">${tr('Custom gifting', 'الهدايا المخصّصة')}</a>
+    <header class="gift-heading gift-shell"><div class="builder-heading-links"><a href="#/service/gifts" class="gift-back">${tr('Custom gifting', 'الهدايا المخصّصة')}</a>${studioBuilderLinks('gift')}</div>
       <h1>${tr('Gift studio', 'استوديو الهدايا')}<span aria-hidden="true">.</span></h1>
       <p>${tr('Personalise a gift and turn it in the light.', 'خصّص هديتك ودوّرها لترى كيف تبدو في الضوء.')}</p>
     </header>

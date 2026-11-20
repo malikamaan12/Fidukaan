@@ -15,7 +15,8 @@ await build({
       input: {
         studio: fromRoot('experience/studio.js'),
         viewer: fromRoot('experience/viewer.js'),
-        gift: fromRoot('experience/gift-studio.js')
+        gift: fromRoot('experience/gift-studio.js'),
+        jewellery: fromRoot('experience/jewellery-studio.js')
       },
       output: { entryFileNames: '[name].js', chunkFileNames: '[name]-[hash].js' }
     }
