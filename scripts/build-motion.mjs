@@ -12,7 +12,11 @@ await build({
     emptyOutDir: true,
     rolldownOptions: {
       preserveEntrySignatures: 'strict',
-      input: {studio: fromRoot('experience/studio.js'), viewer: fromRoot('experience/viewer.js')},
+      input: {
+        studio: fromRoot('experience/studio.js'),
+        viewer: fromRoot('experience/viewer.js'),
+        gift: fromRoot('experience/gift-studio.js')
+      },
       output: { entryFileNames: '[name].js', chunkFileNames: '[name]-[hash].js' }
     }
   }
