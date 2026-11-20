@@ -1,3 +1,61 @@
-/* An editorial homepage inspired by immersive portfolio sites, using Dukaan's own assets and identity. */
-home=function(){const ar=lang==='ar',c=t();const txt=(en,arabic)=>ar?arabic:en;const picks=['3d-printing','gifts','websites','ai','video'];return `<div class="editorial-home"><header class="editorial-hero">${nav()}<div class="hero-contours" aria-hidden="true"></div><div class="hero-objects" aria-hidden="true"><span class="orbit-ring"></span><span class="orbit-sphere"></span><span class="orbit-star">✳</span></div><div class="editorial-hero-inner wrap"><div class="editorial-kicker">${txt('A CREATIVE STUDIO IN QATAR','استوديو إبداعي في قطر')}<span>✳</span>${txt('IDEAS, MADE REAL','أفكار تتحول إلى واقع')}</div><div class="editorial-title"><span>${txt('MADE','صُنعت')}</span><span>${txt('FOR YOU.','لك أنت.')}</span></div><div class="editorial-hero-art"><img src="dukaan-brand.png" alt="${txt('Dukaan brand artwork','هوية دكان البصرية')}"></div><div class="editorial-hero-bottom"><p>${txt('A world of creativity, technology and things made personal.','عالم يجمع الإبداع والتقنية وقطعاً صُنعت خصيصاً لك.')}</p><a href="#/services">${txt('EXPLORE DUKAAN','اكتشف دكان')} <span aria-hidden="true">✳</span></a></div></div></header><div class="motion-ribbon" aria-hidden="true"><div>${txt('IDEAS IN MOTION ✳ MADE FOR YOU ✳ DIGITAL + PHYSICAL ✳','أفكار تنبض بالحياة ✳ صنعت لك ✳ إبداع بلا حدود ✳')} &nbsp; ${txt('IDEAS IN MOTION ✳ MADE FOR YOU ✳ DIGITAL + PHYSICAL ✳','أفكار تنبض بالحياة ✳ صنعت لك ✳ إبداع بلا حدود ✳')} &nbsp; ${txt('IDEAS IN MOTION ✳ MADE FOR YOU ✳ DIGITAL + PHYSICAL ✳','أفكار تنبض بالحياة ✳ صنعت لك ✳ إبداع بلا حدود ✳')}</div></div><section class="editorial-statement" id="approach"><div class="wrap"><div class="editorial-meta"><span>${txt('HELLO FROM DUKAAN','أهلاً بك في دكان')}</span><span>${txt('CREATIVE STUDIO · QATAR','استوديو إبداعي · قطر')}</span></div><h1>${txt('BIG IDEAS.<br><em>PERSONAL</em> DETAILS.','أفكار كبيرة.<br><em>تفاصيل شخصية.</em>')}</h1><div class="statement-bottom"><span>✳</span><p>${txt('From a first sketch to a finished experience, we bring together the digital and the tangible to make something distinctly yours.','من الفكرة الأولى إلى التجربة النهائية، نجمع العالم الرقمي والملموس لنصنع شيئاً يعبر عنك.')}</p></div></div></section><section class="editorial-worlds" id="services"><div class="wrap"><div class="editorial-meta"><span>${txt('DISCOVER OUR WORLDS','اكتشف عوالمنا')}</span><span>${txt('ONE STUDIO · MANY POSSIBILITIES','استوديو واحد · إمكانيات عديدة')}</span></div><div class="editorial-heading-row"><h2>${txt('TWO WORLDS.<br>ENDLESS IDEAS.','عالمان.<br>أفكار لا تنتهي.')}</h2><p>${txt('Whether it lives on a screen or in your hands, there is a place for your idea here.','سواء كانت فكرتك على الشاشة أو بين يديك، لها مكان هنا.')}</p></div><div class="world-split"><a class="split-card split-digital" href="#/service/websites"><img src="world-digital.png" alt=""><div><small>${txt('STRATEGY · DESIGN · TECHNOLOGY','استراتيجية · تصميم · تقنية')}</small><h3>${txt('DIGITAL<br>WORLDS','عوالم<br>رقمية')}</h3><span>${txt('EXPLORE DIGITAL','استكشف العالم الرقمي')}</span></div></a><a class="split-card split-made" href="#/service/3d-printing"><img src="world-print.png" alt=""><div><small>${txt('PRINT · OBJECTS · GIFTING','طباعة · قطع · هدايا')}</small><h3>${txt('MADE<br>WORLDS','عوالم<br>مصنوعة')}</h3><span>${txt('EXPLORE MAKING','استكشف عالم الصناعة')}</span></div></a></div><div class="all-services-head"><h3>${txt('ALL THE WAYS WE CREATE','كل الطرق التي نبدع بها')}</h3><p>${txt('Choose a world to explore its possibilities.','اختر عالماً واستكشف إمكانياته.')}</p></div><div class="editorial-service-list">${services.map(s=>`<a href="#/service/${s.id}"><span>${title(s)}</span><span aria-hidden="true">+</span></a>`).join('')}</div></div></section><section class="editorial-gallery"><div class="wrap"><div class="editorial-meta"><span>${txt('EXPLORE THE POSSIBILITIES','استكشف الإمكانيات')}</span><span>${txt('ILLUSTRATIVE CONCEPTS','صور توضيحية')}</span></div><h2>${txt('A LITTLE<br>OF EVERYTHING.','قليل من<br>كل شيء.')}</h2><div class="editorial-rail">${picks.map(id=>{const s=services.find(x=>x.id===id),w=worlds[id];return `<a class="rail-card" href="#/service/${id}"><div class="rail-image"><img src="${w[1]}" alt=""></div><div class="rail-caption"><strong>${title(s)}</strong><span>+</span></div><small>${txt('EXPLORE THE SERVICE','استكشف الخدمة')}</small></a>`}).join('')}</div></div></section><section class="editorial-gift"><div class="gift-visual"><img src="products/gift-box.png" alt="${txt('Illustrative gift box','صندوق هدية توضيحي')}"><span class="gift-burst">${txt('JUST<br>FOR YOU','صُنعت<br>لك')}</span></div><div class="editorial-gift-copy"><span class="overline">${txt('THE GIFT STUDIO','استوديو الهدايا')}</span><h2>${txt('MAKE IT<br>PERSONAL.','اجعلها<br>شخصية.')}</h2><p>${txt('Start with a sample product, add a message or artwork, and preview a gift made for your moment.','ابدأ بمنتج تجريبي، وأضف رسالة أو تصميماً، وعاين هدية تناسب مناسبتك.')}</p><a class="pill" href="#/builder">${c.create}</a></div></section><section class="editorial-contact"><div class="wrap"><span>${txt('GOT SOMETHING IN MIND?','هل لديك فكرة؟')}</span><h2>${txt('LET’S MAKE<br>IT HAPPEN.','لنحوّلها<br>إلى واقع.')}</h2><p>${c.ctaText}</p><a href="#/contact" class="pill">${c.start}</a></div></section>${footer()}</div>`};
+/* The home routes share one document, including direct links to Services and Our approach. */
+const studioIndexPhotos = {
+  '3d-printing': 'world-print.png', 'uv-printing': 'world-uv.png',
+  gifts: 'products/gift-box.png', decor: 'products/acrylic.png',
+  seo: 'world-digital.png', social: 'world-uv.png', websites: 'world-digital.png',
+  software: 'studio-atmosphere.png', ai: 'studio-atmosphere.png', video: 'world-video.png'
+};
+
+function studioDirectory() {
+  const first = services[0];
+  return `<section id="services" class="studio-directory studio-sheet">
+    <div class="studio-shell">
+      <h2 class="studio-section-heading" data-rise>${studioText('Find your world.', 'اكتشف عالمك.')}</h2>
+      <div class="directory-body">
+        <div class="directory-preview" aria-hidden="true">
+          <div class="directory-images">${services.map((s, i) => `<img src="${studioIndexPhotos[s.id]}" data-preview="${s.id}" class="${i === 0 ? 'is-current' : ''}" alt="" loading="lazy" decoding="async">`).join('')}</div>
+          <div class="directory-caption"><strong data-preview-title>${title(first)}</strong><span data-preview-tag>${tags(first)[0]}</span></div>
+        </div>
+        <div class="directory-list">${services.map(s => `<a href="#/service/${s.id}" data-world="${s.id}" data-tag="${tags(s)[0]}"><span>${title(s)}</span><i aria-hidden="true">+</i></a>`).join('')}</div>
+      </div>
+    </div>
+  </section>`;
+}
+
+home = function studioHome() {
+  const text = studioText;
+  return `<main class="studio-home" lang="${lang}">
+    <header class="studio-opening" data-home-stage>
+      <div class="opening-pin">
+        ${studioNavigation()}
+        <h1 class="opening-title">${text('Digital experiences and objects made for you in Qatar.', 'تجارب رقمية وقطع نصنعها لك في قطر.')}</h1>
+        ${studioScene('home', 'material-field.webp')}
+        <div class="opening-signature" aria-hidden="true">
+          <span>${text('Dukaan Studio, Qatar','استوديو دكان، قطر')}</span>
+          <strong>${text('Made for you.', 'صُنعت لك.')}</strong>
+        </div>
+        <div class="opening-foot"><span>${text('Doha, Qatar','الدوحة، قطر')}</span><a href="#/services">${text('Explore services', 'استكشف الخدمات')}</a></div>
+      </div>
+    </header>
+    <section id="approach" class="studio-approach studio-sheet">
+      <canvas class="ink-ribbon" aria-hidden="true"></canvas>
+      <div class="studio-shell approach-body">
+        <span class="studio-label">${t().navWork}</span>
+        <h2 class="studio-section-heading"><span data-line>${text('From a sketch', 'من رسم أولي')}</span><em data-line>${text('to a keepsake.', 'إلى قطعة باقية.')}</em></h2>
+        <div class="approach-details"><p>${text('Show us the idea. Together we choose the material, build a preview and work out what it takes to make it.', 'شاركنا فكرتك. نختار معك الخامة، ونبني معاينة، ثم نحدد ما يلزم لتنفيذها.')}</p><a class="studio-underlink" href="#/contact">${t().start}</a></div>
+      </div>
+    </section>
+    ${studioDirectory()}
+    <section class="open-studios studio-sheet">
+      <div class="studio-shell"><h2 class="studio-section-heading" data-rise>${text('Try the studios.', 'جرّب أدوات دكان.')}</h2>
+        <div class="studio-pair">
+          <a class="studio-project-card" href="#/builder"><div><img src="products/gift-box.png" alt="${text('Illustrative personalised gift box','صندوق هدية توضيحي قابل للتخصيص')}" loading="lazy"></div><h3>${t().navCreate}</h3><p>${text('Place your artwork and preview the finish.', 'أضف تصميمك وعاين شكل الهدية.')}</p></a>
+          <a class="studio-project-card" href="#/service/3d-printing/model"><div><img src="world-print.png" alt="" loading="lazy"></div><h3>${text('Preview a 3D print','عاين طباعة ثلاثية الأبعاد')}</h3><p>${text('Rotate your model and choose a material.', 'أدر نموذجك واختر الخامة.')}</p></a>
+        </div>
+      </div>
+    </section>
+    <section class="studio-invitation"><div class="studio-shell"><img src="dukaan-brand.png" alt="Dukaan · دكان" loading="lazy"><div><h2 data-rise>${text('What will we make?', 'ماذا نصنع معاً؟')}</h2><a class="studio-action" href="#/contact">${t().start}</a></div></div></section>
+    ${footer()}
+  </main>`;
+};
 render();
