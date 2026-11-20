@@ -31,9 +31,29 @@ function gpuRenderer(canvas, scene, compact) {
   };
 }
 
-export function mountScene(host, {paused,initialProgress=0,signal}) {
+function disposeMeshes(root) {
+  const geometries=new Set(), materials=new Set();
+  root.traverse(mesh=>{
+    if(!mesh.isMesh)return;
+    geometries.add(mesh.geometry);
+    for(const material of [].concat(mesh.material))materials.add(material);
+  });
+  geometries.forEach(geometry=>geometry.dispose());
+  materials.forEach(material=>material.dispose());
+}
+
+function litSpecimen(id) {
+  const specimen=serviceSpecimen(id);
+  specimen.group.traverse(mesh=>{
+    if(mesh.isMesh){mesh.castShadow=mesh.receiveShadow=true;mesh.userData.largePart=true;}
+  });
+  return specimen;
+}
+
+export function mountScene(host, {paused,initialProgress=0,initialPose,signal}) {
   const surface = host.querySelector('[data-surface]');
   const isField = host.dataset.scene === 'home', rtl = document.documentElement.dir === 'rtl';
+  const gallery=host.hasAttribute('data-explorer-model');
   const scene = new T.Scene();
   const camera = new T.PerspectiveCamera(35,1,.15,70);
   const fill = new T.HemisphereLight(0xe2e8ff,0x3b3857,.93);
@@ -47,15 +67,17 @@ export function mountScene(host, {paused,initialProgress=0,signal}) {
   const back = new T.Mesh(new T.PlaneGeometry(42,28), new T.ShadowMaterial({opacity:.25}));
   back.position.z=-3.8; back.receiveShadow=true; back.userData.backdrop=true; scene.add(back);
   const field = isField ? createField() : null;
-  const specimen = isField ? null : serviceSpecimen(host.dataset.scene);
-  const model = (field || specimen).group;
+  let specimen = isField ? null : litSpecimen(host.dataset.scene);
+  let model = (field || specimen).group;
   scene.add(model);
-  if (specimen) model.traverse(mesh=>{if(mesh.isMesh){mesh.castShadow=mesh.receiveShadow=true;mesh.userData.largePart=true;}});
 
   let frame = 0, last = 0, elapsed = 0, progress = initialProgress;
   let visible = true, disposed = false, dragId = null, cursorInside = false;
   let xStart=0, yStart=0, yawStart=0, pitchStart=0, dragYaw=0, dragPitch=0, dragZ=0;
   let w=1,h=1,viewHeight=8,draggingPiece=false, lastSoftwarePaint=0;
+  let outgoing=null, entrance=1, direction=1, outgoingX=0, desiredOffset=0, offset=0;
+  let lastMove=0, travelPixels=0;
+  const lastPoint=new T.Vector2(), flick=new T.Vector2();
   const pointer = {active:false,x:0,y:0};
   const ndc = new T.Vector2(), plane=new T.Plane(new T.Vector3(0,0,1)), ray=new T.Raycaster();
   const point=new T.Vector3(), focus=new T.Vector2(), look=new T.Vector2();
@@ -71,7 +93,7 @@ export function mountScene(host, {paused,initialProgress=0,signal}) {
   function resize() {
     w=Math.max(1,surface.clientWidth); h=Math.max(1,surface.clientHeight);
     const aspect=w/h;
-    viewHeight=isField ? 8 : Math.max(4.0,3.85/aspect);
+    viewHeight=isField ? 8 : Math.max(gallery?3.65:4.35,3.85/aspect);
     camera.aspect=aspect;
     camera.position.z=viewHeight/(2*Math.tan(camera.fov*Math.PI/360));
     camera.updateProjectionMatrix(); camera.updateMatrixWorld();
@@ -92,20 +114,29 @@ export function mountScene(host, {paused,initialProgress=0,signal}) {
   function move(event) {
     if (paused || (dragId!==null && event.pointerId!==dragId)) return;
     cursorInside=true; coordinate(event);
-    if (specimen && dragId!==null) {
+    if(field && dragId!==null) {
+      travelPixels=Math.max(travelPixels,Math.hypot(event.clientX-xStart,event.clientY-yStart));
+      const dt=Math.max(.008,(event.timeStamp-lastMove)/1000);
+      flick.x=T.MathUtils.lerp(flick.x,(point.x-lastPoint.x)/dt,.67);
+      flick.y=T.MathUtils.lerp(flick.y,(point.y-lastPoint.y)/dt,.67);
+      flick.clampLength(0,20); lastPoint.copy(point); lastMove=event.timeStamp;
+    }
+    if (specimen && !gallery && dragId!==null) {
       dragYaw=yawStart+(event.clientX-xStart)/w*Math.PI*2;
       dragPitch=T.MathUtils.clamp(pitchStart+(event.clientY-yStart)/h*Math.PI,-1.0,1.0);
     }
     requestDraw();
   }
   function down(event) {
-    if(paused || event.button!==0 || dragId!==null) return;
+    if(paused || gallery || event.button!==0 || dragId!==null || !event.isPrimary) return;
     coordinate(event);
     if(field) {
       const hit=ray.intersectObjects(field.meshes,false)[0];
-      if(!hit) return;
-      dragZ=hit.point.z; draggingPiece=true; coordinate(event);
-      field.grab(hit.object,point);
+      if(hit){
+        dragZ=hit.point.z; draggingPiece=true; coordinate(event);
+        field.grab(hit.object,point);
+      }
+      travelPixels=0;flick.set(0,0);lastPoint.copy(point);lastMove=event.timeStamp;
     }
     dragId=event.pointerId; xStart=event.clientX; yStart=event.clientY;
     yawStart=dragYaw; pitchStart=dragPitch;
@@ -113,7 +144,15 @@ export function mountScene(host, {paused,initialProgress=0,signal}) {
   }
   function release(event) {
     if (dragId!==event.pointerId) return;
-    const id=dragId; dragId=null; draggingPiece=false; field?.release();
+    const id=dragId; dragId=null; draggingPiece=false;
+    field?.release(event.type==='pointerup' && event.timeStamp-lastMove<100 && travelPixels>7 ? flick : null);
+    if(field && event.type==='pointerup' && travelPixels<8 && !paused){
+      coordinate(event);field.ripple(point);
+      const rect=surface.getBoundingClientRect(), ring=document.createElement('i');
+      ring.className='field-ripple';ring.setAttribute('aria-hidden','true');
+      ring.style.left=(event.clientX-rect.left)+'px';ring.style.top=(event.clientY-rect.top)+'px';
+      ring.addEventListener('animationend',()=>ring.remove(),{once:true,signal});surface.append(ring);
+    }
     if(surface.hasPointerCapture(id)) surface.releasePointerCapture(id);
     surface.classList.remove('is-grabbed');
     if(event.pointerType==='touch' || !cursorInside) leave();
@@ -123,7 +162,7 @@ export function mountScene(host, {paused,initialProgress=0,signal}) {
     if(dragId===null){pointer.active=false; focus.set(0,0);}
   }
   function keyInput(event) {
-    if(paused || !['ArrowLeft','ArrowRight','Enter'].includes(event.key)) return;
+    if(paused || gallery || !['ArrowLeft','ArrowRight','Enter'].includes(event.key)) return;
     event.preventDefault();
     const sign=event.key==='ArrowLeft'?-1:1;
     if(field) field.nudge(sign); else dragYaw+=sign*.55;
@@ -136,7 +175,9 @@ export function mountScene(host, {paused,initialProgress=0,signal}) {
     lastSoftwarePaint=now;
     const dt=Math.min(.033, Math.max(.001,(now-(last||now-16))/1000)); last=now;
     if(!paused) elapsed+=dt;
-    look.lerp(focus, 1-Math.exp(-dt*7));
+    if(!paused)look.lerp(focus, 1-Math.exp(-dt*7));
+    key.position.set(-3.4+look.x*2.2,5+look.y*1.55,7);
+    rim.position.x=2.8-look.x*1.35;
     if (field) {
       field.step(progress,elapsed,dt,pointer,!paused);
       const push=Math.sin(Math.PI * progress);
@@ -148,11 +189,24 @@ export function mountScene(host, {paused,initialProgress=0,signal}) {
       for(const part of specimen.parts) part.mesh.position.copy(part.home).addScaledVector(part.offset,spread);
       const targetX=.25 + dragPitch - look.y*.21 + spread*.13;
       const targetY=-.48 + dragYaw + look.x*.44 + spread*1.12 + Math.sin(elapsed*.29)*.13;
-      model.rotation.x=T.MathUtils.damp(model.rotation.x,targetX,12,dt);
-      model.rotation.y=T.MathUtils.damp(model.rotation.y,targetY,12,dt);
+      model.rotation.x=paused?targetX:T.MathUtils.damp(model.rotation.x,targetX,12,dt);
+      model.rotation.y=paused?targetY:T.MathUtils.damp(model.rotation.y,targetY,12,dt);
       model.rotation.z=-.075+Math.sin(elapsed*.37)*.026;
       model.position.y=Math.sin(elapsed*.63)*.05;
       model.scale.setScalar(1-spread*.10);
+      if(gallery){
+        entrance=Math.min(1,entrance+dt/.48);
+        const remaining=(1-entrance)**3, span=viewHeight*camera.aspect*1.04;
+        offset=T.MathUtils.damp(offset,desiredOffset,22,dt);
+        model.position.x=direction*span*remaining+offset*span;
+        model.rotation.z+=direction*remaining*.24-offset*.31;
+        model.scale.multiplyScalar(1-remaining*.19);
+        if(outgoing){
+          outgoing.position.x=outgoingX+(1-remaining)*-direction*span;
+          outgoing.rotation.z-=direction*dt*.70;
+          if(entrance===1)discardOutgoing();
+        }
+      }
     }
     renderer.draw(scene,camera);
     surface.classList.add('is-painted');
@@ -162,6 +216,10 @@ export function mountScene(host, {paused,initialProgress=0,signal}) {
     if(!frame && !disposed && visible && !document.hidden) frame=requestAnimationFrame(draw);
   }
   function stopFrame(){cancelAnimationFrame(frame);frame=last=0;}
+  function discardOutgoing() {
+    if(!outgoing)return;
+    scene.remove(outgoing);disposeMeshes(outgoing);outgoing=null;
+  }
   function lost(event) {
     event.preventDefault();
     if(disposed || renderer.mode!=='webgl') return;
@@ -174,12 +232,16 @@ export function mountScene(host, {paused,initialProgress=0,signal}) {
   surface.addEventListener('pointerleave',leave,{signal});
   for(const name of ['pointerup','pointercancel','lostpointercapture']) surface.addEventListener(name,release,{signal});
   surface.addEventListener('keydown',keyInput,{signal});
-  surface.tabIndex=paused ? -1 : 0;
+  surface.tabIndex=gallery || !paused ? 0 : -1;
   surface.setAttribute('role','group');
-  surface.setAttribute('aria-label', isField ?
+  if(!gallery)surface.setAttribute('aria-label', isField ?
     (rtl?'مجسم تفاعلي. استخدم مفتاح الإدخال لتحريك القطع.':'Interactive sculpture. Press Enter to stir the pieces.') :
     (rtl?'نموذج تفاعلي. استخدم السهمين للتدوير.':'Interactive model. Use the left and right arrows to rotate.'));
-  if(paused && specimen) model.rotation.set(.25,-.48,-.075);
+  if(specimen) {
+    dragYaw=initialPose ? initialPose.y+.48 : 0;
+    dragPitch=initialPose ? initialPose.x-.25 : 0;
+    model.rotation.set(.25+dragPitch,-.48+dragYaw,-.075);
+  }
   const resizer=new ResizeObserver(resize); resizer.observe(surface);
   const observer=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting; if(visible)requestDraw();else stopFrame();},{rootMargin:'60px'});
   observer.observe(host);
@@ -187,16 +249,33 @@ export function mountScene(host, {paused,initialProgress=0,signal}) {
   resize(); requestDraw();
   return {
     setProgress(value) { progress=value; if(visible) requestDraw(); },
+    setTravel(fraction) { desiredOffset=paused?0:T.MathUtils.clamp(fraction,-.36,.36);requestDraw(); },
+    selectWorld(id,sign) {
+      if(!gallery || host.dataset.scene===id)return;
+      discardOutgoing();
+      outgoing=model; outgoingX=model.position.x;
+      specimen=litSpecimen(id);model=specimen.group;scene.add(model);
+      model.rotation.set(.25,-.48,-.075);
+      host.dataset.scene=id;direction=sign;entrance=paused?1:0;desiredOffset=offset=0;
+      if(paused)discardOutgoing();
+      requestDraw();
+    },
+    snapshot() {
+      if(!specimen || !surface.classList.contains('is-painted') || (gallery && (entrance<.9 || Math.abs(offset)>.12)))return null;
+      renderer.draw(scene,camera);
+      return {id:host.dataset.scene,x:model.rotation.x,y:model.rotation.y,image:canvas.toDataURL('image/webp',.84)};
+    },
     setPaused(value) {
-      paused=value; stopFrame(); surface.tabIndex=paused ? -1 : 0;
+      paused=value; stopFrame(); surface.tabIndex=gallery || !paused ? 0 : -1;
+      if(paused)surface.querySelectorAll('.field-ripple').forEach(ring=>ring.remove());
+      if(paused && outgoing){discardOutgoing();entrance=1;desiredOffset=offset=0;requestDraw();}
       if(!paused || !surface.classList.contains('is-painted'))requestDraw();
     },
     dispose() {
       disposed=true; stopFrame(); observer.disconnect(); resizer.disconnect();
-      const geometries=new Set(), materials=new Set();
-      scene.traverse(mesh=>{if(!mesh.isMesh)return;geometries.add(mesh.geometry);for(const m of [].concat(mesh.material))materials.add(m);});
-      geometries.forEach(g=>g.dispose()); materials.forEach(m=>m.dispose());
+      disposeMeshes(scene);
       key.shadow.dispose(); renderer.dispose(); canvas.remove();
+      surface.querySelectorAll('.field-ripple').forEach(ring=>ring.remove());
       surface.classList.remove('is-grabbed','is-painted'); surface.removeAttribute('tabindex');
     }
   };

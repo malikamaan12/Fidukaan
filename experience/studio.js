@@ -2,6 +2,7 @@ import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import LocomotiveScroll from 'locomotive-scroll';
 import { makeRibbon } from './ribbon.js';
+import { bindExplorer, rememberWorld } from './explorer.js';
 
 gsap.registerPlugin(ScrollTrigger);
 ScrollTrigger.config({ignoreMobileResize:true});
@@ -12,6 +13,7 @@ const fine=matchMedia('(pointer: fine)');
 let userPaused=false;
 try { userPaused=localStorage.getItem('dukaan-pause-motion')==='yes'; } catch {}
 let releasePage=()=>{}, driver=null, mounted=null, routeKey='';
+let arrivingPose=null;
 const paused=()=>reduce.matches||userPaused;
 
 function setScrollDriver(enabled) {
@@ -28,32 +30,6 @@ function setScrollDriver(enabled) {
   } else if(!enabled && driver) {
     driver.destroy();driver=null;
   }
-}
-
-function bindDirectory(root,signal) {
-  const photos=root.querySelector('.directory-images');
-  if(!photos)return;
-  const lookup=new Map([...photos.querySelectorAll('[data-preview]')].map(img=>[img.dataset.preview,img]));
-  const caption=root.querySelector('[data-preview-title]'), tag=root.querySelector('[data-preview-tag]');
-  let current=photos.querySelector('.is-current');
-  function select(link) {
-    const next=lookup.get(link.dataset.world);
-    if(!next||next===current)return;
-    current?.classList.remove('is-current');next.classList.add('is-current');current=next;
-    caption.textContent=link.querySelector('span').textContent;tag.textContent=link.dataset.tag;
-  }
-  const list=root.querySelector('.directory-list');
-  let pointerX, pointerY;
-  list.addEventListener('pointermove',event=>{
-    if(event.pointerType==='touch' || (event.clientX===pointerX && event.clientY===pointerY))return;
-    pointerX=event.clientX;pointerY=event.clientY;
-    const link=event.target.closest('[data-world]');
-    if(link)select(link);
-  },{signal,passive:true});
-  list.addEventListener('focusin',event=>{
-    const link=event.target.closest('[data-world]');
-    if(link)select(link);
-  },{signal});
 }
 
 function bindMenu(root,signal) {
@@ -78,11 +54,68 @@ function bindMenu(root,signal) {
   },{signal});
 }
 
+function bindWorldTransition(page,signal,explorer,captureService) {
+  const home=!!explorer;
+  const objectSelector=home?'.gallery-object [data-surface]':'.studio-specimen [data-surface]';
+  page.addEventListener('click',event=>{
+    const link=event.target.closest(home?'[data-gallery-open],[data-world]':'.specimen-back');
+    if(!link || event.defaultPrevented || event.button!==0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey)return;
+    const id=home?link.hash.split('/')[2]:page.querySelector('[data-scene]').dataset.scene;
+    rememberWorld(id);
+    if(paused() || !page.animate || document.documentElement.classList.contains('world-travelling'))return;
+    if(home && page.querySelector('[data-explorer-model]').dataset.scene!==id)return;
+    const source=page.querySelector(objectSelector), start=source.getBoundingClientRect();
+    if(start.bottom<0 || start.top>innerHeight)return;
+    const destination=link.hash, control=new AbortController();
+    const ghost=document.createElement('img'), animations=[];
+    const pose=home?explorer.snapshot(id):captureService();
+    ghost.src=pose?.image||source.querySelector('img').src;
+    ghost.alt='';ghost.className='world-flight';ghost.setAttribute('aria-hidden','true');
+    if(pose)ghost.style.objectFit='fill';
+    let nextFrame=0,expiry=0;
+    function cleanup(){
+      control.abort();clearTimeout(expiry);cancelAnimationFrame(nextFrame);
+      for(const animation of animations)animation.cancel();
+      ghost.remove();
+      document.documentElement.classList.remove('world-travelling');arrivingPose=null;
+    }
+    function place(rect){
+      Object.assign(ghost.style,{left:rect.left+'px',top:rect.top+'px',width:rect.width+'px',height:rect.height+'px'});
+    }
+    function arrive(){
+      if(location.hash!==destination){cleanup();return;}
+      const next=app.firstElementChild;
+      const target=next.querySelector(home?'.studio-specimen [data-surface]':'.gallery-object [data-surface]');
+      if(!target){cleanup();return;}
+      const end=target.getBoundingClientRect();
+      if(end.width<1 || end.height<1 || end.bottom<0 || end.top>innerHeight){cleanup();return;}
+      place(end);
+      const dx=start.left-end.left,dy=start.top-end.top;
+      const origin=`translate(${dx}px,${dy}px) scale(${start.width/end.width},${start.height/end.height})`;
+      const timing={duration:490,easing:'cubic-bezier(.22,.7,.22,1)',fill:'both'};
+      const flight=ghost.animate([{transform:origin,opacity:1},{opacity:1,offset:.62},{transform:'none',opacity:0}],timing);
+      animations.push(flight,target.animate([{opacity:0},{opacity:0,offset:.42},{opacity:1}],timing));
+      flight.onfinish=cleanup;
+    }
+    event.preventDefault();
+    arrivingPose=home?pose:null;place(start);document.body.append(ghost);
+    document.documentElement.classList.add('world-travelling');
+    window.addEventListener('hashchange',()=>{
+      if(location.hash!==destination){cleanup();return;}
+      nextFrame=requestAnimationFrame(()=>{nextFrame=requestAnimationFrame(arrive);});
+    },{signal:control.signal});
+    for(const type of ['pointerdown','keydown','wheel'])
+      window.addEventListener(type,cleanup,{signal:control.signal,capture:true,once:true,passive:true});
+    expiry=setTimeout(cleanup,1400);
+    location.hash=destination;
+  },{signal});
+}
+
 function mount(force=false) {
   const page=app.firstElementChild;
   if(page===mounted&&!force)return;
   const nextKey=location.hash.split('/').slice(0,3).join('/');
-  const transitioning=!!mounted && routeKey!==nextKey && !paused();
+  const transitioning=!!mounted && routeKey!==nextKey && !paused() && !document.documentElement.classList.contains('world-travelling');
   releasePage(); mounted=page; routeKey=nextKey;
   const home=page?.matches('.studio-home');
   const section=page?.querySelector('[data-home-stage], [data-service-stage]');
@@ -96,23 +129,49 @@ function mount(force=false) {
   const controller=new AbortController(), {signal}=controller;
   const ar=document.documentElement.dir==='rtl';
   const text=(en,arabic)=>ar?arabic:en;
-  let scene=null,started=false,playhead=0;
+  let scene=null,started=false,playhead=0,manualLayers=null;
+  const initialPose=!home && arrivingPose?.id===host.dataset.scene?arrivingPose:null;
+  if(initialPose?.image)host.querySelector('.studio-poster').src=initialPose.image;
+  if(!home)rememberWorld(host.dataset.scene);
+  const slider=page.querySelector('[data-model-layers]'), output=page.querySelector('[data-layer-value]'), sync=page.querySelector('[data-layer-sync]');
+  const percent=new Intl.NumberFormat(ar?'ar-QA-u-nu-arab':'en',{style:'percent',maximumFractionDigits:0});
+  function updateLayers(){
+    if(!slider)return;
+    const value=manualLayers??playhead, step=Math.round(value*100);
+    slider.value=step;
+    const label=step===0?text('Assembled','مُجمَّع'):step===100?text('Exploded','متباعد بالكامل'):percent.format(step/100);
+    output.textContent=label;slider.setAttribute('aria-valuetext',label);
+    sync.hidden=manualLayers===null;
+    sync.textContent=still?text('Reset','إعادة ضبط'):text('Follow scroll','مزامنة مع التمرير');
+    scene?.setProgress(value);
+  }
+  slider?.addEventListener('input',()=>{manualLayers=Number(slider.value)/100;updateLayers();},{signal});
+  sync?.addEventListener('click',()=>{manualLayers=null;updateLayers();slider.focus({preventScroll:true});},{signal});
+  updateLayers();
   const button=host.querySelector('[data-motion-toggle]');
+  const motionButtons=[button,page.querySelector('[data-gallery-pause]')].filter(Boolean);
   function labelMotionControl(){
-    button.hidden=reduce.matches;
-    button.setAttribute('aria-pressed',String(userPaused));
-    button.innerHTML=still ? `<span aria-hidden="true">▷</span> ${text('Play','تشغيل')}` : `<span aria-hidden="true">Ⅱ</span> ${text('Pause','إيقاف')}`;
-    button.setAttribute('aria-label',still?text('Play motion','تشغيل الحركة'):text('Pause motion','إيقاف الحركة'));
+    for(const control of motionButtons){
+      control.hidden=reduce.matches;
+      control.setAttribute('aria-pressed',String(userPaused));
+      control.innerHTML=still ? `<span aria-hidden="true">▷</span> ${text('Play','تشغيل')}` : `<span aria-hidden="true">Ⅱ</span> ${text('Pause','إيقاف')}`;
+      control.setAttribute('aria-label',still?text('Play motion','تشغيل الحركة'):text('Pause motion','إيقاف الحركة'));
+    }
   }
   labelMotionControl();
-  bindMenu(page,signal);bindDirectory(page,signal);
+  bindMenu(page,signal);
+  const explorer=home?bindExplorer(page.querySelector('[data-world-gallery]'),{paused:still,signal}):null;
+  bindWorldTransition(page,signal,explorer,()=>scene?.snapshot());
   const ribbon=home?makeRibbon(page.querySelector('#approach'),still,signal):null;
   const lazy=new IntersectionObserver(async entries=>{
     if(started||!entries.some(e=>e.isIntersecting))return;
     started=true;lazy.disconnect();
     try{
       const {mountScene}=await import('./scenes.js');
-      if(!signal.aborted)scene=mountScene(host,{paused:still,initialProgress:playhead,signal});
+      if(!signal.aborted){
+        scene=mountScene(host,{paused:still,initialProgress:manualLayers??playhead,initialPose,signal});
+        if(slider)slider.disabled=false;
+      }
     }catch{
       if(!signal.aborted){host.classList.add('scene-unavailable');button.hidden=true;}
     }
@@ -135,6 +194,8 @@ function mount(force=false) {
       })
         .to(score,{p:1,duration:1,onUpdate:()=>{
           playhead=score.p;scene?.setProgress(playhead);pin.classList.toggle('is-immersed',playhead>.28);
+          const showEntry=playhead>.84;
+          if(signature.inert===showEntry){signature.inert=!showEntry;signature.setAttribute('aria-hidden',String(!showEntry));}
           if(assembled!==(playhead>.9)){
             assembled=playhead>.9;
             hint.textContent=assembled?text('Scroll back to scatter.','مرّر للأعلى لتفريق القطع.'):initialHint;
@@ -157,7 +218,7 @@ function mount(force=false) {
       }
     } else {
       const dial={p:0};
-      gsap.to(dial,{p:1,ease:'none',onUpdate:()=>{playhead=dial.p;scene?.setProgress(playhead);},
+      gsap.to(dial,{p:1,ease:'none',onUpdate:()=>{playhead=dial.p;if(manualLayers===null)updateLayers();},
         scrollTrigger:{trigger:section,start:'top top',end:()=>innerWidth<=650?'bottom 37%':'bottom bottom',scrub:.22,invalidateOnRefresh:true}});
     }
     for(const item of page.querySelectorAll('[data-rise],.detail-header h2,.world-portfolio-row h2')) {
@@ -170,25 +231,57 @@ function mount(force=false) {
     }
   },page);
   const triggers=ScrollTrigger.getAll().filter(trigger=>page.contains(trigger.trigger));
-  button.addEventListener('click',()=>{
+  function toggleMotion(event){
     userPaused=!userPaused;
     try { localStorage.setItem('dukaan-pause-motion',userPaused?'yes':'no'); } catch {}
-    if(initiallyStill){mount(true);return;}
+    if(initiallyStill){
+      const anchor=event.currentTarget.closest('.gallery-card')||section, before=anchor.getBoundingClientRect().top;
+      mount(true);
+      const top=Math.round(window.scrollY+anchor.getBoundingClientRect().top-before);
+      window.scrollTo({top,behavior:'instant'});driver?.scrollTo(top,{immediate:true,force:true});
+      return;
+    }
     still=paused();
     document.documentElement.classList.toggle('motion-paused',still);
-    labelMotionControl();scene?.setPaused(still);ribbon?.setPaused(still);
+    labelMotionControl();scene?.setPaused(still);ribbon?.setPaused(still);explorer?.setPaused(still);
+    if(sync)sync.textContent=still?text('Reset','إعادة ضبط'):text('Follow scroll','مزامنة مع التمرير');
     setScrollDriver(!still&&fine.matches);
     for(const trigger of triggers){
       if(still)trigger.disable(false);
       else trigger.enable(false,false);
     }
     if(!still){ScrollTrigger.refresh();ScrollTrigger.update();}
-  },{signal});
-  const refresh=requestAnimationFrame(()=>{if(!signal.aborted)ScrollTrigger.refresh();});
-  document.fonts?.ready.then(()=>{if(!signal.aborted)ScrollTrigger.refresh();});
+  }
+  for(const control of motionButtons)control.addEventListener('click',toggleMotion,{signal});
+  const entryHash=location.hash;
+  let alignRoute=!force,alignmentFrame=0;
+  for(const type of ['wheel','pointerdown','keydown','touchstart'])
+    window.addEventListener(type,()=>{alignRoute=false;},{signal,once:true,passive:true});
+  function positionEntry(){
+    if(signal.aborted || !alignRoute || location.hash!==entryHash)return;
+    let anchor=null;
+    if(home && (entryHash==='#/services' || entryHash==='#/approach'))anchor=page.querySelector('#'+entryHash.slice(2));
+    else if(entryHash==='#/service/3d-printing/model')anchor=page.querySelector('.print-studio');
+    // Measure against native scroll. The smooth driver's last frame may still belong to the previous locale.
+    const top=anchor?Math.round(anchor.getBoundingClientRect().top+window.scrollY):0;
+    window.scrollTo({top,behavior:'instant'});
+    if(driver){driver.resize();driver.scrollTo(top,{immediate:true,force:true});}
+    ScrollTrigger.update();
+  }
+  function queueEntry(){
+    if(!alignRoute || signal.aborted)return;
+    cancelAnimationFrame(alignmentFrame);alignmentFrame=requestAnimationFrame(positionEntry);
+  }
+  ScrollTrigger.addEventListener('refresh',queueEntry);
+  window.addEventListener('pageshow',queueEntry,{signal});
+  const refresh=requestAnimationFrame(()=>{ScrollTrigger.refresh();queueEntry();});
+  document.fonts?.ready.then(()=>{if(!signal.aborted){ScrollTrigger.refresh();queueEntry();}});
   releasePage=()=>{
-    controller.abort();lazy.disconnect();cancelAnimationFrame(refresh);context.revert();curtain?.remove();
+    controller.abort();lazy.disconnect();cancelAnimationFrame(refresh);cancelAnimationFrame(alignmentFrame);
+    ScrollTrigger.removeEventListener('refresh',queueEntry);context.revert();curtain?.remove();
     scene?.dispose();section.querySelector('.opening-pin')?.classList.remove('is-immersed');
+    const entry=section.querySelector('.opening-signature');
+    if(entry){entry.inert=true;entry.setAttribute('aria-hidden','true');}
   };
 }
 

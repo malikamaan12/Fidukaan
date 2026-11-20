@@ -45,6 +45,7 @@ export function createField() {
   group.add(stamp);
   const releaseTarget = new Vector2();
   const grabOffset = new Vector2();
+  const ripples = [];
   let grabbed = null, width = 14, height = 8, mobile = false, rtl = false, tile = 1;
 
   function resize(w, h, compact, rightToLeft) {
@@ -73,6 +74,22 @@ export function createField() {
     stamp.rotation.set(-.052, -.075 * (rtl ? -1 : 1), -.03);
     stamp.scale.setScalar(unit * smoothstep(progress, .75, .98));
 
+    if(active) {
+      for(const wave of ripples) {
+        wave.radius += dt * height * 2.0;
+        for(const piece of pieces) {
+          if(wave.touched.has(piece))continue;
+          const dx=piece.mesh.position.x-wave.x, dy=piece.mesh.position.y-wave.y;
+          const distance=Math.hypot(dx,dy);
+          if(distance>wave.radius || distance>wave.reach)continue;
+          wave.touched.add(piece);
+          const kick=(1-distance/wave.reach)*10*(1-rigidity*.7);
+          const angle=distance>.04 ? Math.atan2(dy,dx) : piece.phase;
+          piece.velocity.x+=Math.cos(angle)*kick; piece.velocity.y+=Math.sin(angle)*kick;
+        }
+      }
+      while(ripples.length && ripples[0].radius>=ripples[0].reach)ripples.shift();
+    }
     for (const piece of pieces) {
       const a = piece.phase;
       const angle = a + progress * 3.10 + time * .038;
@@ -138,7 +155,14 @@ export function createField() {
       releaseTarget.copy(point);
     },
     pull(point) { releaseTarget.copy(point); },
-    release() { grabbed = null; },
+    release(flick) {
+      if(grabbed && flick)grabbed.velocity.addScaledVector(flick,.72).clampLength(0,20);
+      grabbed = null;
+    },
+    ripple(point) {
+      if(ripples.length===4)ripples.shift();
+      ripples.push({x:point.x,y:point.y,radius:0,reach:height*.68,touched:new Set()});
+    },
     nudge(direction = 1) {
       pieces.forEach((p,i) => {
         p.velocity.x += Math.cos(p.phase + i * .11) * 8 * direction;

@@ -3,6 +3,20 @@ function studioText(english, arabic) {
   return lang === 'ar' ? arabic : english;
 }
 
+// The same backdrops carry a model from the gallery into its service page.
+const studioPalettes = {
+  '3d-printing': ['#f4ad79','#dd7959'], 'uv-printing': ['#e9ace9','#bf76c4'],
+  gifts: ['#f1b5c9','#d487b0'], decor: ['#dfc39c','#b49478'],
+  seo: ['#c7df91','#8cba85'], social: ['#f4b2c2','#d789a6'],
+  websites: ['#b3c5ff','#8299dc'], software: ['#99dbcc','#6da8b4'],
+  ai: ['#c7aff3','#957ed0'], video: ['#ffb29b','#d17e77']
+};
+
+function studioBackdrop(id) {
+  const [paper,shade]=studioPalettes[id];
+  return `--world-paper:${paper};--world-shade:${shade}`;
+}
+
 function studioNavigation() {
   const labels = t();
   return `<nav class="studio-nav" aria-label="${studioText('Main navigation', 'التنقل الرئيسي')}">
@@ -30,8 +44,8 @@ function studioNavigation() {
 function studioScene(kind, poster) {
   const home = kind === 'home';
   const hint = home
-    ? studioText('Drag a piece. Scroll to assemble.', 'اسحب قطعة، ومرّر لتجميع الشكل.')
-    : studioText('Drag to rotate. Scroll to see the layers.', 'اسحب للتدوير، ومرّر لاستكشاف الطبقات.');
+    ? studioText('Tap or flick a piece. Scroll to assemble.', 'المس القطع أو اسحبها لرميها. مرّر للتجميع.')
+    : studioText('Drag to rotate.', 'اسحب لتدوير المجسم.');
   return `<div class="studio-scene ${home ? 'studio-field' : 'studio-specimen'}" data-scene="${kind}"
       role="group" aria-label="${home ? studioText('Interactive studio sculpture','مجسم دكان التفاعلي') : studioText('Interactive service model','نموذج الخدمة التفاعلي')}">
     <div class="studio-surface" data-surface>
@@ -63,7 +77,15 @@ function studioServiceHero(service) {
           <p>${description(service)}</p>
           <div class="specimen-actions"><a class="studio-action" href="#/contact/${service.id}">${t().navContact}</a>${tool}</div>
         </div>
-        ${studioScene(service.id, world[1])}
+        <div class="specimen-display" style="${studioBackdrop(service.id)}">
+          ${studioScene(service.id, `objects/${service.id}.webp`)}
+          <div class="layer-console" data-layer-console>
+            <div class="layer-heading"><label for="specimen-layers">${studioText('Layer separation','تباعد الطبقات')}</label>
+              <button type="button" class="layer-sync" data-layer-sync hidden>${studioText('Follow scroll','مزامنة مع التمرير')}</button>
+              <output for="specimen-layers" data-layer-value>${studioText('Assembled','مُجمَّع')}</output></div>
+            <input type="range" id="specimen-layers" data-model-layers min="0" max="100" value="0" step="1" disabled>
+          </div>
+        </div>
       </div>
     </div>
   </header>`;

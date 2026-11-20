@@ -47,3 +47,26 @@ test('scroll gathers every piece into the mark and restores their original posit
     field.meshes.forEach((mesh, i) => assert.ok(mesh.position.distanceTo(start[i]) < .00001));
   }
 });
+
+test('a tap sends an outward pulse and a flick retains its release velocity', () => {
+  const field=prepare(), control=prepare(), index=12;
+  const piece=field.meshes[index], resting=control.meshes[index];
+  const origin=new Vector2(piece.position.x-.22,piece.position.y);
+  field.ripple(origin);
+  for(let frame=0;frame<9;frame++){
+    field.step(0,frame*dt,dt,idle,true);
+    control.step(0,frame*dt,dt,idle,true);
+  }
+  assert.ok(piece.position.x>resting.position.x+.22);
+  const thrown=prepare(), dropped=prepare();
+  for(const sim of [thrown,dropped]){
+    const mesh=sim.meshes[index];
+    sim.grab(mesh,new Vector2(mesh.position.x,mesh.position.y));
+  }
+  thrown.release(new Vector2(10,0));dropped.release();
+  for(let frame=0;frame<6;frame++){
+    thrown.step(0,frame*dt,dt,idle,true);
+    dropped.step(0,frame*dt,dt,idle,true);
+  }
+  assert.ok(thrown.meshes[index].position.x>dropped.meshes[index].position.x+.3);
+});
