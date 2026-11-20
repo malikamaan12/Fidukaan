@@ -3,6 +3,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { softwareRenderer } from './software-renderer.js';
 import { createField } from './material-field.js';
 import { serviceSpecimen } from './models.js';
+import { specimenFraming } from './specimen-framing.js';
 
 function gpuRenderer(canvas, scene, compact) {
   const gl = canvas.getContext('webgl2', {alpha:true,antialias:true,powerPreference:'low-power'});
@@ -68,6 +69,7 @@ export function mountScene(host, {paused,initialProgress=0,initialPose,signal}) 
   back.position.z=-3.8; back.receiveShadow=true; back.userData.backdrop=true; scene.add(back);
   const field = isField ? createField() : null;
   let specimen = isField ? null : litSpecimen(host.dataset.scene);
+  const fit=specimen && !gallery ? specimenFraming(specimen.parts) : null;
   let model = (field || specimen).group;
   scene.add(model);
 
@@ -194,6 +196,11 @@ export function mountScene(host, {paused,initialProgress=0,initialPose,signal}) 
       model.rotation.z=-.075+Math.sin(elapsed*.37)*.026;
       model.position.y=Math.sin(elapsed*.63)*.05;
       model.scale.setScalar(1-spread*.10);
+      if(fit){
+        const restingDistance=viewHeight/(2*Math.tan(camera.fov*Math.PI/360));
+        const required=fit(model,spread,camera,restingDistance,model.position.y);
+        camera.position.z=paused?required:Math.max(required,T.MathUtils.damp(camera.position.z,required,10,dt));
+      }
       if(gallery){
         entrance=Math.min(1,entrance+dt/.48);
         const remaining=(1-entrance)**3, span=viewHeight*camera.aspect*1.04;
