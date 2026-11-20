@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { fitDrape, sizeNameProfile } from './necklace-fit.js';
 
 export const metals = { gold: '#efc378', silver: '#dce4ef', rose: '#e9ae9c' };
 export function finishMetal(material, metal, finish) {
@@ -89,25 +90,19 @@ function wireRing(rx,ry,gauge,steps,sides) {
   return geometry;
 }
 
-function chainGeometry(left,right) {
-  // Match tangents at both shoulders so even a short or asymmetrical name hangs smoothly.
-  const at=(x,y,z)=>new T.Vector3(x,y,z);
-  const leftShoulder=at(-1.97,2.45,-.50), rightShoulder=at(1.97,2.45,-.50), top=at(0,4.17,-1.03);
-  const curve=new T.CurvePath();
-  curve.add(new T.CubicBezierCurve3(left,at(left.x-.53,left.y+.54,left.z-.06),at(leftShoulder.x,1.46,-.31),leftShoulder));
-  curve.add(new T.CubicBezierCurve3(leftShoulder,at(leftShoulder.x,3.47,-.70),at(-1.02,top.y,top.z),top));
-  curve.add(new T.CubicBezierCurve3(top,at(1.02,top.y,top.z),at(rightShoulder.x,3.47,-.70),rightShoulder));
-  curve.add(new T.CubicBezierCurve3(rightShoulder,at(rightShoulder.x,1.46,-.31),at(right.x+.53,right.y+.54,right.z-.06),right));
-  const count=Math.max(2,Math.round(curve.getLength()/.107));
-  const link=wireRing(.043,.074,.011,16,6);
+function chainGeometry(curve) {
+  const count=Math.max(2,Math.round(curve.getLength()/.198));
+  const link=wireRing(.075,.132,.022,12,5);
   const src=link.attributes.position, ns=link.attributes.normal, index=link.index.array;
   const positions=new Float32Array(count*src.count*3), normals=new Float32Array(positions.length);
+  const centres=new Float32Array(count*3);
   const indices=new Uint32Array(count*index.length);
   const position=new T.Vector3(), dir=new T.Vector3(), up=new T.Vector3(0,1,0), v=new T.Vector3();
   const orient=new T.Quaternion(), twist=new T.Quaternion();
   for (let n=0;n<count;n++) {
     const t=(n+.5)/count;
     curve.getPointAt(t,position); curve.getTangentAt(t,dir);
+    position.toArray(centres,n*3);
     orient.setFromUnitVectors(up,dir).multiply(twist.setFromAxisAngle(up,n%2 ? 1.06 : -.25));
     for (let i=0;i<src.count;i++) {
       const offset=(n*src.count+i)*3;
@@ -121,6 +116,7 @@ function chainGeometry(left,right) {
   geometry.setAttribute('position',new T.BufferAttribute(positions,3));
   geometry.setAttribute('normal',new T.BufferAttribute(normals,3));
   geometry.setIndex(new T.BufferAttribute(indices,1)); geometry.computeBoundingSphere();
+  geometry.userData.centres=centres;
   return geometry;
 }
 
@@ -146,9 +142,10 @@ export function necklaceEyelets(profile) {
   });
 }
 
-export function makeNecklace(profile, material) {
-  const model=new T.Group();
-  const add=(geometry) => { const mesh=new T.Mesh(geometry,material); model.add(mesh); return mesh; };
+export function makeNecklace(outline, material, lengthCm=45, sizeMm=32) {
+  const model=new T.Group(), pendant=new T.Group(), profile=sizeNameProfile(outline,sizeMm);
+  model.add(pendant);
+  const add=(geometry) => { const mesh=new T.Mesh(geometry,material); pendant.add(mesh); return mesh; };
   const letters=add(extrude(profile)); letters.name='name pendant';
   function bridge(a,b,radius,z) {
     const start=new T.Vector3(a[0],a[1],z+depthAt(profile,...a));
@@ -168,8 +165,56 @@ export function makeNecklace(profile, material) {
     ring.position.copy(eye); ring.rotation.z=-side*.35;
     return eye.clone().add(new T.Vector3(side*.021,.058,0));
   });
-  const chain=add(chainGeometry(...anchors)); chain.name='linked chain';
+  const backPoints=profile.polygons.flatMap(([outer])=>outer.map(([x,y])=>new T.Vector3(x,y,depthAt(profile,x,y)-.05)));
+  model.userData={ pendant, anchors, backPoints };
+  setNecklaceLength(model,material,lengthCm);
   return model;
+}
+
+// Move each rigid link along the drape. Sampling the currently displayed centres
+// lets a second length choice interrupt the movement without jumping back.
+function moveLinks(previous, geometry, pendant, fit) {
+  const old=previous.userData.centres, current=geometry.userData.centres, target=current.slice();
+  const count=current.length/3, oldCount=old.length/3, offsets=new Float32Array(current.length);
+  for (let i=0;i<count;i++) {
+    const from=Math.max(0,Math.min(oldCount-1,(i+.5)*oldCount/count-.5));
+    const lo=Math.floor(from), hi=Math.ceil(from), t=from-lo;
+    for (let axis=0;axis<3;axis++) {
+      offsets[i*3+axis]=(1-t)*old[lo*3+axis]+t*old[hi*3+axis]-target[i*3+axis];
+    }
+  }
+  const position=geometry.attributes.position, end=position.array.slice(), stride=end.length/count;
+  const start=pendant.position.clone(), tilt=pendant.rotation.x;
+  position.setUsage(T.DynamicDrawUsage);
+  return progress=>{
+    for (let i=0;i<count;i++) {
+      const k=i*3, rest=1-progress, dx=offsets[k]*rest, dy=offsets[k+1]*rest, dz=offsets[k+2]*rest;
+      current[k]=target[k]+dx; current[k+1]=target[k+1]+dy; current[k+2]=target[k+2]+dz;
+      for (let j=i*stride,last=j+stride;j<last;j+=3) {
+        position.array[j]=end[j]+dx; position.array[j+1]=end[j+1]+dy; position.array[j+2]=end[j+2]+dz;
+      }
+    }
+    position.needsUpdate=true;
+    pendant.position.lerpVectors(start,fit.centre,progress);
+    pendant.rotation.x=tilt+(fit.tilt-tilt)*progress;
+  };
+}
+
+export function setNecklaceLength(model, material, lengthCm, animate=false) {
+  const data=model.userData, fit=fitDrape(data.anchors,data.backPoints,lengthCm);
+  const geometry=chainGeometry(fit.curve);
+  const move=animate && data.chain ? moveLinks(data.chain.geometry,geometry,data.pendant,fit) : null;
+  if (data.chain) {
+    data.chain.geometry.dispose();
+    data.chain.geometry=geometry;
+  } else {
+    data.chain=new T.Mesh(geometry,material);
+    data.chain.name='linked chain'; model.add(data.chain);
+  }
+  data.fit=fit;
+  if (move) move(0);
+  else { data.pendant.position.copy(fit.centre); data.pendant.rotation.x=fit.tilt; }
+  return move;
 }
 
 export function disposeNecklace(model) {
