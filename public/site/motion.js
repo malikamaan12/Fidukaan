@@ -13,7 +13,7 @@
     progress.style.transform=`scaleX(${max>0?Math.min(1,Math.max(0,scrollY/max)):0})`;
     if(reduced.matches)return;
     const hero=document.querySelector('.editorial-hero, .world-hero');
-    if(hero){const travel=Math.min(scrollY,innerHeight);hero.style.setProperty('--scroll-shift',`${travel*.18}px`);hero.style.setProperty('--scroll-fade',String(Math.max(.3,1-travel/(innerHeight*1.1))))}
+    if(hero){const travel=Math.min(scrollY,innerHeight);hero.style.setProperty('--scroll-shift',`${travel*.18}px`);hero.style.setProperty('--scroll-fade',String(Math.max(.3,1-travel/(innerHeight*1.1))));const distance=Math.max(1,hero.offsetHeight-innerHeight);const p=Math.min(1,Math.max(0,(scrollY-hero.offsetTop)/distance));hero.style.setProperty('--scene-progress',p.toFixed(4));hero.style.setProperty('--scene-scale',(1+p*.5).toFixed(3));hero.style.setProperty('--scene-rotate',`${-4+p*9}deg`);hero.style.setProperty('--scene-title-shift',`${Math.round(p*140)}px`);hero.style.setProperty('--scene-opacity',String(1-p*.55))}
   }
   function schedule(){if(!frame)frame=requestAnimationFrame(updateScroll)}
   addEventListener('scroll',schedule,{passive:true});addEventListener('resize',schedule,{passive:true});
@@ -26,8 +26,8 @@
     }
     if(fine.matches&&!reduced.matches){
       document.querySelectorAll('.editorial-hero,.world-hero').forEach(hero=>{
-        hero.addEventListener('pointermove',e=>{const r=hero.getBoundingClientRect();hero.style.setProperty('--pointer-x',`${((e.clientX-r.left)/r.width-.5)*2}`);hero.style.setProperty('--pointer-y',`${((e.clientY-r.top)/r.height-.5)*2}`)});
-        hero.addEventListener('pointerleave',()=>{hero.style.setProperty('--pointer-x','0');hero.style.setProperty('--pointer-y','0')});
+        hero.addEventListener('pointermove',e=>{const r=hero.getBoundingClientRect();const x=((e.clientX-r.left)/r.width-.5)*2;const y=(e.clientY/innerHeight-.5)*2;hero.style.setProperty('--pointer-x',`${x}`);hero.style.setProperty('--pointer-y',`${y}`);hero.style.setProperty('--mouse-x',`${e.clientX-r.left}px`);hero.style.setProperty('--mouse-y',`${e.clientY-r.top}px`);hero.style.setProperty('--pointer-move-x',`${x*38}px`);hero.style.setProperty('--pointer-move-y',`${y*28}px`);hero.style.setProperty('--pointer-tilt-x',`${-y*12}deg`);hero.style.setProperty('--pointer-tilt-y',`${x*14}deg`);hero.classList.add('pointer-active')});
+        hero.addEventListener('pointerleave',()=>{hero.style.setProperty('--pointer-x','0');hero.style.setProperty('--pointer-y','0');hero.style.setProperty('--pointer-move-x','0px');hero.style.setProperty('--pointer-move-y','0px');hero.style.setProperty('--pointer-tilt-x','0deg');hero.style.setProperty('--pointer-tilt-y','0deg');hero.classList.remove('pointer-active')});
       });
       document.querySelectorAll('.split-card,.rail-card,.detail-option,.world-card').forEach(card=>{
         card.addEventListener('pointermove',e=>{const r=card.getBoundingClientRect();card.style.setProperty('--card-x',`${((e.clientX-r.left)/r.width-.5)*2}`);card.style.setProperty('--card-y',`${((e.clientY-r.top)/r.height-.5)*2}`)});
