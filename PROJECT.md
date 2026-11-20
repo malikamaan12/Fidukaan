@@ -1,4 +1,4 @@
-# The Studio — server-backed website
+# Dukaan — server-backed website
 
 The public-facing site is in `public/site`; the Next API routes provide persistent enquiry and quote storage through Sites D1 and R2. The team dashboard is at `#/admin` and server-side authorization requires the signed-in email to match the `ADMIN_EMAIL` runtime secret. Keep the Site owner-private until a public customer access and abuse-prevention plan is approved and tested.
 
