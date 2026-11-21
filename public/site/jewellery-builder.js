@@ -5,17 +5,31 @@ const jewelleryOptions = {
 };
 const jewellerySizes = {
   chainLength:{ values:['40','45','50'], label:['Necklace length','طول القلادة'], unit:['cm','سم'] },
-  pendantSize:{ values:['25','32','40'], label:['Pendant size','مقاس التعليقة'], unit:['mm','مم'] }
+  pendantSize:{ values:['25','32','40'], label:['Pendant size','مقاس التعليقة'], unit:['mm','مم'] },
+  neckCircumference:{ label:['Neck circumference','محيط الرقبة'], unit:['cm','سم'] }
 };
+function jewelleryNeckValue(value) {
+  const raw=String(value ?? '').trim();
+  if (!raw) return null;
+  const normalized=raw.replace(/\s*(?:cm|سم)$/iu,'').replace(/[٠-٩]/g,d=>String(d.charCodeAt(0)-0x660))
+    .replace(/[۰-۹]/g,d=>String(d.charCodeAt(0)-0x6f0)).replace(/[٫،,]/g,'.');
+  if (!/^\d{1,3}(?:\.\d{0,2})?$/.test(normalized)) return undefined;
+  const cm=Number(normalized);
+  return cm>=10 && cm<=100 ? cm : undefined;
+}
+function jewelleryNumber(value) {
+  return new Intl.NumberFormat(lang==='ar'?'ar-QA-u-nu-arab':'en-QA',{maximumFractionDigits:2}).format(value);
+}
 function jewelleryLabel(key,code) {
   const locale=lang==='ar' ? 1 : 0, size=Object.hasOwn(jewellerySizes,key) ? jewellerySizes[key] : null;
-  if (size?.values.includes(String(code))) {
-    const number=new Intl.NumberFormat(lang==='ar'?'ar-QA-u-nu-arab':'en-QA').format(Number(code));
-    return number+' '+size.unit[locale];
+  if (key==='neckCircumference') {
+    const cm=jewelleryNeckValue(code);
+    return typeof cm==='number' ? jewelleryNumber(cm)+' '+size.unit[locale] : undefined;
   }
+  if (size?.values?.includes(String(code))) return jewelleryNumber(Number(code))+' '+size.unit[locale];
   return jewelleryOptions[key]?.[code]?.[locale];
 }
-const jewelleryState = { name:'', metal:'gold', finish:'polished', chainLength:'45', pendantSize:'32', view:'pendant', quantity:1, pose:null };
+const jewelleryState = { name:'', metal:'gold', finish:'polished', chainLength:'45', pendantSize:'32', neckEntry:'', neckCm:null, view:'pendant', quantity:1, pose:null };
 
 function studioBuilderLinks(active) {
   const tr=studioText;
@@ -42,12 +56,12 @@ function jewelleryPage() {
         <span><strong>${jewelleryLabel(key,value)}</strong></span></label>`).join('')}</div>
       <p class="necklace-hint" id="hint-${key}">${hint}</p></fieldset>`;
   }
-  const sample=tr('Noor','نور');
+  const sample=tr('Noor','نور'), neckValue=jewelleryNeckValue(s.neckEntry);
   return `<main class="gift-studio jewellery-studio" data-jewellery-builder>
     ${studioNavigation()}
     <header class="gift-heading gift-shell"><div class="builder-heading-links"><a href="#/service/gifts" class="jewellery-service-link">${tr('Custom gifts & jewellery','الهدايا والمجوهرات المخصّصة')}</a>${studioBuilderLinks('jewellery')}</div>
       <h1>${tr('Name necklace','قلادة باسمك')}<span aria-hidden="true">.</span></h1>
-      <p>${tr('Shape your name in metal. Drag to rotate the pendant or see where it sits on the neck.','صمّم تعليقة معدنية باسمك. اسحب لتدويرها أو شاهد موضعها على الرقبة.')}</p>
+      <p>${tr('Shape your name in metal. Enter your neck measurement to see where the pendant sits, then drag to rotate.','صمّم تعليقة معدنية باسمك. أدخل محيط رقبتك لمعاينة موضعها، ثم اسحب لتدويرها.')}</p>
     </header>
     <div class="gift-workspace gift-shell">
       <section class="gift-preview-panel necklace-stage" id="necklace-stage" aria-label="${tr('Necklace preview','معاينة القلادة')}">
@@ -60,7 +74,7 @@ function jewelleryPage() {
           <div class="necklace-lettering" data-letter-fallback dir="auto"></div></div>
         <div class="gift-stage-foot"><div class="necklace-stage-caption"><small class="necklace-sample" data-necklace-sample>${tr('Sample name','اسم توضيحي')}</small>
           <span class="necklace-reference" data-fit-caption hidden><strong data-fit-readout></strong>
-            <span>${tr('34 cm display neck','محيط النموذج ٣٤ سم')}</span></span>
+            <span data-neck-reference></span><span data-neck-opening hidden>${tr('Open at the back','مفتوحة من الخلف')}</span></span>
           <span class="gift-gesture" id="necklace-gesture">${tr('Drag to rotate','اسحب للتدوير')}</span></div>
           <div class="gift-camera necklace-camera" data-view-controls>
             <button type="button" data-turn="left" aria-label="${tr('Rotate left','تدوير لليسار')}"><span class="turn-label">${tr('Left','يسار')}</span><span class="turn-short" aria-hidden="true">↶</span></button>
@@ -76,10 +90,24 @@ function jewelleryPage() {
           <p class="necklace-hint" id="necklace-name-hint">${tr('Write the name in English, Arabic, or both.','اكتب الاسم بالعربية أو الإنجليزية أو باللغتين.')}</p>
         </section>
         <section class="gift-block necklace-fit-block">
+          <div class="necklace-measurement">
+            <label for="neck-circumference">${tr('Your neck circumference','محيط رقبتك')} <small>${tr('Optional','اختياري')}</small></label>
+            <div class="necklace-measure-row"><div class="necklace-amount">
+              <input id="neck-circumference" name="neckCircumference" type="text" inputmode="decimal" dir="auto" autocomplete="off"
+                spellcheck="false" aria-describedby="neck-unit neck-measure-hint neck-measure-error" placeholder="${tr('e.g. 38.5','مثلاً ٣٨٫٥')}"
+                value="${esc(typeof neckValue==='number'?jewelleryNumber(neckValue):s.neckEntry)}"><span id="neck-unit">${tr('cm','سم')}</span></div>
+              <button class="necklace-fit-link" type="button" data-reset-neck hidden>${tr('Use sample neck','استخدم النموذج التوضيحي')}</button></div>
+            <p class="necklace-hint" id="neck-measure-hint">${tr('Measure around the base of your neck with a soft tape. Leave blank to use the 34 cm sample.','قِس محيط قاعدة رقبتك بشريط قياس مرن. اترك الحقل فارغاً لاستخدام النموذج بمحيط ٣٤ سم.')}</p>
+            <p class="necklace-hint necklace-measure-error" id="neck-measure-error" role="status" hidden></p>
+          </div>
           ${fitChoice('chainLength',tr('Measured end to end, including the pendant.','يُقاس الطول من طرف إلى آخر ويشمل التعليقة.'))}
+          <div class="necklace-fit-response" data-fit-response hidden>
+            <p role="status" data-fit-status></p>
+            <button class="necklace-fit-link" type="button" data-show-opening aria-controls="necklace-stage" hidden>${tr('View the opening from behind','شاهد الفتحة من الخلف')}</button>
+          </div>
           ${fitChoice('pendantSize',tr('The longest side of the lettering, excluding the attachment rings.','طول الضلع الأكبر للاسم، من دون حلقات التثبيت.'))}
           <button class="necklace-fit-link" type="button" data-show-fit aria-controls="necklace-stage">${tr('Preview the fit on a display neck','عاين مقاس القلادة على نموذج رقبة')}</button>
-          <p class="necklace-hint">${tr('The display neck measures 34 cm around. Where the pendant sits will vary by wearer.','محيط رقبة النموذج ٣٤ سم. يختلف موضع التعليقة على الرقبة من شخص إلى آخر.')}</p>
+          <p class="necklace-hint">${tr('The model estimates where your pendant will sit. Individual fit varies.','يعرض النموذج موضع التعليقة بشكل تقريبي. يختلف المقاس الفعلي من شخص إلى آخر.')}</p>
         </section>
         <section class="gift-block">${choices('metal',tr('Metal colour','لون المعدن'))}</section>
         <section class="gift-block">${choices('finish',tr('Surface finish','تشطيب السطح'))}
@@ -96,14 +124,42 @@ function jewelleryPage() {
 function bindJewelleryBuilder() {
   const host=document.querySelector('#necklace-stage'), form=document.querySelector('#necklace-editor');
   const s=jewelleryState, tr=studioText, sample=tr('Noor','نور'), input=form.elements.inscription;
-  let alive=true, viewer;
+  const measurement=form.elements.neckCircumference;
+  let alive=true, viewer, lastFit;
   const hasName=()=>/\p{Letter}/u.test(s.name);
+  function describeFit() {
+    const value=jewelleryNeckValue(s.neckEntry), personal=typeof value==='number';
+    const current=personal && lastFit?.neckCm===value && lastFit.length===Number(s.chainLength) &&
+      lastFit.size===Number(s.pendantSize) && lastFit.name===(hasName()?s.name.trim():sample);
+    const open=current && lastFit.open;
+    host.querySelector('[data-neck-reference]').textContent=value===undefined ? tr('Check neck measurement','تحقّق من محيط الرقبة')
+      : personal ? tr('Your neck · ','محيط رقبتك ')+jewelleryLabel('neckCircumference',value)
+      : tr('34 cm display neck','محيط النموذج ٣٤ سم');
+    host.querySelector('[data-neck-opening]').hidden=!open;
+    form.querySelector('[data-fit-response]').hidden=!personal;
+    form.querySelector('[data-show-opening]').hidden=!open;
+    form.querySelector('[data-show-fit]').textContent=personal ? tr('Preview on my neck model','عاين القلادة على نموذج بمقاسي')
+      : tr('Preview the fit on a display neck','عاين مقاس القلادة على نموذج رقبة');
+    if (!personal) return;
+    const difference=Math.round((Number(s.chainLength)-value)*100)/100;
+    const amount=jewelleryNumber(Math.abs(difference))+' '+tr('cm','سم');
+    const text=difference>0 ? tr(amount+' longer than your neck measurement.','طول القلادة أكبر من محيط رقبتك بمقدار '+amount+'.')
+      : difference<0 ? tr(amount+' shorter than your neck measurement.','طول القلادة أقل من محيط رقبتك بمقدار '+amount+'.')
+      : tr('The necklace and your neck have the same measurement.','طول القلادة يساوي محيط رقبتك.');
+    form.querySelector('[data-fit-status]').textContent=text+(open?tr(' The ends stay open on this model.',' يبقى طرفا القلادة مفتوحين على هذا النموذج.'):'');
+  }
   function show() {
     const valid=hasName(), label=valid ? s.name.trim() : sample;
     host.querySelector('[data-letter-fallback]').textContent=label;
     host.querySelector('[data-necklace-sample]').hidden=valid;
     host.querySelector('[data-fit-caption]').hidden=s.view!=='neck' || host.dataset.renderer==='lettering';
     host.querySelector('[data-fit-readout]').textContent=jewelleryLabel('chainLength',s.chainLength)+' · '+jewelleryLabel('pendantSize',s.pendantSize);
+    const invalid=jewelleryNeckValue(s.neckEntry)===undefined;
+    const error=invalid ? tr('Enter 10–100 cm with up to two decimal places, or clear the field to use the sample.','أدخل قيمة بين ١٠ و١٠٠ سم بما يصل إلى منزلتين عشريتين، أو امسح الحقل لاستخدام النموذج التوضيحي.') : '';
+    measurement.setCustomValidity(error); measurement.setAttribute('aria-invalid',String(invalid));
+    const errorNote=form.querySelector('#neck-measure-error'); errorNote.hidden=!invalid; errorNote.textContent=error;
+    form.querySelector('[data-reset-neck]').hidden=!s.neckEntry.trim();
+    describeFit();
     host.querySelector('[data-necklace-chip]').textContent=jewelleryLabel('metal',s.metal)+' · '+jewelleryLabel('finish',s.finish);
     host.dataset.metal=s.metal; host.dataset.finish=s.finish; host.dataset.view=s.view;
     host.querySelectorAll('[data-necklace-view]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.necklaceView===s.view)));
@@ -118,6 +174,14 @@ function bindJewelleryBuilder() {
     const field=event.target;
     if (field.name==='inscription') s.name=field.value;
     else if (field.name==='quantity') { s.quantity=field.value; return; }
+    else if (field===measurement) {
+      s.neckEntry=field.value;
+      const next=jewelleryNeckValue(s.neckEntry);
+      if (next!==undefined) {
+        if (next!==s.neckCm && host.dataset.renderer!=='lettering') s.view='neck';
+        s.neckCm=next;
+      }
+    }
     else if (field.name==='metal' || field.name==='finish' || jewellerySizes[field.name]) {
       if (field.name==='chainLength' && s.chainLength!==field.value && s.view==='pendant' && host.dataset.renderer!=='lettering') s.view='neck';
       s[field.name]=field.value;
@@ -126,19 +190,31 @@ function bindJewelleryBuilder() {
     show();
   }
   form.addEventListener('input',edit); form.addEventListener('change',edit);
+  measurement.addEventListener('blur',()=>{
+    const value=jewelleryNeckValue(measurement.value);
+    if (value!==undefined) {
+      measurement.value=value===null ? '' : jewelleryNumber(value);
+      s.neckEntry=measurement.value;
+    }
+  });
   host.querySelector('.necklace-view-picker').onclick=event=>{
     const button=event.target.closest('[data-necklace-view]');
     if (button) { s.view=button.dataset.necklaceView; show(); }
   };
-  form.querySelector('[data-show-fit]').onclick=()=>{
+  function showOnNeck() {
     s.view='neck'; show();
-    host.querySelector('[data-necklace-view="neck"]').focus({preventScroll:true});
+    host.querySelector('[data-necklace-surface]').focus({preventScroll:true});
     if (host.getBoundingClientRect().bottom<100 || host.getBoundingClientRect().top>innerHeight*.65)
       host.scrollIntoView({block:'start'});
+  }
+  form.querySelector('[data-show-fit]').onclick=showOnNeck;
+  form.querySelector('[data-show-opening]').onclick=()=>{ showOnNeck(); viewer?.showBack(); };
+  form.querySelector('[data-reset-neck]').onclick=()=>{
+    measurement.value=''; s.neckEntry=''; s.neckCm=null; show(); measurement.focus({preventScroll:true});
   };
   show();
   import('./interactive/jewellery.js').then(module=>{
-    if (alive) viewer=module.mountJewelleryStudio(host,s,sample);
+    if (alive) viewer=module.mountJewelleryStudio(host,s,sample,fit=>{ lastFit=fit; describeFit(); });
   }).catch(()=>{
     if (!alive) return;
     host.dataset.renderer='lettering';
@@ -157,6 +233,10 @@ function bindJewelleryBuilder() {
       finish:jewelleryLabel('finish',s.finish), finishCode:s.finish,
       chainLength:jewelleryLabel('chainLength',s.chainLength), chainLengthCode:s.chainLength,
       pendantSize:jewelleryLabel('pendantSize',s.pendantSize), pendantSizeCode:s.pendantSize, quantity:s.quantity };
+    if (s.neckCm!==null) {
+      draft.neckCircumference=jewelleryLabel('neckCircumference',s.neckCm);
+      draft.neckCircumferenceCode=s.neckCm;
+    }
     pendingFile=null; location.hash='#/contact/gifts';
   };
   return ()=>{alive=false; viewer?.dispose();};

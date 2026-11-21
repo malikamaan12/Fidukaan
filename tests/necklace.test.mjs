@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 import { FrontSide, MeshPhysicalMaterial, Raycaster, Vector3 } from 'three';
 import { traceName } from '../experience/name-outline.js';
-import { bustFront, makeDisplayBust, sizeNameProfile } from '../experience/necklace-fit.js';
+import { bustFront, makeDisplayBust, resizeDisplayBust, sizeNameProfile } from '../experience/necklace-fit.js';
 import { disposeNecklace, finishMetal, makeNecklace, nameBridges, necklaceEyelets, setNecklaceLength } from '../experience/necklace-model.js';
 
 // A loop, counter, separate letter and dot exercise the same topology as a shaped name.
@@ -123,4 +125,70 @@ test('tone and surface finish are independent material properties',()=>{
   assert.equal(metal.color.getHex(),gold);
   assert.ok(metal.roughness>gloss);
   metal.dispose();
+});
+test('entered neck measurements survive both numeral systems and the blank sample stays optional',()=>{
+  const context={lang:'en',Intl};
+  const source=readFileSync(new URL('../public/site/jewellery-builder.js',import.meta.url),'utf8');
+  const [parse,label]=runInNewContext(source+'\n;[jewelleryNeckValue,jewelleryLabel]',context);
+  for (const text of ['38.5','٣٨٫٥','۳۸,۵',' ٣٨،٥ سم ','38.50 CM']) assert.equal(parse(text),38.5);
+  assert.equal(parse(' '),null);
+  for (const text of ['0','9.99','100.01','3e1','-42','hello','٣٨٫٥٫١','1,000']) assert.equal(parse(text),undefined);
+  for (const cm of [10,38.25,100]) assert.equal(parse(String(cm)),cm);
+  assert.equal(label('neckCircumference',38.25),'38.25 cm');
+  context.lang='ar';
+  assert.equal(label('neckCircumference',38.25),'٣٨٫٢٥ سم');
+  assert.equal(label('neckCircumference',null),undefined);
+});
+test('the rendered neck has the entered circumference at the measuring plane',()=>{
+  const bust=makeDisplayBust();
+  for (const neck of [10,34,38.5,52,100]) {
+    resizeDisplayBust(bust,neck);
+    const p=bust.geometry.attributes.position, ring=[];
+    for (let i=0;i<p.count;i++) if (p.getY(i)===0) ring.push(new Vector3().fromBufferAttribute(p,i));
+    assert.ok(ring.length>60);
+    let circumference=0;
+    for (let i=1;i<ring.length;i++) circumference+=ring[i].distanceTo(ring[i-1]);
+    assert.ok(Math.abs(circumference-neck)<.04, String(circumference));
+  }
+  bust.geometry.dispose(); bust.material.bumpMap.dispose(); bust.material.dispose();
+});
+test('personal drapes preserve every chain length and pendant size, including a real opening for short chains',()=>{
+  const outline=letterProfile(), material=new MeshPhysicalMaterial();
+  for (const size of [25,32,40]) {
+    const model=makeNecklace(outline,material,45,size);
+    const data=model.userData, lettering=model.getObjectByName('name pendant').geometry;
+    let previousDrop=-Infinity;
+    for (const neck of [10,30,38.5,40,42,45,50,51,100]) {
+      for (const length of [40,45,50]) {
+        setNecklaceLength(model,material,length,false,neck); model.updateMatrixWorld(true);
+        const {curve,segments,gapCm,centre}=data.fit;
+        const available=segments.reduce((sum,[from,to])=>sum+to-from,0)*curve.getLength();
+        const across=curve.getPoint(0).distanceTo(curve.getPoint(1));
+        assert.ok(Math.abs(available+across-length)<.012);
+        assert.equal(model.getObjectByName('name pendant').geometry,lettering);
+        for (const t of [0,1]) assert.ok(curve.getPoint(t).distanceTo(data.pendant.localToWorld(data.anchors[t].clone()))<1e-7);
+        for (const pt of data.backPoints) {
+          const v=data.pendant.localToWorld(pt.clone());
+          assert.ok(v.z>=bustFront(v.x,v.y,neck)+.08);
+        }
+        if (length===45 && neck<=42) { assert.ok(centre.y>previousDrop); previousDrop=centre.y; }
+        if (length>=neck+4) assert.equal(gapCm,0);
+        if (length<=neck) {
+          assert.ok(gapCm>0);
+          const [[a,b],[c,d]]=segments;
+          assert.ok(a===0 && d===1 && b>0 && c<1 && b<c);
+          assert.ok(Math.abs((c-b)*curve.getLength()-gapCm)<1e-6);
+          if (gapCm>4) {
+            const nape=curve.getPoint(.5), p=new Vector3(), centres=data.chain.geometry.userData.centres;
+            for (let i=0;i<centres.length;i+=3) assert.ok(p.fromArray(centres,i).distanceTo(nape)>1.7);
+          }
+        }
+      }
+    }
+    setNecklaceLength(model,material,40);
+    assert.equal(data.neckCm,100);
+    assert.ok(data.fit.gapCm>50);
+    disposeNecklace(model);
+  }
+  material.dispose();
 });

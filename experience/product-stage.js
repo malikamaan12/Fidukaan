@@ -60,9 +60,9 @@ export function mountProductStage(host, state, software, initialPose = { yaw: -.
     install(); resize();
   }
   function turn(action) {
-    if (action === 'front') {
-      const full = Math.PI * 2;
-      goalYaw = Math.round(yaw / full) * full; goalPitch = 0;
+    if (action === 'front' || action === 'back') {
+      const full = Math.PI * 2, face = action === 'back' ? Math.PI : 0;
+      goalYaw = Math.round((yaw-face) / full) * full + face; goalPitch = 0;
     } else if (action === 'left' || action === 'right') goalYaw += (action === 'left' ? -1 : 1) * 30 * rad;
     else goalPitch = clampPitch(goalPitch + (action === 'up' ? -1 : 1) * 18 * rad);
     invalidate();
@@ -97,7 +97,7 @@ export function mountProductStage(host, state, software, initialPose = { yaw: -.
   install(); resize();
   const observer = new ResizeObserver(resize); observer.observe(surface);
   return {
-    group, scene, invalidate,
+    group, scene, invalidate, turn,
     frame(width, height) { viewWidth = width; viewHeight = height; resize(); },
     dispose() {
       dead = true; abort.abort(); observer.disconnect(); cancelAnimationFrame(frame);

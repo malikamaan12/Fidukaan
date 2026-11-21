@@ -2,16 +2,17 @@ import { Group, MeshPhysicalMaterial } from 'three';
 import { mountProductStage } from './product-stage.js';
 import { giftCanvasRenderer } from './gift-canvas.js';
 import { necklaceFont, shapeName } from './name-outline.js';
-import { makeDisplayBust } from './necklace-fit.js';
+import { makeDisplayBust, referenceNeckCm, resizeDisplayBust } from './necklace-fit.js';
 import { finishMetal, makeNecklace, setNecklaceLength, disposeNecklace } from './necklace-model.js';
 
-export function mountJewelleryStudio(host, state, sampleName) {
+export function mountJewelleryStudio(host, state, sampleName, onFit) {
   const stage = mountProductStage(host, state, canvas => giftCanvasRenderer(canvas), { yaw:-.16, pitch:.10 });
   stage.scene.environmentIntensity = 1.18;
-  const turntable=new Group(), display=new Group(), bust=makeDisplayBust();
+  let bustCm=state.neckCm ?? referenceNeckCm;
+  const turntable=new Group(), display=new Group(), bust=makeDisplayBust(bustCm);
   const metal=new MeshPhysicalMaterial(), stencil=document.createElement('canvas');
   // Keep the centimetre model inside the shared product camera's clipping range.
-  const unit=.28;
+  const unit=.14;
   stage.group.add(turntable); turntable.scale.setScalar(unit);
   turntable.add(display); display.add(bust); bust.visible=false;
   let model, profile, shownName, shownView, shownMetal, shownFinish, shownSize, shownLength;
@@ -41,20 +42,22 @@ export function mountJewelleryStudio(host, state, sampleName) {
       pending=0;
       const name=/\p{Letter}/u.test(state.name) ? state.name.trim() : sampleName;
       const size=Number(state.pendantSize), length=Number(state.chainLength);
-      const changedName=name!==shownName;
+      const neckCm=state.neckCm ?? referenceNeckCm, changedNeck=neckCm!==bustCm, changedName=name!==shownName;
+      const changedSize=size!==shownSize;
+      if (changedNeck) { resizeDisplayBust(bust,neckCm); bustCm=neckCm; }
       if (changedName) {
         profile=shapeName(stencil,name);
         if (!profile) return;
       }
-      if (changedName || size!==shownSize) {
+      if (changedName || changedSize) {
         stopMovement();
-        const next=makeNecklace(profile,metal,length,size);
+        const next=makeNecklace(profile,metal,length,size,neckCm);
         if (model) { display.remove(model); disposeNecklace(model); }
         display.add(next); model=next; shownName=name; shownSize=size;
         host.dataset.modelName=name;
-      } else if (length!==shownLength) {
+      } else if (length!==shownLength || changedNeck) {
         stopMovement();
-        animateLength(setNecklaceLength(model,metal,length,state.view!=='pendant' && canMove()));
+        animateLength(setNecklaceLength(model,metal,length,!changedNeck && state.view!=='pendant' && canMove(),neckCm));
       } else if (state.view!==shownView) {
         stopMovement(true);
       }
@@ -63,19 +66,25 @@ export function mountJewelleryStudio(host, state, sampleName) {
         shownMetal=state.metal; shownFinish=state.finish;
       }
       const view=state.view, fit=model.userData.fit;
+      const extraDrop=Math.max(0,referenceNeckCm-neckCm)*.43;
       if (view==='pendant') {
         turntable.rotation.x=-fit.tilt;
         display.position.copy(fit.centre).multiplyScalar(-1);
       } else {
         turntable.rotation.x=0;
-        display.position.set(0,view==='neck'?4.45:5,view==='neck'?-1.8:-1.45);
+        display.position.set(0,(view==='neck'?4.45:5)+extraDrop*.54,view==='neck'?-1.8:-1.45);
       }
       bust.visible=view==='neck';
-      if (view!==shownView || (changedName && view==='pendant')) {
+      if (view!==shownView || changedNeck || (changedName && view==='pendant')) {
         // Keep the camera fixed across lengths and sizes so their differences stay visible.
         const tall=view==='pendant' && profile.height>profile.width*.8;
-        const [width,height]=view==='neck' ? [25,21.2] : view==='whole' ? [22.9,23.4] : [5.9,tall?6.8:3.8];
+        const wide=neckCm/Math.PI*1.28+3;
+        const [width,height]=view==='neck' ? [Math.max(25,wide),21.2+extraDrop]
+          : view==='whole' ? [Math.max(22.9+extraDrop,wide),Math.max(23.4+extraDrop,wide)] : [5.9,tall?6.8:3.8];
         stage.frame(width*unit,height*unit);
+      }
+      if (changedName || changedNeck || length!==shownLength || changedSize) {
+        onFit?.({name,neckCm,length,size,open:fit.gapCm>0});
       }
       shownView=view; shownLength=length;
       stage.invalidate();
@@ -85,7 +94,7 @@ export function mountJewelleryStudio(host, state, sampleName) {
   document.fonts?.load('160px '+necklaceFont,'Noor نُور').then(() => {
     if (!dead) { shownName=undefined; update(); }
   }).catch(() => {});
-  return { update, dispose() {
+  return { update, showBack:()=>stage.turn('back'), dispose() {
     dead=true; cancelAnimationFrame(pending); stopMovement(); stage.dispose();
     if (model) disposeNecklace(model);
     bust.geometry.dispose(); bust.material.bumpMap.dispose(); bust.material.dispose(); metal.dispose(); stencil.width=stencil.height=1;

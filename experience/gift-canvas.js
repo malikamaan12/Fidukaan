@@ -109,12 +109,14 @@ export function giftCanvasRenderer(canvas, artwork, getFinish) {
           face.z = points[a+2] + points[b+2] + points[c+2];
           face.fill = shades[Math.min(95, Math.round(intensity * 95))];
           face.alpha = material.transparent ? .65 : 1;
+          face.lineWidth = mesh.userData.solidBackdrop ? 1.6 : .65;
           triangles.push(face);
         }
       });
       triangles.sort((a, b) => b.z - a.z);
-      ctx.lineJoin = 'round'; ctx.lineWidth = .65;
-      for (const { a, b, c, points: p, fill, alpha } of triangles) {
+      ctx.lineJoin = 'round';
+      for (const { a, b, c, points: p, fill, alpha, lineWidth } of triangles) {
+        ctx.lineWidth = lineWidth;
         ctx.globalAlpha = alpha; ctx.fillStyle = ctx.strokeStyle = fill;
         ctx.beginPath(); ctx.moveTo(p[a], p[a+1]); ctx.lineTo(p[b], p[b+1]); ctx.lineTo(p[c], p[c+1]); ctx.closePath();
         ctx.fill(); if (alpha === 1) ctx.stroke();

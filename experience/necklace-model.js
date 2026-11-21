@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { fitDrape, sizeNameProfile } from './necklace-fit.js';
+import { fitDrape, referenceNeckCm, sizeNameProfile } from './necklace-fit.js';
 
 export const metals = { gold: '#efc378', silver: '#dce4ef', rose: '#e9ae9c' };
 export function finishMetal(material, metal, finish) {
@@ -90,8 +90,9 @@ function wireRing(rx,ry,gauge,steps,sides) {
   return geometry;
 }
 
-function chainGeometry(curve) {
-  const count=Math.max(2,Math.round(curve.getLength()/.198));
+function chainGeometry(fit) {
+  const curve=fit.curve, arc=curve.getLength(), missing=fit.gapCm/arc;
+  const count=Math.max(2,Math.round((arc-fit.gapCm)/.198));
   const link=wireRing(.075,.132,.022,12,5);
   const src=link.attributes.position, ns=link.attributes.normal, index=link.index.array;
   const positions=new Float32Array(count*src.count*3), normals=new Float32Array(positions.length);
@@ -100,7 +101,8 @@ function chainGeometry(curve) {
   const position=new T.Vector3(), dir=new T.Vector3(), up=new T.Vector3(0,1,0), v=new T.Vector3();
   const orient=new T.Quaternion(), twist=new T.Quaternion();
   for (let n=0;n<count;n++) {
-    const t=(n+.5)/count;
+    let t=(n+.5)/count*(1-missing);
+    if (t>=fit.segments[0][1]) t+=missing;
     curve.getPointAt(t,position); curve.getTangentAt(t,dir);
     position.toArray(centres,n*3);
     orient.setFromUnitVectors(up,dir).multiply(twist.setFromAxisAngle(up,n%2 ? 1.06 : -.25));
@@ -142,7 +144,7 @@ export function necklaceEyelets(profile) {
   });
 }
 
-export function makeNecklace(outline, material, lengthCm=45, sizeMm=32) {
+export function makeNecklace(outline, material, lengthCm=45, sizeMm=32, neckCm) {
   const model=new T.Group(), pendant=new T.Group(), profile=sizeNameProfile(outline,sizeMm);
   model.add(pendant);
   const add=(geometry) => { const mesh=new T.Mesh(geometry,material); pendant.add(mesh); return mesh; };
@@ -167,7 +169,7 @@ export function makeNecklace(outline, material, lengthCm=45, sizeMm=32) {
   });
   const backPoints=profile.polygons.flatMap(([outer])=>outer.map(([x,y])=>new T.Vector3(x,y,depthAt(profile,x,y)-.05)));
   model.userData={ pendant, anchors, backPoints };
-  setNecklaceLength(model,material,lengthCm);
+  setNecklaceLength(model,material,lengthCm,false,neckCm);
   return model;
 }
 
@@ -200,10 +202,10 @@ function moveLinks(previous, geometry, pendant, fit) {
   };
 }
 
-export function setNecklaceLength(model, material, lengthCm, animate=false) {
-  const data=model.userData, fit=fitDrape(data.anchors,data.backPoints,lengthCm);
-  const geometry=chainGeometry(fit.curve);
-  const move=animate && data.chain ? moveLinks(data.chain.geometry,geometry,data.pendant,fit) : null;
+export function setNecklaceLength(model, material, lengthCm, animate=false, neckCm=model.userData.neckCm ?? referenceNeckCm) {
+  const data=model.userData, fit=fitDrape(data.anchors,data.backPoints,lengthCm,neckCm);
+  const geometry=chainGeometry(fit);
+  const move=animate && data.chain && !data.fit.gapCm && !fit.gapCm ? moveLinks(data.chain.geometry,geometry,data.pendant,fit) : null;
   if (data.chain) {
     data.chain.geometry.dispose();
     data.chain.geometry=geometry;
@@ -211,7 +213,7 @@ export function setNecklaceLength(model, material, lengthCm, animate=false) {
     data.chain=new T.Mesh(geometry,material);
     data.chain.name='linked chain'; model.add(data.chain);
   }
-  data.fit=fit;
+  data.fit=fit; data.neckCm=neckCm;
   if (move) move(0);
   else { data.pendant.position.copy(fit.centre); data.pendant.rotation.x=fit.tilt; }
   return move;

@@ -57,6 +57,18 @@
 .necklace-choices .gift-option > span { gap:7px; padding:10px 5px; justify-content:center; flex-direction:column; background:#fefcff; }
 .necklace-finish .gift-option > span { flex-direction:row; padding:9px; }
 .necklace-fit-block { display:grid; gap:18px; }
+.necklace-measurement { padding:14px 16px; background:#eae8f1; border:1px solid #d6d1e1; border-radius:14px; }
+.necklace-editor .necklace-measurement label[for] { display:flex; align-items:baseline; gap:8px; font-size:18px; font-weight:700; }
+.necklace-measurement label small { font-size:13px; font-weight:500; color:#585163; }
+.necklace-measure-row { display:flex; align-items:center; flex-wrap:wrap; gap:6px 14px; margin-top:9px; }
+.necklace-amount { display:flex; align-items:center; background:#fefcff; color:#4e475b; border:1px solid #a69db4; border-radius:9px; padding-inline-end:12px; }
+.necklace-amount:focus-within { outline:2px solid #445691; outline-offset:2px; }
+.necklace-editor .necklace-amount input[type=text] { width:7.5em; border:0; border-radius:9px; margin:0; min-height:42px; background:transparent; font-size:16px; outline:none; }
+.necklace-amount span { font-size:15px; }
+.necklace-measurement .necklace-measure-error { color:#8b2943; font-weight:600; }
+.necklace-fit-response { margin-top:-11px; padding-inline-start:12px; border-inline-start:2px solid #7a7396; }
+.necklace-fit-response p { margin:0; color:#474050; font-size:14px; line-height:1.5; }
+.necklace-reference [data-neck-opening] { font-weight:700; color:#ffe5b3; }
 .necklace-sizing .gift-option > span { padding:7px 6px; min-height:41px; }
 .necklace-sizing legend { margin-bottom:9px; }
 .necklace-fit-link { justify-self:start; background:none; border:0; padding:3px 0; cursor:pointer; font:inherit; font-size:14px; font-weight:680;
