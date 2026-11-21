@@ -1,4 +1,5 @@
 import test from 'node:test';
+import * as ServiceQuotes from '../lib/service-quotes.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
@@ -127,7 +128,7 @@ test('tone and surface finish are independent material properties',()=>{
   metal.dispose();
 });
 test('entered neck measurements survive both numeral systems and the blank sample stays optional',()=>{
-  const context={lang:'en',Intl};
+  const context={lang:'en',Intl,ServiceQuotes};
   const source=readFileSync(new URL('../public/site/jewellery-builder.js',import.meta.url),'utf8');
   const [parse,label]=runInNewContext(source+'\n;[jewelleryNeckValue,jewelleryLabel]',context);
   for (const text of ['38.5','٣٨٫٥','۳۸,۵',' ٣٨،٥ سم ','38.50 CM']) assert.equal(parse(text),38.5);

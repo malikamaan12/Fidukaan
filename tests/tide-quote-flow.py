@@ -285,6 +285,7 @@ if __name__=='__main__':
     parser.add_argument('--existing-preview',action='store_true',help='Use the matching local fixture Worker on port 8798 and mailbox on 8800.')
     parser.add_argument('--artifacts',type=Path,help='Optional directory for test screenshots.')
     parser.add_argument('--digital-services',action='store_true',help='Also exercise each digital service in English and Arabic.')
+    parser.add_argument('--production-services',action='store_true',help='Exercise all four production worlds, including both gift designers.')
     args=parser.parse_args()
     if args.artifacts: args.artifacts.mkdir(parents=True,exist_ok=True)
     with mailbox(8800 if args.existing_preview else 0) as (port,messages):
@@ -297,4 +298,7 @@ if __name__=='__main__':
                 if args.digital_services:
                     from service_quote_checks import check_digital_services
                     check_digital_services(browser,base,messages,language,HEADERS,args.artifacts)
+                if args.production_services:
+                    from production_quote_checks import check_production_services
+                    check_production_services(browser,base,messages,language,HEADERS,args.artifacts)
             finally: browser.close()

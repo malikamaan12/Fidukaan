@@ -53,7 +53,7 @@ export function paintGiftArtwork(canvas, bump, state, surface, language) {
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, w, h);
   const logo = state.artImage;
-  const text = state.message.trim() || (!logo ? (language === 'ar' ? 'دكان' : 'Dukaan') : '');
+  const text = state.message.trim() || (!logo && state.sampleLettering!==false ? (language === 'ar' ? 'دكان' : 'Dukaan') : '');
   const cY = h * ({ top: .35, center: .50, bottom: .65 }[state.placement] || .5);
   const areaHeight = h * .64;
   const logoHeight = areaHeight * (text ? .53 : .91);

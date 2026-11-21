@@ -1,7 +1,6 @@
 const jewelleryOptions = {
   product: { 'name-necklace': ['Name necklace','قلادة باسمك'] },
-  metal: { gold:['Yellow gold','ذهبي أصفر'], silver:['Silver','فضي'], rose:['Rose gold','ذهبي وردي'] },
-  finish: { polished:['Polished','لامع مصقول'], satin:['Satin','ساتان مطفأ'] }
+  metal:ServiceQuotes.metalColours, finish:ServiceQuotes.necklaceFinishes, material:ServiceQuotes.giftMaterials('name-necklace')
 };
 const jewellerySizes = {
   chainLength:{ values:['40','45','50'], label:['Necklace length','طول القلادة'], unit:['cm','سم'] },
@@ -29,7 +28,7 @@ function jewelleryLabel(key,code) {
   if (size?.values?.includes(String(code))) return jewelleryNumber(Number(code))+' '+size.unit[locale];
   return jewelleryOptions[key]?.[code]?.[locale];
 }
-const jewelleryState = { name:'', metal:'gold', finish:'polished', chainLength:'45', pendantSize:'32', neckEntry:'', neckCm:null, view:'pendant', quantity:1, pose:null };
+const jewelleryState = { name:'', material:'steel', metal:'gold', finish:'polished', chainLength:'45', pendantSize:'32', neckEntry:'', neckCm:null, view:'pendant', quantity:1, pose:null };
 
 function studioBuilderLinks(active) {
   const tr=studioText;
@@ -114,7 +113,7 @@ function jewelleryPage() {
           <button class="necklace-fit-link" type="button" data-show-fit aria-controls="necklace-stage">${tr('Preview the fit on a display neck','عاين مقاس القلادة على نموذج رقبة')}</button>
           <p class="necklace-hint">${tr('The model estimates where your pendant will sit. Individual fit varies.','يعرض النموذج موضع التعليقة بشكل تقريبي. يختلف المقاس الفعلي من شخص إلى آخر.')}</p>
         </section>
-        <section class="gift-block">${choices('metal',tr('Metal colour','لون المعدن'))}</section>
+        <section class="gift-block"><label>${tr('Base metal','المعدن الأساسي')}<select name="material" id="necklace-material">${Object.entries(jewelleryOptions.material).map(([code,label])=>`<option value="${code}" ${code===s.material?'selected':''}>${tr(...label)}</option>`).join('')}</select></label>${choices('metal',tr('Metal colour','لون المعدن'))}</section>
         <section class="gift-block">${choices('finish',tr('Surface finish','تشطيب السطح'))}
           <p class="necklace-hint" data-sheen-note></p></section>
         <section class="gift-block gift-order"><label>${tr('Quantity','الكمية')}
@@ -181,7 +180,11 @@ function bindJewelleryBuilder() {
   }
   function edit(event) {
     const field=event.target;
-    if (field.name==='inscription') s.name=field.value;
+    if (field.name==='inscription') {
+      s.name=field.value;
+      field.setCustomValidity(s.name.trim()?'':tr('Enter the name for your pendant.','أدخل الاسم المطلوب على التعليقة.'));
+    }
+    else if (field.name==='material') { s.material=field.value; return; }
     else if (field.name==='quantity') { s.quantity=field.value; return; }
     else if (field===measurement) {
       s.neckEntry=field.value;
@@ -241,7 +244,7 @@ function bindJewelleryBuilder() {
   form.onsubmit=event=>{
     event.preventDefault();
     if (!form.reportValidity()) return;
-    draft={ kind:'jewellery', product:jewelleryLabel('product','name-necklace'), productCode:'name-necklace',
+    draft={ kind:'jewellery', serviceCode:'gifts', materialCode:s.material, material:jewelleryLabel('material',s.material), product:jewelleryLabel('product','name-necklace'), productCode:'name-necklace',
       inscription:s.name.trim(), metal:jewelleryLabel('metal',s.metal), metalCode:s.metal,
       finish:jewelleryLabel('finish',s.finish), finishCode:s.finish,
       chainLength:jewelleryLabel('chainLength',s.chainLength), chainLengthCode:s.chainLength,

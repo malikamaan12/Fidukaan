@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:workers';
 import { catalogueBrief, isTideReference, qatarDate } from '../../../lib/tide-catalogue';
-import { hasService, intakeDesign } from '../../../lib/service-quotes';
+import { hasService, intakeDesign, attachmentName } from '../../../lib/service-quotes';
 const fail=(error:string,status=400)=>Response.json({error},{status});
 export async function POST(request:Request){
  try {
@@ -19,19 +19,23 @@ export async function POST(request:Request){
    if(!result.brief)return Response.json({error:'Check the catalogue brief.',field:result.error},{status:400});
    design=JSON.stringify({kind:'portfolio',serviceCode:'websites',referenceCode:'tide-objects',reference:language==='ar'?'أواني مدّ':'Tide Objects',...result.brief});
   }
+  const file=data.get('file');
+  const fileName=file instanceof File && file.size?attachmentName(file.name):null;
+  if (file instanceof File && file.size) {
+   if(file.size>10_000_000)return fail('File too large',413);
+   if(!fileName || !/\.(stl|obj|glb|png|jpg|jpeg|webp|pdf)$/i.test(fileName))return fail('Unsupported file type');
+  }
   const structured=hasService(service);
   if (structured) {
-   const result=intakeDesign(service,selection,language,qatarDate());
+   const result=intakeDesign(service,selection,language,qatarDate(),fileName||'');
    if (!result.design) return Response.json({error:result.error,field:result.field,reason:result.reason},{status:400});
    design=JSON.stringify(result.design);
   } else if (selection?.quoteScope) return fail('Choose the service for this brief.');
   if(!name||!email||!service||(!details&&!tide&&!structured)||!/^\S+@\S+\.\S+$/.test(email))return fail('Please complete the required fields.');
   if(!env.DB||!env.BUCKET)return fail('Storage is not available',503);
-  const file=data.get('file');let fileKey:string|null=null,fileName:string|null=null;
+  let fileKey:string|null=null;
   if(file instanceof File && file.size){
-   if(file.size>10_000_000)return fail('File too large',413);
-   if(!/\.(stl|obj|glb|png|jpg|jpeg|webp|pdf)$/i.test(file.name))return fail('Unsupported file type');
-   fileKey=`enquiries/${crypto.randomUUID()}`;fileName=file.name.slice(0,200);await env.BUCKET.put(fileKey,await file.arrayBuffer(),{httpMetadata:{contentType:'application/octet-stream'}});
+   fileKey=`enquiries/${crypto.randomUUID()}`;await env.BUCKET.put(fileKey,await file.arrayBuffer(),{httpMetadata:{contentType:'application/octet-stream'}});
   }
   const id=crypto.randomUUID();
   try {await env.DB.prepare('INSERT INTO enquiries (id,name,email,service,details,language,design,file_key,file_name,status,notes,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)').bind(id,name,email,service,details,language==='ar'?'ar':'en',design,fileKey,fileName,'new','',Date.now()).run();}

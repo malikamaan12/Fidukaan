@@ -10,13 +10,21 @@ const content=document.getElementById('content');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const itemMinor=item=>Math.round(Number(item.quantity)*Math.round(Number(item.price)*100));
 
-async function quoteAction(action) {
+async function quoteRequest(action) {
   const response=await fetch('/api/quote-access',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,action}),cache:'no-store'});
   if (!response.ok) throw new Error('Quote unavailable');
+  return response;
+}
+
+async function quoteAction(action) {
+  const response=await quoteRequest(action);
   return (await response.json()).quote;
 }
 
+let releaseDesignPreview=()=>{};
 function draw(){
+  const wasOpen=Boolean(content.querySelector('.customer-design')?.open);
+  releaseDesignPreview();releaseDesignPreview=()=>{};
   const a=dict[language], tag=language==='ar'?'ar-QA-u-nu-arab':'en-GB';
   document.documentElement.lang=language;
   document.documentElement.dir=language==='ar'?'rtl':'ltr';
@@ -35,13 +43,39 @@ function draw(){
   content.innerHTML=`<article class="panel"><div class="heading"><div><h1>${a.title}</h1><p class="muted">${a.hello} <strong>${esc(quote.name)}</strong><br>
     ${a.created} · ${date(quote.createdAt)}<br>${a.valid} · ${quote.validUntil?date(quote.validUntil):a.notSet}<br>${a.expires} · ${date(quote.expiresAt)}</p>
     <p class="ref muted">${a.ref} · <bdi>${esc(quote.reference)}</bdi></p></div></div>
-    ${quote.serviceBrief||quote.catalogue?`<div class="tide-quote-brief"><strong>${tideCopy[language].sample}</strong>${quoteScopeMarkup(quote.serviceBrief||quote.catalogue,language)}</div>`:''}
+    ${quote.serviceBrief||quote.catalogue?`<div class="tide-quote-brief"><strong>${tideCopy[language].sample}</strong>${quoteScopeMarkup(quote.serviceBrief||quote.catalogue,language)}${previewableDesign(quote.serviceBrief)?`<details class="customer-design"${wasOpen?' open':''}><summary>${language==='ar'?'معاينة التصميم':'Preview your design'}</summary>${designPreview(quote.serviceBrief,language)}</details>`:''}${quote.hasDesignFile?`<button type="button" id="download-design" class="secondary">${language==='ar'?'تنزيل ملف التصميم':'Download design file'}</button><span id="design-download-status" role="status"></span>`:''}</div>`:''}
     <div class="table-wrap"><table class="q-lines" role="table"><thead role="rowgroup"><tr role="row"><th scope="col">${a.description}</th><th scope="col">${a.quantity}</th><th scope="col">${a.price}</th><th scope="col">${a.line}</th></tr></thead><tbody role="rowgroup">${rows}</tbody></table></div>
     <div class="totals"><div><span>${a.subtotal}</span><bdi>${money(subtotal)}</bdi></div><div><span>${a.delivery}</span><bdi>${money(delivery)}</bdi></div>
     <div class="total"><span>${a.total}</span><bdi>${money(subtotal+delivery)}</bdi></div></div>
     ${quote.terms?`<h2>${a.terms}</h2><p class="terms muted" dir="auto">${esc(quote.terms)}</p>`:''}<p class="muted">${a.business}</p>
     <div class="notice" role="status">${decision||a.review}</div>${decision?'':`<div class="actions"><button class="primary" id="approve">${a.approve}</button>
     <button class="secondary" id="decline">${a.decline}</button></div><div id="confirm"></div>`}</article>`;
+  const preview=content.querySelector('.customer-design');
+  if (preview) {
+    let showing=false;
+    const refresh=()=>{
+      if (!preview.isConnected || showing===preview.open) return;
+      showing=preview.open;
+      releaseDesignPreview();releaseDesignPreview=()=>{};
+      if (preview.open) releaseDesignPreview=mountDesignPreview(preview.querySelector('[data-design-preview]'),quote.serviceBrief.scope,language,
+        async()=>quote.hasDesignFile?(await quoteRequest('design-file')).blob():null);
+    };
+    preview.ontoggle=refresh;
+    if (preview.open) refresh();
+  }
+  const download=document.getElementById('download-design');
+  if (download) download.onclick=async()=>{
+    download.disabled=true;
+    try {
+      const response=await quoteRequest('design-file'),url=URL.createObjectURL(await response.blob());
+      const link=document.createElement('a');
+      link.href=url;link.download=quote.serviceBrief.scope.designFile;document.body.append(link);link.click();link.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),60000);
+    } catch {
+      const status=document.getElementById('design-download-status');
+      if (status) status.textContent=language==='ar'?'تعذّر تنزيل الملف. يُرجى المحاولة مجدداً.':'The file could not be downloaded. Please try again.';
+    } finally { download.disabled=false; }
+  };
   if (decision) return;
   document.getElementById('approve').onclick=()=>confirmChoice('approve');
   document.getElementById('decline').onclick=()=>confirmChoice('decline');

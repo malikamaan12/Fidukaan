@@ -80,90 +80,121 @@ def flow(browser,base,messages,language,headers,artifacts,service,locale,case):
         enquiry=result.value.json()['id']
         assert not any(m['to']==email for m in messages.values())
 
-        team=owner.new_page()
-        team.goto(base+'/site/#/admin')
-        language(team,locale)
-        team.locator('[data-enquiry="'+enquiry+'"]').click()
-        draft=team.locator('#quote-form')
-        rows=draft.locator('.quote-row')
-        expect(rows).to_have_count(len(rates))
-        expect(team.locator('.tide-scope dd')).to_have_count(len(fields)+1)
-        expect(draft.locator('[name=language]')).to_have_value(locale)
-        assert rows.evaluate_all("(rows)=>rows.map(r=>[+r.querySelector('.qty').value,+r.querySelector('.price').value])")==[list(v) for v in rates]
-        expect(draft.locator('#quote-total')).to_have_text(f'{total:.2f} QAR')
-        first_description=rows.first.locator('.desc').input_value()
-        draft.locator('[name=language]').select_option(other)
-        translated_description=rows.first.locator('.desc').input_value()
-        assert first_description!=translated_description
-        draft.locator('[name=language]').select_option(locale)
-        draft.locator('button.pill').click()
-        saved=team.locator('#quote-history [data-print]')
-        expect(saved).to_have_count(1)
-        quote_id=saved.get_attribute('data-print')
-        card=team.locator('.quote-history-card').filter(has=team.locator('[data-print="'+quote_id+'"]'))
-        card.locator('[data-print]').click()
-        expect(team.locator('.quote-print-preview .tide-scope dd')).to_have_count(len(fields)+1)
-        team.locator('[data-close]').click()
-        card.get_by_role('button',name='مراجعة وإرسال' if arabic else 'Review & send').click()
-        card.locator('.delivery-confirm .pill').click()
-        expect(card.locator('.delivery-status')).to_contain_text('قبلت خدمة البريد' if arabic else 'Accepted by the email gateway')
-        email_content=messages['quote/'+quote_id]
-        assert email_content['to']==email and ('عرض السعر' if arabic else 'Your quote') in email_content['subject']
-        link=re.search(re.escape(base)+r'/site/quote\.html#[a-f0-9]{64}',email_content['text']).group()
-
-        review=customer.new_page()
-        review.goto(link)
-        expect(review.locator('#approve')).to_be_visible()
-        expect(review.locator('html')).to_have_attribute('lang',locale)
-        assert review.locator('html').get_attribute('dir')==('rtl' if arabic else 'ltr')
-        scope=review.locator('.tide-scope')
-        expect(scope.locator('dd')).to_have_count(len(fields)+1)
-        expect(review.locator('tbody tr')).to_have_count(len(rates))
-        expect(review.locator('tbody tr').first.locator('td').first).to_have_text(first_description)
-        shown_amount=review.locator('.totals .total bdi').inner_text()
-        amount=f'{total:,.2f}'
-        if arabic: amount=amount.translate(str.maketrans('0123456789,.','٠١٢٣٤٥٦٧٨٩٬٫'))
-        assert amount in shown_amount
-        assert review.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
-        review.locator('#approve').click()
-        language(review,other)
-        expect(review.locator('tbody tr').first.locator('td').first).to_have_text(translated_description)
-        expect(review.locator('#confirm-action')).to_be_visible()
-        language(review,locale)
-        with review.expect_response(lambda r:r.url==base+'/api/quote-access' and r.request.method=='POST') as accepted:
-            review.locator('#confirm-action').click()
-        quote=accepted.value.json()['quote']
-        assert quote['status']=='accepted' and quote['currency']=='QAR'
-        assert quote['serviceBrief']=={'service':service,'project':slug,'scope':fields}
-        assert not {'email','file_key','design','notes'}.intersection(quote)
-        assert sum(row['quantity']*row['price'] for row in quote['items'])==total
-        notice='تم تسجيل موافقتك. شكراً لك.' if arabic else 'Your approval has been recorded. Thank you.'
-        expect(review.locator('.notice')).to_have_text(notice)
-        review.reload()
-        expect(review.locator('.notice')).to_have_text(notice)
-        if artifacts and service=='video': review.screenshot(path=artifacts/f'video-{locale}-approved.jpg',full_page=True)
-        assert customer.request.post(base+'/api/quote-access',data={'token':link.split('#')[1],'action':'approve'}).status==409
-        record=owner.request.get(base+'/api/admin?id='+enquiry,headers=headers).json()
-        design=json.loads(record['enquiry']['design'])
-        assert design['referenceCode']==slug and design['quoteScope']==fields and record['enquiry']['file_name']=='scope.pdf'
-        assert record['serviceQuote']['brief']==quote['serviceBrief']
-        assert record['enquiry']['status']==record['quotes'][0]['status']==record['quotes'][0]['delivery_status']=='accepted'
-        assert record['quotes'][0]['responded_at']
-        if service=='software' and not arabic:
-            card.locator('[data-revise]').click()
-            rows.nth(1).locator('.desc').fill('Workflow with a review stage')
-            rows.nth(1).locator('.price').fill('675.50')
-            draft.locator('button.pill').click()
-            expect(team.locator('#quote-history [data-print]')).to_have_count(2)
-            history=owner.request.get(base+'/api/admin?id='+enquiry,headers=headers).json()['quotes']
-            revision=next(q for q in history if q['revision_of']==quote_id)
-            line=json.loads(revision['items'])[1]
-            assert revision['status']=='draft' and line['price']==675.5 and line['description']=='Workflow with a review stage'
-            previous=customer.request.post(base+'/api/quote-access',data={'token':link.split('#')[1],'action':'view'}).json()['quote']
-            assert previous['status']=='accepted' and previous['items'][1]['price']==650
-        print(f'{service} {locale} | QAR {total:,.2f} | customer and owner approval verified',flush=True)
+        verify_quote(owner,customer,base,messages,language,headers,artifacts,enquiry,email,locale,
+                     {'service':service,'project':slug,'scope':fields},rates,total,'scope.pdf')
     finally:
         for context in (creator,owner,customer): context.close()
+
+
+def verify_quote(owner,customer,base,messages,language,headers,artifacts,enquiry,email,locale,brief,rates,total,filename=None,proof=None):
+    service=brief['service']
+    example=brief['scope'].get('item') or service
+    row_count=len(brief['scope'])+int('project' in brief)
+    arabic=locale=='ar'
+    other='en' if arabic else 'ar'
+    team=owner.new_page()
+    team.goto(base+'/site/#/admin')
+    language(team,locale)
+    team.locator('[data-enquiry="'+enquiry+'"]').click()
+    draft=team.locator('#quote-form')
+    rows=draft.locator('.quote-row')
+    expect(rows).to_have_count(len(rates))
+    expect(team.locator('.tide-scope dd')).to_have_count(row_count)
+    expect(draft.locator('[name=language]')).to_have_value(locale)
+    assert rows.evaluate_all("(rows)=>rows.map(r=>[+r.querySelector('.qty').value,+r.querySelector('.price').value])")==[list(v) for v in rates]
+    expect(draft.locator('#quote-total')).to_have_text(f'{total:.2f} QAR')
+    first_description=rows.first.locator('.desc').input_value()
+    draft.locator('[name=language]').select_option(other)
+    translated_description=rows.first.locator('.desc').input_value()
+    assert first_description!=translated_description
+    draft.locator('[name=language]').select_option(locale)
+    draft.locator('button.pill').click()
+    saved=team.locator('#quote-history [data-print]')
+    expect(saved).to_have_count(1)
+    quote_id=saved.get_attribute('data-print')
+    card=team.locator('.quote-history-card').filter(has=team.locator('[data-print="'+quote_id+'"]'))
+    card.locator('[data-print]').click()
+    expect(team.locator('.quote-print-preview .tide-scope dd')).to_have_count(row_count)
+    team.locator('[data-close]').click()
+    card.get_by_role('button',name='مراجعة وإرسال' if arabic else 'Review & send').click()
+    card.locator('.delivery-confirm .pill').click()
+    expect(card.locator('.delivery-status')).to_contain_text('قبلت خدمة البريد' if arabic else 'Accepted by the email gateway')
+    email_content=messages['quote/'+quote_id]
+    assert email_content['to']==email and ('عرض السعر' if arabic else 'Your quote') in email_content['subject']
+    link=re.search(re.escape(base)+r'/site/quote\.html#[a-f0-9]{64}',email_content['text']).group()
+
+    review=customer.new_page()
+    review.goto(link)
+    expect(review.locator('#approve')).to_be_visible()
+    expect(review.locator('html')).to_have_attribute('lang',locale)
+    assert review.locator('html').get_attribute('dir')==('rtl' if arabic else 'ltr')
+    scope=review.locator('.tide-scope')
+    expect(scope.locator('dd')).to_have_count(row_count)
+    expect(review.locator('tbody tr')).to_have_count(len(rates))
+    expect(review.locator('tbody tr').first.locator('td').first).to_have_text(first_description)
+    shown_amount=review.locator('.totals .total bdi').inner_text()
+    amount=f'{total:,.2f}'
+    if arabic: amount=amount.translate(str.maketrans('0123456789,.','٠١٢٣٤٥٦٧٨٩٬٫'))
+    assert amount in shown_amount
+    assert review.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+    if service=='gifts' and brief['scope']['item']!='bespoke':
+        review.locator('.customer-design summary').click()
+        preview=review.locator('[data-design-preview]')
+        expect(preview.locator('canvas')).to_be_visible()
+        if brief['scope']['item']=='name-necklace':
+            expect(preview).to_have_attribute('data-model-name',brief['scope']['inscription'])
+        preview.locator('[data-turn=right]').click()
+        expect(preview).to_have_attribute('data-yaw',re.compile(r'^[1-9][0-9]*$'))
+        review.locator('.customer-design summary').click()
+    if proof:
+        expect(review.locator('#download-design')).to_be_visible()
+        with review.expect_download() as download:
+            review.locator('#download-design').click()
+        assert download.value.suggested_filename==filename
+        assert download.value.path().read_bytes()==proof
+    else:
+        expect(review.locator('#download-design')).to_have_count(0)
+    review.locator('#approve').click()
+    language(review,other)
+    expect(review.locator('tbody tr').first.locator('td').first).to_have_text(translated_description)
+    expect(review.locator('#confirm-action')).to_be_visible()
+    language(review,locale)
+    with review.expect_response(lambda r:r.url==base+'/api/quote-access' and r.request.method=='POST') as accepted:
+        review.locator('#confirm-action').click()
+    quote=accepted.value.json()['quote']
+    assert quote['status']=='accepted' and quote['currency']=='QAR'
+    assert quote['serviceBrief']==brief, (quote['serviceBrief'],brief)
+    assert not {'email','file_key','design','notes'}.intersection(quote)
+    assert sum(row['quantity']*row['price'] for row in quote['items'])==total
+    notice='تم تسجيل موافقتك. شكراً لك.' if arabic else 'Your approval has been recorded. Thank you.'
+    expect(review.locator('.notice')).to_have_text(notice)
+    review.reload()
+    expect(review.locator('.notice')).to_have_text(notice)
+    if artifacts and (service=='video' or brief['scope'].get('item')=='name-necklace'):
+        review.screenshot(path=artifacts/f'{example}-{locale}-approved.jpg',full_page=True)
+    assert customer.request.post(base+'/api/quote-access',data={'token':link.split('#')[1],'action':'approve'}).status==409
+    record=owner.request.get(base+'/api/admin?id='+enquiry,headers=headers).json()
+    design=json.loads(record['enquiry']['design'])
+    assert design.get('referenceCode')==brief.get('project') and design['quoteScope']==brief['scope']
+    assert record['enquiry']['file_name']==filename
+    assert record['serviceQuote']['brief']==quote['serviceBrief']
+    assert record['enquiry']['status']==record['quotes'][0]['status']==record['quotes'][0]['delivery_status']=='accepted'
+    assert record['quotes'][0]['responded_at']
+    if service in ('software','3d-printing') and not arabic:
+        new_price=675.5 if service=='software' else 37.5
+        new_description='Workflow with a review stage' if service=='software' else 'PETG material for the revised model'
+        card.locator('[data-revise]').click()
+        rows.nth(1).locator('.desc').fill(new_description)
+        rows.nth(1).locator('.price').fill(f'{new_price:.2f}')
+        draft.locator('button.pill').click()
+        expect(team.locator('#quote-history [data-print]')).to_have_count(2)
+        history=owner.request.get(base+'/api/admin?id='+enquiry,headers=headers).json()['quotes']
+        revision=next(q for q in history if q['revision_of']==quote_id)
+        line=json.loads(revision['items'])[1]
+        assert revision['status']=='draft' and line['price']==new_price and line['description']==new_description
+        previous=customer.request.post(base+'/api/quote-access',data={'token':link.split('#')[1],'action':'view'}).json()['quote']
+        assert previous['status']=='accepted' and previous['items'][1]['price']==rates[1][1]
+    print(f'{example} {locale} | QAR {total:,.2f} | customer and owner approval verified',flush=True)
 
 
 def entry_points(browser,base,headers,language):

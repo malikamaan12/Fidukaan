@@ -1,12 +1,8 @@
 /* Bilingual product editor. The 3D runtime is loaded when the gift studio opens. */
 const giftOptions = {
   product: { 'gift-box': ['Gift box', 'صندوق هدايا'], keychain: ['Keyring', 'ميدالية مفاتيح'], acrylic: ['Acrylic plaque', 'لوحة أكريليك'] },
-  colour: { ivory: ['Ivory', 'عاجي'], rose: ['Rose', 'وردي'], sage: ['Sage', 'أخضر مريمي'] },
-  ink: { dark: ['Midnight', 'داكن'], gold: ['Gold', 'ذهبي'], white: ['White', 'أبيض'] },
-  textSize: { small: ['Small', 'صغير'], medium: ['Medium', 'متوسط'], large: ['Large', 'كبير'] },
-  placement: { top: ['Top', 'الأعلى'], center: ['Centre', 'الوسط'], bottom: ['Bottom', 'الأسفل'] },
-  finish: { matte: ['Matte UV', 'طباعة UV مطفأة'], gloss: ['Gloss UV', 'طباعة UV لامعة'],
-    foil: ['Gold foil', 'رقائق ذهبية'], engraved: ['Engraving', 'حفر'] },
+  colour:ServiceQuotes.giftColours, ink:ServiceQuotes.giftInks, textSize:ServiceQuotes.letteringSizes,
+  placement:ServiceQuotes.placements, finish:ServiceQuotes.giftFinishes,
   method: { uv: ['UV printing', 'الطباعة بالأشعة فوق البنفسجية'], foil: ['Foil stamping', 'الكبس بالرقائق'], engrave: ['Engraving', 'الحفر'] }
 };
 const giftFinishNotes = {
@@ -15,7 +11,7 @@ const giftFinishNotes = {
   foil: ['Your lettering and logo take on a reflective gold finish. Transparent areas stay clear.', 'يظهر النص والشعار باللون الذهبي العاكس وتبقى المساحات الشفافة خالية من الطباعة.'],
   engraved: ['Your lettering and logo appear as a single-tone engraving in the surface.', 'يظهر النص والشعار بلون واحد محفور على سطح الهدية.']
 };
-const giftDefault = () => ({ product: 'gift-box', message: '', colour: 'ivory', finish: 'matte', quantity: 1,
+const giftDefault = () => ({ product: 'gift-box', material:'board', message: '', colour: 'ivory', finish: 'matte', quantity: 1,
   placement: 'center', ink: 'dark', textSize: 'medium', artFile: null, artUrl: '', artImage: null,
   readingLogo: false, artError: false, pose: null });
 const giftLabel = (key, code) => giftOptions[key]?.[code]?.[lang === 'ar' ? 1 : 0];
@@ -51,6 +47,7 @@ function designDisplayValue(design, key, value) {
     const project=digitalProjectFor(design.serviceCode,design.referenceCode);
     return project ? projectText(project.name) : value;
   }
+  if (design.kind==='gift' && key==='material') return ServiceQuotes.giftMaterials(design.productCode)[design.materialCode]?.[lang==='ar'?1:0]||value;
   if (design.kind === 'jewellery') return jewelleryLabel(key,design[key+'Code']) ?? value;
   if (design.kind === 'service' && Object.hasOwn(worlds,design.serviceCode)) {
     if (key==='scope' && Array.isArray(design.scopeCode)) {
@@ -74,6 +71,8 @@ function giftBuilderPage() {
   const s = giftState, tr = studioText, i = lang === 'ar' ? 1 : 0;
   const product=location.hash.split('/')[2];
   if (Object.hasOwn(giftOptions.product,product)) s.product=product;
+  const materials=ServiceQuotes.giftMaterials(s.product);
+  if (!Object.hasOwn(materials,s.material)) s.material=Object.keys(materials)[0];
   function tiles(key, title, content, extra = '') {
     return `<fieldset class="gift-choice ${extra}"><legend>${title}</legend><div class="gift-options">${
       Object.entries(giftOptions[key]).map(([code, names]) => `<label class="gift-option"><input type="radio" name="${key}" value="${code}" ${s[key] === code ? 'checked' : ''}><span>${content(code, names[i])}</span></label>`).join('')
@@ -106,6 +105,7 @@ function giftBuilderPage() {
       <form class="gift-editor" id="gift-editor">
         <section class="gift-block">
           ${tiles('product', tr('Choose a gift','اختر الهدية'), (code, name) => `<img src="products/${code}.png" alt=""><strong>${name}</strong>`, 'gift-products')}
+          <label>${tr('Production material','خامة التصنيع')}<select id="gift-material" name="material">${Object.entries(materials).map(([code,names])=>`<option value="${code}" ${code===s.material?'selected':''}>${names[i]}</option>`).join('')}</select></label>
           ${tiles('colour', tr('Base colour','لون الهدية'), (code, name) => `<i class="gift-swatch" data-swatch="${code}"></i>${name}`, 'gift-colours')}
         </section>
         <section class="gift-block"><h2>${tr('Your design', 'تصميمك')}</h2>
@@ -167,8 +167,15 @@ function bindGiftBuilder() {
   }
   const change = event => {
     const input = event.target;
-    if (!Object.hasOwn(giftOptions, input.name) && !['message','quantity'].includes(input.name)) return;
+    if (!Object.hasOwn(giftOptions, input.name) && !['message','quantity','material'].includes(input.name)) return;
     giftState[input.name] = input.value;
+    if (input.name==='product') {
+      const options=ServiceQuotes.giftMaterials(input.value);
+      if (!Object.hasOwn(options,giftState.material)) giftState.material=Object.keys(options)[0];
+      const material=editor.elements.material;
+      material.replaceChildren(...Object.entries(options).map(([value,label])=>new Option(label[i],value)));
+      material.value=giftState.material;
+    }
     if (input.name==='product' && location.hash.startsWith('#/builder/')) {
       history.replaceState(history.state,'','#/builder/'+input.value);
     }
@@ -199,7 +206,7 @@ function bindGiftBuilder() {
   editor.onsubmit = event => {
     event.preventDefault(); if (next.disabled || !editor.reportValidity()) return;
     const s = giftState, method = s.finish === 'engraved' ? 'engrave' : s.finish === 'foil' ? 'foil' : 'uv';
-    draft = { kind: 'gift' };
+    draft = { kind:'gift', serviceCode:'gifts', materialCode:s.material, material:ServiceQuotes.giftMaterials(s.product)[s.material][i] };
     const add = (key, code) => { draft[key] = giftLabel(key, code); draft[key + 'Code'] = code; };
     add('product', s.product); add('colour', s.colour); add('method', method); add('finish', s.finish);
     if (s.message) { draft.message = s.message; if (method === 'uv') add('ink', s.ink); add('textSize', s.textSize); }

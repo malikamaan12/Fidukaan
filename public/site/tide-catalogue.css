@@ -54,6 +54,18 @@ html[dir=rtl] .tide-reference :is(h1,h2) { line-height:1.23; letter-spacing:0; f
 }
 
 .digital-enquiry { --world-bg:#e5eee1; --world-ink:#293f2c; background:var(--world-bg); color:var(--world-ink); }
+.digital-enquiry[data-quote-world="3d-printing"] { --world-bg:#dfe9ef; --world-ink:#244354; }
+.digital-enquiry[data-quote-world="uv-printing"] { --world-bg:#e6def2; --world-ink:#4f365f; }
+.digital-enquiry[data-quote-world=decor] { --world-bg:#eae2d2; --world-ink:#514536; }
+.digital-enquiry[data-quote-world=gifts] { --world-bg:#f3dedc; --world-ink:#603c46; }
+.production-editor { min-width:0; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin:0; border:0; padding:0; }
+.production-editor legend { font-weight:650; margin-bottom:10px; }
+.production-editor :is(input,select) { width:100%; min-width:0; }
+@media(max-width:520px) { .production-editor { grid-template-columns:1fr; } }
+.production-studio-link { display:inline-block; margin-top:12px; text-decoration:underline; text-underline-offset:.2em; }
+.service-fields [data-scope-key=designNote] { grid-column:1/-1; }
+.digital-enquiry .form .tide-scope { margin:0; padding-block-end:12px; }
+.digital-enquiry .tide-scope dl>div { align-items:baseline; }
 .digital-enquiry[data-quote-world=social] { --world-bg:#ffdec9; --world-ink:#642d25; }
 .digital-enquiry[data-quote-world=software] { --world-bg:#d5ebe7; --world-ink:#164b4c; }
 .digital-enquiry[data-quote-world=ai] { --world-bg:#ebe0fb; --world-ink:#443354; }

@@ -1,0 +1,52 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { intakeDesign, savedBrief, suggestedQuote, summaryRows, productionSeed, fieldsFor, validateScope } from '../lib/service-quotes.js';
+
+const quote=(service,fields,file='')=>{
+  const {design,error}=intakeDesign(service,{serviceCode:service,kind:'service',quoteScope:fields},'en','',file);
+  assert.ok(design,error);
+  return suggestedQuote(savedBrief(service,JSON.stringify(design),file));
+};
+test('production quotes charge one setup per design and materials and finishing per unit',()=>{
+  const cases=[
+    ['3d-printing',{item:'prototype',material:'petg',finish:'sanded',quantity:'٤'},[[1,85],[4,30],[4,8]]],
+    ['uv-printing',{item:'panel',material:'acrylic',finish:'gloss',quantity:'۱۰'},[[1,60],[10,16],[10,10]]],
+    ['decor',{item:'wall',material:'wood',finish:'natural',quantity:3},[[1,140],[3,65],[3,0]]],
+    ['gifts',{item:'gift-box',material:'board',finish:'foil',quantity:8},[[1,50],[8,18],[8,14]]],
+    ['gifts',{item:'name-necklace',inscription:'نور',material:'sterling',metalColour:'rose',finish:'satin',quantity:1,chainLength:'50',pendantSize:'40',neckCircumference:'٣٨٫٥'},[[1,95],[1,100],[1,14],[1,8],[1,12]]]
+  ];
+  for (const [service,spec,rates] of cases) {
+    const {items,brief}=quote(service,spec,'design.pdf');
+    assert.deepEqual(items.map(x=>[x.quantity,x.price]),rates);
+    assert.ok(items.every(x=>x.labels.en&&x.labels.ar));
+    assert.notDeepEqual(summaryRows(brief,'en'),summaryRows(brief,'ar'));
+    assert.equal(brief.scope.designFile,'design.pdf');
+  }
+});
+test('studio drafts preserve custom print requests, personalised lettering and appropriate material options',()=>{
+  const print=productionSeed('3d-printing',{kind:'print',quantity:2,material:'Marble PLA blend',finish:'Hand-painted initials',dimensions:'40 mm'});
+  assert.equal(print.material,'other');
+  assert.equal(print.finishNote,'Hand-painted initials');
+  const {brief}=quote('3d-printing',{...print,item:'custom',designNote:'Desk initials'});
+  assert.equal(brief.scope.materialNote,'Marble PLA blend');
+  assert.equal(summaryRows(brief,'ar').some(([key,value])=>value==='Hand-painted initials'),true);
+  assert.ok(!Object.hasOwn(fieldsFor('gifts',{item:'gift-box'}).material.options,'sterling'));
+  assert.equal(validateScope('gifts',{item:'acrylic',material:'sterling'}).errors.material,'select');
+  assert.equal(validateScope('gifts',{item:'name-necklace',neckCircumference:'4'}).errors.neckCircumference,'measurement');
+  assert.ok(validateScope('gifts',{item:'name-necklace',inscription:' '}).errors.inscription);
+  assert.equal(validateScope('decor',{item:'wall',quantity:0,designNote:''}).errors.designNote,'design');
+  const old={kind:'jewellery',productCode:'name-necklace',quantity:2,metalCode:'gold',finishCode:'polished',chainLengthCode:'45',pendantSizeCode:'32',inscription:'Lina'};
+  assert.equal(savedBrief('gifts',JSON.stringify(old)).scope.material,'review');
+  assert.equal(savedBrief('decor',JSON.stringify(old)),null);
+  assert.equal(savedBrief('3d-printing','{}'),null);
+});
+test('production intake binds the actual file to the quote and drops supplied prices and private preview data',()=>{
+  const spec={item:'panel',quantity:2,material:'glass',finish:'raised',designFile:'bogus.pdf',price:1,photo:'private',pose:{x:24}};
+  const input={kind:'service',serviceCode:'uv-printing',quoteScope:spec};
+  assert.equal(intakeDesign('uv-printing',input,'en','').field,'designNote');
+  const {design}=intakeDesign('uv-printing',input,'ar','','revised.pdf');
+  assert.deepEqual(design.quoteScope,{item:'panel',quantity:2,material:'glass',finish:'raised',designFile:'revised.pdf'});
+  assert.equal(intakeDesign('uv-printing',{...input,kind:'gift'},'en','','a.png').design,undefined);
+  assert.equal(intakeDesign('gifts',{...input,kind:'jewellery',serviceCode:'gifts'},'en','').design,undefined);
+  assert.equal(validateScope('gifts',{item:'constructor'}).errors.item,'select');
+});

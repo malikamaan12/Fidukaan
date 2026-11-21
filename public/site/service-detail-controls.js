@@ -4,9 +4,33 @@ let editingGiftEnquiry=null;
 let portfolioEnquiry=null;
 let serviceContact=null;
 
+function bindProductionChoices(id,form,state) {
+  if (!['uv-printing','decor'].includes(id)) return;
+  const fields=ServiceQuotes.fieldsFor(id),values=state.production||{};
+  const group=document.createElement('fieldset');group.className='production-editor';
+  group.innerHTML=`<legend>${projectText(ServiceQuotes.definitions[id].heading)}</legend>${['item','quantity','material','finish'].map(key=>{
+    const field=fields[key],value=values[key]||'';
+    const input=key==='quantity'?`<input type="text" inputmode="numeric" maxlength="12" data-production-key="quantity" value="${esc(value)}">`:
+      `<select data-production-key="${key}"><option value="">${studioText('Choose in the enquiry','اختَر في نموذج الاستفسار')}</option>${Object.entries(field.options).map(([code,label])=>`<option value="${code}" ${value===code?'selected':''}>${projectText(label)}</option>`).join('')}</select>`;
+    return `<label>${projectText(field.label)}${input}</label>`;
+  }).join('')}`;
+  form.querySelector('#detail-notes').closest('label').after(group);
+  const update=event=>{
+    const field=event.target,key=field.dataset.productionKey;
+    if (!key) return;
+    state.production||={};state.production[key]=field.value;
+    if (key==='quantity') {
+      const invalid=field.value.trim() && ServiceQuotes.validateScope(id,{quantity:field.value}).errors.quantity;
+      field.setCustomValidity(invalid?serviceScopeError(fields.quantity,'count'):'');
+    }
+  };
+  group.addEventListener('input',update);group.addEventListener('change',update);
+}
+
 function bindServiceBrief(id) {
   const state=serviceBriefState[id] ||= {choices:[],notes:'',timeline:'exploring'};
   const form=document.getElementById('detail-form'), notes=document.getElementById('detail-notes'), timeline=document.getElementById('detail-timeline');
+  bindProductionChoices(id,form,state);
   const qty=form.querySelector('#detail-quantity'), date=form.querySelector('#detail-date');
   const quantityValue=()=>qty.value.trim().replace(/[٠-٩]/g,d=>String(d.charCodeAt(0)-0x660)).replace(/[۰-۹]/g,d=>String(d.charCodeAt(0)-0x6f0));
   document.querySelectorAll('[data-choice]').forEach(button=>button.onclick=()=>{
@@ -36,6 +60,10 @@ function bindServiceBrief(id) {
     const labels=worlds[id][lang==='ar'?9:8];
     draft={kind:'service',serviceCode:id,scopeCode:[...state.choices],scope:state.choices.map(i=>labels[i]).join(lang==='ar'?'، ':', '),
       goals:state.notes,timelineCode:state.timeline,timeline:detailTimeline[lang][state.timeline]};
+    if (state.production) {
+      for (const key of ['item','material','finish']) if (state.production[key]) draft[key+'Code']=state.production[key];
+      if (state.production.quantity) draft.quantity=state.production.quantity;
+    }
     if (qty && quantityValue()) draft.quantity=Number(quantityValue());
     if (date && state.timeline==='scheduled' && date.value) draft.targetDate=date.value;
     pendingFile=null;location.hash='#/contact/'+id;
@@ -58,19 +86,23 @@ render=function() {
   // explicitly selected artwork through a language switch or a design edit.
   if (serviceContact && !(page==='service' && id===serviceContact.id) && hash!==serviceContact.route) serviceContact=null;
   const fromEditor=contact && editingGiftEnquiry && editingGiftEnquiry.kind===draft?.kind ? editingGiftEnquiry : null;
-  const returningFromService=serviceContact?.route===hash?serviceContact.form:null;
+  const returning=serviceContact?.route===hash?serviceContact:null;
+  const returningFromService=returning?.form;
   const restore=portfolioEnquiry || (previous?.dataset.contactRoute===hash?previous:null) || returningFromService || (contact && previous?.dataset.giftEnquiry==='true' ? previous : fromEditor?.form);
   priorDetailRender();
   const enquiry=document.getElementById('enquiry');
   if (enquiry) {
     enquiry.dataset.contactRoute=hash;
-    if (!slug && ServiceQuotes.hasService(id)) {
+    if (!slug && id!=='gifts' && ServiceQuotes.hasService(id)) {
       serviceContact=null;
-      enquiry.closest('.columns')?.querySelector('.draft-summary a')?.addEventListener('click',()=>{
-        serviceContact={id,route:hash,form:enquiry};
-        if (draft?.serviceCode===id && enquiry.elements.service.value===id) {
-          draft.goals=enquiry.elements.details.value;
-          serviceBriefState[id].notes=draft.goals;
+      enquiry.closest('.columns')?.addEventListener('click',event=>{
+        if (!event.target.closest('#draft-summary a') || event.button!==0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        serviceContact={id,route:hash,form:enquiry,designFile:pendingFile};
+        if (draft?.kind==='service' && draft.serviceCode===id && enquiry.elements.service.value===id) {
+          const spec=readServiceScope(enquiry),state=serviceBriefState[id];
+          draft.goals=ServiceQuotes.isProduction(id)?(spec.designNote||''):enquiry.elements.details.value;
+          state.notes=draft.goals;
+          if (state.production) for (const key of ['item','quantity','material','finish']) state.production[key]=spec[key];
         }
       });
     }
@@ -81,22 +113,22 @@ render=function() {
       for (const key of ['productCount','catalogueLanguages','targetLaunchDate']) {
         if (fields.namedItem(key) && old.namedItem(key)) fields.namedItem(key).value=old.namedItem(key).value;
       }
-      if (!returningFromService && (!fromEditor || draft?.kind!=='service') && old.details.value!==old.details.defaultValue) fields.details.value=old.details.value;
+      if ((ServiceQuotes.isProduction(id)||(!returningFromService && (!fromEditor || draft?.kind!=='service'))) && old.details.value!==old.details.defaultValue) fields.details.value=old.details.value;
       const attachment=restore.querySelector('#attachment');
-      if (attachment.files.length && (!fromEditor || fromEditor.designFile===pendingFile)) enquiry.querySelector('#attachment').replaceWith(attachment);
+      if (attachment.files.length && (!fromEditor || fromEditor.designFile===pendingFile) && (!returning || returning.designFile===pendingFile)) enquiry.querySelector('#attachment').replaceWith(attachment);
       portfolioEnquiry=null;
     }
     if (contact) {
       editingGiftEnquiry=null;
       enquiry.dataset.giftEnquiry='true';
-      document.querySelector('#draft-summary a')?.addEventListener('click',event=>{
-        if (event.button===0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && draft) {
+      enquiry.closest('.columns')?.addEventListener('click',event=>{
+        if (event.target.closest('#draft-summary a') && event.button===0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && draft) {
           editingGiftEnquiry={form:enquiry,kind:draft.kind,designFile:pendingFile};
-        }
-      });
-      fields.details.addEventListener('input',()=>{
-        if (selector.value==='gifts' && draft?.kind==='service' && draft.serviceCode==='gifts') {
-          draft.goals=fields.details.value;serviceBriefState.gifts.notes=draft.goals;
+          if (draft.kind==='service' && selector.value==='gifts') {
+            const spec=readServiceScope(enquiry);
+            serviceBriefState.gifts.notes=spec.designNote||'';
+            serviceBriefState.gifts.quantity=spec.quantity||'';
+          }
         }
       });
     }
