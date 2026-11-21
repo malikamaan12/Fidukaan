@@ -145,6 +145,78 @@ html[dir=rtl] .pf-intro h1 em { line-height:1.25; }
 html[dir=rtl] .pf-search-type { font-size:clamp(1.9rem,3.8vw,4rem); }
 html[dir=rtl] .pf-ticket b { font-size:clamp(1.3rem,2.25vw,2.8rem); }
 .pf-page .footer { color:white; }
+.pf-demo .pf-switch { margin:0 0 12px; }
+.pf-service-heading { display:flex; justify-content:space-between; align-items:end; gap:20px; margin-bottom:24px; }
+.pf-service-heading h2 { margin-top:5px; font-size:clamp(2.35rem,4.5vw,5rem); line-height:1.08; letter-spacing:-.055em; text-transform:none; }
+.pf-service-pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:clamp(18px,3.8vw,65px); }
+.pf-service-pair .pf-cover { aspect-ratio:1.95; }
+.pf-service-feature .pf-card h3 { margin:0; text-transform:none; }
+.pf-service-feature .pf-card p { margin-top:7px; }
+.pf-service-pair .pf-card-category { display:none; }
+.pf-service-pair .pf-card h3 { margin-top:14px; }
+.pf-cover-frame-workshops,.pf-case-frame-workshops .pf-result-demo { background:#c6e5ed; color:#103b4d; }
+.pf-cover-frame-workshops .pf-query-line { background:#e5f5f7; border-color:#386a74; }
+.pf-case-frame-workshops .pf-input-example { background:#f0f9fa; }
+.pf-cover-kit-library { background:#363a56; color:#30283d; }
+.pf-cover-kit-library .pf-ticket { transform:rotate(5deg); background:#f2d4aa; box-shadow:7px 8px 0 #cfa68a,14px 16px 0 #282239; }
+.pf-case-kit-library .pf-board-demo { background:#33364c; color:#f2e7d8; }
+.pf-case-kit-library .pf-task { background:#fae6c7; color:#3c2f27; }
+.pf-cover-catalogue-studio,.pf-case-catalogue-studio .pf-assist-demo { background:#b8d6c4; color:#233d35; }
+.pf-case-catalogue-studio .pf-question { background:#324f46; }
+.pf-catalogue-sheet { display:grid; width:72%; background:#f6efde; color:#344e45; padding:6.5%; border-inline-start:5px solid #46695b; box-shadow:8px 9px 0 #759c88; transform:rotate(-3deg); }
+.pf-catalogue-sheet b { font:italic 500 clamp(2.7rem,4.8vw,5.2rem)/1.12 Georgia,serif; letter-spacing:-.055em; }
+.pf-catalogue-sheet small,.pf-catalogue-sheet span { font-size:clamp(.78rem,1vw,1rem); font-weight:650; }
+.pf-catalogue-sheet > span { border-top:1px solid #9aa99d; padding-top:8px; margin-top:10px; line-height:1.35; }
+.pf-cover-tide-objects::before { background:linear-gradient(165deg,#13263a88,transparent 52%,#191f2a77); }
+.pf-cover-lantern-market::before,.pf-cover-amber-hour::before { background:linear-gradient(1deg,#1d112caa,transparent 65%); }
+.pf-cover-amber-hour { background:#342137; }
+.pf-case-tide-objects { --tone:#eadecf; --tone-ink:#303c39; }
+.pf-case-lantern-market { --tone:#d9d9ef; --tone-ink:#332d4a; }
+.pf-case-frame-workshops { --tone:#d7edf2; --tone-ink:#213b4b; }
+.pf-case-kit-library { --tone:#e5dfe8; --tone-ink:#36354a; }
+.pf-case-catalogue-studio { --tone:#e0eadd; --tone-ink:#2f493e; }
+.pf-case-amber-hour { --tone:#ecd9df; --tone-ink:#482d40; }
+.pf-rooms,.pf-stay-panel,.pf-object { color:#303831; background:#f4eee4; }
+.pf-room-options { display:flex; flex-wrap:wrap; gap:8px; padding:12px; }
+.pf-room-options button { min-height:42px; background:transparent; border:1px solid #a49e8c; border-radius:4px; padding:8px 14px; color:#3f483f; font:inherit; font-weight:650; }
+.pf-room-options button[aria-pressed=true] { color:white; background:#384a3e; border-color:#384a3e; }
+.pf-room-photo,.pf-object > img { display:block; width:100%; height:auto; aspect-ratio:2.06; object-fit:cover; }
+.pf-room-copy,.pf-stay-panel,.pf-object-copy { padding:clamp(15px,2.2vw,33px); }
+.pf-capacity,.pf-stay-panel .pf-form-room { font-size:.92rem; font-weight:680; color:#455648; }
+.pf-room-copy h3,.pf-stay-panel h3,.pf-object-copy h3 { color:#343c35; font:500 clamp(1.8rem,2.8vw,3.1rem)/1.08 Georgia,serif; letter-spacing:-.045em; }
+.pf-room-copy h3 { margin-block:4px 8px; }
+.pf-room-copy p,.pf-stay-panel p,.pf-object-copy p { line-height:1.55; font-size:1rem; }
+.pf-stay-panel p,.pf-object-copy p { margin-top:9px; }
+.pf-stay-action { display:inline-flex; align-items:center; justify-content:center; min-height:44px; padding:9px 18px; margin-top:14px; border:0; border-radius:5px; color:white; background:#374c3e; font:inherit; font-weight:680; }
+.pf-stay-action:hover { background:#24392b; }
+.pf-courtyard-arrival .pf-stay-action { background:#f8f0db; color:#26352b; }
+.pf-courtyard-arrival::before { background:linear-gradient(0deg,#211a14eb,transparent 78%,#211a1442); }
+.pf-stay-fields { display:grid; gap:12px; grid-template-columns:repeat(2,minmax(0,1fr)); margin-top:19px; }
+.pf-stay-fields label { display:flex; flex-direction:column; gap:5px; min-width:0; font-size:.94rem; font-weight:660; }
+.pf-stay-fields input,.pf-stay-fields select { appearance:auto; display:block; min-width:0; max-width:100%; width:100%; min-height:44px; font:inherit; font-size:1rem; color:#28352c; background:#fffdf8; border:1px solid #777d71; border-radius:4px; padding:5px 8px; }
+.pf-stay-fields [aria-invalid=true] { border-color:#a23730; }
+.pf-stay-fields [data-error] { color:#8e2b24; font-weight:600; line-height:1.35; font-size:.87rem; }
+.pf-stay-fields [data-error]:empty { display:none; }
+.pf-stay-panel .pf-text-link { display:inline-flex; min-height:44px; align-items:center; padding:5px; margin-inline-start:10px; border:0; background:transparent; color:#384b3d; font:inherit; font-weight:650; }
+.pf-stay-review dl,.pf-object-copy dl { display:grid; gap:0; margin:16px 0; }
+.pf-stay-review dl > div,.pf-object-copy dl > div { display:flex; justify-content:space-between; gap:8px; padding:7px 0; line-height:1.45; border-bottom:1px solid #bfc3b5; }
+.pf-stay-review dd,.pf-object-copy dd { margin:0; font-weight:680; text-align:end; }
+.pf-object { background:#f2ece3; }
+.pf-object > img { aspect-ratio:auto; }
+.pf-object-copy dl { margin-bottom:0; }
+html[dir=rtl] :is(.pf-catalogue-sheet b,.pf-room-copy h3,.pf-stay-panel h3,.pf-object-copy h3) { font-family:inherit; font-style:normal; letter-spacing:0; line-height:1.35; }
+@media (max-width:700px) {
+  .pf-service-heading { align-items:start; }
+  .pf-service-pair { grid-template-columns:1fr; }
+  .pf-service-heading .pf-text-link { flex:none; max-width:40%; }
+  .pf-case-courtyard-house .pf-case-opening { align-items:start; }
+}
+@media (max-width:420px) {
+  .pf-stay-fields { grid-template-columns:1fr; }
+  .pf-room-photo { aspect-ratio:1.65; }
+  .pf-courtyard-arrival { aspect-ratio:auto; min-height:300px; }
+  .pf-stay-panel .pf-text-link { margin-inline-start:4px; }
+}
 @media (prefers-reduced-motion:no-preference) {
   html:not(.motion-paused) .pf-cover img { transition:transform .55s cubic-bezier(.22,.65,.3,1); }
   @media (hover:hover) {
