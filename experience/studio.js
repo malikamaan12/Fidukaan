@@ -43,6 +43,17 @@ function bindMenu(root,signal) {
     const link=e.target.closest('a[href^="#/"]');
     if(!link||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button!==0)return;
     menu.open=false;
+    if(root.hasAttribute('data-gifts-service') && link.hash.startsWith('#/service/gifts/')){
+      const target=root.querySelector('#gifts-'+link.hash.split('/')[3]);
+      if(!target)return;
+      e.preventDefault();
+      const top=Math.round(window.scrollY+target.getBoundingClientRect().top);
+      if(location.hash!==link.hash)history.pushState(null,'',link.hash);
+      target.focus({preventScroll:true});
+      if(driver)driver.scrollTo(top,{duration:.7,force:true});
+      else target.scrollIntoView({behavior:paused()?'instant':'smooth'});
+      return;
+    }
     if(!root.matches('.studio-home'))return;
     const route=link.hash.slice(2);
     if(!['','services','approach'].includes(route))return;
@@ -56,7 +67,7 @@ function bindMenu(root,signal) {
 
 function bindWorldTransition(page,signal,explorer,captureService) {
   const home=!!explorer;
-  const objectSelector=home?'.gallery-object [data-surface]':'.studio-specimen [data-surface]';
+  const serviceSurface=root=>root.querySelector('[data-atelier-art][data-mode=photo] .atelier-still')||root.querySelector('.studio-specimen [data-surface]');
   page.addEventListener('click',event=>{
     const link=event.target.closest(home?'[data-gallery-open],[data-world]':'.specimen-back');
     if(!link || event.defaultPrevented || event.button!==0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey)return;
@@ -64,11 +75,11 @@ function bindWorldTransition(page,signal,explorer,captureService) {
     rememberWorld(id);
     if(paused() || !page.animate || document.documentElement.classList.contains('world-travelling'))return;
     if(home && page.querySelector('[data-explorer-model]').dataset.scene!==id)return;
-    const source=page.querySelector(objectSelector), start=source.getBoundingClientRect();
-    if(start.bottom<0 || start.top>innerHeight)return;
+    const source=home?page.querySelector('.gallery-object [data-surface]'):serviceSurface(page), start=source.getBoundingClientRect();
+    if(!start.width || !start.height || start.bottom<0 || start.top>innerHeight)return;
     const destination=link.hash, control=new AbortController();
     const ghost=document.createElement('img'), animations=[];
-    const pose=home?explorer.snapshot(id):captureService();
+    const pose=home?explorer.snapshot(id):source.matches('.atelier-still')?null:captureService();
     ghost.src=pose?.image||source.querySelector('img').src;
     ghost.alt='';ghost.className='world-flight';ghost.setAttribute('aria-hidden','true');
     if(pose)ghost.style.objectFit='fill';
@@ -85,7 +96,7 @@ function bindWorldTransition(page,signal,explorer,captureService) {
     function arrive(){
       if(location.hash!==destination){cleanup();return;}
       const next=app.firstElementChild;
-      const target=next.querySelector(home?'.studio-specimen [data-surface]':'.gallery-object [data-surface]');
+      const target=home?serviceSurface(next):next.querySelector('.gallery-object [data-surface]');
       if(!target){cleanup();return;}
       const end=target.getBoundingClientRect();
       if(end.width<1 || end.height<1 || end.bottom<0 || end.top>innerHeight){cleanup();return;}
@@ -219,7 +230,22 @@ function mount(force=false) {
     } else {
       const dial={p:0};
       gsap.to(dial,{p:1,ease:'none',onUpdate:()=>{playhead=dial.p;if(manualLayers===null)updateLayers();},
-        scrollTrigger:{trigger:section,start:'top top',end:()=>innerWidth<=650?'bottom 37%':'bottom bottom',scrub:.22,invalidateOnRefresh:true}});
+        scrollTrigger:{trigger:section,start:'top top',end:()=>section.classList.contains('atelier-hero')?'bottom top':innerWidth<=650?'bottom 37%':'bottom bottom',scrub:.22,invalidateOnRefresh:true}});
+      const photo=section.querySelector('.atelier-hero-photo');
+      if(photo) {
+        gsap.fromTo(photo,{'--art-scale':1.025},{'--art-scale':1.10,ease:'none',
+          scrollTrigger:{trigger:section,start:'top top',end:'bottom top',scrub:.28}});
+        if(fine.matches) {
+          const art=photo.closest('[data-atelier-art]');
+          const x=gsap.quickTo(photo,'--art-x',{duration:.5,ease:'power2.out'}),y=gsap.quickTo(photo,'--art-y',{duration:.5,ease:'power2.out'});
+          art.addEventListener('pointermove',e=>{
+            if(still || art.dataset.mode!=='photo')return;
+            const r=art.getBoundingClientRect();
+            x(((e.clientX-r.left)/r.width-.5)*12);y(((e.clientY-r.top)/r.height-.5)*10);
+          },{signal,passive:true});
+          art.addEventListener('pointerleave',()=>{x(0);y(0);},{signal});
+        }
+      }
     }
     for(const item of page.querySelectorAll('[data-rise],.detail-header h2,.world-portfolio-row h2')) {
       gsap.from(item,{y:30,duration:.55,ease:'power2.out',scrollTrigger:{trigger:item,start:'top 92%',once:true}});
@@ -262,6 +288,7 @@ function mount(force=false) {
     let anchor=null;
     if(home && (entryHash==='#/services' || entryHash==='#/approach'))anchor=page.querySelector('#'+entryHash.slice(2));
     else if(entryHash==='#/service/3d-printing/model')anchor=page.querySelector('.print-studio');
+    else if(/^#\/service\/gifts\/(collection|necklace|brief|faq)$/.test(entryHash))anchor=page.querySelector('#gifts-'+entryHash.split('/')[3]);
     // Measure against native scroll. The smooth driver's last frame may still belong to the previous locale.
     const top=anchor?Math.round(anchor.getBoundingClientRect().top+window.scrollY):0;
     window.scrollTo({top,behavior:'instant'});

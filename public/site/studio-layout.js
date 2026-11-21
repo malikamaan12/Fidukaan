@@ -17,7 +17,7 @@ function studioBackdrop(id) {
   return `--world-paper:${paper};--world-shade:${shade}`;
 }
 
-function studioNavigation() {
+function studioNavigation(projectHref='#/contact',projectLabel=t().navContact) {
   const labels = t();
   return `<nav class="studio-nav" aria-label="${studioText('Main navigation', 'التنقل الرئيسي')}">
     <a class="studio-wordmark" href="#/" aria-label="${studioText('Dukaan home', 'صفحة دكان الرئيسية')}">
@@ -25,7 +25,7 @@ function studioNavigation() {
     </a>
     <div class="studio-nav-actions">
       <button type="button" class="studio-lang" id="language" lang="${lang === 'ar' ? 'en' : 'ar'}">${studioText('العربية','English')}</button>
-      <a class="studio-project" href="#/contact">${labels.navContact}</a>
+      <a class="studio-project" href="${projectHref}">${projectLabel}</a>
       <details class="studio-menu">
         <summary><i aria-hidden="true"></i><span>${studioText('Menu','القائمة')}</span></summary>
         <div class="studio-menu-links">
@@ -34,7 +34,7 @@ function studioNavigation() {
           <a href="#/approach">${labels.navWork}</a>
           <a href="#/builder">${labels.navCreate}</a>
           <a href="#/jewellery">${studioText('Design a name necklace','صمّم قلادة باسمك')}</a>
-          <a href="#/contact">${labels.navContact}</a>
+          <a href="${projectHref}">${projectLabel}</a>
           <a href="#/admin">${studioText('Team workspace','مساحة الفريق')}</a>
         </div>
       </details>
@@ -62,11 +62,9 @@ function studioScene(kind, poster) {
 function studioServiceHero(service) {
   const world = worlds[service.id];
   const arabic = lang === 'ar';
-  const tool = service.id === 'gifts'
-    ? `<a class="specimen-link" href="#/builder">${t().build}</a><a class="specimen-link" href="#/jewellery">${studioText('Design a name necklace','صمّم قلادة باسمك')}</a>`
-    : service.id === '3d-printing'
-      ? `<button class="specimen-link" type="button" id="view-model-link">${studioText('Preview your model','عاين نموذجك')}</button>`
-      : '';
+  const tool = service.id === '3d-printing'
+    ? `<button class="specimen-link" type="button" id="view-model-link">${studioText('Preview your model','عاين نموذجك')}</button>`
+    : '';
   return `<header class="service-stage" data-service-stage>
     <div class="service-sticky">
       ${studioNavigation()}

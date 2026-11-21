@@ -46,12 +46,30 @@ async function setGiftLogo(file) {
     if (version === giftLogoVersion) { giftState.readingLogo = false; notify(); }
   }
 }
-function giftDesignValue(design, key, value) {
+function designDisplayValue(design, key, value) {
   if (design.kind === 'jewellery') return jewelleryLabel(key,design[key+'Code']) ?? value;
+  if (design.kind === 'service' && Object.hasOwn(worlds,design.serviceCode)) {
+    if (key==='scope' && Array.isArray(design.scopeCode)) {
+      const labels=worlds[design.serviceCode][lang==='ar'?9:8];
+      const names=design.scopeCode.map(i=>labels[i]).filter(label=>typeof label==='string');
+      if (names.length) return names.join(lang==='ar'?'، ':', ');
+    }
+    if (key==='timeline' && Object.hasOwn(detailTimeline[lang],design.timelineCode)) return detailTimeline[lang][design.timelineCode];
+    if (design.serviceCode==='gifts') {
+      if (key==='quantity' && Number.isSafeInteger(Number(value))) return jewelleryNumber(Number(value));
+      if (key==='targetDate' && /^\d{4}-\d\d-\d\d$/.test(value)) {
+        const date=new Date(value+'T00:00:00Z');
+        if (Number.isFinite(date.getTime())) return new Intl.DateTimeFormat(lang==='ar'?'ar-QA-u-nu-arab':'en-QA',
+          {calendar:'gregory',day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}).format(date);
+      }
+    }
+  }
   return design.kind === 'gift' ? (giftLabel(key, design[key + 'Code']) ?? value) : value;
 }
 function giftBuilderPage() {
   const s = giftState, tr = studioText, i = lang === 'ar' ? 1 : 0;
+  const product=location.hash.split('/')[2];
+  if (Object.hasOwn(giftOptions.product,product)) s.product=product;
   function tiles(key, title, content, extra = '') {
     return `<fieldset class="gift-choice ${extra}"><legend>${title}</legend><div class="gift-options">${
       Object.entries(giftOptions[key]).map(([code, names]) => `<label class="gift-option"><input type="radio" name="${key}" value="${code}" ${s[key] === code ? 'checked' : ''}><span>${content(code, names[i])}</span></label>`).join('')
@@ -146,7 +164,11 @@ function bindGiftBuilder() {
   const change = event => {
     const input = event.target;
     if (!Object.hasOwn(giftOptions, input.name) && !['message','quantity'].includes(input.name)) return;
-    giftState[input.name] = input.value; refresh();
+    giftState[input.name] = input.value;
+    if (input.name==='product' && location.hash.startsWith('#/builder/')) {
+      history.replaceState(history.state,'','#/builder/'+input.value);
+    }
+    refresh();
   };
   editor.addEventListener('input', change); editor.addEventListener('change', change);
   giftLogoEvents.addEventListener('change', showLogoStatus); showLogoStatus();
@@ -167,6 +189,7 @@ function bindGiftBuilder() {
     if (file) { picker.value = ''; setGiftLogo(file); }
   };
   editor.querySelector('#gift-reset').onclick = () => {
+    if (location.hash.startsWith('#/builder/')) history.replaceState(history.state,'','#/builder');
     setGiftLogo(null); Object.assign(giftState, giftDefault()); draft = null; pendingFile = null; render();
   };
   editor.onsubmit = event => {
