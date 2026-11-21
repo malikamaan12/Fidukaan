@@ -23,6 +23,9 @@ function referenceRadius(y, axis) {
 function radiusAt(y,axis,neckCm) {
   return referenceRadius(y,axis)+neckRadii[axis]*(neckCm/referenceNeckCm-1);
 }
+export function neckWidthAtTape(neckCm=referenceNeckCm) {
+  return 2*radiusAt(0,1,neckCm);
+}
 export function bustFront(x,y,neckCm=referenceNeckCm) {
   const rx=radiusAt(y,1,neckCm), rz=radiusAt(y,2,neckCm);
   return rz*Math.sqrt(Math.max(0,1-(x/rx)**2));

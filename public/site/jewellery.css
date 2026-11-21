@@ -115,3 +115,49 @@
   .necklace-stage[data-view=neck] .necklace-stage-caption { padding:4px 6px; }
   .necklace-stage .gift-camera button { min-width:30px; padding-inline:6px; }
 }
+
+.necklace-photo-panel .necklace-hint:first-of-type { margin-top:0; }
+.necklace-photo-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px 18px; margin:13px 0 5px; }
+.necklace-upload { position:relative; display:inline-grid; place-items:center; min-height:42px; padding:8px 17px; border-radius:99px;
+  background:#2c2c46; color:#fff; overflow:hidden; cursor:pointer; }
+.necklace-upload:hover { background:#414263; }
+.necklace-upload:focus-within { outline:3px solid #3069cf; outline-offset:2px; }
+.necklace-upload input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
+.necklace-upload span { font-size:14px; font-weight:650; }
+.necklace-photo-panel small { font-size:12px; color:#60596c; }
+.necklace-photo-panel [data-photo-message]:empty { display:none; }
+.necklace-photo-panel [data-photo-message] { font-weight:650; }
+.necklace-photo-panel [data-photo-message][data-error=true] { color:#8b2943; }
+.necklace-stage[data-view=photo] { background:radial-gradient(ellipse,#504741,#312e38); }
+.necklace-stage[data-view=photo]::after { display:none; }
+.necklace-photo-back,.necklace-guides { position:absolute; inset:0; overflow:hidden; direction:ltr; }
+.necklace-photo-back { z-index:0; pointer-events:none; }
+.necklace-photo-back img { position:absolute; display:block; max-width:none; max-height:none; object-fit:fill; }
+.necklace-stage[data-view=photo] .gift-surface { pointer-events:none; cursor:default; }
+.necklace-stage[data-view=photo] canvas { filter:drop-shadow(0 1px .85px #341d1273); }
+.necklace-guides { z-index:2; touch-action:none; cursor:crosshair; user-select:none; }
+.necklace-guides [data-photo-line] { position:absolute; height:0; border-top:1px dashed #fff; transform-origin:0 0; filter:drop-shadow(0 1px 1px #211d27); pointer-events:none; }
+.necklace-guides button,.necklace-guides [data-photo-first] { position:absolute; transform:translate(-50%,-50%); }
+.necklace-guides button { background:none; border:0; border-radius:50%; width:44px; height:44px; padding:0; cursor:move; display:grid; place-items:center; }
+.necklace-guides button::after,.necklace-guides [data-photo-first] { content:''; box-sizing:border-box; width:17px; height:17px; border-radius:50%;
+  border:2px solid #fff; background:#51459b95; box-shadow:0 0 0 1px #392d57,0 2px 7px #20172182; }
+.necklace-guides [data-photo-first] { background:#ece650; pointer-events:none; }
+.necklace-guides button:focus-visible { outline:2px solid #fff; outline-offset:-6px; }
+.necklace-stage[data-view=photo] :is(.gift-stage-heading,.gift-stage-foot) { z-index:3; }
+.necklace-stage[data-view=photo] .gift-finish-chip { background:#25253ae8; }
+.necklace-stage[data-view=photo] .necklace-stage-caption { border-radius:12px; padding:7px 11px; background:#242239e8; }
+.necklace-stage[data-view=photo] .gift-gesture { display:block; font-size:12px; font-weight:500; }
+.necklace-stage[data-align=true] [data-fit-caption],.necklace-stage[data-align=true] [data-necklace-sample] { display:none; }
+.necklace-photo-tools { display:flex; flex:none; align-items:center; pointer-events:auto; gap:2px; padding:3px; border-radius:99px; background:#242239ed; }
+.necklace-photo-tools button { color:white; background:transparent; border:0; border-radius:99px; padding:5px 11px; min-height:36px; font:inherit; font-size:13px; font-weight:650; cursor:pointer; }
+.necklace-photo-tools button:first-child { color:#25243a; background:#f3f0f5; }
+.necklace-photo-tools button:disabled { opacity:.55; }
+.necklace-photo-tools button:hover:enabled { box-shadow:inset 0 0 0 1px #b8b1c6; }
+@container (max-width:600px) {
+  .necklace-stage .gift-finish-chip { display:none; }
+}
+@container (max-width:395px) {
+  .necklace-stage .necklace-view-picker button { padding-inline:7px; font-size:12px; }
+  .necklace-stage[data-view=photo] .necklace-stage-caption { padding:5px 7px; }
+  .necklace-photo-tools button { font-size:12px; padding:4px 8px; min-height:34px; }
+}

@@ -67,7 +67,7 @@ home = function studioHome() {
       <div class="studio-shell"><h2 class="studio-section-heading" data-rise>${text('Try the studios.', 'جرّب أدوات دكان.')}</h2>
         <div class="studio-tools-grid">
           <a class="studio-project-card" href="#/builder"><div><img src="products/gift-box.png" alt="${text('Illustrative personalised gift box','صندوق هدية توضيحي قابل للتخصيص')}" loading="lazy"></div><h3>${t().navCreate}</h3><p>${text('Place your artwork and preview the finish.', 'أضف تصميمك وعاين شكل الهدية.')}</p></a>
-          <a class="studio-project-card" href="#/jewellery"><div><img src="products/name-necklace.webp" alt="${text('Gold-tone Noor name necklace','قلادة بلون ذهبي تحمل اسم نور')}" loading="lazy"></div><h3>${text('Design a name necklace','صمّم قلادة باسمك')}</h3><p>${text('Shape your name in English or Arabic and choose a metal finish.','اكتب اسمك بالعربية أو الإنجليزية واختر تشطيب المعدن.')}</p></a>
+          <a class="studio-project-card" href="#/jewellery/photo"><div><img src="products/name-necklace.webp" alt="${text('Gold-tone Noor name necklace','قلادة بلون ذهبي تحمل اسم نور')}" loading="lazy"></div><h3>${text('Design a name necklace','صمّم قلادة باسمك')}</h3><p>${text('Shape your name in English or Arabic and try the necklace on your photo.','اكتب اسمك بالعربية أو الإنجليزية وجرّب القلادة على صورتك.')}</p></a>
           <a class="studio-project-card" href="#/service/3d-printing/model"><div><img src="world-print.png" alt="" loading="lazy"></div><h3>${text('Preview a 3D print','عاين طباعة ثلاثية الأبعاد')}</h3><p>${text('Rotate your model and choose a material.', 'أدر نموذجك واختر الخامة.')}</p></a>
         </div>
       </div>

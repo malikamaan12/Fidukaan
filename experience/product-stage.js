@@ -15,7 +15,8 @@ export function mountProductStage(host, state, software, initialPose = { yaw: -.
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const pose = state.pose || (state.pose = { ...initialPose });
   let yaw = pose.yaw, pitch = pose.pitch, goalYaw = yaw, goalPitch = pitch;
-  let frame = 0, lastTime = 0, dead = false, pointer;
+  let frame = 0, lastTime = 0, dead = false, frontLocked = false, pointer;
+  let pixelWidth, pixelHeight;
   let viewWidth = 3.4, viewHeight = 3.38;
   let canvas = document.createElement('canvas'), renderer;
   try { renderer = gpuRenderer(canvas, scene, matchMedia('(max-width: 650px)').matches); } catch {}
@@ -33,6 +34,11 @@ export function mountProductStage(host, state, software, initialPose = { yaw: -.
   function draw(time) {
     frame = 0;
     const dt = Math.max(1, Math.min(60, time - lastTime)); lastTime = time;
+    if (frontLocked) {
+      group.rotation.set(0,0,0); host.dataset.yaw='0'; host.dataset.pitch='0';
+      renderer.draw(scene,camera);
+      return;
+    }
     const ease = reduced.matches || document.documentElement.classList.contains('motion-paused') ? 1 : 1 - Math.exp(-dt / 64);
     yaw += (goalYaw - yaw) * ease; pitch += (goalPitch - pitch) * ease;
     if (Math.abs(goalYaw - yaw) < .001) yaw = goalYaw;
@@ -49,7 +55,11 @@ export function mountProductStage(host, state, software, initialPose = { yaw: -.
     const aspect = width / height, visible = Math.max(viewHeight, viewWidth / aspect) / 2;
     Object.assign(camera, { left: -aspect * visible, right: aspect * visible, top: visible, bottom: -visible });
     camera.updateProjectionMatrix();
-    renderer.resize(Math.round(width), Math.round(height)); invalidate();
+    const w=Math.round(width), h=Math.round(height);
+    if (w!==pixelWidth || h!==pixelHeight) {
+      renderer.resize(w,h); pixelWidth=w; pixelHeight=h;
+    }
+    invalidate();
   }
   function contextLost(event) {
     event.preventDefault();
@@ -57,9 +67,11 @@ export function mountProductStage(host, state, software, initialPose = { yaw: -.
     canvas.removeEventListener('webglcontextlost', contextLost); canvas.remove();
     renderer.dispose(); canvas = document.createElement('canvas');
     renderer = software(canvas);
+    pixelWidth=pixelHeight=undefined;
     install(); resize();
   }
   function turn(action) {
+    if (frontLocked) return;
     if (action === 'front' || action === 'back') {
       const full = Math.PI * 2, face = action === 'back' ? Math.PI : 0;
       goalYaw = Math.round((yaw-face) / full) * full + face; goalPitch = 0;
@@ -70,14 +82,14 @@ export function mountProductStage(host, state, software, initialPose = { yaw: -.
   const abort = new AbortController(), opts = { signal: abort.signal };
   surface.addEventListener('keydown', event => {
     const action = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Home: 'front' }[event.key];
-    if (action) { event.preventDefault(); turn(action); }
+    if (action && !frontLocked) { event.preventDefault(); turn(action); }
   }, opts);
   controls.addEventListener('click', event => {
     const button = event.target.closest('[data-turn]');
     if (button) turn(button.dataset.turn);
   }, opts);
   surface.addEventListener('pointerdown', event => {
-    if (pointer || event.button !== 0 || !event.isPrimary) return;
+    if (frontLocked || pointer || event.button !== 0 || !event.isPrimary) return;
     pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, startYaw: yaw, startPitch: pitch };
     goalYaw = yaw; goalPitch = pitch; surface.setPointerCapture(event.pointerId);
     host.classList.add('is-turning');
@@ -98,7 +110,19 @@ export function mountProductStage(host, state, software, initialPose = { yaw: -.
   const observer = new ResizeObserver(resize); observer.observe(surface);
   return {
     group, scene, invalidate, turn,
-    frame(width, height) { viewWidth = width; viewHeight = height; resize(); },
+    lockFront(locked) {
+      if (frontLocked===locked) return;
+      frontLocked=locked;
+      if (locked && pointer) {
+        if (surface.hasPointerCapture(pointer.id)) surface.releasePointerCapture(pointer.id);
+        pointer=null; host.classList.remove('is-turning');
+      }
+      invalidate();
+    },
+    frame(width, height) {
+      if (width===viewWidth && height===viewHeight) return;
+      viewWidth = width; viewHeight = height; resize();
+    },
     dispose() {
       dead = true; abort.abort(); observer.disconnect(); cancelAnimationFrame(frame);
       canvas.removeEventListener('webglcontextlost', contextLost); canvas.remove(); renderer.dispose();

@@ -61,15 +61,17 @@ function jewelleryPage() {
     ${studioNavigation()}
     <header class="gift-heading gift-shell"><div class="builder-heading-links"><a href="#/service/gifts" class="jewellery-service-link">${tr('Custom gifts & jewellery','الهدايا والمجوهرات المخصّصة')}</a>${studioBuilderLinks('jewellery')}</div>
       <h1>${tr('Name necklace','قلادة باسمك')}<span aria-hidden="true">.</span></h1>
-      <p>${tr('Shape your name in metal. Enter your neck measurement to see where the pendant sits, then drag to rotate.','صمّم تعليقة معدنية باسمك. أدخل محيط رقبتك لمعاينة موضعها، ثم اسحب لتدويرها.')}</p>
+      <p>${tr('Shape your name in metal. Try it on a photo of your neck, or rotate the design in 3D.','صمّم تعليقة معدنية باسمك. جرّبها على صورة رقبتك أو دوّر التصميم في المعاينة ثلاثية الأبعاد.')}</p>
     </header>
     <div class="gift-workspace gift-shell">
       <section class="gift-preview-panel necklace-stage" id="necklace-stage" aria-label="${tr('Necklace preview','معاينة القلادة')}">
         <div class="gift-stage-heading"><div class="necklace-view-picker" role="group" aria-label="${tr('Preview framing','إطار المعاينة')}">
           <button type="button" data-necklace-view="pendant" aria-pressed="${s.view==='pendant'}">${tr('Pendant','التعليقة')}</button>
           <button type="button" data-necklace-view="whole" aria-pressed="${s.view==='whole'}">${tr('Full necklace','القلادة كاملة')}</button>
-          <button type="button" data-necklace-view="neck" aria-pressed="${s.view==='neck'}">${tr('On neck','على الرقبة')}</button></div>
+          <button type="button" data-necklace-view="neck" aria-pressed="${s.view==='neck'}">${tr('On neck','على الرقبة')}</button>
+          <button type="button" data-necklace-view="photo" aria-pressed="${s.view==='photo'}">${tr('Photo','صورة')}</button></div>
           <span class="gift-finish-chip" data-necklace-chip></span></div>
+        ${necklacePhotoSurface(tr)}
         <div class="gift-surface necklace-surface" data-necklace-surface role="group" tabindex="0" aria-label="${tr('Rotate your necklace','دوّر قلادتك')}" aria-describedby="necklace-gesture necklace-keys">
           <div class="necklace-lettering" data-letter-fallback dir="auto"></div></div>
         <div class="gift-stage-foot"><div class="necklace-stage-caption"><small class="necklace-sample" data-necklace-sample>${tr('Sample name','اسم توضيحي')}</small>
@@ -80,7 +82,7 @@ function jewelleryPage() {
             <button type="button" data-turn="left" aria-label="${tr('Rotate left','تدوير لليسار')}"><span class="turn-label">${tr('Left','يسار')}</span><span class="turn-short" aria-hidden="true">↶</span></button>
             <button type="button" data-turn="front" aria-label="${tr('Front view','الواجهة الأمامية')}"><span class="turn-label">${tr('Front view','الواجهة الأمامية')}</span><span class="turn-short" aria-hidden="true">${tr('Front','الأمام')}</span></button>
             <button type="button" data-turn="right" aria-label="${tr('Rotate right','تدوير لليمين')}"><span class="turn-label">${tr('Right','يمين')}</span><span class="turn-short" aria-hidden="true">↷</span></button>
-          </div></div>
+          </div>${necklacePhotoTools()}</div>
         <span class="gift-sr" id="necklace-keys">${tr('Use the arrow keys to rotate or tilt. Press Home for the front view.','استخدم مفاتيح الأسهم للتدوير والإمالة ومفتاح البداية لعرض الواجهة الأمامية.')}</span>
       </section>
       <form class="gift-editor necklace-editor" id="necklace-editor">
@@ -89,6 +91,7 @@ function jewelleryPage() {
             aria-describedby="necklace-name-hint" placeholder="${sample}" value="${esc(s.name)}">
           <p class="necklace-hint" id="necklace-name-hint">${tr('Write the name in English, Arabic, or both.','اكتب الاسم بالعربية أو الإنجليزية أو باللغتين.')}</p>
         </section>
+        ${necklacePhotoPanel(tr)}
         <section class="gift-block necklace-fit-block">
           <div class="necklace-measurement">
             <label for="neck-circumference">${tr('Your neck circumference','محيط رقبتك')} <small>${tr('Optional','اختياري')}</small></label>
@@ -125,7 +128,7 @@ function bindJewelleryBuilder() {
   const host=document.querySelector('#necklace-stage'), form=document.querySelector('#necklace-editor');
   const s=jewelleryState, tr=studioText, sample=tr('Noor','نور'), input=form.elements.inscription;
   const measurement=form.elements.neckCircumference;
-  let alive=true, viewer, lastFit;
+  let alive=true, viewer, lastFit, photo;
   const hasName=()=>/\p{Letter}/u.test(s.name);
   function describeFit() {
     const value=jewelleryNeckValue(s.neckEntry), personal=typeof value==='number';
@@ -134,7 +137,7 @@ function bindJewelleryBuilder() {
     const open=current && lastFit.open;
     host.querySelector('[data-neck-reference]').textContent=value===undefined ? tr('Check neck measurement','تحقّق من محيط الرقبة')
       : personal ? tr('Your neck · ','محيط رقبتك ')+jewelleryLabel('neckCircumference',value)
-      : tr('34 cm display neck','محيط النموذج ٣٤ سم');
+      : s.view==='photo' ? tr('Estimated using 34 cm','تقدير بمحيط ٣٤ سم') : tr('34 cm display neck','محيط النموذج ٣٤ سم');
     host.querySelector('[data-neck-opening]').hidden=!open;
     form.querySelector('[data-fit-response]').hidden=!personal;
     form.querySelector('[data-show-opening]').hidden=!open;
@@ -152,7 +155,7 @@ function bindJewelleryBuilder() {
     const valid=hasName(), label=valid ? s.name.trim() : sample;
     host.querySelector('[data-letter-fallback]').textContent=label;
     host.querySelector('[data-necklace-sample]').hidden=valid;
-    host.querySelector('[data-fit-caption]').hidden=s.view!=='neck' || host.dataset.renderer==='lettering';
+    host.querySelector('[data-fit-caption]').hidden=!['neck','photo'].includes(s.view) || host.dataset.renderer==='lettering';
     host.querySelector('[data-fit-readout]').textContent=jewelleryLabel('chainLength',s.chainLength)+' · '+jewelleryLabel('pendantSize',s.pendantSize);
     const invalid=jewelleryNeckValue(s.neckEntry)===undefined;
     const error=invalid ? tr('Enter 10–100 cm with up to two decimal places, or clear the field to use the sample.','أدخل قيمة بين ١٠ و١٠٠ سم بما يصل إلى منزلتين عشريتين، أو امسح الحقل لاستخدام النموذج التوضيحي.') : '';
@@ -168,6 +171,7 @@ function bindJewelleryBuilder() {
       ? tr('A soft sheen with broad, muted reflections.','لمعة ناعمة بانعكاسات هادئة وواسعة.')
       : tr('A bright finish with crisp reflections as the pendant turns.','سطح لامع بانعكاسات واضحة عند تدوير التعليقة.');
     input.setCustomValidity(valid ? '' : tr('Enter the name you want on the pendant.','أدخل الاسم الذي تريده على التعليقة.'));
+    photo?.sync();
     viewer?.update();
   }
   function edit(event) {
@@ -178,7 +182,7 @@ function bindJewelleryBuilder() {
       s.neckEntry=field.value;
       const next=jewelleryNeckValue(s.neckEntry);
       if (next!==undefined) {
-        if (next!==s.neckCm && host.dataset.renderer!=='lettering') s.view='neck';
+        if (next!==s.neckCm && s.view!=='photo' && host.dataset.renderer!=='lettering') s.view='neck';
         s.neckCm=next;
       }
     }
@@ -199,10 +203,10 @@ function bindJewelleryBuilder() {
   });
   host.querySelector('.necklace-view-picker').onclick=event=>{
     const button=event.target.closest('[data-necklace-view]');
-    if (button) { s.view=button.dataset.necklaceView; show(); }
+    if (button) photo.select(button.dataset.necklaceView);
   };
   function showOnNeck() {
-    s.view='neck'; show();
+    photo.select('neck');
     host.querySelector('[data-necklace-surface]').focus({preventScroll:true});
     if (host.getBoundingClientRect().bottom<100 || host.getBoundingClientRect().top>innerHeight*.65)
       host.scrollIntoView({block:'start'});
@@ -212,12 +216,14 @@ function bindJewelleryBuilder() {
   form.querySelector('[data-reset-neck]').onclick=()=>{
     measurement.value=''; s.neckEntry=''; s.neckCm=null; show(); measurement.focus({preventScroll:true});
   };
+  photo=bindNecklacePhoto(host,form,s,tr,show);
   show();
   import('./interactive/jewellery.js').then(module=>{
     if (alive) viewer=module.mountJewelleryStudio(host,s,sample,fit=>{ lastFit=fit; describeFit(); });
   }).catch(()=>{
     if (!alive) return;
     host.dataset.renderer='lettering';
+    photo.fail();
     host.querySelector('#necklace-gesture').textContent=tr('Lettering preview','معاينة الكتابة');
     host.querySelector('[data-view-controls]').hidden=true; host.querySelector('.necklace-view-picker').hidden=true;
     host.querySelector('[data-fit-caption]').hidden=true; form.querySelector('[data-show-fit]').hidden=true;
@@ -239,5 +245,5 @@ function bindJewelleryBuilder() {
     }
     pendingFile=null; location.hash='#/contact/gifts';
   };
-  return ()=>{alive=false; viewer?.dispose();};
+  return ()=>{alive=false; photo.dispose(); viewer?.dispose();};
 }

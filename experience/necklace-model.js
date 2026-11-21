@@ -96,7 +96,7 @@ function chainGeometry(fit) {
   const link=wireRing(.075,.132,.022,12,5);
   const src=link.attributes.position, ns=link.attributes.normal, index=link.index.array;
   const positions=new Float32Array(count*src.count*3), normals=new Float32Array(positions.length);
-  const centres=new Float32Array(count*3);
+  const centres=new Float32Array(count*3), frontLinks=[];
   const indices=new Uint32Array(count*index.length);
   const position=new T.Vector3(), dir=new T.Vector3(), up=new T.Vector3(0,1,0), v=new T.Vector3();
   const orient=new T.Quaternion(), twist=new T.Quaternion();
@@ -105,6 +105,7 @@ function chainGeometry(fit) {
     if (t>=fit.segments[0][1]) t+=missing;
     curve.getPointAt(t,position); curve.getTangentAt(t,dir);
     position.toArray(centres,n*3);
+    if (position.z>=0) frontLinks.push(n);
     orient.setFromUnitVectors(up,dir).multiply(twist.setFromAxisAngle(up,n%2 ? 1.06 : -.25));
     for (let i=0;i<src.count;i++) {
       const offset=(n*src.count+i)*3;
@@ -119,7 +120,28 @@ function chainGeometry(fit) {
   geometry.setAttribute('normal',new T.BufferAttribute(normals,3));
   geometry.setIndex(new T.BufferAttribute(indices,1)); geometry.computeBoundingSphere();
   geometry.userData.centres=centres;
+  geometry.userData.frontLinks=frontLinks;
   return geometry;
+}
+
+// The photograph itself occludes the nape. Render the very same moving links
+// and material as the turntable, using only the triangles on the visible side.
+export function usePhotoChain(model,enabled) {
+  const data=model.userData, chain=data.chain;
+  if (enabled && !data.frontChain) {
+    const original=chain.geometry, geometry=new T.BufferGeometry();
+    geometry.setAttribute('position',original.attributes.position);
+    geometry.setAttribute('normal',original.attributes.normal);
+    const perLink=original.index.count/(original.userData.centres.length/3);
+    const links=original.userData.frontLinks, indices=new Uint32Array(links.length*perLink);
+    links.forEach((link,i)=>indices.set(original.index.array.subarray(link*perLink,(link+1)*perLink),i*perLink));
+    geometry.setIndex(new T.BufferAttribute(indices,1));
+    data.frontChain=new T.Mesh(geometry,chain.material);
+    data.frontChain.name='visible chain on photo';
+    model.add(data.frontChain);
+  }
+  chain.visible=!enabled;
+  if (data.frontChain) data.frontChain.visible=enabled;
 }
 
 export function necklaceEyelets(profile) {
@@ -206,6 +228,10 @@ export function setNecklaceLength(model, material, lengthCm, animate=false, neck
   const data=model.userData, fit=fitDrape(data.anchors,data.backPoints,lengthCm,neckCm);
   const geometry=chainGeometry(fit);
   const move=animate && data.chain && !data.fit.gapCm && !fit.gapCm ? moveLinks(data.chain.geometry,geometry,data.pendant,fit) : null;
+  const wasOnPhoto=data.frontChain?.visible;
+  if (data.frontChain) {
+    model.remove(data.frontChain); data.frontChain.geometry.dispose(); data.frontChain=null;
+  }
   if (data.chain) {
     data.chain.geometry.dispose();
     data.chain.geometry=geometry;
@@ -214,6 +240,7 @@ export function setNecklaceLength(model, material, lengthCm, animate=false, neck
     data.chain.name='linked chain'; model.add(data.chain);
   }
   data.fit=fit; data.neckCm=neckCm;
+  if (wasOnPhoto) usePhotoChain(model,true);
   if (move) move(0);
   else { data.pendant.position.copy(fit.centre); data.pendant.rotation.x=fit.tilt; }
   return move;
