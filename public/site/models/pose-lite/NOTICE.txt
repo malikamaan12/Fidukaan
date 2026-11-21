@@ -1,0 +1,6 @@
+MediaPipe Pose Landmarker Lite, float16, model version 1
+Copyright the MediaPipe Authors. Distributed under Apache License 2.0.
+https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task
+SHA-256 59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a
+
+The camera preview also uses the Apache-2.0 licensed @mediapipe/tasks-vision browser runtime from Google. The exact SDK version is pinned in the project package manifest and lockfile.

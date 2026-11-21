@@ -161,3 +161,62 @@
   .necklace-stage[data-view=photo] .necklace-stage-caption { padding:5px 7px; }
   .necklace-photo-tools button { font-size:12px; padding:4px 8px; min-height:34px; }
 }
+
+.necklace-tab-short { display:none; }
+.necklace-photo-actions button.necklace-upload { border:0; font:inherit; font-size:14px; font-weight:650; }
+.necklace-photo-actions button.necklace-upload + label { color:#29263d; background:#fff; box-shadow:inset 0 0 0 1px #a9a3b7; }
+.necklace-stage[data-view=camera]::after,.necklace-stage[data-view=camera] .necklace-lettering { display:none; }
+.necklace-stage[data-view=camera] { background:#211f2b; }
+.necklace-stage[data-view=camera] .necklace-surface { pointer-events:none; cursor:default; }
+.necklace-stage[data-view=camera] .necklace-surface canvas { filter:drop-shadow(0 1px .8px #321d1c69); }
+.necklace-live-video,.necklace-live-prompt { position:absolute; inset:0; }
+.necklace-live-video { z-index:0; overflow:hidden; }
+.necklace-live-video video { display:block; width:100%; height:100%; object-fit:cover; object-position:center; }
+.necklace-live-video[data-mirror=true] video { transform:scaleX(-1); }
+.necklace-live-prompt { z-index:2; display:flex; align-items:flex-end; padding:clamp(18px,4cqw,40px);
+  background:linear-gradient(0deg,#151425f2 0%,#191727b0 30%,#211e2f16 70%),url("products/camera-fitting.webp") center 40% / cover; }
+.necklace-live-card { width:100%; color:white; }
+.necklace-live-card h3 { margin:0; font-size:clamp(24px,5.5cqw,42px); letter-spacing:-.04em; line-height:1.12; color:white; }
+[dir=rtl] .necklace-live-card h3 { letter-spacing:0; line-height:1.34; }
+.necklace-live-card p { color:#f4f1f6; max-width:39ch; margin:7px 0 13px; font-size:clamp(14px,2.5cqw,16px); line-height:1.45; }
+.necklace-live-actions { display:flex; align-items:center; flex-wrap:wrap; gap:6px 12px; }
+.necklace-camera-start,.necklace-camera-photo,.necklace-live-bar button { display:inline-grid; align-items:center; min-height:40px;
+  border:0; border-radius:99px; padding:6px 16px; font:inherit; font-size:14px; font-weight:650; cursor:pointer; }
+.necklace-camera-start { background:#f4f1fb; color:#211c30; }
+.necklace-camera-photo { background:#242238d9; color:white; border:1px solid #ffffff6b; }
+.necklace-stage[data-view=camera] :is(.gift-stage-heading,.gift-stage-foot) { z-index:3; }
+.necklace-stage[data-view=camera] .gift-finish-chip { background:#242239de; }
+.necklace-stage[data-view=camera] .necklace-stage-caption { display:none; }
+.necklace-stage[data-camera-state=following] .necklace-stage-caption { display:block; padding:5px 9px; background:#242239e6; border-radius:11px; }
+.necklace-stage[data-camera-state=requesting] .necklace-live-card { margin-block-end:47px; }
+.necklace-stage[data-camera-state=requesting] [data-camera-status] { display:none; }
+.necklace-live-bar { display:flex; align-items:center; gap:6px 9px; margin-inline-start:auto; border-radius:20px; padding:4px;
+  background:#242239eb; color:#fff; max-width:100%; }
+.necklace-live-bar span { padding-inline-start:8px; font-size:13px; font-weight:600; line-height:1.3; }
+.necklace-stage[data-camera-state=following] .necklace-live-bar span::before { content:''; display:inline-block; background:#a5e7c2;
+  width:7px; height:7px; border-radius:50%; margin-inline-end:6px; }
+.necklace-live-bar button { min-height:34px; padding:5px 11px; border:1px solid #ffffff54; background:#f2eff6; color:#241f32; white-space:nowrap; pointer-events:auto; }
+.necklace-live-placement { margin-top:14px; padding:10px 14px; border:1px solid var(--gift-line); border-radius:12px; background:#eeebf2; }
+.necklace-live-placement summary { font-size:14px; font-weight:680; cursor:pointer; }
+.necklace-editor .necklace-live-placement label { display:grid; grid-template-columns:minmax(0,1fr) minmax(90px,1fr); align-items:center; gap:10px; margin-block:9px; }
+.necklace-editor .necklace-live-placement input[type=range] { accent-color:#47406b; background:none; border:0; min-height:30px; padding:0; }
+@container (max-width:670px) {
+  .necklace-stage .gift-finish-chip { display:none; }
+  .necklace-tab-short { display:inline; }
+  .necklace-tab-long { display:none; }
+}
+@container (max-width:430px) {
+  .necklace-stage .necklace-view-picker button { padding-inline:7px; font-size:13px; }
+  .necklace-stage[data-camera-state=following] .necklace-stage-caption [data-neck-reference] { display:none; }
+  .necklace-live-bar { gap:4px; }
+  .necklace-live-bar span { font-size:12px; }
+  .necklace-live-bar button { font-size:12px; padding-inline:9px; }
+}
+@container (max-width:335px) {
+  .necklace-stage .necklace-view-picker button { font-size:12px; padding-inline:6px; }
+  .necklace-stage[data-camera-state=following] .necklace-sample { display:none; }
+}
+@media (max-width:780px) {
+  .jewellery-studio .necklace-stage[data-view=camera] { height:clamp(255px,42svh,380px); }
+  .gift-workspace:has([data-view=camera]) .necklace-editor :is(input,button,summary) { scroll-margin-block-start:calc(min(42svh,380px) + 14px); }
+}

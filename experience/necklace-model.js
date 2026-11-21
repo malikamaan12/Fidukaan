@@ -126,17 +126,30 @@ function chainGeometry(fit) {
 
 // The photograph itself occludes the nape. Render the very same moving links
 // and material as the turntable, using only the triangles on the visible side.
-export function usePhotoChain(model,enabled) {
+export function usePhotoChain(model,enabled,yaw=0) {
   const data=model.userData, chain=data.chain;
+  // Only change the occlusion indices when the wearer turns far enough to
+  // expose another section of chain. The actual model rotation stays smooth.
+  const band=Math.round(yaw/.12);
+  if (enabled && data.frontChain && data.frontChain.userData.band!==band) {
+    model.remove(data.frontChain); data.frontChain.geometry.dispose(); data.frontChain=null;
+  }
   if (enabled && !data.frontChain) {
     const original=chain.geometry, geometry=new T.BufferGeometry();
     geometry.setAttribute('position',original.attributes.position);
     geometry.setAttribute('normal',original.attributes.normal);
     const perLink=original.index.count/(original.userData.centres.length/3);
-    const links=original.userData.frontLinks, indices=new Uint32Array(links.length*perLink);
+    let links=original.userData.frontLinks;
+    if (band) {
+      links=[];
+      const centres=original.userData.centres, cosine=Math.cos(band*.12),sine=Math.sin(band*.12);
+      for (let i=0;i<centres.length;i+=3) if (centres[i+2]*cosine-centres[i]*sine>=0) links.push(i/3);
+    }
+    const indices=new Uint32Array(links.length*perLink);
     links.forEach((link,i)=>indices.set(original.index.array.subarray(link*perLink,(link+1)*perLink),i*perLink));
     geometry.setIndex(new T.BufferAttribute(indices,1));
     data.frontChain=new T.Mesh(geometry,chain.material);
+    data.frontChain.userData.band=band;
     data.frontChain.name='visible chain on photo';
     model.add(data.frontChain);
   }
@@ -228,7 +241,7 @@ export function setNecklaceLength(model, material, lengthCm, animate=false, neck
   const data=model.userData, fit=fitDrape(data.anchors,data.backPoints,lengthCm,neckCm);
   const geometry=chainGeometry(fit);
   const move=animate && data.chain && !data.fit.gapCm && !fit.gapCm ? moveLinks(data.chain.geometry,geometry,data.pendant,fit) : null;
-  const wasOnPhoto=data.frontChain?.visible;
+  const wasOnPhoto=data.frontChain?.visible,previousYaw=(data.frontChain?.userData.band||0)*.12;
   if (data.frontChain) {
     model.remove(data.frontChain); data.frontChain.geometry.dispose(); data.frontChain=null;
   }
@@ -240,7 +253,7 @@ export function setNecklaceLength(model, material, lengthCm, animate=false, neck
     data.chain.name='linked chain'; model.add(data.chain);
   }
   data.fit=fit; data.neckCm=neckCm;
-  if (wasOnPhoto) usePhotoChain(model,true);
+  if (wasOnPhoto) usePhotoChain(model,true,previousYaw);
   if (move) move(0);
   else { data.pendant.position.copy(fit.centre); data.pendant.rotation.x=fit.tilt; }
   return move;

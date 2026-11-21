@@ -66,16 +66,17 @@ export function mountJewelleryStudio(host, state, sampleName, onFit) {
         shownMetal=state.metal; shownFinish=state.finish;
       }
       const view=state.view, fit=model.userData.fit;
-      const photo=view==='photo' ? state.photoFrame : null;
-      stage.lockFront(view==='photo');
-      usePhotoChain(model,!!photo);
-      turntable.visible=view!=='photo' || !!photo;
+      const onBody=view==='photo' || view==='camera';
+      const photo=view==='camera' ? state.cameraFrame : view==='photo' ? state.photoFrame : null;
+      stage.lockFront(onBody);
+      usePhotoChain(model,!!photo,photo?.yaw||0);
+      turntable.visible=!onBody || !!photo;
       turntable.position.set(0,0,0); turntable.rotation.set(0,0,0);
       const extraDrop=Math.max(0,referenceNeckCm-neckCm)*.43;
       if (photo) {
         const unitsPerPixel=unit*neckWidthAtTape(neckCm)/photo.span;
         turntable.position.set((photo.cx-photo.width/2)*unitsPerPixel,(photo.height/2-photo.cy)*unitsPerPixel,0);
-        turntable.rotation.z=-photo.angle;
+        turntable.rotation.set(0,photo.yaw||0,-photo.angle,'ZYX');
         display.position.set(0,0,0);
         stage.frame(photo.width*unitsPerPixel,photo.height*unitsPerPixel);
       } else if (view==='pendant') {
@@ -86,7 +87,7 @@ export function mountJewelleryStudio(host, state, sampleName, onFit) {
         display.position.set(0,(view==='neck'?4.45:5)+extraDrop*.54,view==='neck'?-1.8:-1.45);
       }
       bust.visible=view==='neck';
-      if (view!=='photo' && (view!==shownView || changedNeck || (changedName && view==='pendant'))) {
+      if (!onBody && (view!==shownView || changedNeck || (changedName && view==='pendant'))) {
         // Keep the camera fixed across lengths and sizes so their differences stay visible.
         const tall=view==='pendant' && profile.height>profile.width*.8;
         const wide=neckCm/Math.PI*1.28+3;

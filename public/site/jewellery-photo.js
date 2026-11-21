@@ -60,15 +60,17 @@ async function readNecklacePhoto(file,state) {
 
 function necklacePhotoPanel(tr) {
   return `<section class="gift-block necklace-photo-panel">
-    <h2>${tr('Try it on your photo','جرّب القلادة على صورتك')}</h2>
-    <p class="necklace-hint">${tr('Choose a front-facing photo with the base of your neck and your collarbones visible.','اختر صورة أمامية تظهر فيها قاعدة رقبتك وعظمتا الترقوة.')}</p>
+    <h2>${tr('Try on your necklace','جرّب قلادتك')}</h2>
+    <p class="necklace-hint">${tr('Use your front camera to see the necklace move with you, or choose a photo showing your neck and collarbones.','استخدم الكاميرا الأمامية لتشاهد القلادة تتحرّك معك، أو اختر صورة تظهر فيها رقبتك وعظمتا الترقوة.')}</p>
     <div class="necklace-photo-actions">
+      <button type="button" class="necklace-upload" data-camera-open>${tr('Use camera','استخدم الكاميرا')}</button>
       <label class="necklace-upload"><input type="file" data-photo-file accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" aria-describedby="necklace-photo-types"><span data-photo-upload-label></span></label>
       <button type="button" class="necklace-fit-link" data-photo-sample>${tr('Try a sample photo','جرّب صورة توضيحية')}</button>
       <button type="button" class="necklace-fit-link" data-photo-remove hidden>${tr('Remove my photo','إزالة صورتي')}</button>
     </div>
     <small id="necklace-photo-types">${tr('JPG, PNG or WebP · up to 20 MB','JPG أو PNG أو WebP · حتى ٢٠ ميغابايت')}</small>
-    <p class="necklace-hint" data-photo-privacy>${tr('Your photo stays in this browser. Your quote includes the necklace design and measurements.','تبقى صورتك في هذا المتصفح. يتضمن طلب عرض السعر تصميم القلادة ومقاساتها.')}</p>
+    <p class="necklace-hint" data-photo-privacy>${tr('Camera images and photos stay on your device. Your quote includes the necklace design and measurements.','تبقى صور الكاميرا وصورك على جهازك. يتضمن طلب عرض السعر تصميم القلادة ومقاساتها.')}</p>
+    ${necklaceCameraPlacement(tr)}
     <p class="necklace-hint" data-photo-message role="status" aria-live="polite"></p>
   </section>`;
 }
@@ -105,17 +107,16 @@ function bindNecklacePhoto(host,form,state,tr,refresh) {
   }
   function sync() {
     const active=state.view==='photo' && !unavailable, img=p.image, personal=img?.kind==='personal';
-    // Share the view, never the local image or its placement.
-    const route=active ? '#/jewellery/photo' : '#/jewellery';
-    if (location.hash!==route && ['#/jewellery','#/jewellery/photo'].includes(location.hash))
-      history.replaceState(history.state,'',route);
+    const camera=state.view==='camera';
     back.hidden=!active || !img; guides.hidden=!active || !p.editing;
-    get('tools').hidden=!active || !img; control.hidden=active || unavailable;
-    host.querySelector('#necklace-keys').hidden=active || unavailable;
+    get('tools').hidden=!active || !img; control.hidden=active || camera || unavailable;
+    host.querySelector('#necklace-keys').hidden=active || camera || unavailable;
+    gesture.hidden=camera;
     if (!unavailable) {
-      surface.tabIndex=active ? -1 : 0;
-      surface.setAttribute('aria-label',active?tr('Necklace on photo','القلادة على الصورة'):tr('Rotate your necklace','دوّر قلادتك'));
-      surface.setAttribute('aria-describedby',active?'necklace-gesture':'necklace-gesture necklace-keys');
+      surface.tabIndex=active || camera ? -1 : 0;
+      surface.setAttribute('aria-label',camera ? tr('Live necklace preview','معاينة مباشرة للقلادة') : active ? tr('Necklace on photo','القلادة على الصورة') : tr('Rotate your necklace','دوّر قلادتك'));
+      if (camera) surface.removeAttribute('aria-describedby');
+      else surface.setAttribute('aria-describedby',active?'necklace-gesture':'necklace-gesture necklace-keys');
     }
     get('upload-label',panel).textContent=personal ? tr('Replace photo','استبدل الصورة') : tr('Choose a photo','اختر صورة');
     remove.hidden=!personal; sample.hidden=personal || (active && img?.kind==='sample');
