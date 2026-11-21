@@ -64,6 +64,9 @@ render=function() {
     if (restore) {
       const old=restore.elements;
       for (const key of ['name','email','service']) fields.namedItem(key).value=old.namedItem(key).value;
+      for (const key of ['productCount','catalogueLanguages','targetLaunchDate']) {
+        if (fields.namedItem(key) && old.namedItem(key)) fields.namedItem(key).value=old.namedItem(key).value;
+      }
       if ((!fromEditor || draft?.kind!=='service') && old.details.value!==old.details.defaultValue) fields.details.value=old.details.value;
       const attachment=restore.querySelector('#attachment');
       if (attachment.files.length && (!fromEditor || fromEditor.designFile===pendingFile)) enquiry.querySelector('#attachment').replaceWith(attachment);
@@ -90,6 +93,7 @@ render=function() {
       }
     };
     selector.addEventListener('change',updateDraftVisibility);updateDraftVisibility();
+    bindTideFields(enquiry);
   }
   if (page==='portfolio') {
     releaseProductStudio=bindDigitalPortfolio(document.querySelector('[data-portfolio]'),id);

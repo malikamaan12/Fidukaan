@@ -1,5 +1,79 @@
 const dict={en:{title:'Your quote',hello:'Prepared for',ref:'Reference',created:'Created',valid:'Valid until',expires:'Link expires',description:'Description',quantity:'Quantity',price:'Unit price',line:'Line total',subtotal:'Subtotal',delivery:'Delivery',total:'Total',terms:'Terms and notes',approve:'Approve quote',decline:'Decline quote',confirmApprove:'Confirm approval',confirmDecline:'Confirm decline',cancel:'Cancel',review:'Please review the quote and terms before responding.',confirmText:'Your response will be recorded for the team.',approved:'Your approval has been recorded. Thank you.',declined:'Your response has been recorded.',expired:'This link is unavailable or has expired. Please contact the team for a new quote.',error:'We could not complete your request. Please try again or contact the team.',loading:'Loading your quote…',notSet:'Not specified',business:'Contact details will be added.'},ar:{title:'عرض السعر الخاص بك',hello:'معدّ لـ',ref:'المرجع',created:'تاريخ الإنشاء',valid:'صالح حتى',expires:'تنتهي صلاحية الرابط',description:'الوصف',quantity:'الكمية',price:'سعر الوحدة',line:'إجمالي البند',subtotal:'المجموع الفرعي',delivery:'التوصيل',total:'الإجمالي',terms:'الشروط والملاحظات',approve:'الموافقة على العرض',decline:'رفض العرض',confirmApprove:'تأكيد الموافقة',confirmDecline:'تأكيد الرفض',cancel:'إلغاء',review:'يرجى مراجعة عرض السعر والشروط قبل الرد.',confirmText:'سيتم تسجيل ردك لدى الفريق.',approved:'تم تسجيل موافقتك. شكراً لك.',declined:'تم تسجيل ردك.',expired:'هذا الرابط غير متاح أو انتهت صلاحيته. يرجى التواصل مع الفريق للحصول على عرض جديد.',error:'تعذر إكمال الطلب. يرجى المحاولة مجدداً أو التواصل مع الفريق.',loading:'جارٍ تحميل عرض السعر…',notSet:'غير محدد',business:'ستُضاف بيانات الاتصال لاحقاً.'}};
-let token=location.hash.slice(1);if(/^[a-f0-9]{64}$/.test(token)){sessionStorage.setItem('quote-access-token',token);history.replaceState(null,'',location.pathname)}else token=sessionStorage.getItem('quote-access-token')||'';let quote=null,language='en',pending=null;const content=document.getElementById('content');const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const amount=x=>(x/100).toFixed(2);const itemMinor=x=>Math.round(Number(x.quantity)*Math.round(Number(x.price)*100));
-function draw(){let a=dict[language];document.documentElement.lang=language;document.documentElement.dir=language==='ar'?'rtl':'ltr';document.getElementById('language').textContent=language==='en'?'العربية':'English';if(!quote){content.innerHTML=`<div class="panel"><p class="error">${a.expired}</p></div>`;return}let sub=quote.items.reduce((n,x)=>n+itemMinor(x),0),delivery=Number(quote.deliveryMinor)||0;const date=x=>new Date(x).toLocaleDateString(language==='ar'?'ar-QA':'en-GB');content.innerHTML=`<article class="panel"><div class="heading"><div><span class="eyebrow">${a.title}</span><h1>${a.title}</h1><p class="muted">${a.hello}: <strong>${esc(quote.name)}</strong><br>${a.created}: ${date(quote.createdAt)}<br>${a.valid}: ${esc(quote.validUntil||a.notSet)}<br>${a.expires}: ${date(quote.expiresAt)}</p><p class="ref muted">${a.ref}: ${esc(quote.reference)}</p></div></div><div class="table-wrap"><table><thead><tr><th>${a.description}</th><th>${a.quantity}</th><th>${a.price}</th><th>${a.line}</th></tr></thead><tbody>${quote.items.map(x=>`<tr><td>${esc(x.description)}</td><td>${esc(x.quantity)}</td><td>${amount(Math.round(Number(x.price)*100))} QAR</td><td>${amount(itemMinor(x))} QAR</td></tr>`).join('')}</tbody></table></div><div class="totals"><div><span>${a.subtotal}</span><span>${amount(sub)} QAR</span></div><div><span>${a.delivery}</span><span>${amount(delivery)} QAR</span></div><div class="total"><span>${a.total}</span><span>${amount(sub+delivery)} QAR</span></div></div>${quote.terms?`<h2>${a.terms}</h2><p class="terms muted">${esc(quote.terms)}</p>`:''}<p class="muted">${a.business}</p>${quote.status==='accepted'?`<div class="notice">${a.approved}</div>`:quote.status==='declined'?`<div class="notice">${a.declined}</div>`:`<div class="notice">${a.review}</div><div class="actions"><button class="primary" id="approve">${a.approve}</button><button class="secondary" id="decline">${a.decline}</button></div><div id="confirm"></div>`}</article>`;if(quote.status==='sent'){document.getElementById('approve').onclick=()=>confirmChoice('approve');document.getElementById('decline').onclick=()=>confirmChoice('decline')}}
-function confirmChoice(action){pending=action;let a=dict[language],box=document.getElementById('confirm');box.innerHTML=`<div class="confirm"><p>${a.confirmText}</p><div class="actions"><button class="primary" id="confirm-action">${action==='approve'?a.confirmApprove:a.confirmDecline}</button><button class="secondary" id="cancel-action">${a.cancel}</button></div><p id="response-error" class="error" role="status"></p></div>`;document.getElementById('cancel-action').onclick=()=>{pending=null;box.innerHTML=''};document.getElementById('confirm-action').onclick=async e=>{e.target.disabled=true;try{let r=await fetch('/api/quote-access',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,action:pending}),cache:'no-store'});let data=await r.json();if(!r.ok)throw Error();quote=data.quote;pending=null;draw()}catch{document.getElementById('response-error').textContent=a.error;e.target.disabled=false}}}
-document.getElementById('language').onclick=()=>{language=language==='en'?'ar':'en';draw()};(async()=>{try{let r=await fetch('/api/quote-access',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,action:'view'}),cache:'no-store'});let data=await r.json();if(!r.ok)throw Error();quote=data.quote;language=quote.language==='ar'?'ar':'en';draw()}catch{draw()}})();
+let token=location.hash.slice(1);
+if (/^[a-f0-9]{64}$/.test(token)) {
+  sessionStorage.setItem('quote-access-token',token);
+  history.replaceState(null,'',location.pathname);
+} else token=sessionStorage.getItem('quote-access-token')||'';
+
+let quote=null,language='en',pending=null,responding=false;
+const content=document.getElementById('content');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const itemMinor=item=>Math.round(Number(item.quantity)*Math.round(Number(item.price)*100));
+
+async function quoteAction(action) {
+  const response=await fetch('/api/quote-access',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,action}),cache:'no-store'});
+  if (!response.ok) throw new Error('Quote unavailable');
+  return (await response.json()).quote;
+}
+
+function draw(){
+  const a=dict[language], tag=language==='ar'?'ar-QA-u-nu-arab':'en-GB';
+  document.documentElement.lang=language;
+  document.documentElement.dir=language==='ar'?'rtl':'ltr';
+  document.title=a.title+' | '+(language==='ar'?'دكان':'Dukaan');
+  document.getElementById('language').textContent=language==='en'?'العربية':'English';
+  if (!quote) {content.innerHTML=`<div class="panel"><p class="error">${a.expired}</p></div>`;return;}
+  const number=new Intl.NumberFormat(tag), currency=new Intl.NumberFormat(tag,{style:'currency',currency:'QAR',currencyDisplay:language==='ar'?'symbol':'code'});
+  const money=minor=>currency.format(minor/100);
+  const date=value=>new Intl.DateTimeFormat(tag,{calendar:'gregory',timeZone:typeof value==='string'?'UTC':'Asia/Qatar',year:'numeric',month:'short',day:'numeric'}).format(new Date(typeof value==='string'?value+'T00:00:00Z':value));
+  const subtotal=quote.items.reduce((n,item)=>n+itemMinor(item),0),delivery=Number(quote.deliveryMinor)||0;
+  const rows=quote.items.map(item=>`<tr role="row"><td role="cell">${esc(item.labels?.[language]||item.description)}</td>
+    <td role="cell"><span class="q-cell-label" aria-hidden="true">${a.quantity}</span>${number.format(item.quantity)}</td>
+    <td role="cell"><span class="q-cell-label" aria-hidden="true">${a.price}</span><bdi>${money(Math.round(Number(item.price)*100))}</bdi></td>
+    <td role="cell"><span class="q-cell-label" aria-hidden="true">${a.line}</span><bdi>${money(itemMinor(item))}</bdi></td></tr>`).join('');
+  const decision=quote.status==='accepted'?a.approved:quote.status==='declined'?a.declined:'';
+  content.innerHTML=`<article class="panel"><div class="heading"><div><h1>${a.title}</h1><p class="muted">${a.hello} <strong>${esc(quote.name)}</strong><br>
+    ${a.created} · ${date(quote.createdAt)}<br>${a.valid} · ${quote.validUntil?date(quote.validUntil):a.notSet}<br>${a.expires} · ${date(quote.expiresAt)}</p>
+    <p class="ref muted">${a.ref} · <bdi>${esc(quote.reference)}</bdi></p></div></div>
+    ${quote.catalogue?`<div class="tide-quote-brief"><strong>${tideCopy[language].sample}</strong>${tideScopeMarkup(quote.catalogue,language)}</div>`:''}
+    <div class="table-wrap"><table class="q-lines" role="table"><thead role="rowgroup"><tr role="row"><th scope="col">${a.description}</th><th scope="col">${a.quantity}</th><th scope="col">${a.price}</th><th scope="col">${a.line}</th></tr></thead><tbody role="rowgroup">${rows}</tbody></table></div>
+    <div class="totals"><div><span>${a.subtotal}</span><bdi>${money(subtotal)}</bdi></div><div><span>${a.delivery}</span><bdi>${money(delivery)}</bdi></div>
+    <div class="total"><span>${a.total}</span><bdi>${money(subtotal+delivery)}</bdi></div></div>
+    ${quote.terms?`<h2>${a.terms}</h2><p class="terms muted" dir="auto">${esc(quote.terms)}</p>`:''}<p class="muted">${a.business}</p>
+    <div class="notice" role="status">${decision||a.review}</div>${decision?'':`<div class="actions"><button class="primary" id="approve">${a.approve}</button>
+    <button class="secondary" id="decline">${a.decline}</button></div><div id="confirm"></div>`}</article>`;
+  if (decision) return;
+  document.getElementById('approve').onclick=()=>confirmChoice('approve');
+  document.getElementById('decline').onclick=()=>confirmChoice('decline');
+  if (pending) confirmChoice(pending,false);
+}
+
+function confirmChoice(action,focus=true){
+  const a=dict[language],box=document.getElementById('confirm');
+  pending=action;
+  for (const id of ['approve','decline']) document.getElementById(id).disabled=responding;
+  box.innerHTML=`<div class="confirm"><p>${a.confirmText}</p><div class="actions"><button class="primary" id="confirm-action" ${responding?'disabled':''}>${action==='approve'?a.confirmApprove:a.confirmDecline}</button>
+    <button class="secondary" id="cancel-action" ${responding?'disabled':''}>${a.cancel}</button></div><p id="response-error" class="error" role="status"></p></div>`;
+  document.getElementById('cancel-action').onclick=()=>{pending=null;box.replaceChildren();document.getElementById(action).focus();};
+  const confirm=document.getElementById('confirm-action');
+  if (focus) confirm.focus();
+  confirm.onclick=async()=>{
+    if (responding) return;
+    responding=true;confirmChoice(action,false);
+    try {
+      quote=await quoteAction(action);pending=null;
+    } catch {
+      // If another tab already submitted a decision, display the recorded result.
+      try { const latest=await quoteAction('view');if (latest.status!=='sent') {quote=latest;pending=null;} } catch {}
+    } finally {
+      responding=false;draw();
+      const error=document.getElementById('response-error');
+      if (error) error.textContent=dict[language].error;
+    }
+  };
+}
+document.getElementById('language').onclick=()=>{language=language==='en'?'ar':'en';draw();};
+(async()=>{
+  try { quote=await quoteAction('view');language=quote.language==='ar'?'ar':'en'; } catch {}
+  draw();
+})();

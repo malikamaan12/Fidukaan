@@ -1,4 +1,5 @@
 import { env } from 'cloudflare:workers';
+import { savedTideBrief, catalogueQuoteTemplate } from '../../../lib/tide-catalogue';
 import { getChatGPTUser } from '../../chatgpt-auth';
 const err=(message:string,status=400)=>Response.json({error:message},{status,headers:{'Cache-Control':'no-store'}});
 const json=(data:unknown,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
@@ -8,7 +9,7 @@ export async function GET(request:Request){
  if(!await allowed())return err('Not authorized',403);if(!env.DB)return err('Storage unavailable',503);
  const u=new URL(request.url);const id=u.searchParams.get('id');const file=u.searchParams.get('file');
  if(file){const row=await env.DB.prepare('SELECT file_key FROM enquiries WHERE id=?').bind(file).first<{file_key:string}>();if(!row?.file_key||!env.BUCKET)return err('Not found',404);const object=await env.BUCKET.get(row.file_key);if(!object)return err('Not found',404);return new Response(object.body,{headers:{'Content-Type':'application/octet-stream','Content-Disposition':'attachment; filename="download"','X-Content-Type-Options':'nosniff','Cache-Control':'no-store'}});}
- if(id){const enquiry=await env.DB.prepare('SELECT * FROM enquiries WHERE id=?').bind(id).first();if(!enquiry)return err('Not found',404);const quotes=await env.DB.prepare('SELECT q.*, d.status AS delivery_status, d.sent_at, d.responded_at, d.expires_at FROM quotes q LEFT JOIN quote_deliveries d ON d.quote_id=q.id WHERE q.enquiry_id=? ORDER BY q.created_at DESC').bind(id).all();return json({enquiry,quotes:quotes.results});}
+ if(id){const enquiry=await env.DB.prepare('SELECT * FROM enquiries WHERE id=?').bind(id).first();if(!enquiry)return err('Not found',404);const quotes=await env.DB.prepare('SELECT q.*, d.status AS delivery_status, d.sent_at, d.responded_at, d.expires_at FROM quotes q LEFT JOIN quote_deliveries d ON d.quote_id=q.id WHERE q.enquiry_id=? ORDER BY q.created_at DESC').bind(id).all();return json({enquiry,quotes:quotes.results,catalogueQuote:catalogueQuoteTemplate(savedTideBrief(enquiry.service,enquiry.design))});}
  const rows=await env.DB.prepare('SELECT id,name,email,service,status,language,created_at FROM enquiries ORDER BY created_at DESC LIMIT 500').all();return json({enquiries:rows.results});
 }
 export async function POST(request:Request){

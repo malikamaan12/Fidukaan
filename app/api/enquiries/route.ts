@@ -1,12 +1,24 @@
 import { env } from 'cloudflare:workers';
+import { catalogueBrief, isTideReference, qatarDate } from '../../../lib/tide-catalogue';
 const fail=(error:string,status=400)=>Response.json({error},{status});
 export async function POST(request:Request){
  try {
   if(Number(request.headers.get('content-length')||0)>11_000_000)return fail('File too large',413);
   const data=await request.formData();
   const val=(key:string,max:number)=>String(data.get(key)||'').trim().slice(0,max);
-  const name=val('name',150),email=val('email',254),service=val('service',100),details=val('details',5000),language=val('language',2),design=val('design',10000);
-  if(!name||!email||!service||!details||!/^\S+@\S+\.\S+$/.test(email))return fail('Please complete the required fields.');
+  const name=val('name',150),email=val('email',254),service=val('service',100),details=val('details',5000),language=val('language',2);
+  let design=String(data.get('design')||'').trim();
+  if(design.length>10000)return fail('Project details are too long.');
+  let selection;
+  try {selection=design ? JSON.parse(design) : null;} catch {return fail('Invalid project details.');}
+  const tide=isTideReference(service,selection);
+  if(selection?.kind==='portfolio' && selection.referenceCode==='tide-objects') {
+   if(!tide)return fail('This catalogue belongs to the web design service.');
+   const result=catalogueBrief(selection,qatarDate());
+   if(!result.brief)return Response.json({error:'Check the catalogue brief.',field:result.error},{status:400});
+   design=JSON.stringify({kind:'portfolio',serviceCode:'websites',referenceCode:'tide-objects',reference:language==='ar'?'أواني مدّ':'Tide Objects',...result.brief});
+  }
+  if(!name||!email||!service||(!details&&!tide)||!/^\S+@\S+\.\S+$/.test(email))return fail('Please complete the required fields.');
   if(!env.DB||!env.BUCKET)return fail('Storage is not available',503);
   const file=data.get('file');let fileKey:string|null=null,fileName:string|null=null;
   if(file instanceof File && file.size){

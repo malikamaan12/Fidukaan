@@ -49,9 +49,11 @@ const imports = Object.fromEntries(['gift','jewellery','viewer','camera'].map(na
   const file='./interactive/'+name+'.js';
   return [file,withRevision(file)];
 }));
-const entry = new URL('index.html',site), html = readFileSync(entry,'utf8');
-const versioned = html.replace(/((?:src|href)=")([\w./-]+\.(?:js|css))(?:\?v=[a-f0-9]+)?"/g,
-  (_,prefix,file) => prefix+withRevision(file)+'"')
-  .replace(/(<script type="importmap" id="studio-entries">)[\s\S]*?(<\/script>)/,
-    (_,start,end) => start+JSON.stringify({imports})+end);
-if (versioned !== html) writeFileSync(entry,versioned);
+for (const page of ['index.html','quote.html']) {
+  const entry = new URL(page,site), html = readFileSync(entry,'utf8');
+  const versioned = html.replace(/((?:src|href)=")([\w./-]+\.(?:js|css))(?:\?v=[a-f0-9]+)?"/g,
+    (_,prefix,file) => prefix+withRevision(file)+'"')
+    .replace(/(<script type="importmap" id="studio-entries">)[\s\S]*?(<\/script>)/,
+      (_,start,end) => start+JSON.stringify({imports})+end);
+  if (versioned !== html) writeFileSync(entry,versioned);
+}
