@@ -86,9 +86,10 @@ def flow(browser,base,messages,language,headers,artifacts,service,locale,case):
         for context in (creator,owner,customer): context.close()
 
 
-def verify_quote(owner,customer,base,messages,language,headers,artifacts,enquiry,email,locale,brief,rates,total,filename=None,proof=None):
+def verify_quote(owner,customer,base,messages,language,headers,artifacts,enquiry,email,locale,brief,rates,total,filename=None,proof=None,check_summary=None):
     service=brief['service']
     example=brief['scope'].get('item') or service
+    if service=='websites': example=brief.get('project','website')
     row_count=len(brief['scope'])+int('project' in brief)
     arabic=locale=='ar'
     other='en' if arabic else 'ar'
@@ -130,6 +131,7 @@ def verify_quote(owner,customer,base,messages,language,headers,artifacts,enquiry
     assert review.locator('html').get_attribute('dir')==('rtl' if arabic else 'ltr')
     scope=review.locator('.tide-scope')
     expect(scope.locator('dd')).to_have_count(row_count)
+    if check_summary: check_summary(scope,brief,locale)
     expect(review.locator('tbody tr')).to_have_count(len(rates))
     expect(review.locator('tbody tr').first.locator('td').first).to_have_text(first_description)
     shown_amount=review.locator('.totals .total bdi').inner_text()
@@ -156,6 +158,7 @@ def verify_quote(owner,customer,base,messages,language,headers,artifacts,enquiry
         expect(review.locator('#download-design')).to_have_count(0)
     review.locator('#approve').click()
     language(review,other)
+    if check_summary: check_summary(scope,brief,other)
     expect(review.locator('tbody tr').first.locator('td').first).to_have_text(translated_description)
     expect(review.locator('#confirm-action')).to_be_visible()
     language(review,locale)
@@ -170,7 +173,7 @@ def verify_quote(owner,customer,base,messages,language,headers,artifacts,enquiry
     expect(review.locator('.notice')).to_have_text(notice)
     review.reload()
     expect(review.locator('.notice')).to_have_text(notice)
-    if artifacts and (service=='video' or brief['scope'].get('item')=='name-necklace'):
+    if artifacts and (service in ('websites','video') or brief['scope'].get('item')=='name-necklace'):
         review.screenshot(path=artifacts/f'{example}-{locale}-approved.jpg',full_page=True)
     assert customer.request.post(base+'/api/quote-access',data={'token':link.split('#')[1],'action':'approve'}).status==409
     record=owner.request.get(base+'/api/admin?id='+enquiry,headers=headers).json()

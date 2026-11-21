@@ -96,7 +96,7 @@ function serviceField(key,field) {
   else if (key==='designNote') control=`<textarea id="${id}" name="${key}" maxlength="${field.max}" dir="auto" ${described}></textarea>`;
   else if (field.type==='text'||field.type==='measurement') control=`<input type="text" id="${id}" name="${key}" ${field.type==='measurement'?'inputmode="decimal"':''} maxlength="${field.max||10}" dir="auto" ${field.optional?'':'required'} ${described}>`;
   else {
-    const attrs=field.type==='date'?`type="date" min="${ServiceQuotes.qatarDate()}"`:field.type==='url'?'type="text" inputmode="url" maxlength="500" dir="ltr"':'type="text" inputmode="numeric" maxlength="12" required';
+    const attrs=field.type==='date'?`type="date" min="${ServiceQuotes.qatarDate()}" ${field.optional?'':'required'}`:field.type==='url'?'type="text" inputmode="url" maxlength="500" dir="ltr"':'type="text" inputmode="numeric" maxlength="12" required';
     control=`<input id="${id}" name="${key}" ${attrs} ${described}>`;
   }
   return `<div class="scope-field" data-scope-key="${key}"><label for="${id}">${label}${optional}</label>${control}${help}</div>`;
@@ -154,8 +154,11 @@ function bindServiceQuoteFields(form,previous) {
   function sync() {
     if (active) state.drafts.set(active,readServiceScope(form));
     releasePreview();releasePreview=()=>{};
-    active=ServiceQuotes.hasService(selector.value)?selector.value:null;
-    state.service=active;form.studioSpecification=null;signature='';touched.clear();host.hidden=!active;host.replaceChildren();
+    // Removing a focused input can dispatch its final change during the switch.
+    active=null;form.studioSpecification=null;host.replaceChildren();
+    const tideActive=form.dataset.portfolioProject==='tide-objects' && selector.value==='websites';
+    active=!tideActive && ServiceQuotes.hasService(selector.value)?selector.value:null;
+    state.service=active;signature='';touched.clear();host.hidden=!active;
     const definition=active && ServiceQuotes.definitions[active],source=enquirySource(form);
     if (page) {
       const project=active===form.dataset.portfolioService?digitalProjectFor(active,form.dataset.portfolioProject):null;
@@ -164,12 +167,11 @@ function bindServiceQuoteFields(form,previous) {
       page.querySelector('[data-service-intro]').textContent=definition?projectText(definition.intro):t().ctaText;
       page.querySelector('[data-service-art]').innerHTML=active?serviceCard(active,project,source):'';
     }
-    const tideActive=form.dataset.portfolioProject==='tide-objects' && selector.value==='websites';
     details.required=!active&&!tideActive;
     notes.textContent=active||tideActive?tideCopy[lang].notes:t().details;
     details.placeholder=tideActive?tideCopy[lang].notesHint:active?studioText('Anything else we should know?','هل تود إضافة تفاصيل أخرى؟'):L().placeholder;
     if (!active) return;
-    const seed=ServiceQuotes.isProduction(active)?ServiceQuotes.productionSeed(active,source):{};
+    const seed=ServiceQuotes.isProduction(active)?ServiceQuotes.productionSeed(active,source):source?.quoteScope||{};
     if (source && ['gift','jewellery'].includes(source.kind)) {
       form.studioSpecification=seed;studioSummary();return;
     }

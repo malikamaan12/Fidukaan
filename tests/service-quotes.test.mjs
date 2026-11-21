@@ -37,6 +37,34 @@ test('invalid or oversized scopes are rejected and zero is valid for optional qu
   assert.equal(validateScope('video',{targetDate:'2028-02-29'},'2028-02-02').errors.targetDate,undefined);
 });
 
+test('website quotes count each page once and price only the chosen language and booking work',()=>{
+  const scope={pageCount:'٠٨',siteLanguages:'both',bookingNeeds:'calendar',launchDate:'2028-02-29'};
+  const selection={kind:'portfolio',serviceCode:'websites',referenceCode:'courtyard-house',reference:'Different',
+    quoteScope:{...scope,arrival:'2028-02-01',price:1,productCount:90}};
+  const result=intakeDesign('websites',selection,'ar','2028-02-29');
+  assert.equal(result.design.reference,'بيت الفناء');
+  const brief=savedBrief('websites',JSON.stringify(result.design));
+  assert.deepEqual(brief,{service:'websites',project:'courtyard-house',scope:{...scope,pageCount:8}});
+  assert.deepEqual(suggestedQuote(brief).items.map(({quantity,price})=>[quantity,price]),[[1,1200],[8,300],[8,100],[1,1200]]);
+  assert.deepEqual(summaryRows(brief,'ar').slice(0,3),[['المشروع المرجعي','بيت الفناء'],['عدد الصفحات','٨'],['لغات الموقع','العربية والإنجليزية']]);
+  assert.equal(summaryRows(brief,'en').at(-1)[1],'29 February 2028');
+  for (const siteLanguages of ['en','ar']) {
+    for (const bookingNeeds of ['none','request']) {
+      const lines=template('websites',{...scope,siteLanguages,bookingNeeds}).items;
+      assert.deepEqual(lines.map(({quantity,price})=>[quantity,price]),[[1,1200],[8,300],...(bookingNeeds==='request'?[[1,450]]:[])]);
+      assert.ok(lines.every(row=>row.labels.en && row.labels.ar));
+    }
+  }
+  assert.ok(intakeDesign('websites',{...selection,referenceCode:'tide-objects'},'en','').error);
+  assert.equal(savedBrief('websites',JSON.stringify({...selection,quoteScope:undefined})),null);
+  for (const key of Object.keys(scope)) {
+    assert.ok(validateScope('websites',{...scope,[key]:''}).errors[key]);
+  }
+  for (const [key,value] of [['pageCount',0],['pageCount','2.5'],['siteLanguages','fr'],['bookingNeeds','unknown'],['launchDate','2028-02-30'],['launchDate','2028-02-27']]) {
+    assert.ok(validateScope('websites',{...scope,[key]:value},'2028-02-28').errors[key]);
+  }
+});
+
 test('incoming references are bound to their service and custom quote prices cannot be supplied by the customer',()=>{
   const fields={appType:'portal',workflowCount:1,integrationCount:0,targetDate:'2028-06-15',items:[{price:1}],price:3};
   const selection={kind:'portfolio',serviceCode:'software',referenceCode:'print-room',reference:'Different name',quoteScope:fields};

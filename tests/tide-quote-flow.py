@@ -114,12 +114,15 @@ def check_intake(browser,base):
         for field,value in [('productCount',0),('productCount','1.5'),('catalogueLanguages','fr'),('targetLaunchDate','2020-01-01')]:
             bad=context.request.post(base+'/api/enquiries',multipart={**fields,'design':json.dumps({**selection,field:value})})
             assert bad.status==400 and bad.json()['field']==field
-        # A different portfolio enquiry still opens the ordinary empty quote builder.
+        # Courtyard House uses page and booking scope rather than the catalogue's product fields.
         other={'kind':'portfolio','serviceCode':'websites','referenceCode':'courtyard-house','reference':'Courtyard House'}
-        saved=context.request.post(base+'/api/enquiries',multipart={**fields,'details':'A guesthouse website','design':json.dumps(other)})
+        missing=context.request.post(base+'/api/enquiries',multipart={**fields,'details':'A guesthouse website','design':json.dumps(other)})
+        assert missing.status==400 and missing.json()['field']=='pageCount'
+        scope={'pageCount':4,'siteLanguages':'en','bookingNeeds':'none','launchDate':target}
+        saved=context.request.post(base+'/api/enquiries',multipart={**fields,'design':json.dumps({**other,'quoteScope':scope})})
         assert saved.status==201
         record=context.request.get(base+'/api/admin?id='+saved.json()['id'],headers=HEADERS).json()
-        assert record['catalogueQuote'] is None and json.loads(record['enquiry']['design'])==other
+        assert record['catalogueQuote'] is None and record['serviceQuote']['brief']=={'service':'websites','project':'courtyard-house','scope':scope}
     finally:
         context.close()
 
@@ -285,6 +288,7 @@ if __name__=='__main__':
     parser.add_argument('--existing-preview',action='store_true',help='Use the matching local fixture Worker on port 8798 and mailbox on 8800.')
     parser.add_argument('--artifacts',type=Path,help='Optional directory for test screenshots.')
     parser.add_argument('--digital-services',action='store_true',help='Also exercise each digital service in English and Arabic.')
+    parser.add_argument('--website-services',action='store_true',help='Exercise general website and Courtyard House quotes in English and Arabic.')
     parser.add_argument('--production-services',action='store_true',help='Exercise all four production worlds, including both gift designers.')
     args=parser.parse_args()
     if args.artifacts: args.artifacts.mkdir(parents=True,exist_ok=True)
@@ -295,6 +299,9 @@ if __name__=='__main__':
             try:
                 check_intake(browser,base)
                 for locale in ('en','ar'): check_flow(browser,base,messages,locale,args.artifacts)
+                if args.website_services:
+                    from website_quote_checks import check_website_services
+                    check_website_services(browser,base,messages,language,HEADERS,args.artifacts)
                 if args.digital_services:
                     from service_quote_checks import check_digital_services
                     check_digital_services(browser,base,messages,language,HEADERS,args.artifacts)

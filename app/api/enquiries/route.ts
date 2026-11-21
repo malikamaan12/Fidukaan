@@ -25,12 +25,12 @@ export async function POST(request:Request){
    if(file.size>10_000_000)return fail('File too large',413);
    if(!fileName || !/\.(stl|obj|glb|png|jpg|jpeg|webp|pdf)$/i.test(fileName))return fail('Unsupported file type');
   }
-  const structured=hasService(service);
+  const structured=!tide && hasService(service);
   if (structured) {
    const result=intakeDesign(service,selection,language,qatarDate(),fileName||'');
    if (!result.design) return Response.json({error:result.error,field:result.field,reason:result.reason},{status:400});
    design=JSON.stringify(result.design);
-  } else if (selection?.quoteScope) return fail('Choose the service for this brief.');
+  } else if (!tide && selection?.quoteScope) return fail('Choose the service for this brief.');
   if(!name||!email||!service||(!details&&!tide&&!structured)||!/^\S+@\S+\.\S+$/.test(email))return fail('Please complete the required fields.');
   if(!env.DB||!env.BUCKET)return fail('Storage is not available',503);
   let fileKey:string|null=null;

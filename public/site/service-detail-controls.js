@@ -27,10 +27,38 @@ function bindProductionChoices(id,form,state) {
   group.addEventListener('input',update);group.addEventListener('change',update);
 }
 
+function bindWebsiteChoices(form,state) {
+  const fields=ServiceQuotes.fieldsFor('websites'),values=state.websiteScope||={};
+  const group=document.createElement('fieldset');
+  group.className='production-editor website-editor';
+  group.innerHTML=`<legend>${projectText(ServiceQuotes.definitions.websites.heading)}</legend>${Object.entries(fields).map(([key,field])=>serviceField(key,field)).join('')}`;
+  form.querySelector('#detail-notes').closest('label').after(group);
+  const inputs=group.querySelectorAll('input,select');
+  function update(input) {
+    const key=input.name;
+    values[key]=input.value;
+    const reason=input.value && ServiceQuotes.validateScope('websites',values,ServiceQuotes.qatarDate()).errors[key];
+    const message=reason?serviceScopeError(fields[key],reason):'';
+    input.setCustomValidity(message);
+    input.setAttribute('aria-invalid',String(Boolean(message)));
+    group.querySelector('#scope-'+key+'-error').textContent=message;
+  }
+  for (const input of inputs) {
+    // An unfinished brief can be completed on the enquiry page.
+    input.required=false;
+    input.value=values[input.name]||'';
+    update(input);
+  }
+  group.addEventListener('input',event=>update(event.target));
+  group.addEventListener('change',event=>update(event.target));
+  return ()=>{for (const input of inputs) update(input);};
+}
+
 function bindServiceBrief(id) {
   const state=serviceBriefState[id] ||= {choices:[],notes:'',timeline:'exploring'};
   const form=document.getElementById('detail-form'), notes=document.getElementById('detail-notes'), timeline=document.getElementById('detail-timeline');
   bindProductionChoices(id,form,state);
+  const readWebsite=id==='websites'?bindWebsiteChoices(form,state):null;
   const qty=form.querySelector('#detail-quantity'), date=form.querySelector('#detail-date');
   const quantityValue=()=>qty.value.trim().replace(/[٠-٩]/g,d=>String(d.charCodeAt(0)-0x660)).replace(/[۰-۹]/g,d=>String(d.charCodeAt(0)-0x6f0));
   document.querySelectorAll('[data-choice]').forEach(button=>button.onclick=()=>{
@@ -55,11 +83,13 @@ function bindServiceBrief(id) {
   }
   form.onsubmit=event=>{
     event.preventDefault();
+    if (readWebsite) readWebsite();
     if (!form.reportValidity()) return;
     state.notes=notes.value; state.timeline=timeline.value;
     const labels=worlds[id][lang==='ar'?9:8];
     draft={kind:'service',serviceCode:id,scopeCode:[...state.choices],scope:state.choices.map(i=>labels[i]).join(lang==='ar'?'، ':', '),
       goals:state.notes,timelineCode:state.timeline,timeline:detailTimeline[lang][state.timeline]};
+    if (readWebsite) draft.quoteScope={...state.websiteScope};
     if (state.production) {
       for (const key of ['item','material','finish']) if (state.production[key]) draft[key+'Code']=state.production[key];
       if (state.production.quantity) draft.quantity=state.production.quantity;
@@ -102,6 +132,11 @@ render=function() {
           const spec=readServiceScope(enquiry),state=serviceBriefState[id];
           draft.goals=ServiceQuotes.isProduction(id)?(spec.designNote||''):enquiry.elements.details.value;
           state.notes=draft.goals;
+          if (id==='websites') {
+            state.websiteScope={...spec};
+            // Compare the next editor submission with the values the customer took into it.
+            serviceFormStates.get(enquiry).seeds.set(id,spec);
+          }
           if (state.production) for (const key of ['item','quantity','material','finish']) state.production[key]=spec[key];
         }
       });

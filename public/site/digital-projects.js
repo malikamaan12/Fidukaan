@@ -12,7 +12,7 @@ const digitalProjects = {
   websites: [
     {
       slug: 'courtyard-house',
-      name: ['Courtyard House', 'بيت الفناء'],
+      name: ServiceQuotes.definitions.websites.projects['courtyard-house'],
       summary: ['A bilingual guesthouse website built around the choice of a room.', 'موقع لبيت ضيافة يبدأ فيه الزائر باختيار غرفته، بالعربية أو الإنجليزية.'],
       brief: ['A guesthouse in Doha needs a way for visitors to see the rooms and ask about a stay on their phone.', 'يحتاج بيت ضيافة في الدوحة إلى موقع يتيح للزائر مشاهدة الغرف والاستفسار عن إقامته من الهاتف.'],
       approach: ['The courtyard sets the mood on arrival. Each room has a short description, and a stay preview brings the room, dates and guest count together.', 'يستقبل الفناء الزائر في الصفحة الأولى. ولكل غرفة وصف قصير، وتجمع معاينة طلب الإقامة بين الغرفة والتواريخ وعدد الضيوف.'],

@@ -66,6 +66,7 @@ html[dir=rtl] .tide-reference :is(h1,h2) { line-height:1.23; letter-spacing:0; f
 .service-fields [data-scope-key=designNote] { grid-column:1/-1; }
 .digital-enquiry .form .tide-scope { margin:0; padding-block-end:12px; }
 .digital-enquiry .tide-scope dl>div { align-items:baseline; }
+.digital-enquiry[data-quote-world=websites] { --world-bg:#eae3d4; --world-ink:#3c4639; }
 .digital-enquiry[data-quote-world=social] { --world-bg:#ffdec9; --world-ink:#642d25; }
 .digital-enquiry[data-quote-world=software] { --world-bg:#d5ebe7; --world-ink:#164b4c; }
 .digital-enquiry[data-quote-world=ai] { --world-bg:#ebe0fb; --world-ink:#443354; }
