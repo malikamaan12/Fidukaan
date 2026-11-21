@@ -34,6 +34,7 @@ function studioDirectory() {
           style="${studioBackdrop(s.id)}" class="${i===0?'is-selected':''}">
           <i aria-hidden="true"></i><span>${title(s)}</span></a>`).join('')}
       </nav>
+      <a class="studio-underlink pf-home-link" href="#/portfolio">${text('Explore the digital portfolio','استكشف معرض الأعمال الرقمية')}</a>
     </div>
   </section>`;
 }

@@ -31,6 +31,7 @@ function studioNavigation(projectHref='#/contact',projectLabel=t().navContact) {
         <div class="studio-menu-links">
           <a href="#/">${studioText('Home','الرئيسية')}</a>
           <a href="#/services">${labels.navServices}</a>
+          <a href="#/portfolio">${portfolioLabel()}</a>
           <a href="#/approach">${labels.navWork}</a>
           <a href="#/builder">${labels.navCreate}</a>
           <a href="#/jewellery">${studioText('Design a name necklace','صمّم قلادة باسمك')}</a>
@@ -62,7 +63,9 @@ function studioScene(kind, poster) {
 function studioServiceHero(service) {
   const world = worlds[service.id];
   const arabic = lang === 'ar';
-  const tool = service.id === '3d-printing'
+  const tool = Object.hasOwn(digitalProjects,service.id)
+    ? `<a class="specimen-link" href="#/portfolio/${service.id}">${studioText('View portfolio','تصفّح الأعمال')}</a>`
+    : service.id === '3d-printing'
     ? `<button class="specimen-link" type="button" id="view-model-link">${studioText('Preview your model','عاين نموذجك')}</button>`
     : '';
   return `<header class="service-stage" data-service-stage>

@@ -47,6 +47,10 @@ async function setGiftLogo(file) {
   }
 }
 function designDisplayValue(design, key, value) {
+  if (design.kind==='portfolio' && key==='reference') {
+    const project=digitalProjectFor(design.serviceCode,design.referenceCode);
+    return project ? projectText(project.name) : value;
+  }
   if (design.kind === 'jewellery') return jewelleryLabel(key,design[key+'Code']) ?? value;
   if (design.kind === 'service' && Object.hasOwn(worlds,design.serviceCode)) {
     if (key==='scope' && Array.isArray(design.scopeCode)) {

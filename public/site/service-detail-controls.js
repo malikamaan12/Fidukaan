@@ -1,6 +1,7 @@
 /* Bind the project brief to the same enquiry used by the product studios. */
 const priorDetailRender=render;
 let editingGiftEnquiry=null;
+let portfolioEnquiry=null;
 
 function bindServiceBrief(id) {
   const state=serviceBriefState[id] ||= {choices:[],notes:'',timeline:'exploring'};
@@ -45,28 +46,32 @@ function bindServiceBrief(id) {
 
 render=function() {
   const previous=document.getElementById('enquiry'), hash=location.hash;
-  const [page,id]=hash.replace(/^#\/?/,'').split('/');
+  const [page,id,slug]=hash.replace(/^#\/?/,'').split('/');
   const contact=hash==='#/contact/gifts';
+  if (previous?.dataset.portfolioProject) portfolioEnquiry=previous;
+  if (portfolioEnquiry && (!['contact','portfolio'].includes(page) ||
+      portfolioEnquiry.dataset.portfolioService!==id || portfolioEnquiry.dataset.portfolioProject!==slug)) portfolioEnquiry=null;
   if (editingGiftEnquiry && !contact && !(page==='service' && id==='gifts' && editingGiftEnquiry.kind==='service') &&
       !(page==='builder' && editingGiftEnquiry.kind==='gift') && !(page==='jewellery' && editingGiftEnquiry.kind==='jewellery')) editingGiftEnquiry=null;
   // Switching language rebuilds the form. Carry customer-entered fields and
   // explicitly selected artwork through a language switch or a design edit.
   const fromEditor=contact && editingGiftEnquiry && editingGiftEnquiry.kind===draft?.kind ? editingGiftEnquiry : null;
-  const restore=contact && previous?.dataset.giftEnquiry==='true' ? previous : fromEditor?.form;
+  const restore=portfolioEnquiry || (contact && previous?.dataset.giftEnquiry==='true' ? previous : fromEditor?.form);
   priorDetailRender();
   const enquiry=document.getElementById('enquiry');
   if (enquiry) {
     const fields=enquiry.elements, selector=fields.service;
+    if (restore) {
+      const old=restore.elements;
+      for (const key of ['name','email','service']) fields.namedItem(key).value=old.namedItem(key).value;
+      if ((!fromEditor || draft?.kind!=='service') && old.details.value!==old.details.defaultValue) fields.details.value=old.details.value;
+      const attachment=restore.querySelector('#attachment');
+      if (attachment.files.length && (!fromEditor || fromEditor.designFile===pendingFile)) enquiry.querySelector('#attachment').replaceWith(attachment);
+      portfolioEnquiry=null;
+    }
     if (contact) {
       editingGiftEnquiry=null;
       enquiry.dataset.giftEnquiry='true';
-      if (restore) {
-        const old=restore.elements;
-        for (const key of ['name','email','service']) fields.namedItem(key).value=old.namedItem(key).value;
-        if ((!fromEditor || draft?.kind!=='service') && old.details.value!==old.details.defaultValue) fields.details.value=old.details.value;
-        const attachment=restore.querySelector('#attachment');
-        if (attachment.files.length && (!fromEditor || fromEditor.designFile===pendingFile)) enquiry.querySelector('#attachment').replaceWith(attachment);
-      }
       document.querySelector('#draft-summary a')?.addEventListener('click',event=>{
         if (event.button===0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && draft) {
           editingGiftEnquiry={form:enquiry,kind:draft.kind,designFile:pendingFile};
@@ -79,12 +84,16 @@ render=function() {
       });
     }
     const updateDraftVisibility=()=>{
-      const match=designMatchesService(draft,selector.value);
+      const match=enquiry.dataset.portfolioProject ? enquiry.dataset.portfolioService===selector.value : designMatchesService(draft,selector.value);
       for (const id of ['draft-summary','pending-attachment']) {
         const element=document.getElementById(id);if (element) element.hidden=!match;
       }
     };
     selector.addEventListener('change',updateDraftVisibility);updateDraftVisibility();
+  }
+  if (page==='portfolio') {
+    releaseProductStudio=bindDigitalPortfolio(document.querySelector('[data-portfolio]'),id);
+    return;
   }
   if (page!=='service' || (id!=='gifts' && !Object.hasOwn(serviceDetailContent,id))) return;
   if (id==='gifts') releaseProductStudio=bindGiftsService(document.querySelector('[data-gifts-service]'));
