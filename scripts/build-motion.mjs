@@ -29,6 +29,13 @@ await build({
     }
   }
 });
+await build({
+  configFile:false, publicDir:false,
+  build:{
+    target:'es2020', outDir:fromRoot('public/site/interactive'), emptyOutDir:false,
+    lib:{entry:fromRoot('lib/service-quotes.js'),name:'ServiceQuotes',formats:['iife'],fileName:()=>'service-quotes.js'}
+  }
+});
 // The camera loads one matching JS/WASM pair according to the phone's SIMD support.
 mkdirSync(fromRoot('public/site/'+visionDir),{recursive:true});
 for (const variant of ['vision_wasm_internal','vision_wasm_nosimd_internal']) {

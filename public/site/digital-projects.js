@@ -45,7 +45,7 @@ const digitalProjects = {
   social: [
     {
       slug: 'after-hours-coffee',
-      name: ['After Hours Coffee', 'قهوة بعد الغروب'],
+      name: ServiceQuotes.definitions.social.projects['after-hours-coffee'],
       summary: ['One cold brew launch told through three social posts.', 'إطلاق قهوة باردة عبر ثلاثة منشورات، لكل منها دور في الحملة.'],
       brief: ['An independent coffee shop wants to introduce an evening cold brew and give followers a reason to visit.', 'يريد مقهى مستقل تقديم مشروب قهوة بارد للمساء ودعوة المتابعين إلى تذوّقه.'],
       approach: ['A tight crop hints at the ingredient. The launch post reveals the drink, then a story turns the same shoot into a question for followers.', 'تلمّح لقطة قريبة إلى المكوّن، ثم يكشف منشور الإطلاق عن المشروب. وتتحوّل صورة من الجلسة نفسها إلى سؤال للمتابعين في القصة.'],
@@ -61,7 +61,7 @@ const digitalProjects = {
     },
     {
       slug: 'lantern-market',
-      name: ['Lantern Market','سوق الفوانيس'],
+      name: ServiceQuotes.definitions.social.projects['lantern-market'],
       summary: ['A makers’ night market introduced through an invitation, a maker profile and a visitor guide.', 'حملة لسوق حرفي مسائي تجمع بين الدعوة والتعريف بأحد الصنّاع ودليل للزيارة.'],
       brief: ['A fictional evening market in Doha wants visitors to meet the makers as well as find their way around the stalls.', 'يريد سوق مسائي متخيّل في الدوحة أن يتعرّف زوّاره إلى الصنّاع وأن يجدوا طريقهم بين الأكشاك.'],
       approach: ['Lantern light connects the three posts. Each caption answers a different question about the evening, from what to expect to where to start.', 'يجمع ضوء الفوانيس المنشورات الثلاثة. ويجيب كل نص عن سؤال مختلف، من أجواء الأمسية إلى نقطة بدء الجولة.'],
@@ -79,7 +79,7 @@ const digitalProjects = {
   seo: [
     {
       slug: 'sidra-bakehouse',
-      name: ['Sidra Bakehouse', 'مخبز سدرة'],
+      name: ServiceQuotes.definitions.seo.projects['sidra-bakehouse'],
       summary: ['Three local searches, each with a useful page to land on.', 'ثلاث عمليات بحث محلية، تقود كلٌّ منها إلى صفحة تجيب عن سؤال الزائر.'],
       brief: ['People looking for a neighbourhood bakery in Doha ask different questions about its menu, opening hours and location.', 'يبحث أهل الحي عن قائمة المخبز وأوقات عمله وموقعه في الدوحة، ولكل سؤال إجابة مختلفة.'],
       approach: ['We mapped each question to a bilingual page and wrote a distinct title and description. The samples show how the pages could appear in search.', 'خصّصنا لكل سؤال صفحة باللغتين وكتبنا لها عنواناً ووصفاً. توضّح النماذج كيف يمكن أن تبدو هذه الصفحات في نتائج البحث.'],
@@ -94,7 +94,7 @@ const digitalProjects = {
     },
     {
       slug: 'frame-workshops',
-      name: ['Frame Workshops','ورشة الصورة'],
+      name: ServiceQuotes.definitions.seo.projects['frame-workshops'],
       summary: ['Search previews for three ways to learn photography in Doha.', 'معاينات بحث لثلاث طرق لتعلّم التصوير في الدوحة.'],
       brief: ['A photography teacher offers introductory lessons, walking tours and private sessions. Someone searching for a first lesson needs a different page from a team planning an outing.', 'يقدّم مدرّب تصوير دروساً تمهيدية وجولات ميدانية وجلسات خاصة. وتختلف حاجة المبتدئ في البحث عن حاجة فريق يخطّط لنشاط جماعي.'],
       approach: ['Each search opens a preview of the page written for that audience. The title and description explain the activity and what a visitor would need to bring.', 'يعرض كل بحث نموذجاً لصفحة كُتبت لجمهور محدّد. ويشرح العنوان والوصف طبيعة النشاط وما يحتاج الزائر إلى إحضاره.'],
@@ -111,7 +111,7 @@ const digitalProjects = {
   software: [
     {
       slug: 'print-room',
-      name: ['The Print Room', 'غرفة الطباعة'],
+      name: ServiceQuotes.definitions.software.projects['print-room'],
       summary: ['A production board that keeps artwork, print jobs and collection in one place.', 'لوحة تجمع ملفات التصميم وأعمال الطباعة ومواعيد الاستلام في مكان واحد.'],
       brief: ['A print studio receives artwork in messages and keeps job dates in a spreadsheet. The team needs to see what to prepare next.', 'يستقبل استوديو طباعة التصاميم في الرسائل ويحفظ المواعيد في جدول منفصل. يحتاج الفريق إلى معرفة العمل التالي.'],
       approach: ['One job ticket follows a set of welcome cards from artwork approval to the collection desk. Each stage names the person responsible and their next action.', 'ترافق بطاقة عمل واحدة طلب بطاقات الترحيب من اعتماد التصميم إلى التسليم. وتُبيّن في كل مرحلة المسؤول والخطوة التالية.'],
@@ -126,7 +126,7 @@ const digitalProjects = {
     },
     {
       slug: 'kit-library',
-      name: ['Kit Library','مكتبة المعدّات'],
+      name: ServiceQuotes.definitions.software.projects['kit-library'],
       summary: ['Follow a camera kit from the equipment shelf to a shoot and back.', 'تابع حقيبة تصوير من رفّ المعدّات إلى موقع التصوير ثم عودتها.'],
       brief: ['A studio shares cameras and lenses across several crews. The equipment desk needs to know who has each kit and which items came back.', 'تتشارك فرق الاستوديو الكاميرات والعدسات. ويحتاج مكتب المعدّات إلى معرفة من استلم كل حقيبة وما أُعيد منها.'],
       approach: ['The same loan record follows a reservation through collection and return. Every handover identifies the person responsible and the items to check.', 'يرافق سجل إعارة واحد الطلب من الحجز إلى الاستلام والإرجاع. وتحدّد كل مرحلة المسؤول والقطع الواجب فحصها.'],
@@ -143,7 +143,7 @@ const digitalProjects = {
   ai: [
     {
       slug: 'bilingual-desk',
-      name: ['The Bilingual Desk', 'مكتب الاستفسارات'],
+      name: ServiceQuotes.definitions.ai.projects['bilingual-desk'],
       summary: ['An enquiry assistant that prepares a reply for a team member to review.', 'مساعد للاستفسارات يُعدّ مسودة رد يراجعها أحد أعضاء الفريق.'],
       brief: ['An events team receives short enquiries with missing details in English and Arabic. Someone needs to collect enough information to prepare a useful reply.', 'يستقبل فريق فعاليات رسائل قصيرة بالعربية والإنجليزية تنقصها تفاصيل أساسية. ويحتاج إلى جمع ما يكفي لصياغة رد مفيد.'],
       approach: ['The example separates the customer’s words, the details still needed and a suggested reply. A team member reviews the draft before sending.', 'يفصل النموذج بين رسالة العميل والمعلومات الناقصة والرد المقترح. يراجع أحد أعضاء الفريق المسودة قبل إرسالها.'],
@@ -158,7 +158,7 @@ const digitalProjects = {
     },
     {
       slug: 'catalogue-studio',
-      name: ['Catalogue Studio','استوديو الكتالوج'],
+      name: ServiceQuotes.definitions.ai.projects['catalogue-studio'],
       summary: ['See how a maker’s material notes become a product description for an editor to review.', 'شاهد كيف تتحوّل ملاحظات الصانع عن الخامة إلى وصف منتج يراجعه المحرّر.'],
       brief: ['A shop receives product information as short lists of sizes and materials. Its editor needs consistent descriptions in English and Arabic.', 'يتلقّى المتجر مواصفات المنتجات في قوائم قصيرة للمقاسات والخامات. ويحتاج المحرّر إلى أوصاف متّسقة بالعربية والإنجليزية.'],
       approach: ['Choose one of three source notes to see a prewritten example of a draft. Each uses only the supplied facts and keeps the editor’s review visible.', 'اختر إحدى بطاقات المواصفات الثلاث لعرض مثال مكتوب مسبقاً للمسودّة. يستخدم كل وصف المعلومات المتاحة ويُظهر خطوة مراجعة المحرّر.'],
@@ -175,7 +175,7 @@ const digitalProjects = {
   video: [
     {
       slug: 'first-light',
-      name: ['First Light', 'مع أول ضوء'],
+      name: ServiceQuotes.definitions.video.projects['first-light'],
       summary: ['A nine-second motion study following a wooden dhow out to sea.', 'دراسة بصرية من تسع ثوانٍ تتبع مركباً خشبياً في رحلته إلى البحر.'],
       brief: ['Tell a short story about the Gulf coast that can be understood with the sound off.', 'سرد حكاية قصيرة عن ساحل الخليج يمكن فهمها من الصورة وحدها.'],
       approach: ['Three AI-assisted storyboard frames move from a coil of rope to a sail catching the wind and an open horizon. A timed cut tests the pacing.', 'تنتقل ثلاث لقطات أُعدّت بمساعدة الذكاء الاصطناعي من حبل ملفوف إلى شراع يلتقط الريح ثم إلى الأفق. يجمعها مونتاج قصير لاختبار الإيقاع.'],
@@ -190,7 +190,7 @@ const digitalProjects = {
     },
     {
       slug: 'amber-hour',
-      name: ['Amber Hour','ساعة الكهرمان'],
+      name: ServiceQuotes.definitions.video.projects['amber-hour'],
       summary: ['A nine-second fragrance study, from a piece of raw amber to the finished bottle.', 'دراسة بصرية لعطر في تسع ثوانٍ، من قطعة كهرمان خام إلى زجاجة العطر.'],
       brief: ['Introduce a fictional fragrance through its material and silhouette in a short silent film.', 'تقديم عطر متخيّل عبر خامته وشكل زجاجته في فيلم صامت قصير.'],
       approach: ['Three AI-assisted stills share a plum background and a seam of golden light. A slow camera move and two cuts take the viewer from resin to glass to the full bottle.', 'تجمع ثلاث صور أُعدّت بمساعدة الذكاء الاصطناعي خلفية برقوقية وخيطاً من الضوء الذهبي. وتنقل حركة بطيئة وانتقالان المشاهد من الراتنج إلى الزجاج ثم الزجاجة كاملة.'],

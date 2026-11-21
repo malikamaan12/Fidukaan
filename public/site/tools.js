@@ -16,19 +16,22 @@ contact=function(id,slug) {
   const contactFields=`<label>${c.name}<input required name="name" maxlength="150" autocomplete="name"></label>
     <label>${c.email}<input required type="email" name="email" maxlength="254" autocomplete="email"></label>`;
   const form=`<form class="form" id="enquiry" ${project?`data-portfolio-project="${project.slug}" data-portfolio-service="${id}"`:''}>
-    ${tide?tideBriefFields(lang):''}${tide?`<div class="tide-contact-pair">${contactFields}</div>`:contactFields}
+    ${tide?tideBriefFields(lang):''}
     <label>${c.service}<select name="service">${services.map(s=>`<option value="${s.id}" ${id===s.id?'selected':''}>${title(s)}</option>`).join('')}</select></label>
-    <label>${tide?`<span data-tide-notes>${tideCopy[lang].notes}</span>`:c.details}<textarea name="details" maxlength="5000" ${tide?'':'required'} placeholder="${l.placeholder}">${showDraft&&draft.kind==='service'?esc(draft.goals):showDraft&&draft.kind==='jewellery'?(ar?'أرغب في عرض سعر لهذه القلادة.':'I’d like a quote for this name necklace.'):showDraft&&draft.kind==='gift'?(ar?'أرغب في عرض سعر لهذه الهدية.':'I’d like a quote for this custom gift.'):''}</textarea></label>
+    <div data-service-fields hidden></div>
+    ${tide||ServiceQuotes.hasService(id)?`<div class="tide-contact-pair">${contactFields}</div>`:contactFields}
+    <label><span data-notes-label ${tide?'data-tide-notes':''}>${tide?tideCopy[lang].notes:c.details}</span><textarea name="details" maxlength="5000" ${tide?'':'required'} placeholder="${l.placeholder}">${showDraft&&draft.kind==='service'?esc(draft.goals):showDraft&&draft.kind==='jewellery'?(ar?'أرغب في عرض سعر لهذه القلادة.':'I’d like a quote for this name necklace.'):showDraft&&draft.kind==='gift'?(ar?'أرغب في عرض سعر لهذه الهدية.':'I’d like a quote for this custom gift.'):''}</textarea></label>
     <label>${l.file}<input type="file" id="attachment" accept=".stl,.obj,.glb,.png,.jpg,.jpeg,.webp,.pdf"></label>
     ${showDraft&&pendingFile?`<small id="pending-attachment">${ar?'الملف المرفق من التصميم':'Attached from your design'}: ${esc(pendingFile.name)}. ${ar?'اختيار ملف آخر يستبدله.':'Choosing another file replaces it.'}</small>`:''}
     <button class="pill" type="submit">${ar?'إرسال الاستفسار':'Send enquiry'}</button><div id="form-message" role="status"></div></form>`;
   if (tide) return tideEnquiryLayout(project,form);
+  if (ServiceQuotes.hasService(id)) return serviceEnquiryLayout(id,project,form,showDraft?summary:'');
   return `${subHeader(c.navContact,c.contact,c.ctaText,'#a85c3d')}<section class="section"><div class="wrap columns"><div><span class="eyebrow">QATAR</span><h2>${c.ctaTitle}</h2><p>${c.placeholder}</p>${summary}</div><div class="panel">${form}</div></div></section>${footer()}`;
 };
 builder=giftBuilderPage;
 const oldService=servicePage;servicePage=function(s){let html=oldService(s);if(s.id==='3d-printing'){let ar=lang==='ar',p=printState;const viewer=`<section class="section print-studio"><div class="wrap"><div class="print-studio-head"><span class="eyebrow">${ar?'استوديو النماذج':'MODEL STUDIO'}</span><h2>${L().model}</h2><p>${L().modelhelp} ${ar?'الملف يبقى على جهازك حتى إرسال الاستفسار.':'Your file stays on your device until you submit an enquiry.'}</p></div><div class="columns"><div><div class="model-canvas" id="model-canvas"><span>${L().choose}</span></div><p class="viewer-instructions">${ar?'اسحب للتدوير، واستخدم عجلة الفأرة أو اللمس للتكبير.':'Drag to rotate; use the mouse wheel or touch to zoom.'}</p><div class="viewer-buttons"><button class="secondary" type="button" id="reset-view" disabled>${ar?'إعادة ضبط العرض':'Reset view'}</button><label class="toggle"><input type="checkbox" id="wireframe" ${p.wireframe?'checked':''}> ${ar?'عرض الشبكة':'Wireframe'}</label></div><p id="model-message" role="status"></p></div><div class="panel"><div class="form"><label>${L().choose}<input id="model-file" type="file" accept=".stl,.obj,.glb"></label><small id="selected-model-name">${p.file?esc(p.file.name):ar?'اختياري إذا كنت تحتاج إلى تصميم نموذج.':'Optional if you need a model designed.'}</small><button class="secondary" type="button" id="remove-model" ${p.file?'':'hidden'}>${ar?'إزالة النموذج':'Remove model'}</button><label>${L().material}<input id="model-material" maxlength="100" value="${esc(p.material)}" placeholder="${ar?'مثال: PLA أو ساعدني في الاختيار':'e.g. PLA or help me choose'}"></label><label>${ar?'الأبعاد المطلوبة (مم)':'Requested dimensions (mm)'}<input id="model-dimensions" maxlength="100" value="${esc(p.dimensions)}" placeholder="${ar?'مثال: 100 × 80 × 60':'e.g. 100 × 80 × 60'}"></label><small>${ar?'أبعاد مطلوبة وليست قياسات محسوبة من الملف.':'Requested size, not measurements calculated from the file.'}</small><div class="control-pair"><label>${L().quantity}<input id="model-quantity" type="number" min="1" max="100000" step="1" value="${esc(p.quantity)}"></label><label>${ar?'لون المعاينة':'Preview colour'}<select id="model-colour"><option value="terracotta" ${p.colour==='terracotta'?'selected':''}>${ar?'نحاسي':'Terracotta'}</option><option value="ivory" ${p.colour==='ivory'?'selected':''}>${ar?'عاجي':'Ivory'}</option><option value="graphite" ${p.colour==='graphite'?'selected':''}>${ar?'رمادي':'Graphite'}</option></select></label></div><label>${ar?'التشطيب أو ملاحظات الإنتاج':'Finish or production notes'}<input id="model-finish" maxlength="200" value="${esc(p.finish)}" placeholder="${ar?'اختياري':'Optional'}"></label><div class="preview-note">${ar?'المعاينة لا تتحقق من قابلية الطباعة أو تحاكي النتيجة النهائية.':'The preview does not check printability or simulate the final finish.'}</div><button class="pill" id="model-next">${L().go}</button></div></div></div></div></section>`;html=html.replace('<!--3d-viewer-->',viewer);}return html};
 function adminPage(){let c=t(),l=L();return `${subHeader(l.admin,l.enquiries,'',' #4d4743')}<section class="section"><div class="wrap"><div id="admin-root" class="panel">${l.loading}</div></div></section>${footer()}`}
-const pendingPortfolioSends = new Set();
+const pendingEnquirySends = new Set();
 
 async function submitStudioEnquiry(event) {
   event.preventDefault();
@@ -36,13 +39,21 @@ async function submitStudioEnquiry(event) {
   const submit = form.querySelector('button[type=submit]');
   const service = form.dataset.portfolioService;
   const project = digitalProjectFor(service,form.dataset.portfolioProject);
-  if (submit.disabled || (project && pendingPortfolioSends.has(project.slug))) return;
+  const route=form.dataset.contactRoute, selected=form.elements.service.value;
+  if (submit.disabled || pendingEnquirySends.has(route) || !form.reportValidity()) return;
   submit.disabled = true;
-  if (project) pendingPortfolioSends.add(project.slug);
+  pendingEnquirySends.add(route);
 
   const data = new FormData(form);
-  const design = project ? digitalReference(service,project) : draft;
-  const matches = designMatchesService(design,data.get('service'));
+  form.elements.service.disabled=true;
+  const sourceDesign = project ? digitalReference(service,project) : draft;
+  const matches = designMatchesService(sourceDesign,selected);
+  const design = matches ? {...sourceDesign} : {};
+  if (ServiceQuotes.hasService(selected)) {
+    if (!matches) Object.assign(design,{kind:'service',serviceCode:selected});
+    design.quoteScope=readServiceScope(form);
+    for (const key of Object.keys(design.quoteScope)) data.delete(key);
+  }
   if (matches && project?.slug==='tide-objects') {
     design.productCount = tideCountDigits(data.get('productCount'));
     design.catalogueLanguages = data.get('catalogueLanguages');
@@ -51,20 +62,28 @@ async function submitStudioEnquiry(event) {
   }
   if (matches && design.kind==='service') design.goals = String(data.get('details') || '');
   data.set('language',lang);
-  data.set('design',JSON.stringify(matches ? design : {}));
+  data.set('design',JSON.stringify(design));
   const file = form.querySelector('#attachment').files[0] || (!project && matches ? pendingFile : null);
   if (file) data.set('file',file);
 
   // A language switch can replace this form while the Worker saves the enquiry.
   function currentForm() {
     const active = document.getElementById('enquiry');
-    return project && active?.dataset.portfolioProject===project.slug && active.dataset.portfolioService===service ? active : form;
+    return active?.dataset.contactRoute===route && active.elements.service.value===selected ? active : form;
   }
   try {
     const response = await fetch('/api/enquiries',{method:'POST',body:data});
     const result = await response.json();
     if (!response.ok) {
-      const field = result.field && currentForm().elements.namedItem(result.field);
+      const active=currentForm();
+      const definition=ServiceQuotes.hasService(selected) && ServiceQuotes.definitions[selected];
+      if (definition && Object.hasOwn(definition.fields,result.field)) {
+        const message=serviceScopeError(definition.fields[result.field],result.reason);
+        const control=active.querySelector('[data-scope-key="'+result.field+'"] input,[data-scope-key="'+result.field+'"] select');
+        if (control) { control.setCustomValidity(message);control.reportValidity(); }
+        throw new Error(message);
+      }
+      const field = result.field && active.elements.namedItem(result.field);
       if (field && project?.slug==='tide-objects' && Object.hasOwn(tideCopy[lang].errors,result.field)) {
         field.setCustomValidity(tideCopy[lang].errors[result.field]);
         field.reportValidity();
@@ -82,7 +101,7 @@ async function submitStudioEnquiry(event) {
     } else {
       summary?.remove();
       columns?.querySelector('#pending-attachment')?.remove();
-      if (draft===design) {
+      if (draft===sourceDesign && matches) {
         if (matches && design.kind==='print') printState.file=null;
         if (matches && design.kind==='gift') setGiftLogo(null);
         draft=null;
@@ -92,13 +111,17 @@ async function submitStudioEnquiry(event) {
   } catch (error) {
     currentForm().querySelector('#form-message').textContent = L().error+' '+(error.message || '');
   } finally {
-    if (project) pendingPortfolioSends.delete(project.slug);
-    submit.disabled=false;
-    currentForm().querySelector('button[type=submit]').disabled=false;
+    pendingEnquirySends.delete(route);
+    submit.disabled=false;form.elements.service.disabled=false;
+    const active=document.getElementById('enquiry');
+    if(active?.dataset.contactRoute===route) {
+      active.querySelector('button[type=submit]').disabled=false;
+      active.elements.service.disabled=false;
+    }
   }
 }
 
-const originalRender=render;render=function(){releaseProductStudio();releaseProductStudio=()=>{};viewerVersion++;cleanupViewer();viewerApi=null;let page=location.hash.replace(/^#\/?/,'').split('/')[0];if(page==='admin'){document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';app.innerHTML=adminPage();document.getElementById('language').onclick=()=>{lang=lang==='en'?'ar':'en';localStorage.setItem('studio-lang',lang);render()};loadAdmin();window.scrollTo(0,0);return}originalRender();const form=document.getElementById('enquiry');if(form){form.onsubmit=submitStudioEnquiry;if(pendingPortfolioSends.has(form.dataset.portfolioProject))form.querySelector('[type=submit]').disabled=true;}if(page==='builder')releaseProductStudio=bindGiftBuilder();else if(page==='jewellery')releaseProductStudio=bindJewelleryBuilder();let mf=document.getElementById('model-file');if(mf){let goView=document.getElementById('view-model-link'),material=document.getElementById('model-material'),dims=document.getElementById('model-dimensions'),quantity=document.getElementById('model-quantity'),finish=document.getElementById('model-finish'),colour=document.getElementById('model-colour'),wire=document.getElementById('wireframe');if(goView)goView.onclick=()=>mf.scrollIntoView({behavior:'smooth',block:'center'});function savePrint(){Object.assign(printState,{material:material.value,dimensions:dims.value,quantity:quantity.value,finish:finish.value,colour:colour.value,wireframe:wire.checked});if(viewerApi)viewerApi.update()}[material,dims,quantity,finish,colour,wire].forEach(el=>{el.addEventListener('input',savePrint);el.addEventListener('change',savePrint)});mf.onchange=()=>{let f=mf.files[0];if(!f)return;if(f.size>10_000_000||!/\.(stl|obj|glb)$/i.test(f.name)){mf.value='';printState.file=null;viewerVersion++;cleanupViewer();viewerApi=null;document.getElementById('model-canvas').textContent=L().choose;document.getElementById('selected-model-name').textContent='';document.getElementById('remove-model').hidden=true;document.getElementById('reset-view').disabled=true;document.getElementById('model-message').textContent=L().noFile;return}printState.file=f;document.getElementById('selected-model-name').textContent=f.name;document.getElementById('remove-model').hidden=false;showModel(f)};document.getElementById('remove-model').onclick=()=>{viewerVersion++;cleanupViewer();viewerApi=null;printState.file=null;mf.value='';document.getElementById('model-canvas').textContent=L().choose;document.getElementById('model-message').textContent='';document.getElementById('selected-model-name').textContent=lang==='ar'?'اختياري إذا كنت تحتاج إلى تصميم نموذج.':'Optional if you need a model designed.';document.getElementById('remove-model').hidden=true;document.getElementById('reset-view').disabled=true};document.getElementById('reset-view').onclick=()=>viewerApi?.reset();if(printState.file)showModel(printState.file);document.getElementById('model-next').onclick=()=>{if(!quantity.checkValidity()){quantity.reportValidity();return}savePrint();let colourLabel=colour.options[colour.selectedIndex].text;draft={kind:'print',filename:printState.file?.name||'',material:material.value,dimensions:dims.value,quantity:quantity.value,finish:finish.value,colour:colourLabel,colourCode:colour.value};pendingFile=printState.file;location.hash='#/contact/3d-printing'}}};
+const originalRender=render;render=function(){releaseProductStudio();releaseProductStudio=()=>{};viewerVersion++;cleanupViewer();viewerApi=null;let page=location.hash.replace(/^#\/?/,'').split('/')[0];if(page==='admin'){document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';app.innerHTML=adminPage();document.getElementById('language').onclick=()=>{lang=lang==='en'?'ar':'en';localStorage.setItem('studio-lang',lang);render()};loadAdmin();window.scrollTo(0,0);return}originalRender();const form=document.getElementById('enquiry');if(form){form.onsubmit=submitStudioEnquiry;if(pendingEnquirySends.has(location.hash)){form.querySelector('[type=submit]').disabled=true;form.elements.service.disabled=true;}}if(page==='builder')releaseProductStudio=bindGiftBuilder();else if(page==='jewellery')releaseProductStudio=bindJewelleryBuilder();let mf=document.getElementById('model-file');if(mf){let goView=document.getElementById('view-model-link'),material=document.getElementById('model-material'),dims=document.getElementById('model-dimensions'),quantity=document.getElementById('model-quantity'),finish=document.getElementById('model-finish'),colour=document.getElementById('model-colour'),wire=document.getElementById('wireframe');if(goView)goView.onclick=()=>mf.scrollIntoView({behavior:'smooth',block:'center'});function savePrint(){Object.assign(printState,{material:material.value,dimensions:dims.value,quantity:quantity.value,finish:finish.value,colour:colour.value,wireframe:wire.checked});if(viewerApi)viewerApi.update()}[material,dims,quantity,finish,colour,wire].forEach(el=>{el.addEventListener('input',savePrint);el.addEventListener('change',savePrint)});mf.onchange=()=>{let f=mf.files[0];if(!f)return;if(f.size>10_000_000||!/\.(stl|obj|glb)$/i.test(f.name)){mf.value='';printState.file=null;viewerVersion++;cleanupViewer();viewerApi=null;document.getElementById('model-canvas').textContent=L().choose;document.getElementById('selected-model-name').textContent='';document.getElementById('remove-model').hidden=true;document.getElementById('reset-view').disabled=true;document.getElementById('model-message').textContent=L().noFile;return}printState.file=f;document.getElementById('selected-model-name').textContent=f.name;document.getElementById('remove-model').hidden=false;showModel(f)};document.getElementById('remove-model').onclick=()=>{viewerVersion++;cleanupViewer();viewerApi=null;printState.file=null;mf.value='';document.getElementById('model-canvas').textContent=L().choose;document.getElementById('model-message').textContent='';document.getElementById('selected-model-name').textContent=lang==='ar'?'اختياري إذا كنت تحتاج إلى تصميم نموذج.':'Optional if you need a model designed.';document.getElementById('remove-model').hidden=true;document.getElementById('reset-view').disabled=true};document.getElementById('reset-view').onclick=()=>viewerApi?.reset();if(printState.file)showModel(printState.file);document.getElementById('model-next').onclick=()=>{if(!quantity.checkValidity()){quantity.reportValidity();return}savePrint();let colourLabel=colour.options[colour.selectedIndex].text;draft={kind:'print',filename:printState.file?.name||'',material:material.value,dimensions:dims.value,quantity:quantity.value,finish:finish.value,colour:colourLabel,colourCode:colour.value};pendingFile=printState.file;location.hash='#/contact/3d-printing'}}};
 async function showModel(file){const version=++viewerVersion;cleanupViewer();viewerApi=null;const host=document.getElementById('model-canvas'),msg=document.getElementById('model-message'),reset=document.getElementById('reset-view');reset.disabled=true;if(!file||file.size>10_000_000||!/\.(stl|obj|glb)$/i.test(file.name)){msg.textContent=L().noFile;return}msg.textContent=L().loading;let renderer,controls,observer,frame,object;try{const {THREE, OrbitControls, loadPreview}=await import('./interactive/viewer.js');let bytes=await file.arrayBuffer();if(version!==viewerVersion)return;let scene=new THREE.Scene();scene.background=new THREE.Color(0xeee7e0);let camera=new THREE.PerspectiveCamera(45,host.clientWidth/host.clientHeight,.01,1000);renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(host.clientWidth,host.clientHeight);host.replaceChildren(renderer.domElement);scene.add(new THREE.HemisphereLight(0xffffff,0x777777,2));let light=new THREE.DirectionalLight(0xffffff,2);light.position.set(3,4,5);scene.add(light);controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;object=await loadPreview(file.name,bytes);if(version!==viewerVersion){controls.dispose();renderer.dispose();return}let box=new THREE.Box3().setFromObject(object),size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3()),max=Math.max(size.x,size.y,size.z);if(!Number.isFinite(max)||max<=0)throw Error('Invalid model');object.position.sub(center);scene.add(object);const initial=new THREE.Vector3(max*1.4,max*1.1,max*1.8);camera.position.copy(initial);camera.near=max/1000;camera.far=max*100;camera.updateProjectionMatrix();controls.update();let update=()=>{const palette={terracotta:0xc57955,ivory:0xece6d8,graphite:0x555b61};object.traverse(node=>{if(!node.isMesh)return;let mats=Array.isArray(node.material)?node.material:[node.material];mats.forEach(m=>{if(!m)return;if(m.color)m.color.setHex(palette[printState.colour]||palette.terracotta);if('wireframe' in m)m.wireframe=printState.wireframe;m.needsUpdate=true})})};viewerApi={update,reset:()=>{camera.position.copy(initial);controls.target.set(0,0,0);controls.update()}};update();observer=new ResizeObserver(()=>{if(!host.clientWidth||!host.clientHeight)return;camera.aspect=host.clientWidth/host.clientHeight;camera.updateProjectionMatrix();renderer.setSize(host.clientWidth,host.clientHeight)});observer.observe(host);function draw(){frame=requestAnimationFrame(draw);controls.update();renderer.render(scene,camera)}draw();reset.disabled=false;msg.textContent=file.name;cleanupViewer=()=>{cancelAnimationFrame(frame);observer?.disconnect();controls?.dispose();object?.traverse(n=>{if(n.isMesh){n.geometry?.dispose();(Array.isArray(n.material)?n.material:[n.material]).forEach(m=>m?.dispose())}});renderer?.dispose()};}catch(e){observer?.disconnect();controls?.dispose();renderer?.dispose();if(version===viewerVersion){host.replaceChildren();msg.textContent=lang==='ar'?'تعذر عرض الملف. تحقق من سلامته أو اتصالك وحاول مجدداً.':'Could not display the file. Check the file or connection and try again.'}}}
 
 async function loadAdmin(){const root=document.getElementById('admin-root'),l=L();try{let r=await fetch('/api/admin');if(!r.ok)throw Error();let j=await r.json();if(!j.enquiries.length){root.textContent=l.empty;return}root.innerHTML=`<h2>${l.enquiries}</h2><div class="table-wrap"><table class="admin-table"><thead><tr><th>${l.customer}</th><th>${l.service}</th><th>${l.status}</th><th>${l.created}</th></tr></thead><tbody>${j.enquiries.map(x=>`<tr><td><button class="linkbutton" data-id="${esc(x.id)}">${esc(x.name)}</button><br><small>${esc(x.email)}</small></td><td>${esc(x.service)}</td><td>${esc(x.status)}</td><td>${new Date(x.created_at).toLocaleDateString(lang==='ar'?'ar-QA':'en-GB')}</td></tr>`).join('')}</tbody></table></div>`;root.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>showEnquiry(b.dataset.id));}catch{root.textContent=l.unauth}}

@@ -35,7 +35,7 @@ function draw(){
   content.innerHTML=`<article class="panel"><div class="heading"><div><h1>${a.title}</h1><p class="muted">${a.hello} <strong>${esc(quote.name)}</strong><br>
     ${a.created} · ${date(quote.createdAt)}<br>${a.valid} · ${quote.validUntil?date(quote.validUntil):a.notSet}<br>${a.expires} · ${date(quote.expiresAt)}</p>
     <p class="ref muted">${a.ref} · <bdi>${esc(quote.reference)}</bdi></p></div></div>
-    ${quote.catalogue?`<div class="tide-quote-brief"><strong>${tideCopy[language].sample}</strong>${tideScopeMarkup(quote.catalogue,language)}</div>`:''}
+    ${quote.serviceBrief||quote.catalogue?`<div class="tide-quote-brief"><strong>${tideCopy[language].sample}</strong>${quoteScopeMarkup(quote.serviceBrief||quote.catalogue,language)}</div>`:''}
     <div class="table-wrap"><table class="q-lines" role="table"><thead role="rowgroup"><tr role="row"><th scope="col">${a.description}</th><th scope="col">${a.quantity}</th><th scope="col">${a.price}</th><th scope="col">${a.line}</th></tr></thead><tbody role="rowgroup">${rows}</tbody></table></div>
     <div class="totals"><div><span>${a.subtotal}</span><bdi>${money(subtotal)}</bdi></div><div><span>${a.delivery}</span><bdi>${money(delivery)}</bdi></div>
     <div class="total"><span>${a.total}</span><bdi>${money(subtotal+delivery)}</bdi></div></div>

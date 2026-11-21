@@ -2,6 +2,7 @@
 const priorDetailRender=render;
 let editingGiftEnquiry=null;
 let portfolioEnquiry=null;
+let serviceContact=null;
 
 function bindServiceBrief(id) {
   const state=serviceBriefState[id] ||= {choices:[],notes:'',timeline:'exploring'};
@@ -55,11 +56,24 @@ render=function() {
       !(page==='builder' && editingGiftEnquiry.kind==='gift') && !(page==='jewellery' && editingGiftEnquiry.kind==='jewellery')) editingGiftEnquiry=null;
   // Switching language rebuilds the form. Carry customer-entered fields and
   // explicitly selected artwork through a language switch or a design edit.
+  if (serviceContact && !(page==='service' && id===serviceContact.id) && hash!==serviceContact.route) serviceContact=null;
   const fromEditor=contact && editingGiftEnquiry && editingGiftEnquiry.kind===draft?.kind ? editingGiftEnquiry : null;
-  const restore=portfolioEnquiry || (contact && previous?.dataset.giftEnquiry==='true' ? previous : fromEditor?.form);
+  const returningFromService=serviceContact?.route===hash?serviceContact.form:null;
+  const restore=portfolioEnquiry || (previous?.dataset.contactRoute===hash?previous:null) || returningFromService || (contact && previous?.dataset.giftEnquiry==='true' ? previous : fromEditor?.form);
   priorDetailRender();
   const enquiry=document.getElementById('enquiry');
   if (enquiry) {
+    enquiry.dataset.contactRoute=hash;
+    if (!slug && ServiceQuotes.hasService(id)) {
+      serviceContact=null;
+      enquiry.closest('.columns')?.querySelector('.draft-summary a')?.addEventListener('click',()=>{
+        serviceContact={id,route:hash,form:enquiry};
+        if (draft?.serviceCode===id && enquiry.elements.service.value===id) {
+          draft.goals=enquiry.elements.details.value;
+          serviceBriefState[id].notes=draft.goals;
+        }
+      });
+    }
     const fields=enquiry.elements, selector=fields.service;
     if (restore) {
       const old=restore.elements;
@@ -67,7 +81,7 @@ render=function() {
       for (const key of ['productCount','catalogueLanguages','targetLaunchDate']) {
         if (fields.namedItem(key) && old.namedItem(key)) fields.namedItem(key).value=old.namedItem(key).value;
       }
-      if ((!fromEditor || draft?.kind!=='service') && old.details.value!==old.details.defaultValue) fields.details.value=old.details.value;
+      if (!returningFromService && (!fromEditor || draft?.kind!=='service') && old.details.value!==old.details.defaultValue) fields.details.value=old.details.value;
       const attachment=restore.querySelector('#attachment');
       if (attachment.files.length && (!fromEditor || fromEditor.designFile===pendingFile)) enquiry.querySelector('#attachment').replaceWith(attachment);
       portfolioEnquiry=null;
@@ -94,6 +108,7 @@ render=function() {
     };
     selector.addEventListener('change',updateDraftVisibility);updateDraftVisibility();
     bindTideFields(enquiry);
+    bindServiceQuoteFields(enquiry,restore);
   }
   if (page==='portfolio') {
     releaseProductStudio=bindDigitalPortfolio(document.querySelector('[data-portfolio]'),id);

@@ -167,7 +167,9 @@ def check_flow(browser,base,messages,locale,artifacts):
         expect(form.locator('[name=targetLaunchDate]')).to_have_value(target)
         assert form.locator('#attachment').evaluate("e=>e.files[0].name")=='catalogue.pdf'
         form.locator('[name=service]').select_option('seo')
-        assert not form.locator('[data-tide-fields]').is_visible() and form.locator('[name=details]').evaluate('e=>e.required')
+        assert not form.locator('[data-tide-fields]').is_visible()
+        expect(form.locator('[name=seoFocus]')).to_be_visible()
+        assert not form.locator('[name=details]').evaluate('e=>e.required')
         form.locator('[name=service]').select_option('websites')
         assert form.evaluate('e=>e.checkValidity()')
         assert public.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
@@ -282,6 +284,7 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--existing-preview',action='store_true',help='Use the matching local fixture Worker on port 8798 and mailbox on 8800.')
     parser.add_argument('--artifacts',type=Path,help='Optional directory for test screenshots.')
+    parser.add_argument('--digital-services',action='store_true',help='Also exercise each digital service in English and Arabic.')
     args=parser.parse_args()
     if args.artifacts: args.artifacts.mkdir(parents=True,exist_ok=True)
     with mailbox(8800 if args.existing_preview else 0) as (port,messages):
@@ -291,4 +294,7 @@ if __name__=='__main__':
             try:
                 check_intake(browser,base)
                 for locale in ('en','ar'): check_flow(browser,base,messages,locale,args.artifacts)
+                if args.digital_services:
+                    from service_quote_checks import check_digital_services
+                    check_digital_services(browser,base,messages,language,HEADERS,args.artifacts)
             finally: browser.close()

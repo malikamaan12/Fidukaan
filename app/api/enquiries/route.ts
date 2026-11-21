@@ -1,5 +1,6 @@
 import { env } from 'cloudflare:workers';
 import { catalogueBrief, isTideReference, qatarDate } from '../../../lib/tide-catalogue';
+import { hasService, intakeDesign } from '../../../lib/service-quotes';
 const fail=(error:string,status=400)=>Response.json({error},{status});
 export async function POST(request:Request){
  try {
@@ -18,7 +19,13 @@ export async function POST(request:Request){
    if(!result.brief)return Response.json({error:'Check the catalogue brief.',field:result.error},{status:400});
    design=JSON.stringify({kind:'portfolio',serviceCode:'websites',referenceCode:'tide-objects',reference:language==='ar'?'أواني مدّ':'Tide Objects',...result.brief});
   }
-  if(!name||!email||!service||(!details&&!tide)||!/^\S+@\S+\.\S+$/.test(email))return fail('Please complete the required fields.');
+  const structured=hasService(service);
+  if (structured) {
+   const result=intakeDesign(service,selection,language,qatarDate());
+   if (!result.design) return Response.json({error:result.error,field:result.field,reason:result.reason},{status:400});
+   design=JSON.stringify(result.design);
+  } else if (selection?.quoteScope) return fail('Choose the service for this brief.');
+  if(!name||!email||!service||(!details&&!tide&&!structured)||!/^\S+@\S+\.\S+$/.test(email))return fail('Please complete the required fields.');
   if(!env.DB||!env.BUCKET)return fail('Storage is not available',503);
   const file=data.get('file');let fileKey:string|null=null,fileName:string|null=null;
   if(file instanceof File && file.size){
