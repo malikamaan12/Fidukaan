@@ -1,0 +1,1 @@
+ALTER TABLE `quote_deliveries` ADD `change_request` text;

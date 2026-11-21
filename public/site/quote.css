@@ -11,3 +11,11 @@ header strong{color:#e6f20a;font-size:22px}header strong span{font-size:18px;mar
   .q-lines td:first-child { grid-column:1/-1; font-weight:700; font-size:1rem; overflow-wrap:anywhere; }
   .q-cell-label { display:block; color:#b7c5ba; font-size:.875rem; margin-bottom:3px; }
 }
+.quote-change-note { border-inline-start:3px solid #e6f20a; padding:8px 16px; margin-block:24px; background:#22251d; }
+.quote-change-note h2 { font-size:1rem; margin:0 0 6px; }
+.quote-change-note p { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.6; }
+.confirm label { display:block; font-weight:700; margin-block-end:10px; }
+.confirm textarea { display:block; width:100%; min-height:7rem; resize:vertical; padding:12px; border:1px solid #787878; border-radius:8px; background:#111; color:#fff; font:inherit; line-height:1.5; }
+.confirm textarea:focus-visible { outline:2px solid #e6f20a; outline-offset:2px; }
+.confirm .actions { margin-top:16px; }
+.confirm .error:empty { display:none; }

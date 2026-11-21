@@ -1,23 +1,17 @@
-const dict={en:{title:'Your quote',hello:'Prepared for',ref:'Reference',created:'Created',valid:'Valid until',expires:'Link expires',description:'Description',quantity:'Quantity',price:'Unit price',line:'Line total',subtotal:'Subtotal',delivery:'Delivery',total:'Total',terms:'Terms and notes',approve:'Approve quote',decline:'Decline quote',confirmApprove:'Confirm approval',confirmDecline:'Confirm decline',cancel:'Cancel',review:'Please review the quote and terms before responding.',confirmText:'Your response will be recorded for the team.',approved:'Your approval has been recorded. Thank you.',declined:'Your response has been recorded.',expired:'This link is unavailable or has expired. Please contact the team for a new quote.',error:'We could not complete your request. Please try again or contact the team.',loading:'Loading your quote…',notSet:'Not specified',business:'Contact details will be added.'},ar:{title:'عرض السعر الخاص بك',hello:'معدّ لـ',ref:'المرجع',created:'تاريخ الإنشاء',valid:'صالح حتى',expires:'تنتهي صلاحية الرابط',description:'الوصف',quantity:'الكمية',price:'سعر الوحدة',line:'إجمالي البند',subtotal:'المجموع الفرعي',delivery:'التوصيل',total:'الإجمالي',terms:'الشروط والملاحظات',approve:'الموافقة على العرض',decline:'رفض العرض',confirmApprove:'تأكيد الموافقة',confirmDecline:'تأكيد الرفض',cancel:'إلغاء',review:'يرجى مراجعة عرض السعر والشروط قبل الرد.',confirmText:'سيتم تسجيل ردك لدى الفريق.',approved:'تم تسجيل موافقتك. شكراً لك.',declined:'تم تسجيل ردك.',expired:'هذا الرابط غير متاح أو انتهت صلاحيته. يرجى التواصل مع الفريق للحصول على عرض جديد.',error:'تعذر إكمال الطلب. يرجى المحاولة مجدداً أو التواصل مع الفريق.',loading:'جارٍ تحميل عرض السعر…',notSet:'غير محدد',business:'ستُضاف بيانات الاتصال لاحقاً.'}};
-let token=location.hash.slice(1);
-if (/^[a-f0-9]{64}$/.test(token)) {
-  sessionStorage.setItem('quote-access-token',token);
-  history.replaceState(null,'',location.pathname);
-} else token=sessionStorage.getItem('quote-access-token')||'';
-
-let quote=null,language='en',pending=null,responding=false;
+const dict={en:{revised:'Your revised quote',previous:'Previous quote',requestChanges:'Request changes',requestLabel:'What would you like us to change?',sendRequest:'Send change request',noteError:'Describe the change in 1 to 2,000 characters.',requestSent:'Your change request has been sent to the team.',requestHeading:'Your change request',superseded:'The team has issued a revised quote. Open the latest link to review it.',title:'Your quote',hello:'Prepared for',ref:'Reference',created:'Created',valid:'Valid until',expires:'Link expires',description:'Description',quantity:'Quantity',price:'Unit price',line:'Line total',subtotal:'Subtotal',delivery:'Delivery',total:'Total',terms:'Terms and notes',approve:'Approve quote',decline:'Decline quote',confirmApprove:'Confirm approval',confirmDecline:'Confirm decline',cancel:'Cancel',review:'Please review the quote and terms before responding.',confirmText:'Your response will be recorded for the team.',approved:'Your approval has been recorded. Thank you.',declined:'Your response has been recorded.',expired:'This link is unavailable or has expired. Please contact the team for a new quote.',error:'We could not complete your request. Please try again or contact the team.',loading:'Loading your quote…',notSet:'Not specified',business:'Contact details will be added.'},ar:{revised:'عرض السعر المعدّل',previous:'العرض السابق',requestChanges:'طلب تعديل',requestLabel:'ما الذي تودّ تعديله في العرض؟',sendRequest:'إرسال طلب التعديل',noteError:'اكتب التعديل المطلوب بما لا يتجاوز ٢٠٠٠ حرف.',requestSent:'أُرسل طلب التعديل إلى الفريق.',requestHeading:'طلب التعديل الخاص بك',superseded:'أصدر الفريق عرضاً معدّلاً. افتح أحدث رابط لمراجعته.',title:'عرض السعر الخاص بك',hello:'معدّ لـ',ref:'المرجع',created:'تاريخ الإنشاء',valid:'صالح حتى',expires:'تنتهي صلاحية الرابط',description:'الوصف',quantity:'الكمية',price:'سعر الوحدة',line:'إجمالي البند',subtotal:'المجموع الفرعي',delivery:'التوصيل',total:'الإجمالي',terms:'الشروط والملاحظات',approve:'الموافقة على العرض',decline:'رفض العرض',confirmApprove:'تأكيد الموافقة',confirmDecline:'تأكيد الرفض',cancel:'إلغاء',review:'يرجى مراجعة عرض السعر والشروط قبل الرد.',confirmText:'سيتم تسجيل ردك لدى الفريق.',approved:'تم تسجيل موافقتك. شكراً لك.',declined:'تم تسجيل ردك.',expired:'هذا الرابط غير متاح أو انتهت صلاحيته. يرجى التواصل مع الفريق للحصول على عرض جديد.',error:'تعذر إكمال الطلب. يرجى المحاولة مجدداً أو التواصل مع الفريق.',loading:'جارٍ تحميل عرض السعر…',notSet:'غير محدد',business:'ستُضاف بيانات الاتصال لاحقاً.'}};
+let token='',quote=null,language='en',pending=null,responding=false,changeNote='';
 const content=document.getElementById('content');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const itemMinor=item=>Math.round(Number(item.quantity)*Math.round(Number(item.price)*100));
 
-async function quoteRequest(action) {
-  const response=await fetch('/api/quote-access',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,action}),cache:'no-store'});
+async function quoteRequest(action,note) {
+  const response=await fetch('/api/quote-access',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,action,note}),cache:'no-store'});
   if (!response.ok) throw new Error('Quote unavailable');
   return response;
 }
 
-async function quoteAction(action) {
-  const response=await quoteRequest(action);
+async function quoteAction(action,note) {
+  const response=await quoteRequest(action,note);
   return (await response.json()).quote;
 }
 
@@ -28,7 +22,8 @@ function draw(){
   const a=dict[language], tag=language==='ar'?'ar-QA-u-nu-arab':'en-GB';
   document.documentElement.lang=language;
   document.documentElement.dir=language==='ar'?'rtl':'ltr';
-  document.title=a.title+' | '+(language==='ar'?'دكان':'Dukaan');
+  const title=quote?.revisionOf?a.revised:a.title;
+  document.title=title+' | '+(language==='ar'?'دكان':'Dukaan');
   document.getElementById('language').textContent=language==='en'?'العربية':'English';
   if (!quote) {content.innerHTML=`<div class="panel"><p class="error">${a.expired}</p></div>`;return;}
   const number=new Intl.NumberFormat(tag), currency=new Intl.NumberFormat(tag,{style:'currency',currency:'QAR',currencyDisplay:language==='ar'?'symbol':'code'});
@@ -39,17 +34,19 @@ function draw(){
     <td role="cell"><span class="q-cell-label" aria-hidden="true">${a.quantity}</span>${number.format(item.quantity)}</td>
     <td role="cell"><span class="q-cell-label" aria-hidden="true">${a.price}</span><bdi>${money(Math.round(Number(item.price)*100))}</bdi></td>
     <td role="cell"><span class="q-cell-label" aria-hidden="true">${a.line}</span><bdi>${money(itemMinor(item))}</bdi></td></tr>`).join('');
-  const decision=quote.status==='accepted'?a.approved:quote.status==='declined'?a.declined:'';
-  content.innerHTML=`<article class="panel"><div class="heading"><div><h1>${a.title}</h1><p class="muted">${a.hello} <strong>${esc(quote.name)}</strong><br>
+  const decision={accepted:a.approved,declined:a.declined,changes_requested:a.requestSent,superseded:a.superseded}[quote.status];
+  const note=quote.changeRequest||quote.previousChangeRequest;
+  content.innerHTML=`<article class="panel"><div class="heading"><div><h1>${title}</h1><p class="muted">${a.hello} <strong>${esc(quote.name)}</strong><br>
     ${a.created} · ${date(quote.createdAt)}<br>${a.valid} · ${quote.validUntil?date(quote.validUntil):a.notSet}<br>${a.expires} · ${date(quote.expiresAt)}</p>
-    <p class="ref muted">${a.ref} · <bdi>${esc(quote.reference)}</bdi></p></div></div>
+    <p class="ref muted">${a.ref} · <bdi>${esc(quote.reference)}</bdi>${quote.revisionOf?`<br>${a.previous} · <bdi>${esc(quote.revisionOf)}</bdi>`:''}</p></div></div>
     ${quote.serviceBrief||quote.catalogue?`<div class="tide-quote-brief"><strong>${tideCopy[language].sample}</strong>${quoteScopeMarkup(quote.serviceBrief||quote.catalogue,language)}${previewableDesign(quote.serviceBrief)?`<details class="customer-design"${wasOpen?' open':''}><summary>${language==='ar'?'معاينة التصميم':'Preview your design'}</summary>${designPreview(quote.serviceBrief,language)}</details>`:''}${quote.hasDesignFile?`<button type="button" id="download-design" class="secondary">${language==='ar'?'تنزيل ملف التصميم':'Download design file'}</button><span id="design-download-status" role="status"></span>`:''}</div>`:''}
     <div class="table-wrap"><table class="q-lines" role="table"><thead role="rowgroup"><tr role="row"><th scope="col">${a.description}</th><th scope="col">${a.quantity}</th><th scope="col">${a.price}</th><th scope="col">${a.line}</th></tr></thead><tbody role="rowgroup">${rows}</tbody></table></div>
     <div class="totals"><div><span>${a.subtotal}</span><bdi>${money(subtotal)}</bdi></div><div><span>${a.delivery}</span><bdi>${money(delivery)}</bdi></div>
     <div class="total"><span>${a.total}</span><bdi>${money(subtotal+delivery)}</bdi></div></div>
     ${quote.terms?`<h2>${a.terms}</h2><p class="terms muted" dir="auto">${esc(quote.terms)}</p>`:''}<p class="muted">${a.business}</p>
+    ${note?`<section class="quote-change-note"><h2>${a.requestHeading}</h2><p dir="auto">${esc(note)}</p></section>`:''}
     <div class="notice" role="status">${decision||a.review}</div>${decision?'':`<div class="actions"><button class="primary" id="approve">${a.approve}</button>
-    <button class="secondary" id="decline">${a.decline}</button></div><div id="confirm"></div>`}</article>`;
+    <button class="secondary" id="request-changes">${a.requestChanges}</button><button class="secondary" id="decline">${a.decline}</button></div><div id="confirm"></div>`}</article>`;
   const preview=content.querySelector('.customer-design');
   if (preview) {
     let showing=false;
@@ -79,35 +76,76 @@ function draw(){
   if (decision) return;
   document.getElementById('approve').onclick=()=>confirmChoice('approve');
   document.getElementById('decline').onclick=()=>confirmChoice('decline');
+  document.getElementById('request-changes').onclick=()=>confirmChoice('request-changes');
   if (pending) confirmChoice(pending,false);
 }
 
 function confirmChoice(action,focus=true){
-  const a=dict[language],box=document.getElementById('confirm');
+  const a=dict[language],box=document.getElementById('confirm'),requesting=action==='request-changes';
   pending=action;
-  for (const id of ['approve','decline']) document.getElementById(id).disabled=responding;
-  box.innerHTML=`<div class="confirm"><p>${a.confirmText}</p><div class="actions"><button class="primary" id="confirm-action" ${responding?'disabled':''}>${action==='approve'?a.confirmApprove:a.confirmDecline}</button>
-    <button class="secondary" id="cancel-action" ${responding?'disabled':''}>${a.cancel}</button></div><p id="response-error" class="error" role="status"></p></div>`;
-  document.getElementById('cancel-action').onclick=()=>{pending=null;box.replaceChildren();document.getElementById(action).focus();};
-  const confirm=document.getElementById('confirm-action');
-  if (focus) confirm.focus();
-  confirm.onclick=async()=>{
+  for (const id of ['approve','decline','request-changes']) document.getElementById(id).disabled=responding;
+  const buttonText=requesting?a.sendRequest:action==='approve'?a.confirmApprove:a.confirmDecline;
+  box.innerHTML=`<form class="confirm" novalidate>${requesting?`<label for="change-note">${a.requestLabel}</label>
+    <textarea id="change-note" dir="auto" required maxlength="2000" aria-describedby="response-error" ${responding?'disabled':''}></textarea>`:`<p>${a.confirmText}</p>`}
+    <div class="actions"><button class="primary" type="submit" id="confirm-action" ${responding?'disabled':''}>${buttonText}</button>
+    <button class="secondary" type="button" id="cancel-action" ${responding?'disabled':''}>${a.cancel}</button></div><p id="response-error" class="error" role="status"></p></form>`;
+  const note=box.querySelector('textarea'),error=box.querySelector('#response-error');
+  if (note) {
+    note.value=changeNote;
+    note.oninput=()=>{changeNote=note.value;note.removeAttribute('aria-invalid');error.textContent='';};
+  }
+  box.querySelector('#cancel-action').onclick=()=>{pending=null;box.replaceChildren();document.getElementById(action).focus();};
+  if (focus) (note||box.querySelector('#confirm-action')).focus();
+  box.querySelector('form').onsubmit=async event=>{
+    event.preventDefault();
     if (responding) return;
+    if (note) {
+      changeNote=note.value;
+      if (!changeNote.trim() || changeNote.trim().length>2000) {
+        note.setAttribute('aria-invalid','true');error.textContent=a.noteError;note.focus();return;
+      }
+    }
+    const current=token;
     responding=true;confirmChoice(action,false);
     try {
-      quote=await quoteAction(action);pending=null;
+      const result=await quoteAction(action,requesting?changeNote.trim():undefined);
+      if (token!==current) return;
+      quote=result;pending=null;changeNote='';
     } catch {
-      // If another tab already submitted a decision, display the recorded result.
-      try { const latest=await quoteAction('view');if (latest.status!=='sent') {quote=latest;pending=null;} } catch {}
+      if (token!==current) return;
+      // Another tab may already have recorded a response to this version.
+      try {
+        const latest=await quoteAction('view');
+        if (token===current && latest.status!=='sent') {quote=latest;pending=null;changeNote='';}
+      } catch {}
     } finally {
-      responding=false;draw();
-      const error=document.getElementById('response-error');
-      if (error) error.textContent=dict[language].error;
+      if (token===current) {
+        responding=false;draw();
+        const message=document.getElementById('response-error');
+        if (message) message.textContent=dict[language].error;
+      }
     }
   };
 }
 document.getElementById('language').onclick=()=>{language=language==='en'?'ar':'en';draw();};
-(async()=>{
-  try { quote=await quoteAction('view');language=quote.language==='ar'?'ar':'en'; } catch {}
-  draw();
-})();
+async function openQuote() {
+  const fragment=location.hash.slice(1);
+  if (fragment) {
+    token=/^[a-f0-9]{64}$/.test(fragment)?fragment:'';
+    if (token) sessionStorage.setItem('quote-access-token',token);
+    else sessionStorage.removeItem('quote-access-token');
+    history.replaceState(null,'',location.pathname+location.search);
+  } else token=sessionStorage.getItem('quote-access-token')||'';
+  const current=token;
+  releaseDesignPreview();releaseDesignPreview=()=>{};
+  quote=null;pending=null;responding=false;changeNote='';
+  content.textContent=dict[language].loading;
+  try {
+    const result=await quoteAction('view');
+    if (token!==current) return;
+    quote=result;language=quote.language==='ar'?'ar':'en';
+  } catch {}
+  if (token===current) draw();
+}
+window.addEventListener('hashchange',openQuote);
+openQuote();

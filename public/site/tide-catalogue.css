@@ -105,3 +105,6 @@ html[dir=rtl] .tide-reference :is(h1,h2) { line-height:1.23; letter-spacing:0; f
   .service-reference-card .pf-ticket b { font-size:1rem; }
 }
 @media(max-width:520px) { .service-fields { grid-template-columns:minmax(0,1fr); } }
+.admin-section .revision-note { border-inline-start:3px solid currentColor; padding:10px 16px; margin-block:12px; }
+.admin-section .revision-note p { margin:5px 0 0; white-space:pre-wrap; overflow-wrap:anywhere; }
+.admin-section .revision-note[hidden] { display:none; }

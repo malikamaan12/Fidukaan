@@ -289,6 +289,7 @@ if __name__=='__main__':
     parser.add_argument('--artifacts',type=Path,help='Optional directory for test screenshots.')
     parser.add_argument('--digital-services',action='store_true',help='Also exercise each digital service in English and Arabic.')
     parser.add_argument('--website-services',action='store_true',help='Exercise general website and Courtyard House quotes in English and Arabic.')
+    parser.add_argument('--quote-revisions',action='store_true',help='Exercise customer change requests, revised deliveries and approvals for every service.')
     parser.add_argument('--production-services',action='store_true',help='Exercise all four production worlds, including both gift designers.')
     args=parser.parse_args()
     if args.artifacts: args.artifacts.mkdir(parents=True,exist_ok=True)
@@ -299,6 +300,9 @@ if __name__=='__main__':
             try:
                 check_intake(browser,base)
                 for locale in ('en','ar'): check_flow(browser,base,messages,locale,args.artifacts)
+                if args.quote_revisions:
+                    from quote_revision_checks import check_quote_revisions
+                    check_quote_revisions(browser,base,messages,language,HEADERS,args.artifacts)
                 if args.website_services:
                     from website_quote_checks import check_website_services
                     check_website_services(browser,base,messages,language,HEADERS,args.artifacts)
