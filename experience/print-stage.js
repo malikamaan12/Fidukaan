@@ -1,3 +1,4 @@
+import { qrPanel, qrTriangle } from '../lib/print-qr-proof.js';
 import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { reliefPlanes } from '../lib/print-faces.js';
@@ -20,6 +21,7 @@ export function printStage(host) {
   const pose=new T.Group();scene.add(pose);
   let geometry=new T.BufferGeometry(),object=new T.Mesh(geometry,mat);pose.add(object);
   const outlineMaterial=new T.LineBasicMaterial({color:'#683c28',transparent:true,opacity:.53});
+  let qrPaint=false,paintedColour=null;
   let outlines,letterFaces=null,framed=[72,72,84],framingDirection=[.76,.72,1.12];
   const controls=new OrbitControls(camera,canvas);controls.enablePan=false;controls.minZoom=.4;controls.maxZoom=5;
   controls.maxPolarAngle=Math.PI*.91;controls.enableDamping=false;
@@ -80,9 +82,10 @@ export function printStage(host) {
       const nx=dy*ez-dz*ey,ny=dz*ex-dx*ez,nz=dx*ey-dy*ex;
       normal.set(nx,nz,-ny).normalize().applyQuaternion(pose.quaternion);
       const diffuse=Math.max(0,-normal.x*.5+normal.z*.3+normal.y*.8),light=.54+.55*diffuse;
-      const tint=letterFaces?.[i/9] ? .72 : 1;
+      const flag=letterFaces?.[i/9],tint=flag===1?.72:1;
+      const pigment=flag===2?0xfaf9f5:flag===3?0x17181a:flag===4?0x343639:base;
       const gloss=finish==='painted'?Math.pow(diffuse,10)*42:finish==='sanded'?diffuse*3:diffuse*8;
-      const rgb=[16,8,0].map(k=>Math.min(255,Math.round(((base>>k)&255)*light*tint+gloss))).join(',');
+      const rgb=[16,8,0].map(k=>Math.min(255,Math.round(((pigment>>k)&255)*light*tint+(flag>=3?0:gloss)))).join(',');
       faces.push([a,b,d,a[2]+b[2]+d[2],'rgb('+rgb+')']);
     }
     faces.sort((a,b)=>b[3]-a[3]);c.lineWidth=mode==='wire'?.55:.55;
@@ -134,7 +137,9 @@ export function printStage(host) {
     for(let i=0;i<points.length;i+=3){display[i]=points[i];display[i+1]=points[i+2];display[i+2]=-points[i+1];}
     geometry.setAttribute('position',new T.BufferAttribute(display,3));geometry.computeVertexNormals();object.geometry=geometry;
     if(outlines){pose.remove(outlines);outlines.geometry.dispose();outlines=null;}
-    const lettered=source&&shape?.kind!=='organiser'&&(shape?.text||shape?.logo||shape?.back?.text||shape?.back?.logo);
+    const panels=source&&shape?[qrPanel(shape,'front'),qrPanel(shape,'back')].filter(Boolean):[];
+    qrPaint=panels.length>0;paintedColour=null;
+    const lettered=source&&shape?.kind!=='organiser'&&(qrPaint||shape?.text||shape?.logo||shape?.back?.text||shape?.back?.logo);
     letterFaces=null;mat.vertexColors=!!lettered;mat.needsUpdate=true;
     if(lettered){
       const ends=[],shading=new Float32Array(points.length);
@@ -146,20 +151,34 @@ export function printStage(host) {
       letterFaces=new Uint8Array(source.length/9);
       for(let i=0;i<source.length;i+=9){
         const letter=[source[i+2],source[i+5],source[i+8]].some(z=>ends.some(end=>Math.abs(z-end)<.00001));
-        letterFaces[i/9]=Number(letter);shading.fill(letter ? .57 : 1,i,i+9);
+        letterFaces[i/9]=(qrPaint&&(qrTriangle(source,i,panels[0])||qrTriangle(source,i,panels[1])))||Number(letter);
+        shading.fill(letter ? .57 : 1,i,i+9);
       }
       geometry.setAttribute('color',new T.BufferAttribute(shading,3));
-      outlines=new T.LineSegments(new T.EdgesGeometry(geometry,40),outlineMaterial);
-      outlines.visible=mode==='solid';pose.add(outlines);
+      if(!qrPaint){outlines=new T.LineSegments(new T.EdgesGeometry(geometry,40),outlineMaterial);
+      outlines.visible=mode==='solid';pose.add(outlines);}
     }
+    paintSurface();
     grid.scale.set(bed[0],1,bed[1]);grid.position.y=-Math.max(...dims)*.001;
     if(changed)aimFace(target,false,false);
     if(changed||fit||Math.max(...dims)>span*2.2||Math.max(...dims)<span*.26)view();
     else {const dy=dims[2]*.48-controls.target.y;controls.target.y+=dy;camera.position.y+=dy;controls.update();invalidate();}
   }
+  function paintSurface(){
+    const base=colours[colour]||colours.terracotta;
+    mat.color.set(qrPaint?'#ffffff':base);
+    if(!qrPaint||paintedColour===base)return;
+    const body=new T.Color(base),tones=[body,body.clone().multiplyScalar(.57),new T.Color('#faf9f5'),new T.Color('#17181a'),new T.Color('#343639')];
+    const attribute=geometry.getAttribute('color');
+    for(let i=0;i<letterFaces.length;i++){
+      const c=tones[letterFaces[i]];
+      for(let j=0;j<3;j++)attribute.setXYZ(i*3+j,c.r,c.g,c.b);
+    }
+    attribute.needsUpdate=true;paintedColour=base;
+  }
   function style(options){
     ({mode=mode,slice=slice,colour=colour,finish=finish}=options);
-    mat.color.set(colours[colour]||colours.terracotta);mat.roughness=finish==='painted'?.29:finish==='sanded'?.76:.58;mat.wireframe=mode==='wire';if(outlines)outlines.visible=mode==='solid';
+    paintSurface();mat.roughness=finish==='painted'?.29:finish==='sanded'?.76:.58;mat.wireframe=mode==='wire';if(outlines)outlines.visible=mode==='solid';
     canvas.hidden=mode==='section';section.hidden=mode!=='section';controls.enabled=mode!=='section';host.dataset.view=mode;invalidate();
   }
   function nudge(step){

@@ -33,9 +33,25 @@ export async function POST(request:Request){
   } else if (!tide && selection?.quoteScope) return fail('Choose the service for this brief.');
   if(!name||!email||!service||(!details&&!tide&&!structured)||!/^\S+@\S+\.\S+$/.test(email))return fail('Please complete the required fields.');
   if(!env.DB||!env.BUCKET)return fail('Storage is not available',503);
+  let qrFile:ArrayBuffer|undefined;
+  if(structured && service==='3d-printing'){
+   const plan=JSON.parse(design).quoteScope?.printPlan;
+   if(plan?.qrScans){
+    if(!(file instanceof File))return fail('Missing key tag STL.');
+    const {scanQrFace,sourceStlVertices}=await import('../../../lib/print-qr-proof');
+    qrFile=await file.arrayBuffer();
+    const points=sourceStlVertices(qrFile);
+    const material=selection.quoteScope.material;
+    for(const side of Object.keys(plan.qrScans)){
+     if(!points||!(await scanQrFace(points,plan.shape,side,plan.scale,material)).url){
+      return Response.json({field:'printPlan',reason:'qrScan',error:language==='ar'?'أعد فحص الرمز في مصمّم الميدالية.':'Retest the QR code in the key tag builder.'},{status:400});
+     }
+    }
+   }
+  }
   let fileKey:string|null=null;
   if(file instanceof File && file.size){
-   fileKey=`enquiries/${crypto.randomUUID()}`;await env.BUCKET.put(fileKey,await file.arrayBuffer(),{httpMetadata:{contentType:'application/octet-stream'}});
+   fileKey=`enquiries/${crypto.randomUUID()}`;await env.BUCKET.put(fileKey,qrFile??await file.arrayBuffer(),{httpMetadata:{contentType:'application/octet-stream'}});
   }
   const id=crypto.randomUUID();
   try {await env.DB.prepare('INSERT INTO enquiries (id,name,email,service,details,language,design,file_key,file_name,status,notes,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)').bind(id,name,email,service,details,language==='ar'?'ar':'en',design,fileKey,fileName,'new','',Date.now()).run();}

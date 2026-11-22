@@ -98,10 +98,12 @@ def verify_quote(owner,customer,base,messages,language,headers,artifacts,enquiry
         if shape:
             row_count+=1+(2 if shape['kind']=='organiser' else int(bool(shape['text']))+int(shape['kind']=='keytag'))
             if shape.get('logo'): row_count+=4
+            if shape.get('qr'): row_count+=5
             if 'back' in shape:
                 back=shape['back']
-                row_count+=int(not shape.get('text') and not shape.get('logo'))
-                row_count+=int(bool(back['text']))+4*int(bool(back.get('logo')))+int(not back['text'] and not back.get('logo'))
+                row_count+=int(not shape.get('text') and not shape.get('logo') and not shape.get('qr'))
+                row_count+=int(bool(back['text']))+4*int(bool(back.get('logo')))+int(not back['text'] and not back.get('logo') and not back.get('qr'))
+                if back.get('qr'): row_count+=5
     plan=brief['scope'].get('printPlan',{})
     compare_print_file=proof is not None and plan.get('shape',{}).get('back') and plan['units']=='mm' and plan['axis']=='z' and plan['scale']==100
     arabic=locale=='ar'

@@ -1,3 +1,4 @@
+import { drawQrPlacement } from './print-qr-art.js';
 import { traceName } from './name-outline.js';
 import { faceLayout, hasEditableLogo, logoRasterLimit, placementFrame } from '../lib/print-logo.js';
 
@@ -84,8 +85,8 @@ export async function readLogoArtwork(file){
     logoProfile(logo);return logo;
   }finally{URL.revokeObjectURL(url);}
 }
-export function drawLogoPlacement(canvas,shape,letters) {
-  if(!canvas||!shape.logo)return;
+export function drawLogoPlacement(canvas,shape,letters,selected='logo') {
+  if(!canvas||(!shape.logo&&!shape.qr))return;
   const rect=canvas.getBoundingClientRect();
   if(rect.width<1||rect.height<1)return;
   const ratio=Math.min(window.devicePixelRatio||1,2),w=Math.round(rect.width*ratio),h=Math.round(rect.height*ratio);
@@ -93,7 +94,7 @@ export function drawLogoPlacement(canvas,shape,letters) {
   const ctx=canvas.getContext('2d'),frame=placementFrame(shape,rect.width,rect.height);
   ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,rect.width,rect.height);
   ctx.translate(frame.cx,frame.cy);ctx.scale(frame.scale,-frame.scale);
-  const {logo,text}=faceLayout(shape,letters),sw=shape.width,sh=shape.depth;
+  const {logo,text,qr}=faceLayout(shape,letters),sw=shape.width,sh=shape.depth;
   ctx.beginPath();ctx.roundRect(-sw/2,-sh/2,sw,sh,Math.min(sh*.28,8));
   if(shape.kind==='keytag'){
     const cx=-sw/2+4+shape.hole/2;ctx.moveTo(cx+shape.hole/2,0);ctx.arc(cx,0,shape.hole/2,0,Math.PI*2);
@@ -108,8 +109,12 @@ export function drawLogoPlacement(canvas,shape,letters) {
     }
   }
   if(text&&letters)paint(letters,text.x,text.y,text.scale,text.scale,'#52675b');
-  const profile=logoProfile(shape.logo);
-  paint(profile,logo.x,logo.y,logo.width/profile.width,logo.height/profile.height,'#9a4526');
+  if(logo){
+    const profile=logoProfile(shape.logo);
+    paint(profile,logo.x,logo.y,logo.width/profile.width,logo.height/profile.height,'#9a4526');
+  }
+  if(qr)drawQrPlacement(ctx,shape.qr,qr);
+  const active=selected==='qr'?qr:logo;if(!active)return;
   const pad=2/frame.scale;ctx.setLineDash([3/frame.scale,3/frame.scale]);ctx.strokeStyle='#a65332';
-  ctx.strokeRect(logo.x-logo.width/2-pad,logo.y-logo.height/2-pad,logo.width+2*pad,logo.height+2*pad);ctx.setLineDash([]);
+  ctx.strokeRect(active.x-active.width/2-pad,active.y-active.height/2-pad,active.width+2*pad,active.height+2*pad);ctx.setLineDash([]);
 }

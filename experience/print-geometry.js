@@ -1,3 +1,4 @@
+import { qrPatch } from './print-qr-art.js';
 import { ShapeUtils, Vector2 } from 'three';
 import { printFace, reliefPlanes } from '../lib/print-faces.js';
 import { faceLayout } from '../lib/print-logo.js';
@@ -142,12 +143,19 @@ export function designTriangles(s,profile,logoOutline,backProfiles={}) {
         const {x,y,width,height}=layout.logo;
         add(logoProfile,x,y,width/logoProfile.width,height/logoProfile.height,levels.logo);
       }
-      return {up,base:levels.base,features};
+      let qr=null;
+      if(layout.qr){
+        const box=layout.qr,{x,y,width}=box,r=width/2;
+        const rim=contour([[x-r,direction*(y-r)],[x+r,direction*(y-r)],[x+r,direction*(y+r)],[x-r,direction*(y+r)]],false);
+        qr={rim,draw:()=>qrPatch(face,box,levels.base,side,triangle)};
+      }
+      return {up,base:levels.base,features,qr};
     }
     function drawFace(face){
       const background={ring:base,holes:[...holes]},counters=face.features.flatMap(f=>f.holes.map(hole=>({
         ring:hole.slice().reverse(),holes:[],area:Math.abs(ShapeUtils.area(hole))
       }))).sort((a,b)=>a.area-b.area);
+      if(face.qr){background.holes.push(face.qr.rim);face.qr.draw();}
       for(const f of face.features){
         const surrounding=counters.find(c=>insideRing(c.ring,f.outer[0]))||background;
         surrounding.holes.push(f.outer.slice().reverse());

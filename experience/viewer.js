@@ -1,3 +1,4 @@
+export { scanQrFace, qrRaster, qrPanel } from '../lib/print-qr-proof.js';
 import { shapeName, necklaceFont } from './name-outline.js';
 import { logoProfile } from './print-logo-art.js';
 import { designTriangles, inspectTriangles, binarySTL } from './print-geometry.js';
