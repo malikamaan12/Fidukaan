@@ -124,6 +124,6 @@ function bindPrintQrEditor(controls,{state,engine,face,writeFace,commit,refresh,
     const step=e.shiftKey?10:1,d={ArrowLeft:[-step,0],ArrowRight:[step,0],ArrowUp:[0,-step],ArrowDown:[0,step]}[e.key];
     if(d){e.preventDefault();const q=face().qr;edit({...q,x:bounded(q.x+d[0]),y:bounded(q.y+d[1])},true);}
   });
-  return {render,draw,issue,checked,clearDrafts,dispose(){dead=true;observer?.disconnect();drag=null;}};
+  return {render,draw,issue,checked,hasUnappliedLink:()=>onTag()&&['front','back'].some(dirty),clearDrafts,dispose(){dead=true;observer?.disconnect();drag=null;}};
 }
 

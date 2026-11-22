@@ -33,6 +33,15 @@ function commonRuns(a,b){
   }
   return runs;
 }
+export function qrBands(rows){
+  const bands=[];
+  for(let r=0;r<rows.length;r++){
+    const top=r+qrMargin+gutter,bottom=r+qrMargin+1-gutter;
+    bands.push({top,bottom,runs:rows[r]});
+    if(r+1<rows.length)bands.push({top:bottom,bottom:bottom+2*gutter,runs:commonRuns(rows[r],rows[r+1])});
+  }
+  return bands;
+}
 export function qrPatch(face,box,base,side,triangle){
   const {total,rows}=qrSymbol(face.qr.url),pitch=box.width/total,back=side==='back',sign=back?-1:1;
   const depth=face.lettering==='raised'?qrRelief:-qrRelief;
@@ -54,11 +63,7 @@ export function qrPatch(face,box,base,side,triangle){
     strips.push({top,bottom,spans,edges:[...spans.map(v=>v[0]),hi]});
   }
   strip(lo,qrMargin+gutter);
-  for(let r=0;r<rows.length;r++){
-    const top=r+qrMargin+gutter,bottom=r+qrMargin+1-gutter;
-    strip(top,bottom,rows[r]);
-    if(r+1<rows.length)strip(bottom,bottom+2*gutter,commonRuns(rows[r],rows[r+1]));
-  }
+  for(const band of qrBands(rows))strip(band.top,band.bottom,band.runs);
   strip(qrMargin+rows.length-gutter,hi);
   for(let i=0;i<strips.length;i++){
     const {top,bottom,spans}=strips[i];
@@ -87,9 +92,7 @@ export function drawQrPlacement(ctx,qr,box){
   const {rows,total}=qrSymbol(qr.url),pitch=box.width/total,left=box.x-box.width/2,top=box.y+box.width/2;
   ctx.fillStyle='#fff';ctx.fillRect(left,top-box.width,box.width,box.width);
   ctx.fillStyle='#15171a';
-  for(let y=0;y<rows.length;y++){
-    for(const [a,b] of rows[y])ctx.fillRect(left+a*pitch,top-(y+qrMargin+1-gutter)*pitch,(b-a)*pitch,(1-2*gutter)*pitch);
-    if(y+1<rows.length)for(const [a,b] of commonRuns(rows[y],rows[y+1]))ctx.fillRect(left+a*pitch,top-(y+qrMargin+1+gutter)*pitch,(b-a)*pitch,2*gutter*pitch);
+  for(const band of qrBands(rows))for(const [a,b] of band.runs){
+    ctx.fillRect(left+a*pitch,top-band.bottom*pitch,(b-a)*pitch,(band.bottom-band.top)*pitch);
   }
 }
-

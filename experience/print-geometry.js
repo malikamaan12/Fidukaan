@@ -1,6 +1,6 @@
 import { qrPatch } from './print-qr-art.js';
 import { ShapeUtils, Vector2 } from 'three';
-import { printFace, reliefPlanes } from '../lib/print-faces.js';
+import { printFace, reliefPlanes, printOutline } from '../lib/print-faces.js';
 import { faceLayout } from '../lib/print-logo.js';
 
 function insideRing(ring,p){
@@ -113,17 +113,8 @@ export function designTriangles(s,profile,logoOutline,backProfiles={}) {
       }
     }
     function wall(ring,z1,z2){const p=ring.map(v=>[v.x,v.y]);band(p.map(v=>pt(v,z1)),p.map(v=>pt(v,z2)));}
-    const w=s.width/2,h=s.depth/2,r=Math.min(h*.56,8);
-    const points=[];
-    for (const [cx,cy,start] of [[w-r,h-r,0],[-w+r,h-r,90],[-w+r,-h+r,180],[w-r,-h+r,270]]) {
-      for(let k=0;k<=8;k++) {
-        const a=(start+k*90/8)*Math.PI/180;points.push([cx+r*Math.cos(a),cy+r*Math.sin(a)]);
-      }
-    }
-    const base=contour(points,true),holes=[];
-    if (s.kind==='keytag') holes.push(contour(Array.from({length:40},(_,i)=>{
-      const a=i*Math.PI/20;return [-w+4+s.hole/2+Math.cos(a)*s.hole/2,Math.sin(a)*s.hole/2];
-    }),false));
+    const outline=printOutline(s);
+    const base=contour(outline.outer,true),holes=outline.holes.map(ring=>contour(ring,false));
     function makeFace(side,textProfile,logoProfile){
       const face=printFace(s,side),layout=faceLayout(face,textProfile),levels=reliefPlanes(s,side);
       const up=side==='front',direction=up?1:-1,features=[];

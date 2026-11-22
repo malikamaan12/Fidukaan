@@ -45,6 +45,8 @@ function printStudioPage(){
     <div id="pm-controls"></div>
     <div class="pm-order"><div class="pm-price"><div><span>${t('Sample estimate','التكلفة التقديرية')}</span><strong id="pm-total">—</strong></div><label>${t('Quantity','الكمية')}<input id="model-quantity" type="text" inputmode="numeric" maxlength="6" value="${esc(pmState.settings.quantity)}"></label></div>
     <details class="pm-breakdown"><summary>${t('Price breakdown','تفصيل السعر')}</summary><div id="pm-price-lines"></div></details>
+    <section class="pm-paper" id="pm-paper" hidden><div><h2>${t('Paper proof','معاينة ورقية')}</h2><p id="pm-paper-help"></p></div>
+    <button type="button" id="pm-paper-download" aria-describedby="pm-paper-help pm-paper-status" disabled>${t('Download actual-size PDF','تنزيل PDF بالحجم الفعلي')}</button><p id="pm-paper-status" role="status"></p></section>
     <button type="button" id="model-next" class="pm-primary" disabled>${t('Review and request a quote','مراجعة التصميم وطلب عرض سعر')}</button><button type="button" id="pm-download" class="pm-download" disabled>${t('Download print STL','تنزيل نموذج STL للطباعة')}</button>
     <p id="model-message" role="status"></p></div></section></div>
     <div class="pm-help"><span>${t('Need help turning an idea into a model?','هل تحتاج إلى مساعدة لتحويل فكرتك إلى نموذج؟')}</span> <a id="pm-idea" href="#/contact/3d-printing">${t('Send a design brief','أرسل وصف فكرتك')}</a></div></div>${footer()}</main>`;
@@ -126,6 +128,36 @@ function mountPrintBuilder(host){
   const logoEditor=bindPrintLogoEditor(controls,{state,engine:()=>engine,commit,refresh,face:pmFace,applyLogo(logo,side){writeFace({logo},side);}});
   const qrEditor=bindPrintQrEditor(controls,{state,engine:()=>engine,face:pmFace,writeFace,commit,refresh,
     modelReady:()=>!!(engine&&state.loaded&&state.key===modelKey()&&validScale&&!controls.querySelector('[data-mm][aria-invalid=true]')&&!logoEditor.busy())});
+  let paperJob=null,paperNotice=null;
+  const paperTag=()=>state.mode==='design'&&state.shape.kind==='keytag';
+  function currentPaper(snapshot){
+    return !dead&&paperTag()&&state.shape===snapshot.shape&&state.loaded===snapshot.model&&
+      q.scale===snapshot.scale&&q.colour===snapshot.colour&&lang===snapshot.locale&&!qrEditor.hasUnappliedLink();
+  }
+  function paperControls(ready){
+    const box=$('#pm-paper'),button=$('#pm-paper-download');box.hidden=!paperTag();
+    if(paperJob&&(!ready||!currentPaper(paperJob)))paperJob=null;
+    if(paperNotice&&(!ready||!currentPaper(paperNotice.snapshot)))paperNotice=null;
+    const pending=qrEditor.hasUnappliedLink();
+    button.disabled=!paperTag()||!ready||pending||!!paperJob;
+    button.setAttribute('aria-busy',String(!!paperJob));
+    if(!box.hidden)$('#pm-paper-help').textContent=state.shape.qr||state.shape.back?.qr?t('Print both faces on A4 at 100%. Scan each QR code with your phone.','اطبع الوجهين على ورق A4 بالحجم الفعلي (١٠٠٪)، ثم امسح كل رمز بكاميرا هاتفك.'):t('Print both faces on A4 at 100% to check your artwork and measurements.','اطبع الوجهين على ورق A4 بالحجم الفعلي (١٠٠٪) لمراجعة التصميم والقياسات.');
+    const status=$('#pm-paper-status');status.dataset.result=paperNotice?.result||'';
+    status.textContent=pending?t('Apply or discard the edited link to download this design.','طبّق تعديل الرابط أو تراجع عنه لتنزيل هذا التصميم.'):paperJob?t('Preparing PDF…','جارٍ إعداد ملف PDF…'):paperNotice?.text||'';
+  }
+  async function exportPaper(){
+    if($('#pm-paper-download').disabled||state.key!==modelKey()||!paperTag()||qrEditor.hasUnappliedLink())return;
+    const snapshot={shape:state.shape,model:state.loaded,scale:q.scale,colour:q.colour,locale:lang};
+    paperJob=snapshot;paperNotice=null;paperControls(true);
+    try{
+      const blob=await engine.keytagPaperProof(snapshot.shape,snapshot.model,snapshot);
+      if(paperJob!==snapshot||!currentPaper(snapshot))return;
+      engine.downloadPrintBlob(blob,'dukaan-key-tag-actual-size-'+snapshot.locale+'.pdf');
+      paperNotice={snapshot,result:'ready',text:t('Your PDF is ready.','ملف PDF جاهز.')};
+    }catch{
+      if(paperJob===snapshot&&currentPaper(snapshot))paperNotice={snapshot,text:t('Could not create the PDF. Try the download again.','تعذّر إنشاء ملف PDF. أعد محاولة التنزيل.')};
+    }finally{if(paperJob===snapshot){paperJob=null;if(!dead)refresh();}}
+  }
   function notify(message){$('#model-message').textContent=message;}
   function historyButtons(){if($('#pm-undo')){$('#pm-undo').disabled=!state.past.length;$('#pm-redo').disabled=!state.future.length;}}
   function commit(side=state.side){const next=JSON.stringify(state.shape);if(next!==committed){state.past.push({shape:committed,side});if(state.past.length>36)state.past.shift();state.future=[];committed=next;}historyButtons();rememberPrintMaker();}
@@ -209,6 +241,7 @@ function mountPrintBuilder(host){
     const review=m&&(!m.closed||!m.fits);
     $('#pm-total').textContent=items.length?pmMoney(items.reduce((n,it)=>n+it.price*it.quantity,0)):review?t('Team review','مراجعة الفريق'):'—';
     $('#pm-price-lines').innerHTML=items.length?items.map(it=>`<div><span>${esc(it.labels[lang])} × ${pmNum(it.quantity)}</span><strong>${pmMoney(it.price*it.quantity)}</strong></div>`).join('')+`<p>${t('Sample QAR rates. The team confirms production and delivery in the quote.','أسعار نموذجية بالريال القطري. يؤكّد الفريق تكلفة الإنتاج والتوصيل في عرض السعر.')}</p>`:`<p>${t('A sample price is available for closed models that fit the selected machine.','يتوفر سعر تقديري للنماذج المغلقة التي تقع ضمن مساحة الطابعة المختارة.')}</p>`;
+    paperControls(ready);
     const qrIssue=qrEditor.issue();
     $('#model-next').disabled=!ready||!validQuantity||!!qrIssue;$('#pm-download').disabled=!ready;
     $('#pm-edit-logo').hidden=state.mode!=='design'||!pmFace().logo;faceStatus();
@@ -241,7 +274,7 @@ function mountPrintBuilder(host){
       state.loaded=data;state.key=key;refresh();
     }catch(e){if(dead||id!==generation)return;error=message(e.message);refresh();}
   }
-  function schedule(){cancelAnimationFrame(queued);$('#model-next').disabled=true;$('#pm-download').disabled=true;queued=requestAnimationFrame(rebuild);}
+  function schedule(){paperControls(false);cancelAnimationFrame(queued);$('#model-next').disabled=true;$('#pm-download').disabled=true;queued=requestAnimationFrame(rebuild);}
   function pickFile(file){
     if(!file)return;
     state.upload=file;q.units=/\.glb$/i.test(file.name)?'m':'mm';q.scale=100;q.axis='z';validScale=true;
@@ -253,6 +286,7 @@ function mountPrintBuilder(host){
   }
   host.addEventListener('click',event=>{
     const b=event.target.closest('button,a');if(!b)return;
+    if(b.id==='pm-paper-download'){exportPaper();return;}
     if(b.dataset.pmSide||b.id==='pm-flip'){
       const side=b.dataset.pmSide||(state.side==='front'?'back':'front');
       selectSide(side,true);if(b.dataset.pmSide)controls.querySelector('[data-pm-side='+side+']')?.focus({preventScroll:true});return;

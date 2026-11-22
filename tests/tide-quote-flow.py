@@ -354,6 +354,7 @@ if __name__=='__main__':
     parser.add_argument('--digital-services',action='store_true',help='Also exercise each digital service in English and Arabic.')
     parser.add_argument('--website-services',action='store_true',help='Exercise general website and Courtyard House quotes in English and Arabic.')
     parser.add_argument('--quote-revisions',action='store_true',help='Exercise customer change requests, revised deliveries and approvals for every service.')
+    parser.add_argument('--keytag-pdf',action='store_true',help='Render and scan real-size English and Arabic key-tag PDFs.')
     parser.add_argument('--keytag-qr',action='store_true',help='Verify both QR scans from the printable tag through bilingual customer approval.')
     parser.add_argument('--keytag-sides',action='store_true',help='Test two-sided key tag editing, 3D flip and quote approvals.')
     parser.add_argument('--print-logos',action='store_true',help='Test logo placement, printable relief and bilingual quote approval.')
@@ -397,6 +398,9 @@ if __name__=='__main__':
                 if args.digital_services:
                     from service_quote_checks import check_digital_services
                     check_digital_services(browser,base,messages,language,HEADERS,args.artifacts)
+                if args.keytag_pdf:
+                    from keytag_paper_checks import check_keytag_paper
+                    check_keytag_paper(browser,base,language,args.artifacts)
                 if args.keytag_qr:
                     from keytag_qr_checks import check_keytag_qr
                     check_keytag_qr(browser,base,messages,language,HEADERS,args.artifacts)

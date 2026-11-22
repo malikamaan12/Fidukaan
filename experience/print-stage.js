@@ -1,10 +1,9 @@
 import { qrPanel, qrTriangle } from '../lib/print-qr-proof.js';
 import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { reliefPlanes } from '../lib/print-faces.js';
+import { reliefPlanes, printColours as colours } from '../lib/print-faces.js';
 import { crossSection } from './print-geometry.js';
 
-const colours={terracotta:'#ed9970',ivory:'#eee2c8',graphite:'#858d99',blue:'#629de4',sage:'#8cbaa8'};
 export function printStage(host) {
   const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.01,10000);
   let canvas=document.createElement('canvas'),renderer,ctx;

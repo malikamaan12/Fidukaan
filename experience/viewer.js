@@ -36,8 +36,15 @@ export async function inspectFile(file,signal) {
   });
 }
 
+export async function keytagPaperProof(shape,model,settings){
+  const {makeKeytagProof}=await import('./keytag-paper.js');
+  return new Blob([await makeKeytagProof(shape,model,settings)],{type:'application/pdf'});
+}
+export function downloadPrintBlob(blob,name){
+  const url=URL.createObjectURL(blob),link=document.createElement('a');
+  link.href=url;link.download=name;document.body.append(link);link.click();link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
+}
 export function downloadPrintSTL(points,name){
-  const url=URL.createObjectURL(new Blob([binarySTL(points)],{type:'application/octet-stream'}));
-  const link=document.createElement('a');link.href=url;link.download=name.replace(/\.[^.]+$/,'')+'-print-mm.stl';
-  document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+  downloadPrintBlob(new Blob([binarySTL(points)],{type:'application/octet-stream'}),name.replace(/\.[^.]+$/,'')+'-print-mm.stl');
 }
