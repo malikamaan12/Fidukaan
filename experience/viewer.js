@@ -1,17 +1,23 @@
 import { shapeName, necklaceFont } from './name-outline.js';
+import { logoProfile } from './print-logo-art.js';
 import { designTriangles, inspectTriangles, binarySTL } from './print-geometry.js';
+export { readLogoArtwork, drawLogoPlacement } from './print-logo-art.js';
 export { preparePrintVertices, binarySTL } from './print-geometry.js';
 export { printStage } from './print-stage.js';
 
+let cachedName='',cachedTextProfile=null;
 export async function buildDesign(shape) {
   let profile=null;
   if(shape.kind!=='organiser' && shape.text.trim()){
     await document.fonts?.load('160px '+necklaceFont,shape.text);
-    profile=shapeName(document.createElement('canvas'),shape.text.trim());
-    if(!profile)throw Error('lettering');
+    const name=shape.text.trim();
+    if(name!==cachedName||!cachedTextProfile){
+      cachedTextProfile=shapeName(document.createElement('canvas'),name);cachedName=name;
+    }
+    profile=cachedTextProfile;if(!profile)throw Error('lettering');
   }
-  const vertices=designTriangles(shape,profile);
-  return {vertices,mesh:inspectTriangles(vertices)};
+  const vertices=designTriangles(shape,profile,shape.logo?logoProfile(shape.logo):null);
+  return {vertices,mesh:inspectTriangles(vertices),letterProfile:profile};
 }
 export async function inspectFile(file,signal) {
   const bytes=await file.arrayBuffer();

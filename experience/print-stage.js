@@ -95,13 +95,15 @@ export function printStage(host) {
     for(let i=0;i<points.length;i+=3){display[i]=points[i];display[i+1]=points[i+2];display[i+2]=-points[i+1];}
     geometry.setAttribute('position',new T.BufferAttribute(display,3));geometry.computeVertexNormals();object.geometry=geometry;
     if(outlines){scene.remove(outlines);outlines.geometry.dispose();outlines=null;}
-    const lettered=source&&shape?.text&&shape.kind!=='organiser';
+    const lettered=source&&shape?.kind!=='organiser'&&(shape?.text||shape?.logo);
     letterFaces=null;mat.vertexColors=!!lettered;mat.needsUpdate=true;
     if(lettered){
-      const end=shape.wall+(shape.lettering==='engraved'?-shape.relief:shape.relief),shading=new Float32Array(points.length);
+      const ends=[],shading=new Float32Array(points.length);
+      if(shape.text)ends.push(shape.wall+(shape.lettering==='engraved'?-shape.relief:shape.relief));
+      if(shape.logo)ends.push(shape.wall+(shape.logo.style==='engraved'?-shape.logo.depth:shape.logo.depth));
       letterFaces=new Uint8Array(source.length/9);
       for(let i=0;i<source.length;i+=9){
-        const letter=[source[i+2],source[i+5],source[i+8]].some(z=>Math.abs(z-end)<.00001);
+        const letter=[source[i+2],source[i+5],source[i+8]].some(z=>ends.some(end=>Math.abs(z-end)<.00001));
         letterFaces[i/9]=Number(letter);shading.fill(letter ? .57 : 1,i,i+9);
       }
       geometry.setAttribute('color',new T.BufferAttribute(shading,3));

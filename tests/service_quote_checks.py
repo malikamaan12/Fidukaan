@@ -97,6 +97,7 @@ def verify_quote(owner,customer,base,messages,language,headers,artifacts,enquiry
         shape=plan.get('shape')
         if shape:
             row_count+=1+(2 if shape['kind']=='organiser' else int(bool(shape['text']))+int(shape['kind']=='keytag'))
+            if shape.get('logo'): row_count+=4
     arabic=locale=='ar'
     other='en' if arabic else 'ar'
     team=owner.new_page()

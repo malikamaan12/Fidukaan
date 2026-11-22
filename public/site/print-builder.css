@@ -35,3 +35,23 @@
 .pm-number{display:inline-flex;gap:4px;align-items:center;color:#664225}.pm-number input{width:3.9em;max-width:80px;height:29px;
 border:1px solid #bcc4b7;border-radius:4px;background:#fff;color:#533a28;text-align:center;font-size:.9rem;font-variant-numeric:tabular-nums}
 .pm-number small{font-size:.85rem}.pm-number [aria-invalid=true],.pm-fields [aria-invalid=true],.pm-price [aria-invalid=true]{border:2px solid #a63726}
+
+.pm-logo-panel{margin:0 0 18px;padding:14px;border:1px solid var(--pm-rule);border-radius:9px;background:#f3f5ed}
+.pm-logo-heading,.pm-logo-actions,.pm-logo-map-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.pm-logo-heading h2{margin:0;font-size:1.04rem}.pm-logo-actions{justify-content:flex-start}
+.pm-logo-upload,.pm-logo-actions button,.pm-logo-map-head button{min-height:35px;border:1px solid #afb9ac;border-radius:5px;background:#fff;padding:6px 10px;font-size:.875rem;line-height:1.35;font-weight:600;color:#293f34}
+.pm-logo-upload{position:relative;display:inline-flex;align-items:center;overflow:hidden;cursor:pointer;border-color:#415c4d}
+.pm-logo-upload input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.pm-logo-upload:focus-within{outline:3px solid #117cb9;outline-offset:2px}
+.pm-logo-panel .pm-logo-actions button,.pm-logo-map-head button{background:transparent;text-decoration:underline;text-underline-offset:.18em}
+.pm-logo-help,.pm-logo-file,.pm-logo-layout>small,.pm-logo-status{font-size:.875rem;line-height:1.45;color:#465349}
+.pm-logo-help,.pm-logo-file{margin:7px 0 0}.pm-logo-file{overflow-wrap:anywhere;font-weight:550}
+.pm-logo-panel .pm-logo-status{color:#814326;margin:6px 0 0}.pm-logo-status:empty{display:none}
+.pm-logo-layout{display:grid;gap:10px;margin-top:13px}.pm-logo-map-head strong{font-size:.94rem;font-weight:650}
+#pm-logo-map{width:100%;height:clamp(75px,16vw,108px);display:block;background:#fff;border:1px solid #c3cbbf;border-radius:6px;touch-action:none;cursor:grab}
+#pm-logo-map:active{cursor:grabbing}.pm-logo-layout>small{margin-top:-4px}
+.pm-logo-positions{display:grid;gap:8px}.pm-logo-panel .pm-knob output{font-family:inherit;font-size:.875rem;font-weight:500;line-height:1.4;color:#68452f}
+.pm-logo-panel .pm-knob>div{gap:8px}.pm-logo-panel .pm-field select{min-height:36px}
+
+.pm-mobile-logo{display:none}.pm-logo-map-head>div{display:flex;align-items:center;gap:5px}
+@media(max-width:690px){.pm-mobile-logo{display:inline-flex;align-items:center}.pm-view-tools:has(#pm-edit-logo:not([hidden])){flex-wrap:wrap}}
