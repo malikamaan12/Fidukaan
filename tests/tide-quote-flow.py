@@ -10,11 +10,13 @@ import os
 from pathlib import Path
 import re
 import signal
+import shutil
 import socket
 import subprocess
 import tempfile
-from threading import Thread
+from threading import Lock, Thread
 import time
+from urllib.parse import parse_qs, urlsplit
 from urllib.request import urlopen
 from uuid import uuid4
 
@@ -31,8 +33,17 @@ HEADERS = {'oai-authenticated-user-id':'local-tide-owner', 'oai-authenticated-us
 @contextmanager
 def mailbox(port):
     class Inbox(dict):
-        attempts = Counter()
-        on_reminder = None
+        def __init__(self):
+            super().__init__()
+            self.attempts=Counter()
+            self.lookups=Counter()
+            self.deliveries=Counter()
+            self.first_payload={}
+            self.rejected=set()
+            self.on_reminder=None
+            self.outcome=None
+            self.receipt=None
+            self.lock=Lock()
     messages = Inbox()
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -43,6 +54,28 @@ def mailbox(port):
                 pass  # The local Worker can close an idle keep-alive connection during teardown.
         def log_message(self, *args):
             pass
+        def reply(self,body,status=200):
+            result=json.dumps(body).encode()
+            self.send_response(status)
+            self.send_header('Content-Type','application/json')
+            self.send_header('Content-Length',str(len(result)))
+            self.end_headers()
+            self.wfile.write(result)
+        def do_GET(self):
+            url=urlsplit(self.path)
+            key=parse_qs(url.query).get('idempotency_key',[''])[0]
+            if url.path!='/test-mail' or self.headers.get('Authorization')!='Bearer '+FIXTURE_KEY or self.headers.get('Idempotency-Key')!=key:
+                return self.send_error(403)
+            with messages.lock:
+                messages.lookups[key]+=1
+                accepted=key in messages
+                rejected=key in messages.rejected
+            if messages.receipt:
+                custom=messages.receipt(key)
+                if custom is not None: return self.reply(custom)
+            if accepted: return self.reply(dict(status='accepted',message_id='fixture-'+key,idempotency_key=key))
+            if rejected: return self.reply(dict(status='not_accepted',idempotency_key=key))
+            self.reply(dict(status='unknown',idempotency_key=key),404)
         def do_POST(self):
             if self.path != '/test-mail' or self.headers.get('Authorization') != 'Bearer '+FIXTURE_KEY:
                 self.send_error(403)
@@ -52,18 +85,28 @@ def mailbox(port):
                 self.send_error(400)
                 return
             key=data['idempotency_key']
-            messages.attempts[key]+=1
+            with messages.lock:
+                messages.attempts[key]+=1
+                attempt=messages.attempts[key]
+                original=messages.first_payload.setdefault(key,data)
+            if original!=data: return self.reply(dict(status='payload_conflict'),409)
             if key.startswith('quote-reminder/') and messages.on_reminder:
                 if not messages.on_reminder(key):
                     self.send_error(502)
                     return
-            messages.setdefault(key,data)
-            result = json.dumps({'status':'accepted','message_id':'fixture-'+data['idempotency_key']}).encode()
-            self.send_response(200)
-            self.send_header('Content-Type','application/json')
-            self.send_header('Content-Length',str(len(result)))
-            self.end_headers()
-            self.wfile.write(result)
+            outcome=messages.outcome(key,attempt) if key.startswith('quote-reminder/') and messages.outcome else 'ok'
+            with messages.lock:
+                if key in messages:
+                    return self.reply(dict(status='accepted',message_id='fixture-'+key,idempotency_key=key))
+                if outcome in ('reject','reject_receipt_lost'):
+                    messages.rejected.add(key)
+                    if outcome=='reject_receipt_lost': return self.reply(dict(status='unknown'),502)
+                    return self.reply(dict(status='not_accepted',idempotency_key=key),422)
+                messages.rejected.discard(key)
+                messages[key]=data
+                messages.deliveries[(data['to'],'reminder' if key.startswith('quote-reminder/') else 'quote')]+=1
+            if outcome=='accept_receipt_lost': return self.reply(dict(status='unknown'),502)
+            self.reply(dict(status='accepted',message_id='fixture-'+key,idempotency_key=key))
     with ThreadingHTTPServer(('127.0.0.1',port),Handler) as server:
         thread=Thread(target=server.serve_forever,daemon=True)
         thread.start()
@@ -82,13 +125,16 @@ def local_worker(gateway_port,*,include_state=False):
             sock.bind(('127.0.0.1',0))
             port=sock.getsockname()[1]
         base=f'http://127.0.0.1:{port}'
-        config=ROOT/'dist/server/wrangler.json'
+        # Use a private build and registry so other previews cannot restart this worker mid-retry.
+        shutil.copytree(ROOT/'dist',folder/'dist')
+        config=folder/'dist/server/wrangler.json'
         db=json.loads(config.read_text())['d1_databases'][0]
         migration_config=folder/'migrations.json'
         migration_config.write_text(json.dumps({'name':'dukaan-tide-test','compatibility_date':'2026-05-15',
             'd1_databases':[{**db,'migrations_dir':str(ROOT/'drizzle')}]}))
         state=['--local','--persist-to',str(folder/'state')]
-        local_env={**os.environ,'WRANGLER_SEND_METRICS':'false','CI':'true'}
+        local_env={**os.environ,'WRANGLER_SEND_METRICS':'false','CI':'true','SITES_RUNTIME_ROOT':str(folder/'runtime'),
+                   'WRANGLER_REGISTRY_PATH':str(folder/'runtime/dev-registry'),'MINIFLARE_REGISTRY_PATH':str(folder/'runtime/registry')}
         subprocess.run([*WRANGLER,'d1','migrations','apply','DB','--config',str(migration_config),*state],cwd=ROOT,check=True,stdout=subprocess.DEVNULL,env=local_env)
         variables={'ADMIN_EMAIL':OWNER,'QUOTE_DELIVERY_ENABLED':'true','QUOTE_CUSTOMER_ACCESS_READY':'true',
             'QUOTE_DELIVERY_TEST_MODE':'true','QUOTE_EMAIL_GATEWAY_URL':f'http://127.0.0.1:{gateway_port}/test-mail',
@@ -311,8 +357,9 @@ if __name__=='__main__':
     parser.add_argument('--production-services',action='store_true',help='Exercise all four production worlds, including both gift designers.')
     parser.add_argument('--fresh-quotes',action='store_true',help='Test declines, expiry and fresh approvals for every service in both languages.')
     parser.add_argument('--quote-reminders',action='store_true',help='Verify the expiry reminder inbox and exclusions across all services in both languages.')
+    parser.add_argument('--reminder-tracking',action='store_true',help='Verify bilingual dashboard tracking and duplicate-safe retries with a disposable inbox.')
     args=parser.parse_args()
-    isolated=args.fresh_quotes or args.quote_reminders
+    isolated=args.fresh_quotes or args.quote_reminders or args.reminder_tracking
     if isolated and args.existing_preview:
         parser.error('These checks age sample deliveries in an isolated temporary database.')
     if args.artifacts: args.artifacts.mkdir(parents=True,exist_ok=True)
@@ -324,6 +371,13 @@ if __name__=='__main__':
             try:
                 check_intake(browser,base)
                 for locale in ('en','ar'): check_flow(browser,base,messages,locale,args.artifacts)
+                if args.reminder_tracking:
+                    from reminder_tracking_checks import check_tracking
+                    if args.quote_reminders:
+                        with mailbox(0) as (tracking_port,tracking_mail), local_worker(tracking_port,include_state=True) as tracking_instance:
+                            check_tracking(browser,tracking_instance[0],tracking_mail,language,HEADERS,REMINDER_RUN_KEY,args.artifacts,tracking_instance[1])
+                    else:
+                        check_tracking(browser,base,messages,language,HEADERS,REMINDER_RUN_KEY,args.artifacts,state)
                 if args.quote_reminders:
                     from quote_reminder_checks import check_quote_reminders
                     check_quote_reminders(browser,base,messages,language,HEADERS,REMINDER_RUN_KEY,args.artifacts,state)

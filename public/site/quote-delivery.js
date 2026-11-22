@@ -3,9 +3,13 @@ const deliveryText={en:{expired:'This quote expired. Create a fresh quote to sen
 function appendReminderStatus(card,quote) {
   if (!quote.reminder_status) return;
   const ar=lang==='ar', note=document.createElement('p');
-  note.className='delivery-status expiry-reminder';
+  note.className='expiry-reminder';
   if (quote.reminder_status==='sent' && quote.reminder_sent_at) {
     note.textContent=(ar?'قبلت خدمة البريد تذكير انتهاء الصلاحية في ':'Expiry reminder accepted by the email gateway on ')+reminderCheckedAt(quote.reminder_sent_at)+(ar?' بتوقيت الدوحة':' Doha time');
+  } else if (quote.reminder_status==='failed') {
+    note.textContent=ar?'أكدت خدمة البريد فشل إرسال التذكير.':'The email gateway confirmed that the reminder failed.';
+  } else if (quote.reminder_status==='pending') {
+    note.textContent=(ar?'التذكير قيد الانتظار · ':'Reminder pending · ')+reminderCheckedAt(quote.reminder_due_at)+(ar?' بتوقيت الدوحة':' Doha time');
   } else if (quote.reminder_status==='sending') {
     note.textContent=ar?'جارٍ إرسال تذكير انتهاء الصلاحية.':'Sending the expiry reminder.';
   } else {

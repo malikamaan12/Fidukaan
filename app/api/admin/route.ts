@@ -1,8 +1,10 @@
 import { env } from 'cloudflare:workers';
-import { lastReminderRun } from '../../../lib/quote-reminders';
+import { quoteMailSettings, type QuoteMailEnvironment } from '../../../lib/quote-mail';
+import { reminderTracking, type ReminderBucket } from '../../../lib/reminder-tracking';
+import { actOnReminder, lastReminderRun, openQuote, reminderWindow, reminderLease } from '../../../lib/quote-reminders';
 import { deliveryState, isFreshOffer } from '../../../lib/quote-validity';
 import { savedTideBrief, catalogueQuoteTemplate } from '../../../lib/tide-catalogue';
-import { savedBrief, suggestedQuote } from '../../../lib/service-quotes';
+import { definitions, savedBrief, suggestedQuote } from '../../../lib/service-quotes';
 import { getChatGPTUser } from '../../chatgpt-auth';
 const err=(message:string,status=400)=>Response.json({error:message},{status,headers:{'Cache-Control':'no-store'}});
 const json=(data:unknown,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
@@ -13,6 +15,14 @@ export async function GET(request:Request){
  const u=new URL(request.url);const id=u.searchParams.get('id');const file=u.searchParams.get('file');
  if(file){const row=await env.DB.prepare('SELECT file_key FROM enquiries WHERE id=?').bind(file).first<{file_key:string}>();if(!row?.file_key||!env.BUCKET)return err('Not found',404);const object=await env.BUCKET.get(row.file_key);if(!object)return err('Not found',404);return new Response(object.body,{headers:{'Content-Type':'application/octet-stream','Content-Disposition':'attachment; filename="download"','X-Content-Type-Options':'nosniff','Cache-Control':'no-store'}});}
  const now=Date.now();
+ if(u.searchParams.get('view')==='reminders'){
+   const bucket=u.searchParams.get('state'), service=u.searchParams.get('service')||'', page=Number(u.searchParams.get('page')||0);
+   if ((bucket!==null && !['pending','sent','failed'].includes(bucket)) || (service && !Object.hasOwn(definitions,service)) ||
+       !Number.isSafeInteger(page) || page<0 || page>100000000) return err('Invalid reminder filter');
+   const config=quoteMailSettings(request,env as QuoteMailEnvironment);
+   const [tracking,lastRun]=await Promise.all([reminderTracking(env.DB,config,bucket as ReminderBucket|null,service,page,now),lastReminderRun(env.DB)]);
+   return json({...tracking,lastRun});
+ }
  const picked=id?'SELECT * FROM enquiries WHERE id=?':'SELECT id,name,email,service,status,language,created_at FROM enquiries ORDER BY created_at DESC LIMIT 500';
  const records=await env.DB.prepare(`WITH picked AS (${picked}), pending AS (
    SELECT q.enquiry_id,MAX(d.expires_at) AS open_until FROM picked e JOIN quotes q ON q.enquiry_id=e.id
@@ -26,9 +36,11 @@ export async function GET(request:Request){
  const enquiry=enquiries[0];
  if (!enquiry) return err('Not found',404);
  const history=await env.DB.prepare(`SELECT q.*,d.status AS delivery_status,d.sent_at,d.responded_at,d.expires_at,d.change_request,
-     r.status AS reminder_status,r.sent_at AS reminder_sent_at
-   FROM quotes q LEFT JOIN quote_deliveries d ON d.quote_id=q.id LEFT JOIN quote_reminders r ON r.quote_id=q.id WHERE q.enquiry_id=? ORDER BY q.created_at DESC`)
-   .bind(id).all<{id:string,status:string,revision_of:string|null,delivery_status:string|null,expires_at:number|null}>();
+     COALESCE(CASE WHEN r.status='sending' AND r.attempted_at<? THEN 'uncertain' ELSE r.status END,CASE WHEN ${openQuote} AND d.expires_at>? THEN 'pending' END) AS reminder_status,
+     r.sent_at AS reminder_sent_at,r.attempts AS reminder_attempts,r.attempted_at AS reminder_attempted_at,
+     MAX(d.sent_at,d.expires_at-${reminderWindow}) AS reminder_due_at
+   FROM quotes q JOIN enquiries e ON e.id=q.enquiry_id LEFT JOIN quote_deliveries d ON d.quote_id=q.id LEFT JOIN quote_reminders r ON r.quote_id=q.id WHERE q.enquiry_id=? ORDER BY q.created_at DESC`)
+   .bind(now-reminderLease,now,id).all<{id:string,status:string,revision_of:string|null,delivery_status:string|null,expires_at:number|null}>();
  const versions=new Map(history.results.map(q=>[q.id,q]));
  const quotes=history.results.map(q=>{
    const state=deliveryState(q.delivery_status,q.expires_at,now),parent=q.revision_of?versions.get(q.revision_of):null;
@@ -41,7 +53,14 @@ export async function GET(request:Request){
 export async function POST(request:Request){
  if(!await allowed())return err('Not authorized',403);if(!env.DB)return err('Storage unavailable',503);
  const origin=request.headers.get('origin');if(origin&&origin!==new URL(request.url).origin)return err('Invalid origin',403);
- try{const d=await request.json() as {action:string,id:string,status?:string,notes?:string,items?:{description:string,quantity:number,price:number}[],terms?:string,language?:string,validUntil?:string,deliveryMinor?:number,revisionOf?:string,quoteId?:string};
+ try{const d=await request.json() as {action:string,id:string,status?:string,notes?:string,items?:{description:string,quantity:number,price:number}[],terms?:string,language?:string,validUntil?:string,deliveryMinor?:number,revisionOf?:string,quoteId?:string,attempt?:number};
+ if (d.action==='retry-reminder' || d.action==='check-reminder') {
+   if(typeof d.id!=='string' || typeof d.quoteId!=='string' || !Number.isSafeInteger(d.attempt) || (d.attempt??0)<1) return err('Invalid reminder attempt');
+   const settings=env as QuoteMailEnvironment, config=quoteMailSettings(request,settings);
+   if (!config) return Response.json({outcome:'email_setup'},{status:503,headers:{'Cache-Control':'no-store'}});
+   const outcome=await actOnReminder(env.DB,config,settings.QUOTE_REMINDER_RUN_KEY||'',d.action,d.id,d.quoteId,d.attempt!);
+   return Response.json({outcome:outcome.outcome},{status:outcome.http,headers:{'Cache-Control':'no-store'}});
+ }
  const exists=await env.DB.prepare('SELECT id FROM enquiries WHERE id=?').bind(d.id).first();if(!exists)return err('Enquiry not found',404);
  if(d.action==='update' && d.status==='expired') {
    // Expiry follows the delivery deadline. Saving internal notes must not fix that status in place.

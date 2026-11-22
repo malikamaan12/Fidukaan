@@ -7,9 +7,10 @@ export type QuoteMailEnvironment = {
   QUOTE_CUSTOMER_BASE_URL?: string;
   QUOTE_BUSINESS_NAME?: string;
   QUOTE_DELIVERY_TEST_MODE?: string;
+  QUOTE_REMINDER_RUN_KEY?: string;
 };
 export type QuoteMailSettings = {gateway: string; base: string; key: string; from: string; name: string};
-type Mail = {to: string; subject: string; text: string};
+export type Mail = {to: string; subject: string; text: string};
 
 export function quoteMailSettings(request: Request, c: QuoteMailEnvironment): QuoteMailSettings | null {
   if (c.QUOTE_DELIVERY_ENABLED !== 'true' || c.QUOTE_CUSTOMER_ACCESS_READY !== 'true' ||
@@ -36,15 +37,40 @@ export const tokenHash = async (token: string) =>
   hex(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token))));
 export const newQuoteToken = () => hex(crypto.getRandomValues(new Uint8Array(32)));
 
+export class MailNotAccepted extends Error {}
+
+type GatewayReceipt = {status?: string; idempotency_key?: string; message_id?: string};
+function acceptedId(receipt: GatewayReceipt | null) {
+  return receipt?.status === 'accepted' && typeof receipt.message_id === 'string' && receipt.message_id
+    ? receipt.message_id.slice(0, 200) : null;
+}
+
+export async function lookupQuoteMail(config: QuoteMailSettings, key: string) {
+  const url = new URL(config.gateway);
+  url.searchParams.set('idempotency_key', key);
+  try {
+    const response = await fetch(url,{method:'GET', redirect:'manual', cache:'no-store', signal:AbortSignal.timeout(10000),
+      headers:{Authorization:'Bearer ' + config.key, 'Idempotency-Key':key}});
+    if (!response.ok) return {status:'unknown'} as const;
+    const receipt = await response.json() as GatewayReceipt | null;
+    if (receipt?.idempotency_key !== key) return {status:'unknown'} as const;
+    const id = acceptedId(receipt);
+    if (id) return {status:'accepted', id} as const;
+    if (receipt.status === 'not_accepted') return {status:'not_accepted'} as const;
+  } catch { /* The absence of an authoritative receipt does not prove non-delivery. */ }
+  return {status:'unknown'} as const;
+}
+
 export async function deliverQuoteMail(config: QuoteMailSettings, idempotencyKey: string, mail: Mail) {
   const result = await fetch(config.gateway, {
     method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(10000),
     headers: {'Content-Type': 'application/json', Authorization: 'Bearer ' + config.key, 'Idempotency-Key': idempotencyKey},
     body: JSON.stringify({from: config.from, ...mail, idempotency_key: idempotencyKey})
   });
-  const receipt = await result.json() as {status?: string; message_id?: string} | null;
-  if (!result.ok || receipt?.status !== 'accepted' || typeof receipt.message_id !== 'string' || !receipt.message_id) {
-    throw new Error('Mail gateway acceptance unconfirmed');
-  }
-  return receipt.message_id.slice(0, 200);
+  const receipt = await result.json() as GatewayReceipt | null;
+  const id = acceptedId(receipt);
+  if (result.ok && id) return id;
+  if ((result.ok || result.status === 422 || result.status === 429) && receipt?.status === 'not_accepted' &&
+      receipt.idempotency_key === idempotencyKey) throw new MailNotAccepted('Gateway confirmed non-delivery');
+  throw new Error('Mail gateway acceptance unconfirmed');
 }

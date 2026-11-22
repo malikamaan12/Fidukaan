@@ -2,7 +2,7 @@
 
 The site remains owner-private and quote sending stays disabled until a real delivery provider is chosen and customer access is explicitly configured. Never mark the customer-access flag ready while recipients cannot open the quote page. Do not use production customer details for local tests.
 
-The provider-neutral HTTPS gateway contract accepts POST JSON `{from,to,subject,text,idempotency_key}` with an Authorization bearer token and Idempotency-Key header. A successful response must be JSON `{ "status": "accepted", "message_id": "..." }`. Provider acceptance is not proof of inbox delivery. The gateway must implement idempotency. A timeout or ambiguous response is recorded as uncertain and is not automatically retried; check the provider before taking any further action.
+The provider-neutral HTTPS gateway contract accepts POST JSON `{from,to,subject,text,idempotency_key}` with an Authorization bearer token and Idempotency-Key header. A successful response must be JSON `{ "status": "accepted", "message_id": "..." }`. Provider acceptance is not proof of inbox delivery. The gateway must enforce idempotency for each quote and reminder key, including concurrent requests, until the approval link expires. A timeout or ambiguous response leaves the handoff unconfirmed.
 
 Configure these runtime variables via the Sites environment controls only after selecting and validating the provider and customer access:
 
@@ -22,9 +22,13 @@ Each quote can be sent once. The link contains a 256-bit token in the URL fragme
 
 ## Expiry reminders
 
-The linked Sites schedule checks hourly. Each issued quote is eligible once in its final 48 hours while the original delivery and enquiry are still open. The email uses the quote's language, QAR total and Doha deadline. Its link has the same permissions and deadline as the original. Only hashes of these links are stored. This also covers offers sent before reminders were introduced. Quote history records gateway acceptance or an uncertain handoff. The team workspace shows the last check.
+The linked Sites schedule checks hourly. Each issued quote is eligible once in its final 48 hours while the original delivery and enquiry are still open. The email uses the quote's language, QAR total and Doha deadline. Its link has the same permissions and deadline as the original. Only hashes of these links are stored. This also covers offers sent before reminders were introduced. The enquiry dashboard tracks scheduled reminders, sends in progress, confirmed sends, confirmed failures and outstanding receipts. It has service filters, paginated quote-level records and timestamps in Doha time.
 
-The updater uses the same sender, gateway and customer-access settings as quote delivery. While email delivery is disabled it records a check and sends zero messages. A reminder has a stable gateway idempotency key per quote. An ambiguous handoff requires checking the gateway's records before taking further action.
+The updater uses the same sender, gateway and customer-access settings as quote delivery. While email delivery is disabled it records a check and sends zero messages. A reminder has a stable gateway idempotency key per quote. A rejection is definitive only when the authenticated gateway replies with JSON `{"status":"not_accepted","idempotency_key":"<key>"}` on HTTP 2xx, 422 or 429. This confirms that the attempt did not and will not deliver a message. Generic errors, timeouts and interrupted attempts remain pending confirmation.
+
+In Pending, **Check delivery** makes a read-only GET to the configured gateway with the original key in the `idempotency_key` query parameter and `Idempotency-Key` header. An HTTP 2xx reply must echo the same key. The accepted result includes `status: "accepted"` and the original `message_id`. A definitive `not_accepted` result from the original gateway moves the record to Failed. Missing, mismatched and unavailable receipts stay pending.
+
+In Failed, **Retry reminder** rechecks quote eligibility and claims the displayed attempt number before contacting the gateway. It repeats the exact original message, recipient, approval link and idempotency key. The stored template omits the secret part of the link. The server reproduces it with the Site's reminder key and checks its hash. Confirmed sends discard the template. The original gateway credentials and sender are required for replay. Older unconfirmed attempts can be matched to an accepted receipt, while retries require a recorded replay template. The hourly schedule handles the first attempt only.
 
 ### Running the linked schedule
 

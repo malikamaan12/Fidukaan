@@ -17,7 +17,10 @@ export const quoteReminders = sqliteTable('quote_reminders', {
   status: text('status').notNull(),
   attemptedAt: integer('attempted_at').notNull(),
   sentAt: integer('sent_at'),
-  providerId: text('provider_id')
+  providerId: text('provider_id'),
+  attempts: integer('attempts').notNull().default(1),
+  gatewayScope: text('gateway_scope'),
+  mailTemplate: text('mail_template')
 });
 
 export const quoteReminderRuns = sqliteTable('quote_reminder_runs', {
@@ -25,5 +28,6 @@ export const quoteReminderRuns = sqliteTable('quote_reminder_runs', {
   checkedAt: integer('checked_at').notNull(),
   status: text('status').notNull(),
   sent: integer('sent').notNull(),
-  uncertain: integer('uncertain').notNull()
+  uncertain: integer('uncertain').notNull(),
+  failed: integer('failed').notNull().default(0)
 });

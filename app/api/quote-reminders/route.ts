@@ -25,8 +25,8 @@ export async function POST(request: Request) {
   if (!env.DB) return json({error:'Storage unavailable'},503);
   const checked = Date.now(), config = quoteMailSettings(request, settings);
   const status = config ? 'checked' : 'delivery_disabled';
-  const result = config ? await processQuoteReminders(env.DB, config, checked) :
-    {sent:0, uncertain:0, skipped:0, more:false};
+  const result = config ? await processQuoteReminders(env.DB, config, checked, settings.QUOTE_REMINDER_RUN_KEY!) :
+    {sent:0, failed:0, uncertain:0, skipped:0, more:false};
   await recordReminderRun(env.DB, checked, status, result);
   return json({status, checkedAt: checked, ...result});
 }
