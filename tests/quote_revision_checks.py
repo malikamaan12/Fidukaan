@@ -50,9 +50,10 @@ def history_card(team,quote_id):
     return team.locator('.quote-history-card').filter(has=team.locator(f'[data-revise="{quote_id}"]'))
 
 
-def send_quote(team,base,messages,quote_id,email,locale,revised=False):
+def send_quote(team,base,messages,quote_id,email,locale,revised=False,*,fresh=False):
     ar=locale=='ar'
     text=('مراجعة التعديل وإرساله' if ar else 'Review & send revision') if revised else ('مراجعة وإرسال' if ar else 'Review & send')
+    if fresh: text='مراجعة العرض الجديد وإرساله' if ar else 'Review & send fresh quote'
     card=history_card(team,quote_id)
     card.get_by_role('button',name=text,exact=True).click()
     with team.expect_response(lambda r:r.url==base+'/api/quote-send' and r.request.method=='POST') as result:
@@ -61,6 +62,7 @@ def send_quote(team,base,messages,quote_id,email,locale,revised=False):
     expect(card.locator('.delivery-status')).to_contain_text('قبلت خدمة البريد' if ar else 'Accepted by the email gateway')
     mail=messages['quote/'+quote_id]
     subject=('عرض السعر المعدّل' if ar else 'Your revised quote') if revised else ('عرض السعر' if ar else 'Your quote')
+    if fresh: subject='عرض السعر الجديد' if ar else 'Your new quote'
     assert mail['to']==email and mail['subject'].startswith(subject)
     return re.search(re.escape(base)+r'/site/quote\.html#[a-f0-9]{64}',mail['text']).group()
 

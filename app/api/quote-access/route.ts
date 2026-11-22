@@ -1,4 +1,5 @@
 import { env } from 'cloudflare:workers';
+import { isFreshOffer } from '../../../lib/quote-validity';
 import { savedTideBrief, catalogueItemLabels } from '../../../lib/tide-catalogue';
 import { savedBrief, suggestedQuote, isProduction } from '../../../lib/service-quotes';
 
@@ -9,6 +10,7 @@ type QuoteRow={
   delivery_id:string; delivery_status:string; expires_at:number; responded_at:number|null; change_request:string|null;
   id:string; enquiry_id:string; revision_of:string|null; previous_request:string|null; items:string; terms:string;
   currency:string; language:string; valid_until:string; delivery_minor:number; created_at:number; status:string;
+  parent_status:string|null; parent_delivery:string|null; parent_expiry:number|null;
   name:string; service:string; design:string; file_key:string|null; file_name:string|null
 };
 
@@ -24,12 +26,14 @@ export async function POST(request:Request) {
     const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(body.token));
     const hash=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
     const row=await env.DB.prepare(`SELECT d.id AS delivery_id,d.status AS delivery_status,d.expires_at,d.responded_at,d.change_request,
-      q.id,q.enquiry_id,q.revision_of,prior.change_request AS previous_request,q.items,q.terms,q.currency,q.language,
+      q.id,q.enquiry_id,q.revision_of,prior.change_request AS previous_request,
+      parent.status AS parent_status,prior.status AS parent_delivery,prior.expires_at AS parent_expiry,q.items,q.terms,q.currency,q.language,
       q.valid_until,q.delivery_minor,q.created_at,q.status,e.name,e.service,e.design,e.file_key,e.file_name
       FROM quote_deliveries d JOIN quotes q ON q.id=d.quote_id JOIN enquiries e ON e.id=q.enquiry_id
-      LEFT JOIN quote_deliveries prior ON prior.quote_id=q.revision_of WHERE d.token_hash=?`).bind(hash).first<QuoteRow>();
+      LEFT JOIN quotes parent ON parent.id=q.revision_of LEFT JOIN quote_deliveries prior ON prior.quote_id=q.revision_of WHERE d.token_hash=?`).bind(hash).first<QuoteRow>();
     if (!row) return json({error:'This link is invalid or unavailable.'},404);
-    if (row.expires_at<=Date.now()) return json({error:'This link has expired.'},410);
+    const expired=()=>json({code:'expired',language:row.language==='ar'?'ar':'en'},410);
+    if (row.expires_at<=Date.now() || row.delivery_status==='expired') return expired();
     if (!['sent','accepted','declined','changes_requested','superseded'].includes(row.delivery_status) ||
         !['issued','accepted','declined','changes_requested','superseded'].includes(row.status)) return json({error:'This quote is unavailable.'},409);
     const serviceBrief=savedBrief(row.service,row.design,row.file_name||'');
@@ -55,7 +59,7 @@ export async function POST(request:Request) {
         env.DB.prepare(`UPDATE quotes SET status=? WHERE id=? AND status='issued' AND changes()=1`).bind(decision,row.id),
         env.DB.prepare('UPDATE enquiries SET status=? WHERE id=? AND changes()=1').bind(decision,row.enquiry_id)
       ]);
-      if (!results[0].meta.changes) return json({error:'This quote is no longer available for a response.'},409);
+      if (!results[0].meta.changes) return row.expires_at<=Date.now()?expired():json({error:'This quote is no longer available for a response.'},409);
       row.delivery_status=decision;row.responded_at=now;row.change_request=note;
     }
     const catalogue=savedTideBrief(row.service,row.design),template=suggestedQuote(serviceBrief);
@@ -65,7 +69,8 @@ export async function POST(request:Request) {
       return {...item,labels:match?.labels||null};
     });
     if (catalogue) items=items.map((item:{description:string})=>({...item,labels:catalogueItemLabels(item.description)}));
-    return json({quote:{reference:row.id,revisionOf:row.revision_of,changeRequest:row.change_request,previousChangeRequest:row.previous_request,
+    const serverNow=Date.now();
+    return json({quote:{reference:row.id,revisionOf:row.revision_of,fresh:isFreshOffer(row.parent_status,row.parent_delivery,row.parent_expiry,serverNow),serverNow,changeRequest:row.change_request,previousChangeRequest:row.previous_request,
       name:row.name,items,catalogue,serviceBrief,hasDesignFile,terms:row.terms,currency:row.currency,language:row.language,
       validUntil:row.valid_until,deliveryMinor:row.delivery_minor,createdAt:row.created_at,status:row.delivery_status,
       respondedAt:row.responded_at,expiresAt:row.expires_at}});

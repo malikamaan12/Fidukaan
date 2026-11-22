@@ -57,7 +57,7 @@ def mailbox(port):
 
 
 @contextmanager
-def local_worker(gateway_port):
+def local_worker(gateway_port,*,include_state=False):
     with tempfile.TemporaryDirectory(prefix='dukaan-tide-') as temp:
         folder=Path(temp)
         with socket.socket() as sock:
@@ -88,7 +88,7 @@ def local_worker(gateway_port):
                     except OSError: pass
                     time.sleep(.25)
                 else: raise RuntimeError('Local Worker did not become ready')
-                yield base
+                yield (base,folder/'state') if include_state else base
             finally:
                 if process.poll() is None:
                     if os.name=='nt':
@@ -291,15 +291,22 @@ if __name__=='__main__':
     parser.add_argument('--website-services',action='store_true',help='Exercise general website and Courtyard House quotes in English and Arabic.')
     parser.add_argument('--quote-revisions',action='store_true',help='Exercise customer change requests, revised deliveries and approvals for every service.')
     parser.add_argument('--production-services',action='store_true',help='Exercise all four production worlds, including both gift designers.')
+    parser.add_argument('--fresh-quotes',action='store_true',help='Test declines, expiry and fresh approvals for every service in both languages.')
     args=parser.parse_args()
+    if args.fresh_quotes and args.existing_preview:
+        parser.error('--fresh-quotes ages sample deliveries in an isolated temporary database.')
     if args.artifacts: args.artifacts.mkdir(parents=True,exist_ok=True)
     with mailbox(8800 if args.existing_preview else 0) as (port,messages):
-        preview=nullcontext('http://127.0.0.1:8798') if args.existing_preview else local_worker(port)
-        with preview as base, sync_playwright() as pw:
+        preview=nullcontext('http://127.0.0.1:8798') if args.existing_preview else local_worker(port,include_state=args.fresh_quotes)
+        with preview as instance, sync_playwright() as pw:
+            base,state=instance if args.fresh_quotes else (instance,None)
             browser=pw.chromium.launch(channel='chrome',headless=True)
             try:
                 check_intake(browser,base)
                 for locale in ('en','ar'): check_flow(browser,base,messages,locale,args.artifacts)
+                if args.fresh_quotes:
+                    from fresh_quote_checks import check_fresh_quotes
+                    check_fresh_quotes(browser,base,messages,language,HEADERS,args.artifacts,state)
                 if args.quote_revisions:
                     from quote_revision_checks import check_quote_revisions
                     check_quote_revisions(browser,base,messages,language,HEADERS,args.artifacts)

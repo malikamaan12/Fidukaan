@@ -1,12 +1,18 @@
-const dict={en:{revised:'Your revised quote',previous:'Previous quote',requestChanges:'Request changes',requestLabel:'What would you like us to change?',sendRequest:'Send change request',noteError:'Describe the change in 1 to 2,000 characters.',requestSent:'Your change request has been sent to the team.',requestHeading:'Your change request',superseded:'The team has issued a revised quote. Open the latest link to review it.',title:'Your quote',hello:'Prepared for',ref:'Reference',created:'Created',valid:'Valid until',expires:'Link expires',description:'Description',quantity:'Quantity',price:'Unit price',line:'Line total',subtotal:'Subtotal',delivery:'Delivery',total:'Total',terms:'Terms and notes',approve:'Approve quote',decline:'Decline quote',confirmApprove:'Confirm approval',confirmDecline:'Confirm decline',cancel:'Cancel',review:'Please review the quote and terms before responding.',confirmText:'Your response will be recorded for the team.',approved:'Your approval has been recorded. Thank you.',declined:'Your response has been recorded.',expired:'This link is unavailable or has expired. Please contact the team for a new quote.',error:'We could not complete your request. Please try again or contact the team.',loading:'Loading your quote…',notSet:'Not specified',business:'Contact details will be added.'},ar:{revised:'عرض السعر المعدّل',previous:'العرض السابق',requestChanges:'طلب تعديل',requestLabel:'ما الذي تودّ تعديله في العرض؟',sendRequest:'إرسال طلب التعديل',noteError:'اكتب التعديل المطلوب بما لا يتجاوز ٢٠٠٠ حرف.',requestSent:'أُرسل طلب التعديل إلى الفريق.',requestHeading:'طلب التعديل الخاص بك',superseded:'أصدر الفريق عرضاً معدّلاً. افتح أحدث رابط لمراجعته.',title:'عرض السعر الخاص بك',hello:'معدّ لـ',ref:'المرجع',created:'تاريخ الإنشاء',valid:'صالح حتى',expires:'تنتهي صلاحية الرابط',description:'الوصف',quantity:'الكمية',price:'سعر الوحدة',line:'إجمالي البند',subtotal:'المجموع الفرعي',delivery:'التوصيل',total:'الإجمالي',terms:'الشروط والملاحظات',approve:'الموافقة على العرض',decline:'رفض العرض',confirmApprove:'تأكيد الموافقة',confirmDecline:'تأكيد الرفض',cancel:'إلغاء',review:'يرجى مراجعة عرض السعر والشروط قبل الرد.',confirmText:'سيتم تسجيل ردك لدى الفريق.',approved:'تم تسجيل موافقتك. شكراً لك.',declined:'تم تسجيل ردك.',expired:'هذا الرابط غير متاح أو انتهت صلاحيته. يرجى التواصل مع الفريق للحصول على عرض جديد.',error:'تعذر إكمال الطلب. يرجى المحاولة مجدداً أو التواصل مع الفريق.',loading:'جارٍ تحميل عرض السعر…',notSet:'غير محدد',business:'ستُضاف بيانات الاتصال لاحقاً.'}};
-let token='',quote=null,language='en',pending=null,responding=false,changeNote='';
+const dict={en:{fresh:'Your new quote',expiredTitle:'This quote has expired',unavailableTitle:'Quote unavailable',unavailable:'Please open the complete link from your quote email.',revised:'Your revised quote',previous:'Previous quote',requestChanges:'Request changes',requestLabel:'What would you like us to change?',sendRequest:'Send change request',noteError:'Describe the change in 1 to 2,000 characters.',requestSent:'Your change request has been sent to the team.',requestHeading:'Your change request',superseded:'The team has issued a revised quote. Open the latest link to review it.',title:'Your quote',hello:'Prepared for',ref:'Reference',created:'Created',valid:'Valid until',expires:'Link expires (Doha time)',description:'Description',quantity:'Quantity',price:'Unit price',line:'Line total',subtotal:'Subtotal',delivery:'Delivery',total:'Total',terms:'Terms and notes',approve:'Approve quote',decline:'Decline quote',confirmApprove:'Confirm approval',confirmDecline:'Confirm decline',cancel:'Cancel',review:'Please review the quote and terms before responding.',confirmText:'Your response will be recorded for the team.',approved:'Your approval has been recorded. Thank you.',declined:'You declined this quote. Your decision has been recorded.',expired:'Open the latest quote email to review a new offer, or contact the team for a fresh quote.',error:'We could not complete your request. Please try again or contact the team.',loading:'Loading your quote…',notSet:'Not specified',business:'Contact details will be added.'},ar:{fresh:'عرض السعر الجديد',expiredTitle:'انتهت صلاحية عرض السعر',unavailableTitle:'عرض السعر غير متاح',unavailable:'يرجى فتح الرابط الكامل الوارد في رسالة عرض السعر.',revised:'عرض السعر المعدّل',previous:'العرض السابق',requestChanges:'طلب تعديل',requestLabel:'ما الذي تودّ تعديله في العرض؟',sendRequest:'إرسال طلب التعديل',noteError:'اكتب التعديل المطلوب بما لا يتجاوز ٢٠٠٠ حرف.',requestSent:'أُرسل طلب التعديل إلى الفريق.',requestHeading:'طلب التعديل الخاص بك',superseded:'أصدر الفريق عرضاً معدّلاً. افتح أحدث رابط لمراجعته.',title:'عرض السعر الخاص بك',hello:'معدّ لـ',ref:'المرجع',created:'تاريخ الإنشاء',valid:'صالح حتى',expires:'تنتهي صلاحية الرابط (بتوقيت الدوحة)',description:'الوصف',quantity:'الكمية',price:'سعر الوحدة',line:'إجمالي البند',subtotal:'المجموع الفرعي',delivery:'التوصيل',total:'الإجمالي',terms:'الشروط والملاحظات',approve:'الموافقة على العرض',decline:'رفض العرض',confirmApprove:'تأكيد الموافقة',confirmDecline:'تأكيد الرفض',cancel:'إلغاء',review:'يرجى مراجعة عرض السعر والشروط قبل الرد.',confirmText:'سيتم تسجيل ردك لدى الفريق.',approved:'تم تسجيل موافقتك. شكراً لك.',declined:'رفضت عرض السعر. سُجّل قرارك لدى الفريق.',expired:'افتح أحدث رسالة عرض سعر لمراجعة العرض الجديد، أو تواصل مع الفريق لطلب عرض جديد.',error:'تعذر إكمال الطلب. يرجى المحاولة مجدداً أو التواصل مع الفريق.',loading:'جارٍ تحميل عرض السعر…',notSet:'غير محدد',business:'ستُضاف بيانات الاتصال لاحقاً.'}};
+let token='',quote=null,language=navigator.language.startsWith('ar')?'ar':'en',pending=null,responding=false,changeNote='';
+let pageState='loading',expiryTimer,localDeadline=0;
 const content=document.getElementById('content');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const itemMinor=item=>Math.round(Number(item.quantity)*Math.round(Number(item.price)*100));
 
 async function quoteRequest(action,note) {
   const response=await fetch('/api/quote-access',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,action,note}),cache:'no-store'});
-  if (!response.ok) throw new Error('Quote unavailable');
+  if (!response.ok) {
+    const error=new Error('Quote unavailable');
+    error.status=response.status;
+    if (response.status===410) error.quoteLanguage=(await response.json()).language;
+    throw error;
+  }
   return response;
 }
 
@@ -15,6 +21,27 @@ async function quoteAction(action,note) {
   return (await response.json()).quote;
 }
 
+function closeExpiredQuote() {
+  clearTimeout(expiryTimer);quote=null;pending=null;changeNote='';pageState='expired';
+  draw();
+}
+function checkDeadline() {
+  clearTimeout(expiryTimer);
+  if (!quote) return;
+  const remaining=localDeadline-Date.now();
+  if (remaining<=0) {closeExpiredQuote();return;}
+  // A full 30-day link outlasts a browser's maximum single timer.
+  expiryTimer=setTimeout(checkDeadline,Math.min(remaining,2_147_000_000));
+}
+function useQuote(result) {
+  quote=result;pageState='ready';
+  const now=Date.now();
+  localDeadline=now+Math.max(0,result.expiresAt-(result.serverNow??now));
+  checkDeadline();
+}
+document.addEventListener('visibilitychange',()=>{if (!document.hidden) checkDeadline();});
+window.addEventListener('pageshow',checkDeadline);
+
 let releaseDesignPreview=()=>{};
 function draw(){
   const wasOpen=Boolean(content.querySelector('.customer-design')?.open);
@@ -22,13 +49,21 @@ function draw(){
   const a=dict[language], tag=language==='ar'?'ar-QA-u-nu-arab':'en-GB';
   document.documentElement.lang=language;
   document.documentElement.dir=language==='ar'?'rtl':'ltr';
-  const title=quote?.revisionOf?a.revised:a.title;
+  const title=quote
+    ? (quote.fresh?a.fresh:quote.revisionOf?a.revised:a.title)
+    : ({loading:a.title,expired:a.expiredTitle}[pageState]||a.unavailableTitle);
   document.title=title+' | '+(language==='ar'?'دكان':'Dukaan');
   document.getElementById('language').textContent=language==='en'?'العربية':'English';
-  if (!quote) {content.innerHTML=`<div class="panel"><p class="error">${a.expired}</p></div>`;return;}
+  if (!quote) {
+    if (pageState==='loading') {content.textContent=a.loading;return;}
+    const message=pageState==='expired'?a.expired:pageState==='unavailable'?a.unavailable:a.error;
+    content.innerHTML=`<article class="panel quote-unavailable"><div class="heading"><h1>${title}</h1></div><p class="muted" role="status">${message}</p></article>`;
+    return;
+  }
   const number=new Intl.NumberFormat(tag), currency=new Intl.NumberFormat(tag,{style:'currency',currency:'QAR',currencyDisplay:language==='ar'?'symbol':'code'});
   const money=minor=>currency.format(minor/100);
   const date=value=>new Intl.DateTimeFormat(tag,{calendar:'gregory',timeZone:typeof value==='string'?'UTC':'Asia/Qatar',year:'numeric',month:'short',day:'numeric'}).format(new Date(typeof value==='string'?value+'T00:00:00Z':value));
+  const expiry=new Intl.DateTimeFormat(tag,{calendar:'gregory',timeZone:'Asia/Qatar',dateStyle:'medium',timeStyle:'short'}).format(quote.expiresAt);
   const subtotal=quote.items.reduce((n,item)=>n+itemMinor(item),0),delivery=Number(quote.deliveryMinor)||0;
   const rows=quote.items.map(item=>`<tr role="row"><td role="cell">${esc(item.labels?.[language]||item.description)}</td>
     <td role="cell"><span class="q-cell-label" aria-hidden="true">${a.quantity}</span>${number.format(item.quantity)}</td>
@@ -37,7 +72,7 @@ function draw(){
   const decision={accepted:a.approved,declined:a.declined,changes_requested:a.requestSent,superseded:a.superseded}[quote.status];
   const note=quote.changeRequest||quote.previousChangeRequest;
   content.innerHTML=`<article class="panel"><div class="heading"><div><h1>${title}</h1><p class="muted">${a.hello} <strong>${esc(quote.name)}</strong><br>
-    ${a.created} · ${date(quote.createdAt)}<br>${a.valid} · ${quote.validUntil?date(quote.validUntil):a.notSet}<br>${a.expires} · ${date(quote.expiresAt)}</p>
+    ${a.created} · ${date(quote.createdAt)}<br>${a.valid} · ${quote.validUntil?date(quote.validUntil):a.notSet}<br>${a.expires} · ${expiry}</p>
     <p class="ref muted">${a.ref} · <bdi>${esc(quote.reference)}</bdi>${quote.revisionOf?`<br>${a.previous} · <bdi>${esc(quote.revisionOf)}</bdi>`:''}</p></div></div>
     ${quote.serviceBrief||quote.catalogue?`<div class="tide-quote-brief"><strong>${tideCopy[language].sample}</strong>${quoteScopeMarkup(quote.serviceBrief||quote.catalogue,language)}${previewableDesign(quote.serviceBrief)?`<details class="customer-design"${wasOpen?' open':''}><summary>${language==='ar'?'معاينة التصميم':'Preview your design'}</summary>${designPreview(quote.serviceBrief,language)}</details>`:''}${quote.hasDesignFile?`<button type="button" id="download-design" class="secondary">${language==='ar'?'تنزيل ملف التصميم':'Download design file'}</button><span id="design-download-status" role="status"></span>`:''}</div>`:''}
     <div class="table-wrap"><table class="q-lines" role="table"><thead role="rowgroup"><tr role="row"><th scope="col">${a.description}</th><th scope="col">${a.quantity}</th><th scope="col">${a.price}</th><th scope="col">${a.line}</th></tr></thead><tbody role="rowgroup">${rows}</tbody></table></div>
@@ -63,12 +98,15 @@ function draw(){
   const download=document.getElementById('download-design');
   if (download) download.onclick=async()=>{
     download.disabled=true;
+    const current=token;
     try {
       const response=await quoteRequest('design-file'),url=URL.createObjectURL(await response.blob());
       const link=document.createElement('a');
       link.href=url;link.download=quote.serviceBrief.scope.designFile;document.body.append(link);link.click();link.remove();
       setTimeout(()=>URL.revokeObjectURL(url),60000);
-    } catch {
+    } catch (error) {
+      if (token!==current) return;
+      if (error.status===410) {closeExpiredQuote();return;}
       const status=document.getElementById('design-download-status');
       if (status) status.textContent=language==='ar'?'تعذّر تنزيل الملف. يُرجى المحاولة مجدداً.':'The file could not be downloaded. Please try again.';
     } finally { download.disabled=false; }
@@ -110,14 +148,15 @@ function confirmChoice(action,focus=true){
     try {
       const result=await quoteAction(action,requesting?changeNote.trim():undefined);
       if (token!==current) return;
-      quote=result;pending=null;changeNote='';
-    } catch {
+      useQuote(result);pending=null;changeNote='';
+    } catch (error) {
       if (token!==current) return;
+      if (error.status===410) {closeExpiredQuote();return;}
       // Another tab may already have recorded a response to this version.
       try {
         const latest=await quoteAction('view');
-        if (token===current && latest.status!=='sent') {quote=latest;pending=null;changeNote='';}
-      } catch {}
+        if (token===current && latest.status!=='sent') {useQuote(latest);pending=null;changeNote='';}
+      } catch (error) {if (token===current && error.status===410) closeExpiredQuote();}
     } finally {
       if (token===current) {
         responding=false;draw();
@@ -138,13 +177,17 @@ async function openQuote() {
   } else token=sessionStorage.getItem('quote-access-token')||'';
   const current=token;
   releaseDesignPreview();releaseDesignPreview=()=>{};
-  quote=null;pending=null;responding=false;changeNote='';
+  clearTimeout(expiryTimer);pageState='loading';quote=null;pending=null;responding=false;changeNote='';
   content.textContent=dict[language].loading;
   try {
     const result=await quoteAction('view');
     if (token!==current) return;
-    quote=result;language=quote.language==='ar'?'ar':'en';
-  } catch {}
+    language=result.language==='ar'?'ar':'en';useQuote(result);
+  } catch (error) {
+    if (token!==current) return;
+    if (error.status===410) {pageState='expired';language=error.quoteLanguage==='ar'?'ar':'en';}
+    else pageState=[404,409].includes(error.status)?'unavailable':'error';
+  }
   if (token===current) draw();
 }
 window.addEventListener('hashchange',openQuote);
