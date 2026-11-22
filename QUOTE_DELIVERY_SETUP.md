@@ -19,3 +19,17 @@ The site must be accessible to intended customers for approval links to work. Th
 Each quote can be sent once. The link contains a 256-bit token in the URL fragment; only a hash is stored, and it expires after 30 days or the quote validity date, whichever is sooner. Only the link holder can view and respond. An approval or decline is recorded once, updating the quote and enquiry. The business name, terms and email template must be reviewed before real use.
 
 `QUOTE_DELIVERY_TEST_MODE` is restricted in code to localhost requests and a localhost mock gateway. Never set it in production.
+
+## Expiry reminders
+
+The linked Sites schedule checks hourly. Each issued quote is eligible once in its final 48 hours while the original delivery and enquiry are still open. The email uses the quote's language, QAR total and Doha deadline. Its link has the same permissions and deadline as the original. Only hashes of these links are stored. This also covers offers sent before reminders were introduced. Quote history records gateway acceptance or an uncertain handoff. The team workspace shows the last check.
+
+The updater uses the same sender, gateway and customer-access settings as quote delivery. While email delivery is disabled it records a check and sends zero messages. A reminder has a stable gateway idempotency key per quote. An ambiguous handoff requires checking the gateway's records before taking further action.
+
+### Running the linked schedule
+
+1. Retrieve the linked Site with Sites `get_site` and open its current source revision using the Sites source helper.
+2. Run `node scripts/run-quote-reminders.mjs` from that checkout. Pass a single-line JSON object containing only `id`, `current_live_url` and `siwc_bypass_bearer_token` from that same Site using hidden stdin. Keep the credential in memory. The runner posts to the Site, drains due batches and reads the saved check. It prints counts only. A disabled-delivery result is expected until a sender and customer access are configured.
+3. The runner authenticates to Sites with its service credential and separately to the job with a scoped HMAC. Runtime secret `QUOTE_REMINDER_RUN_KEY` holds the hex HMAC-SHA256 of the UTF-8 message `dukaan:quote-reminders:v1` with the current Site service token as key. Set it through Sites environment controls when first enabling the schedule or rotating that token. Never store either value in the repository or schedule prompt.
+
+The integration test `python -B tests/tide-quote-flow.py --quote-reminders` uses a disposable local database and inbox with sample contacts only.

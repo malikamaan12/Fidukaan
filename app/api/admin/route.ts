@@ -1,4 +1,5 @@
 import { env } from 'cloudflare:workers';
+import { lastReminderRun } from '../../../lib/quote-reminders';
 import { deliveryState, isFreshOffer } from '../../../lib/quote-validity';
 import { savedTideBrief, catalogueQuoteTemplate } from '../../../lib/tide-catalogue';
 import { savedBrief, suggestedQuote } from '../../../lib/service-quotes';
@@ -21,11 +22,12 @@ export async function GET(request:Request){
  const enquiries=records.results.map(({open_until,...e})=>({
    ...e,status:open_until!==null && open_until<=now && ['new','reviewing','quoted'].includes(e.status)?'expired':e.status
  }));
- if (!id) return json({enquiries});
+ if (!id) return json({enquiries,reminderRun:await lastReminderRun(env.DB)});
  const enquiry=enquiries[0];
  if (!enquiry) return err('Not found',404);
- const history=await env.DB.prepare(`SELECT q.*,d.status AS delivery_status,d.sent_at,d.responded_at,d.expires_at,d.change_request
-   FROM quotes q LEFT JOIN quote_deliveries d ON d.quote_id=q.id WHERE q.enquiry_id=? ORDER BY q.created_at DESC`)
+ const history=await env.DB.prepare(`SELECT q.*,d.status AS delivery_status,d.sent_at,d.responded_at,d.expires_at,d.change_request,
+     r.status AS reminder_status,r.sent_at AS reminder_sent_at
+   FROM quotes q LEFT JOIN quote_deliveries d ON d.quote_id=q.id LEFT JOIN quote_reminders r ON r.quote_id=q.id WHERE q.enquiry_id=? ORDER BY q.created_at DESC`)
    .bind(id).all<{id:string,status:string,revision_of:string|null,delivery_status:string|null,expires_at:number|null}>();
  const versions=new Map(history.results.map(q=>[q.id,q]));
  const quotes=history.results.map(q=>{

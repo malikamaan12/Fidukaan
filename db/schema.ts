@@ -1,4 +1,4 @@
-import { sqliteTable, text, integer } from 'drizzle-orm/sqlite-core';
+import { sqliteTable, text, integer, index } from 'drizzle-orm/sqlite-core';
 export const enquiries = sqliteTable('enquiries', {
  id: text('id').primaryKey(), name: text('name').notNull(), email: text('email').notNull(), service: text('service').notNull(), details: text('details').notNull(), language: text('language').notNull(), design: text('design').notNull().default(''), fileKey: text('file_key'), fileName: text('file_name'), status: text('status').notNull().default('new'), notes: text('notes').notNull().default(''), createdAt: integer('created_at').notNull()
 });
@@ -9,4 +9,21 @@ export const quotes = sqliteTable('quotes', {
 export const quoteDeliveries = sqliteTable('quote_deliveries', {
  id: text('id').primaryKey(), quoteId: text('quote_id').notNull().unique(), tokenHash: text('token_hash').notNull().unique(), status: text('status').notNull(), createdAt: integer('created_at').notNull(), expiresAt: integer('expires_at').notNull(), sentAt: integer('sent_at'), respondedAt: integer('responded_at'), providerId: text('provider_id').notNull().default(''),
  changeRequest: text('change_request')
+}, table => [index('quote_deliveries_status_expiry').on(table.status, table.expiresAt)]);
+
+export const quoteReminders = sqliteTable('quote_reminders', {
+  quoteId: text('quote_id').primaryKey(),
+  tokenHash: text('token_hash').notNull().unique(),
+  status: text('status').notNull(),
+  attemptedAt: integer('attempted_at').notNull(),
+  sentAt: integer('sent_at'),
+  providerId: text('provider_id')
+});
+
+export const quoteReminderRuns = sqliteTable('quote_reminder_runs', {
+  id: integer('id').primaryKey(),
+  checkedAt: integer('checked_at').notNull(),
+  status: text('status').notNull(),
+  sent: integer('sent').notNull(),
+  uncertain: integer('uncertain').notNull()
 });

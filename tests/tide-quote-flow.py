@@ -1,5 +1,7 @@
 """Run after npm run build with Python Playwright and Chrome. All mail and data stay on loopback."""
 import argparse
+from collections import Counter
+from hashlib import sha256
 from contextlib import contextmanager, nullcontext
 from datetime import date, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -21,14 +23,24 @@ from playwright.sync_api import sync_playwright, expect
 ROOT = Path(__file__).resolve().parents[1]
 OWNER = 'tide-owner@example.invalid'
 FIXTURE_KEY = 'tide-local-fixture'
+REMINDER_RUN_KEY = sha256(b'dukaan-local-reminder-test').hexdigest()
 WRANGLER = ['node', '--import', './scripts/sites-env.mjs', './node_modules/wrangler/bin/wrangler.js']
 HEADERS = {'oai-authenticated-user-id':'local-tide-owner', 'oai-authenticated-user-email':OWNER}
 
 
 @contextmanager
 def mailbox(port):
-    messages = {}
+    class Inbox(dict):
+        attempts = Counter()
+        on_reminder = None
+    messages = Inbox()
     class Handler(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+        def handle(self):
+            try:
+                super().handle()
+            except (ConnectionResetError, BrokenPipeError):
+                pass  # The local Worker can close an idle keep-alive connection during teardown.
         def log_message(self, *args):
             pass
         def do_POST(self):
@@ -39,7 +51,13 @@ def mailbox(port):
             if not data['to'].endswith('@example.invalid') or self.headers['Idempotency-Key'] != data['idempotency_key']:
                 self.send_error(400)
                 return
-            messages.setdefault(data['idempotency_key'],data)
+            key=data['idempotency_key']
+            messages.attempts[key]+=1
+            if key.startswith('quote-reminder/') and messages.on_reminder:
+                if not messages.on_reminder(key):
+                    self.send_error(502)
+                    return
+            messages.setdefault(key,data)
             result = json.dumps({'status':'accepted','message_id':'fixture-'+data['idempotency_key']}).encode()
             self.send_response(200)
             self.send_header('Content-Type','application/json')
@@ -74,7 +92,7 @@ def local_worker(gateway_port,*,include_state=False):
         subprocess.run([*WRANGLER,'d1','migrations','apply','DB','--config',str(migration_config),*state],cwd=ROOT,check=True,stdout=subprocess.DEVNULL,env=local_env)
         variables={'ADMIN_EMAIL':OWNER,'QUOTE_DELIVERY_ENABLED':'true','QUOTE_CUSTOMER_ACCESS_READY':'true',
             'QUOTE_DELIVERY_TEST_MODE':'true','QUOTE_EMAIL_GATEWAY_URL':f'http://127.0.0.1:{gateway_port}/test-mail',
-            'QUOTE_EMAIL_GATEWAY_KEY':FIXTURE_KEY,'QUOTE_FROM_EMAIL':'studio@example.invalid','QUOTE_CUSTOMER_BASE_URL':base}
+            'QUOTE_REMINDER_RUN_KEY':REMINDER_RUN_KEY,'QUOTE_EMAIL_GATEWAY_KEY':FIXTURE_KEY,'QUOTE_FROM_EMAIL':'studio@example.invalid','QUOTE_CUSTOMER_BASE_URL':base}
         args=[a for key,value in variables.items() for a in ('--var',f'{key}:{value}')]
         with (folder/'preview.log').open('w') as log:
             process=subprocess.Popen([*WRANGLER,'dev','--config',str(config),*state,'--ip','127.0.0.1','--port',str(port),'--inspector-port','0',*args],
@@ -292,18 +310,23 @@ if __name__=='__main__':
     parser.add_argument('--quote-revisions',action='store_true',help='Exercise customer change requests, revised deliveries and approvals for every service.')
     parser.add_argument('--production-services',action='store_true',help='Exercise all four production worlds, including both gift designers.')
     parser.add_argument('--fresh-quotes',action='store_true',help='Test declines, expiry and fresh approvals for every service in both languages.')
+    parser.add_argument('--quote-reminders',action='store_true',help='Verify the expiry reminder inbox and exclusions across all services in both languages.')
     args=parser.parse_args()
-    if args.fresh_quotes and args.existing_preview:
-        parser.error('--fresh-quotes ages sample deliveries in an isolated temporary database.')
+    isolated=args.fresh_quotes or args.quote_reminders
+    if isolated and args.existing_preview:
+        parser.error('These checks age sample deliveries in an isolated temporary database.')
     if args.artifacts: args.artifacts.mkdir(parents=True,exist_ok=True)
     with mailbox(8800 if args.existing_preview else 0) as (port,messages):
-        preview=nullcontext('http://127.0.0.1:8798') if args.existing_preview else local_worker(port,include_state=args.fresh_quotes)
+        preview=nullcontext('http://127.0.0.1:8798') if args.existing_preview else local_worker(port,include_state=isolated)
         with preview as instance, sync_playwright() as pw:
-            base,state=instance if args.fresh_quotes else (instance,None)
+            base,state=instance if isolated else (instance,None)
             browser=pw.chromium.launch(channel='chrome',headless=True)
             try:
                 check_intake(browser,base)
                 for locale in ('en','ar'): check_flow(browser,base,messages,locale,args.artifacts)
+                if args.quote_reminders:
+                    from quote_reminder_checks import check_quote_reminders
+                    check_quote_reminders(browser,base,messages,language,HEADERS,REMINDER_RUN_KEY,args.artifacts,state)
                 if args.fresh_quotes:
                     from fresh_quote_checks import check_fresh_quotes
                     check_fresh_quotes(browser,base,messages,language,HEADERS,args.artifacts,state)

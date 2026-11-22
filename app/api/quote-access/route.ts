@@ -1,4 +1,5 @@
 import { env } from 'cloudflare:workers';
+import { tokenHash } from '../../../lib/quote-mail';
 import { isFreshOffer } from '../../../lib/quote-validity';
 import { savedTideBrief, catalogueItemLabels } from '../../../lib/tide-catalogue';
 import { savedBrief, suggestedQuote, isProduction } from '../../../lib/service-quotes';
@@ -23,14 +24,14 @@ export async function POST(request:Request) {
     if (!/^[a-f0-9]{64}$/.test(body.token||'')) return json({error:'This link is invalid or unavailable.'},404);
     const action=body.action;
     if (action!=='view' && action!=='design-file' && !(action && Object.hasOwn(decisions,action))) return json({error:'Invalid action'},400);
-    const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(body.token));
-    const hash=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
+    const hash=await tokenHash(body.token!);
     const row=await env.DB.prepare(`SELECT d.id AS delivery_id,d.status AS delivery_status,d.expires_at,d.responded_at,d.change_request,
       q.id,q.enquiry_id,q.revision_of,prior.change_request AS previous_request,
       parent.status AS parent_status,prior.status AS parent_delivery,prior.expires_at AS parent_expiry,q.items,q.terms,q.currency,q.language,
       q.valid_until,q.delivery_minor,q.created_at,q.status,e.name,e.service,e.design,e.file_key,e.file_name
       FROM quote_deliveries d JOIN quotes q ON q.id=d.quote_id JOIN enquiries e ON e.id=q.enquiry_id
-      LEFT JOIN quotes parent ON parent.id=q.revision_of LEFT JOIN quote_deliveries prior ON prior.quote_id=q.revision_of WHERE d.token_hash=?`).bind(hash).first<QuoteRow>();
+      LEFT JOIN quotes parent ON parent.id=q.revision_of LEFT JOIN quote_deliveries prior ON prior.quote_id=q.revision_of WHERE d.token_hash=?
+      OR d.quote_id=(SELECT quote_id FROM quote_reminders WHERE token_hash=?)`).bind(hash,hash).first<QuoteRow>();
     if (!row) return json({error:'This link is invalid or unavailable.'},404);
     const expired=()=>json({code:'expired',language:row.language==='ar'?'ar':'en'},410);
     if (row.expires_at<=Date.now() || row.delivery_status==='expired') return expired();
