@@ -49,18 +49,19 @@ def design_enquiry(public,base,language,locale,world,s):
     if world=='3d-printing':
         public.goto(base+'/site/#/service/3d-printing/model')
         language(public,locale)
+        public.locator('[data-pm-source=upload]').click()
         public.locator('#model-file').set_input_files({'name':'stand.obj','mimeType':'text/plain','buffer':OBJ})
-        public.locator('#model-item').select_option(s['item'])
+        expect(public.locator('[data-print-maker]')).to_have_attribute('data-ready','true')
+        public.locator('[data-pm-tab=settings]').click()
+        for key in ('item','material','finish','colour'):
+            public.locator('#model-'+key).select_option(s['previewColour' if key=='colour' else key])
         public.locator('#model-description').fill(s['designNote'])
-        public.locator('#model-material').fill('راتنج' if arabic else 'PETG')
         public.locator('#model-quantity').fill(str(s['quantity']))
-        public.locator('#model-finish').fill('مطلي' if arabic else 'Sanded')
-        public.locator('#model-colour').select_option(s['previewColour'])
-        public.locator('#model-dimensions').fill(s['dimensions'])
+        public.locator('#model-scale').fill('200')
         public.locator('#model-next').click()
         form=public.locator('#enquiry')
-        for key in ['material','finish','dimensions','designNote','item']:
-            expect(form.locator('[name="'+key+'"]')).to_have_value(str(s[key]))
+        expect(form.locator('.tide-scope')).to_contain_text('2 × 2 × 2')
+        expect(public.locator('[data-design-preview=print] .proof-controls')).to_be_visible()
         return 'stand.obj',OBJ,'print'
     if world in ('uv-printing','decor'):
         public.goto(base+'/site/#/service/'+world)
@@ -150,6 +151,13 @@ def production_flow(browser,base,messages,language,headers,artifacts,world,local
         expected={**spec}
         if filename: expected['designFile']=filename
         record=owner.request.get(base+'/api/admin?id='+enquiry).json()
+        if world=='3d-printing':
+            real=record['serviceQuote']['brief']['scope']
+            expected.update(dimensions='2 × 2 × 2',printPlan=real['printPlan'])
+            assert real['printPlan']['scale']==200 and real['printPlan']['mesh']['triangles']==4
+            machine=3.06 if arabic else 1.53
+            rates=[rates[0],rates[1],(spec['quantity'],machine),rates[2]]
+            total=round(sum(q*rate for q,rate in rates),2)
         assert record['serviceQuote']['brief']=={'service':service,'scope':expected},(world,record['serviceQuote']['brief'],expected)
         assert json.loads(record['enquiry']['design'])['kind']==kind
         if proof:

@@ -69,7 +69,7 @@ home = function studioHome() {
         <div class="studio-tools-grid">
           <a class="studio-project-card" href="#/builder"><div><img src="products/gift-box.png" alt="${text('Illustrative personalised gift box','صندوق هدية توضيحي قابل للتخصيص')}" loading="lazy"></div><h3>${t().navCreate}</h3><p>${text('Place your artwork and preview the finish.', 'أضف تصميمك وعاين شكل الهدية.')}</p></a>
           <a class="studio-project-card" href="#/jewellery/camera"><div><img src="products/name-necklace.webp" alt="${text('Gold-tone Noor name necklace','قلادة بلون ذهبي تحمل اسم نور')}" loading="lazy"></div><h3>${text('Design a name necklace','صمّم قلادة باسمك')}</h3><p>${text('Try your English or Arabic name necklace on live with your camera, or use a photo.','جرّب قلادة باسمك العربي أو الإنجليزي مباشرة بالكاميرا أو على صورة.')}</p></a>
-          <a class="studio-project-card" href="#/service/3d-printing/model"><div><img src="world-print.png" alt="" loading="lazy"></div><h3>${text('Preview a 3D print','عاين طباعة ثلاثية الأبعاد')}</h3><p>${text('Rotate your model and choose a material.', 'أدر نموذجك واختر الخامة.')}</p></a>
+          <a class="studio-project-card" href="#/service/3d-printing/model"><div><img src="world-print.png" alt="" loading="lazy"></div><h3>${text('Design a 3D print','صمّم قطعة ثلاثية الأبعاد')}</h3><p>${text('Create a custom piece or upload your model.', 'صمّم قطعة مخصّصة أو ارفع نموذجك.')}</p></a>
         </div>
       </div>
     </section>

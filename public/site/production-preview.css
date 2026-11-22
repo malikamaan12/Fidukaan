@@ -16,7 +16,7 @@
 .production-preview .proof-lettering { font:500 clamp(1.5rem,4vw,3.4rem)/1.3 Georgia,serif; text-align:center; overflow-wrap:anywhere; padding:12px; }
 .production-preview[data-design-preview=necklace] .proof-lettering { font-family:"Dukaan Names",Georgia,serif; }
 .production-preview[data-model-name] .proof-lettering,.production-preview[data-design-preview=gift][data-renderer] .proof-lettering { visibility:hidden; }
-.proof-controls { display:flex; align-items:center; justify-content:center; gap:8px; padding:5px 10px 10px; }
+.proof-controls { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:8px; padding:5px 10px 10px; }
 .proof-controls[hidden] { display:none; }
 .proof-controls button { color:inherit; background:transparent; border:1px solid currentColor; border-radius:20px; min-height:34px; padding:4px 12px; font:inherit; font-size:.9rem; font-weight:600; cursor:pointer; }
 .production-card:has(.production-preview) { max-width:460px; }
@@ -25,3 +25,7 @@
 .customer-design summary { cursor:pointer; font-weight:650; padding-block:6px; }
 .customer-design[open] summary { margin-bottom:8px; }
 @media(max-width:760px) { .production-preview .gift-surface { height:175px; } }
+
+.production-preview[data-design-preview=print]{background:radial-gradient(ellipse at 45% 28%,#3f4c45,#192723);color:#f2e6d6}
+.production-preview[data-design-preview=print] .gift-surface{touch-action:none}
+.production-preview[data-design-preview=print] .gift-surface canvas[hidden]{display:none}

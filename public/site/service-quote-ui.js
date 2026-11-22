@@ -6,15 +6,6 @@ function quoteScopeMarkup(brief,locale) {
     `<div><dt>${esc(label)}</dt><dd dir="auto">${esc(value)}</dd></div>`).join('')}</dl></section>`;
 }
 
-function printDesignFields(state) {
-  const f=ServiceQuotes.fieldsFor('3d-printing');
-  const options=Object.entries(f.item.options).map(([code,names])=>`<option value="${code}" ${state.item===code?'selected':''}>${projectText(names)}</option>`).join('');
-  const suggestions=key=>Object.entries(f[key].options).filter(([code])=>!['other','review'].includes(code)).map(([,label])=>`<option value="${projectText(label)}"></option>`).join('');
-  return `<label>${projectText(f.item.label)}<select id="model-item">${options}</select></label>
-    <label>${projectText(f.designNote.label)}<textarea id="model-description" maxlength="1200" dir="auto">${esc(state.designNote)}</textarea></label>
-    <datalist id="model-material-options">${suggestions('material')}</datalist><datalist id="model-finish-options">${suggestions('finish')}</datalist>`;
-}
-
 function serviceCard(id,project,source) {
   if (ServiceQuotes.isProduction(id)) {
     let href='#/service/'+id,photo='objects/'+id+'.webp',label=studioText('Explore the service','استكشف الخدمة');
@@ -24,8 +15,8 @@ function serviceCard(id,project,source) {
     if (source?.kind==='gift') {photo='products/'+source.productCode+'.png';href='#/builder/'+source.productCode;}
     if (source?.kind==='jewellery') {photo='products/name-necklace.webp';href='#/jewellery';}
     if (studio) label=studioText('Edit your design','عدّل تصميمك');
-    if (source?.kind==='gift'||source?.kind==='jewellery') {
-      const scope=ServiceQuotes.productionSeed(id,source);
+    if (source?.kind==='gift'||source?.kind==='jewellery'||source?.printPlan) {
+      const scope={...ServiceQuotes.productionSeed(id,source),designFile:source.filename};
       return `<div id="draft-summary" class="production-card">${designPreview({service:id,scope},lang)}<a class="edit-production" href="${href}">${label}</a></div>`;
     }
     return `<div class="production-card" ${studio?'id="draft-summary"':''}><a class="service-world-link" href="${href}"><img src="${photo}" alt="" width="640" height="420"><span>${label}</span></a>
@@ -53,6 +44,11 @@ function enquirySource(form) {
   return form.dataset.draftService===id && designMatchesService(draft,id)?draft:null;
 }
 
+function enquiryAttachment(form,source){
+  const input=form.querySelector('#attachment');
+  if(source?.kind==='print'&&source.printPlan)return pendingFile;
+  return input?.files[0] || (source?pendingFile:null);
+}
 function readServiceScope(form) {
   const scope={...form.studioSpecification};
   for (const group of form.querySelectorAll('[data-scope-key]')) {
@@ -60,7 +56,7 @@ function readServiceScope(form) {
     scope[group.dataset.scopeKey]=inputs[0].type==='checkbox' ? inputs.filter(input=>input.checked).map(input=>input.value) : inputs[0].value;
   }
   if (ServiceQuotes.isProduction(form.elements.service.value)) {
-    const file=form.querySelector('#attachment')?.files[0] || (enquirySource(form)?pendingFile:null);
+    const file=enquiryAttachment(form,enquirySource(form));
     if (file) scope.designFile=ServiceQuotes.attachmentName(file.name);
     else delete scope.designFile;
   }
@@ -149,7 +145,7 @@ function bindServiceQuoteFields(form,previous) {
     host.innerHTML=quoteScopeMarkup({service:active,scope:normalized},lang);
     releasePreview();
     const preview=page?.querySelector('[data-design-preview]');
-    if (preview) releasePreview=mountDesignPreview(preview,normalized,lang,()=>form.querySelector('#attachment')?.files[0]||pendingFile);
+    if (preview) releasePreview=mountDesignPreview(preview,normalized,lang,()=>enquiryAttachment(form,enquirySource(form)));
   }
   function sync() {
     if (active) state.drafts.set(active,readServiceScope(form));
@@ -160,6 +156,10 @@ function bindServiceQuoteFields(form,previous) {
     active=!tideActive && ServiceQuotes.hasService(selector.value)?selector.value:null;
     state.service=active;signature='';touched.clear();host.hidden=!active;
     const definition=active && ServiceQuotes.definitions[active],source=enquirySource(form);
+    const modelLocked=!!(active==='3d-printing'&&source?.printPlan),fileInput=form.querySelector('#attachment');
+    fileInput.disabled=modelLocked;fileInput.closest('label').hidden=modelLocked;
+    const attached=form.closest('.columns')?.querySelector('#pending-attachment');
+    if(modelLocked&&attached)attached.textContent=studioText('Source model attached','تم إرفاق النموذج الأصلي')+' · '+(pendingFile?.name||source.filename);
     if (page) {
       const project=active===form.dataset.portfolioService?digitalProjectFor(active,form.dataset.portfolioProject):null;
       page.dataset.quoteWorld=active||'';
@@ -172,7 +172,7 @@ function bindServiceQuoteFields(form,previous) {
     details.placeholder=tideActive?tideCopy[lang].notesHint:active?studioText('Anything else we should know?','هل تود إضافة تفاصيل أخرى؟'):L().placeholder;
     if (!active) return;
     const seed=ServiceQuotes.isProduction(active)?ServiceQuotes.productionSeed(active,source):source?.quoteScope||{};
-    if (source && ['gift','jewellery'].includes(source.kind)) {
+    if (source && (['gift','jewellery'].includes(source.kind)||source.printPlan)) {
       form.studioSpecification=seed;studioSummary();return;
     }
     const previousSeed=state.seeds.get(active)||{};

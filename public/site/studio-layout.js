@@ -66,7 +66,7 @@ function studioServiceHero(service) {
   const tool = Object.hasOwn(digitalProjects,service.id)
     ? `<a class="specimen-link" href="#/portfolio/${service.id}">${studioText('View portfolio','تصفّح الأعمال')}</a>`
     : service.id === '3d-printing'
-    ? `<button class="specimen-link" type="button" id="view-model-link">${studioText('Preview your model','عاين نموذجك')}</button>`
+    ? `<a class="specimen-link" id="view-model-link" href="#/service/3d-printing/model">${studioText('Open the 3D print builder','افتح مصمّم الطباعة ثلاثية الأبعاد')}</a>`
     : '';
   return `<header class="service-stage" data-service-stage>
     <div class="service-sticky">

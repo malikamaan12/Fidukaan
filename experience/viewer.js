@@ -1,19 +1,33 @@
-// The production preview and the marketing scenes share the same local Three.js engine.
-export * as THREE from 'three';
-export { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { shapeName, necklaceFont } from './name-outline.js';
+import { designTriangles, inspectTriangles, binarySTL } from './print-geometry.js';
+export { preparePrintVertices, binarySTL } from './print-geometry.js';
+export { printStage } from './print-stage.js';
 
-export async function loadPreview(name, bytes) {
-  if (/\.stl$/i.test(name)) {
-    const [{ STLLoader }, { Mesh, MeshStandardMaterial }] = await Promise.all([
-      import('three/addons/loaders/STLLoader.js'), import('three')
-    ]);
-    return new Mesh(new STLLoader().parse(bytes), new MeshStandardMaterial({color:0xc57955,roughness:.55}));
+export async function buildDesign(shape) {
+  let profile=null;
+  if(shape.kind!=='organiser' && shape.text.trim()){
+    await document.fonts?.load('160px '+necklaceFont,shape.text);
+    profile=shapeName(document.createElement('canvas'),shape.text.trim());
+    if(!profile)throw Error('lettering');
   }
-  if (/\.obj$/i.test(name)) {
-    const { OBJLoader } = await import('three/addons/loaders/OBJLoader.js');
-    return new OBJLoader().parse(new TextDecoder().decode(bytes));
-  }
-  const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
-  const model = await new GLTFLoader().parseAsync(bytes,'');
-  return model.scene;
+  const vertices=designTriangles(shape,profile);
+  return {vertices,mesh:inspectTriangles(vertices)};
+}
+export async function inspectFile(file,signal) {
+  const bytes=await file.arrayBuffer();
+  signal.throwIfAborted();
+  return new Promise((resolve,reject)=>{
+    const worker=new Worker(new URL('./print-worker.js',import.meta.url),{type:'module'});
+    function done(){worker.terminate();signal.removeEventListener('abort',abort);}
+    function abort(){done();reject(new DOMException('Cancelled','AbortError'));}
+    signal.addEventListener('abort',abort,{once:true});
+    worker.onmessage=({data})=>{done();if(data.error)reject(Error(data.error));else resolve(data);};
+    worker.onerror=()=>{done();reject(Error('mesh'));};worker.postMessage({name:file.name,bytes},[bytes]);
+  });
+}
+
+export function downloadPrintSTL(points,name){
+  const url=URL.createObjectURL(new Blob([binarySTL(points)],{type:'application/octet-stream'}));
+  const link=document.createElement('a');link.href=url;link.download=name.replace(/\.[^.]+$/,'')+'-print-mm.stl';
+  document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
 }

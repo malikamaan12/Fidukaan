@@ -183,7 +183,7 @@ render=function() {
   }
   if (page!=='service' || (id!=='gifts' && !Object.hasOwn(serviceDetailContent,id))) return;
   if (id==='gifts') releaseProductStudio=bindGiftsService(document.querySelector('[data-gifts-service]'));
-  bindServiceBrief(id);
+  if(document.getElementById('detail-form')) bindServiceBrief(id);
 };
 window.removeEventListener('hashchange',priorDetailRender);
 window.addEventListener('hashchange',render);

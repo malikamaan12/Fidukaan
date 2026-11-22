@@ -91,12 +91,25 @@ def verify_quote(owner,customer,base,messages,language,headers,artifacts,enquiry
     example=brief['scope'].get('item') or service
     if service=='websites': example=brief.get('project','website')
     row_count=len(brief['scope'])+int('project' in brief)
+    if 'printPlan' in brief['scope']:
+        plan=brief['scope']['printPlan']
+        row_count+=4+int(brief['scope']['material']!='resin')  # one plan expands into five or six visible rows
+        shape=plan.get('shape')
+        if shape:
+            row_count+=1+(2 if shape['kind']=='organiser' else int(bool(shape['text']))+int(shape['kind']=='keytag'))
     arabic=locale=='ar'
     other='en' if arabic else 'ar'
     team=owner.new_page()
     team.goto(base+'/site/#/admin')
     language(team,locale)
     team.locator('[data-enquiry="'+enquiry+'"]').click()
+    if brief['scope'].get('printPlan'):
+        team.locator('[data-admin-model] summary').click()
+        expect(team.locator('[data-admin-model] [data-view-controls]')).to_be_visible(timeout=15000)
+        with team.expect_download() as team_stl:
+            team.locator('[data-admin-model] [data-print-stl]').click()
+        assert team_stl.value.suggested_filename==filename.rsplit('.',1)[0]+'-print-mm.stl'
+        team.locator('[data-admin-model] summary').click()
     draft=team.locator('#quote-form')
     rows=draft.locator('.quote-row')
     expect(rows).to_have_count(len(rates))
@@ -148,6 +161,12 @@ def verify_quote(owner,customer,base,messages,language,headers,artifacts,enquiry
         preview.locator('[data-turn=right]').click()
         expect(preview).to_have_attribute('data-yaw',re.compile(r'^[1-9][0-9]*$'))
         review.locator('.customer-design summary').click()
+    if brief['scope'].get('printPlan'):
+        review.locator('.customer-design summary').click()
+        preview=review.locator('[data-design-preview=print]')
+        expect(preview.locator('.proof-controls')).to_be_visible(timeout=15000)
+        preview.locator('[data-turn=right]').click()
+        review.locator('.customer-design summary').click()
     if proof:
         expect(review.locator('#download-design')).to_be_visible()
         with review.expect_download() as download:
@@ -168,7 +187,7 @@ def verify_quote(owner,customer,base,messages,language,headers,artifacts,enquiry
     assert quote['status']=='accepted' and quote['currency']=='QAR'
     assert quote['serviceBrief']==brief, (quote['serviceBrief'],brief)
     assert not {'email','file_key','design','notes'}.intersection(quote)
-    assert sum(row['quantity']*row['price'] for row in quote['items'])==total
+    assert round(sum(row['quantity']*row['price'] for row in quote['items']),2)==total
     notice='تم تسجيل موافقتك. شكراً لك.' if arabic else 'Your approval has been recorded. Thank you.'
     expect(review.locator('.notice')).to_have_text(notice)
     review.reload()
