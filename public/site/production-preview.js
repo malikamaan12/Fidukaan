@@ -9,8 +9,10 @@ function designPreview(brief,locale) {
   const s=brief.scope,ar=locale==='ar';
   if(brief.service==='3d-printing'){
     const flip=s.printPlan.shape?.kind==='keytag'?`<button type="button" data-print-flip>${ar?'اقلب للوجه الخلفي':'Flip to back'}</button>`:'';
+    const batch=s.printPlan.plateGap!==undefined&&s.quantity>1?`<div class="proof-batch" data-proof-batch hidden><button type="button" data-proof-toggle aria-expanded="false">${ar?'منصّات هذا الطلب':'Build plates for this order'}</button><div data-proof-panel hidden>
+      <label>${ar?'الدفعة':'Build'} <select data-proof-plate></select></label><canvas data-proof-map role="img"></canvas><button type="button" data-proof-stl>${ar?'تنزيل منصّة الطباعة بصيغة STL':'Download build plate STL'}</button><p data-proof-note role="status"></p></div></div>`:'';
     return `<div class="production-preview" data-design-preview="print"><div class="gift-surface" role="group" tabindex="0" aria-label="${ar?'معاينة نموذج الطباعة، اسحب للتدوير':'Print model preview, drag to rotate'}"><span class="proof-lettering" dir="auto">${esc(s.designFile)}</span></div><div class="proof-controls" data-view-controls hidden>
-      ${flip}<button type="button" data-turn="left">${ar?'تدوير لليسار':'Rotate left'}</button><button type="button" data-turn="front">${ar?'إعادة ضبط':'Reset view'}</button><button type="button" data-turn="right">${ar?'تدوير لليمين':'Rotate right'}</button><button type="button" data-print-stl>${ar?'تنزيل STL بالمليمتر':'Download STL in mm'}</button></div></div>`;
+      ${flip}<button type="button" data-turn="left">${ar?'تدوير لليسار':'Rotate left'}</button><button type="button" data-turn="front">${ar?'إعادة ضبط':'Reset view'}</button><button type="button" data-turn="right">${ar?'تدوير لليمين':'Rotate right'}</button><button type="button" data-print-stl>${ar?'تنزيل STL بالمليمتر' : 'Download STL in mm'}</button></div>${batch}</div>`;
   }
   const kind=s.item==='name-necklace'?'necklace':'gift';
   const wording=s.inscription||s.message||s.designFile||ServiceQuotes.fieldsFor('gifts',s).item.options[s.item][ar?1:0];
@@ -54,17 +56,39 @@ function mountDesignPreview(host,s,locale,loadArtwork) {
 
 function mountPrintProof(host,scope,locale,loadFile){
   const controller=new AbortController(),surface=host.querySelector('.gift-surface'),buttons=host.querySelector('[data-view-controls]');
-  let stage;
+  let stage,observer;
   async function draw(){
     const [engine,blob]=await Promise.all([import('./interactive/viewer.js'),loadFile()]);
     if(!blob||controller.signal.aborted)return;
     const source=await engine.inspectFile(new File([blob],scope.designFile),controller.signal);
     if(controller.signal.aborted)return;
     const plan={...scope.printPlan,mesh:source.mesh},metrics=ServiceQuotes.printMetrics(plan,scope.material);
-    const points=engine.preparePrintVertices(source.vertices,plan.axis,ServiceQuotes.unitMM[plan.units]*plan.scale/100);
-    stage=engine.printStage(surface);stage.model(points,metrics.dims,ServiceQuotes.printProfiles[scope.material].bed,true,source.vertices,plan.shape,plan.axis);
+    const points=engine.preparePrintVertices(source.vertices,plan.axis,ServiceQuotes.unitMM[plan.units]*plan.scale/100,metrics.turned);
+    stage=engine.printStage(surface);stage.model(points,metrics.dims,ServiceQuotes.printProfiles[scope.material].bed,true,source.vertices,plan.shape,plan.axis,null,metrics.turned);
     stage.style({colour:scope.previewColour||'terracotta',finish:scope.finish});
     host.dataset.renderer=surface.dataset.renderer;buttons.hidden=false;
+    const batch=host.querySelector('[data-proof-batch]');
+    const layout=batch&&metrics.closed&&ServiceQuotes.planPlate(metrics.dims,ServiceQuotes.printProfiles[scope.material].bed,scope.quantity,plan.plateGap);
+    if(layout){
+      const ar=locale==='ar',select=batch.querySelector('select'),map=batch.querySelector('canvas'),save=batch.querySelector('[data-proof-stl]'),note=batch.querySelector('[data-proof-note]');
+      const n=(number)=>new Intl.NumberFormat(ar?'ar-QA-u-nu-arab':'en-GB').format(number);
+      for(const last of (layout.builds>1?[false,true]:[false])){
+        select.add(new Option((ar?'الدفعة ':'Build ')+n(last?layout.builds:1)+' · '+n(last?layout.last:layout.first)+(ar?' قطعة':' pcs'),last?'last':'first'));
+      }
+      select.disabled=layout.builds===1;batch.hidden=false;
+      const paint=()=>{
+        if(batch.querySelector('[data-proof-panel]').hidden||controller.signal.aborted)return;
+        const last=select.value==='last',copies=last?layout.last:layout.first;
+        engine.drawPlate(map,points,layout,last);map.setAttribute('aria-label',(ar?'منظر علوي للمنصّة، ':'Top view of the plate, ')+n(copies)+(ar?' قطعة':' pieces'));
+        save.disabled=copies*plan.mesh.triangles>engine.plateTriangleLimit;
+        note.textContent=save.disabled?(ar?'يتجاوز حجم هذه المنصّة حد التصدير. استخدم ملف القطعة المفردة والتباعد الموضّح.':'This plate exceeds the export limit. Use the single STL and the specified spacing.'):'';
+      };
+      const toggle=batch.querySelector('[data-proof-toggle]'),panel=batch.querySelector('[data-proof-panel]');
+      toggle.onclick=()=>{panel.hidden=!panel.hidden;toggle.setAttribute('aria-expanded',String(!panel.hidden));paint();};select.onchange=paint;
+      if(globalThis.ResizeObserver){observer=new ResizeObserver(paint);observer.observe(batch);}
+      save.onclick=()=>{const last=select.value==='last';try{engine.downloadPrintBlob(engine.plateSTL(points,layout,last),'dukaan-build-'+(last?layout.builds:1)+'-mm.stl');}
+        catch{note.textContent=ar?'تعذّر تصدير المنصّة. أعد المحاولة.':'Could not export the plate. Try again.';}};
+    }
     let shown='front';
     const flip=buttons.querySelector('[data-print-flip]');
     function sideLabel(){
@@ -82,5 +106,5 @@ function mountPrintProof(host,scope,locale,loadFile){
     };
   }
   draw().catch(()=>{if(!controller.signal.aborted)surface.textContent=locale==='ar'?'تعذرت المعاينة. يمكنك تنزيل الملف الأصلي.':'Preview unavailable. You can download the source model.';});
-  return ()=>{controller.abort();buttons.onclick=null;stage?.dispose();};
+  return ()=>{controller.abort();observer?.disconnect();buttons.onclick=null;stage?.dispose();};
 }

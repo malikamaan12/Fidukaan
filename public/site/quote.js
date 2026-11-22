@@ -80,6 +80,7 @@ function draw(){
     <div class="total"><span>${a.total}</span><bdi>${money(subtotal+delivery)}</bdi></div></div>
     ${quote.terms?`<h2>${a.terms}</h2><p class="terms muted" dir="auto">${esc(quote.terms)}</p>`:''}<p class="muted">${a.business}</p>
     ${note?`<section class="quote-change-note"><h2>${a.requestHeading}</h2><p dir="auto">${esc(note)}</p></section>`:''}
+    ${quote.production?`<section class="pj-card"><h2>${language==='ar'?'إنتاج طلب الطباعة':'Print production'}</h2>${printProgress(quote.production,language)}<a id="print-tracking-link" href="print-status.html?lang=${language}#${esc(quote.reference)}/${esc(quote.production.key)}">${language==='ar'?'فتح رابط تتبّع الإنتاج':'Open production tracking'}</a><p>${language==='ar'?'احتفظ برابط التتبّع لمراجعة الحالة بعد انتهاء صلاحية رابط عرض السعر.':'Save the tracking link to check progress after the quote link expires.'}</p></section>`:''}
     <div class="notice" role="status">${decision||a.review}</div>${decision?'':`<div class="actions"><button class="primary" id="approve">${a.approve}</button>
     <button class="secondary" id="request-changes">${a.requestChanges}</button><button class="secondary" id="decline">${a.decline}</button></div><div id="confirm"></div>`}</article>`;
   const preview=content.querySelector('.customer-design');

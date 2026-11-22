@@ -1,3 +1,5 @@
+import { productionQueue, updatePrintJob } from '../../../lib/print-production';
+import { printStages } from '../../../lib/print-jobs';
 import { env } from 'cloudflare:workers';
 import { quoteMailSettings, type QuoteMailEnvironment } from '../../../lib/quote-mail';
 import { reminderTracking, type ReminderBucket } from '../../../lib/reminder-tracking';
@@ -15,6 +17,11 @@ export async function GET(request:Request){
  const u=new URL(request.url);const id=u.searchParams.get('id');const file=u.searchParams.get('file');
  if(file){const row=await env.DB.prepare('SELECT file_key FROM enquiries WHERE id=?').bind(file).first<{file_key:string}>();if(!row?.file_key||!env.BUCKET)return err('Not found',404);const object=await env.BUCKET.get(row.file_key);if(!object)return err('Not found',404);return new Response(object.body,{headers:{'Content-Type':'application/octet-stream','Content-Disposition':'attachment; filename="download"','X-Content-Type-Options':'nosniff','Cache-Control':'no-store'}});}
  const now=Date.now();
+ if(u.searchParams.get('view')==='production'){
+   const stage=u.searchParams.get('stage')||'',page=Number(u.searchParams.get('page')||0);
+   if((stage&&!Object.hasOwn(printStages,stage))||!Number.isSafeInteger(page)||page<0||page>1000000)return err('Invalid queue filter');
+   return json(await productionQueue(env.DB,stage,page));
+ }
  if(u.searchParams.get('view')==='reminders'){
    const bucket=u.searchParams.get('state'), service=u.searchParams.get('service')||'', page=Number(u.searchParams.get('page')||0);
    if ((bucket!==null && !['pending','sent','failed'].includes(bucket)) || (service && !Object.hasOwn(definitions,service)) ||
@@ -53,7 +60,13 @@ export async function GET(request:Request){
 export async function POST(request:Request){
  if(!await allowed())return err('Not authorized',403);if(!env.DB)return err('Storage unavailable',503);
  const origin=request.headers.get('origin');if(origin&&origin!==new URL(request.url).origin)return err('Invalid origin',403);
- try{const d=await request.json() as {action:string,id:string,status?:string,notes?:string,items?:{description:string,quantity:number,price:number}[],terms?:string,language?:string,validUntil?:string,deliveryMinor?:number,revisionOf?:string,quoteId?:string,attempt?:number};
+ try{const d=await request.json() as {action:string,id:string,status?:string,notes?:string,items?:{description:string,quantity:number,price:number}[],terms?:string,language?:string,validUntil?:string,deliveryMinor?:number,revisionOf?:string,quoteId?:string,attempt?:number,stage?:string,readyDate?:string,revision?:number};
+ if (d.action==='print-job') {
+   if(typeof d.id!=='string'||typeof d.quoteId!=='string'||typeof d.stage!=='string'||!Object.hasOwn(printStages,d.stage)||
+      typeof d.readyDate!=='string'||!validDate(d.readyDate)||!Number.isSafeInteger(d.revision)||(d.revision??-1)<0) return err('Invalid print update');
+   const result=await updatePrintJob(env.DB,d.id,d.quoteId,d.stage,d.readyDate,d.revision!);
+   return json(result.job?{job:result.job}:{error:'Refresh the production record'},result.status);
+ }
  if (d.action==='retry-reminder' || d.action==='check-reminder') {
    if(typeof d.id!=='string' || typeof d.quoteId!=='string' || !Number.isSafeInteger(d.attempt) || (d.attempt??0)<1) return err('Invalid reminder attempt');
    const settings=env as QuoteMailEnvironment, config=quoteMailSettings(request,settings);

@@ -358,13 +358,14 @@ if __name__=='__main__':
     parser.add_argument('--keytag-qr',action='store_true',help='Verify both QR scans from the printable tag through bilingual customer approval.')
     parser.add_argument('--keytag-sides',action='store_true',help='Test two-sided key tag editing, 3D flip and quote approvals.')
     parser.add_argument('--print-logos',action='store_true',help='Test logo placement, printable relief and bilingual quote approval.')
+    parser.add_argument('--print-workbench',action='store_true',help='Test portable projects, batch models and approved print production tracking.')
     parser.add_argument('--print-builder',action='store_true',help='Test model creation, imports, STL export and print quote approvals.')
     parser.add_argument('--production-services',action='store_true',help='Exercise all four production worlds, including both gift designers.')
     parser.add_argument('--fresh-quotes',action='store_true',help='Test declines, expiry and fresh approvals for every service in both languages.')
     parser.add_argument('--quote-reminders',action='store_true',help='Verify the expiry reminder inbox and exclusions across all services in both languages.')
     parser.add_argument('--reminder-tracking',action='store_true',help='Verify bilingual dashboard tracking and duplicate-safe retries with a disposable inbox.')
     args=parser.parse_args()
-    isolated=args.fresh_quotes or args.quote_reminders or args.reminder_tracking
+    isolated=args.print_workbench or args.fresh_quotes or args.quote_reminders or args.reminder_tracking
     if isolated and args.existing_preview:
         parser.error('These checks age sample deliveries in an isolated temporary database.')
     if args.artifacts: args.artifacts.mkdir(parents=True,exist_ok=True)
@@ -398,6 +399,9 @@ if __name__=='__main__':
                 if args.digital_services:
                     from service_quote_checks import check_digital_services
                     check_digital_services(browser,base,messages,language,HEADERS,args.artifacts)
+                if args.print_workbench:
+                    from print_workbench_checks import check_print_workbench
+                    check_print_workbench(browser,base,messages,language,HEADERS,args.artifacts,state)
                 if args.keytag_pdf:
                     from keytag_paper_checks import check_keytag_paper
                     check_keytag_paper(browser,base,language,args.artifacts)

@@ -43,6 +43,13 @@
       "when": 1795322905235,
       "tag": "0005_flat_grandmaster",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1795384655534,
+      "tag": "0006_gigantic_stranger",
+      "breakpoints": true
     }
   ]
 }

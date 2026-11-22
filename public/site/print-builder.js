@@ -5,7 +5,7 @@ const pmNum=(v,places=2)=>new Intl.NumberFormat(lang==='ar'?'ar-QA-u-nu-arab':'e
 const pmMoney=value=>new Intl.NumberFormat(lang==='ar'?'ar-QA-u-nu-arab':'en-QA',{style:'currency',currency:'QAR'}).format(value);
 const pmShapes=()=>ServiceQuotes.printShapes;
 const pmState={mode:'design',shape:null,upload:null,loaded:null,key:'',settings:null,view:'solid',slice:50,tab:'design',side:'front',poseFace:null,past:[],future:[],logoJobs:{},logoIssues:{},qrScans:{},qrDrafts:{}};
-const pmDefaults={material:'pla',finish:'raw',colour:'terracotta',layer:.2,infill:15,support:'auto',axis:'z',scale:100,units:'mm',quantity:1,item:'prototype',designNote:''};
+const pmDefaults={material:'pla',finish:'raw',colour:'terracotta',layer:.2,infill:15,support:'auto',axis:'z',scale:100,units:'mm',quantity:1,plateGap:4,item:'prototype',designNote:''};
 function initPrintMaker(){
   if(pmState.shape)return;
   let saved={};try{saved=JSON.parse(localStorage.getItem('dukaan-print-maker-v1')||'{}')||{};}catch{}
@@ -24,6 +24,7 @@ function initPrintMaker(){
   q.infill=q.material==='resin'?100:[15,30,60,100].includes(s.infill)?s.infill:15;
   if(Number.isInteger(s.quantity)&&s.quantity>=1&&s.quantity<=100000)q.quantity=s.quantity;
   if(Number.isFinite(s.scale)&&s.scale>=1&&s.scale<=500)q.scale=s.scale;
+  if(ServiceQuotes.printGaps.includes(s.plateGap))q.plateGap=s.plateGap;
   if(typeof s.designNote==='string')q.designNote=s.designNote.slice(0,1200);
   pmState.settings=q;
 }
@@ -40,8 +41,8 @@ function printStudioPage(){
     <div class="pm-viewport" id="model-canvas" data-lenis-prevent tabindex="0" role="group" aria-label="${t('3D model. Drag to orbit, scroll to zoom or use the left and right arrow keys.','نموذج ثلاثي الأبعاد. اسحب للتدوير ومرّر للتكبير أو استخدم سهمي اليمين واليسار.')}"></div>
     <div class="pm-view-tools"><span id="pm-view-hint">${t('Drag to orbit · Scroll to zoom','اسحب للتدوير · مرّر للتكبير')}</span><div><button type="button" class="pm-flip" id="pm-flip" hidden></button><button type="button" class="pm-mobile-logo" id="pm-edit-logo" hidden>${t('Edit logo','تعديل الشعار')}</button>${[['home','Fit','احتواء'],['top','Top','علوي'],['front','Front','أمامي']].map(([key,en,ar])=>`<button type="button" data-pm-camera="${key}">${t(en,ar)}</button>`).join('')}</div></div>
     <label class="pm-section" hidden>${t('Section height','ارتفاع المقطع')} <output id="pm-cut-height"></output><input type="range" id="pm-cut" min="1" max="99" value="${pmState.slice}"></label></section>
-    <dl class="pm-readings"><div><dt>${t('Part size · W × D × H','الأبعاد · عرض × عمق × ارتفاع')}</dt><dd id="pm-dims">—</dd></div><div><dt>${t('Material / piece','الخامة لكل قطعة')}</dt><dd id="pm-mass">—</dd></div><div><dt>${t('Print time / piece','وقت طباعة القطعة')}</dt><dd id="pm-time">—</dd></div></dl></div>
-    <section class="pm-editor"><div class="pm-editor-tabs" role="group" aria-label="${t('Builder panels','أقسام المصمّم')}">${button('design','Design','التصميم')}${button('settings','Print settings','إعدادات الطباعة')}${button('checks','Model checks','فحص النموذج')}</div>
+    <dl class="pm-readings"><div><dt>${t('Part size · W × D × H','الأبعاد · عرض × عمق × ارتفاع')}</dt><dd id="pm-dims">—</dd></div><div><dt>${t('Material / piece','الخامة لكل قطعة')}</dt><dd id="pm-mass">—</dd></div><div><dt>${t('Print time / piece','وقت طباعة القطعة')}</dt><dd id="pm-time">—</dd></div></dl>${printProjectControls()}</div>
+    <section class="pm-editor"><div class="pm-editor-tabs" role="group" aria-label="${t('Builder panels','أقسام المصمّم')}">${button('design','Design','التصميم')}${button('settings','Print settings','إعدادات الطباعة')}${button('checks','Model checks','فحص النموذج')}${button('plate','Build plate','منصّة الطباعة')}</div>
     <div id="pm-controls"></div>
     <div class="pm-order"><div class="pm-price"><div><span>${t('Sample estimate','التكلفة التقديرية')}</span><strong id="pm-total">—</strong></div><label>${t('Quantity','الكمية')}<input id="model-quantity" type="text" inputmode="numeric" maxlength="6" value="${esc(pmState.settings.quantity)}"></label></div>
     <details class="pm-breakdown"><summary>${t('Price breakdown','تفصيل السعر')}</summary><div id="pm-price-lines"></div></details>
@@ -105,7 +106,7 @@ function pmSettingsControls(){
     ${pick('colour',t('Print colour','لون الطباعة'),f.previewColour.options)}${pick('layer',t('Layer height','سماكة الطبقة'),numbered(p.layers,[' mm',' مم']))}
     ${q.material==='resin'?'':pick('infill',t('Infill density','كثافة الحشو'),numbered([15,30,60,100],['%','٪']))}${pick('support',t('Supports','الدعامات'),ServiceQuotes.printSupports)}
     ${pick('axis',t('Build orientation','اتجاه الطباعة'),ServiceQuotes.printAxes)}${units?pick('units',t('File units','وحدة الملف'),relevant(ServiceQuotes.printUnits,['mm','cm','in'])):''}
-    <label class="pm-field">${t('Scale (%)','المقياس (٪)')}<input id="model-scale" type="text" inputmode="decimal" value="${q.scale}" maxlength="7"></label>
+    <label class="pm-field">${t('Scale (%)','المقياس (٪)')}<input id="model-scale" type="text" inputmode="decimal" value="${q.scale}" maxlength="10"></label>
     ${pick('item',pmLabel(f.item.label),f.item.options)}<label class="pm-field pm-full">${t('Production notes (optional)','ملاحظات الإنتاج (اختياري)')}<textarea id="model-description" maxlength="1200" dir="auto">${esc(q.designNote)}</textarea></label></div>
     <p class="pm-note">${q.material==='resin'?t('Resin uses a solid model for this estimate. The team can review hollowing and drainage.','يُحسب تقدير الراتنج لنموذج مصمت. يمكن للفريق مراجعة التجويف وفتحات التصريف.'):t('FDM uses deposited filament. Smaller layer heights add detail and print time.','تستخدم طباعة FDM خيوطاً منصهرة. تمنح الطبقات الأرق تفاصيل أدق وتزيد وقت الطباعة.')}</p>`;
 }
@@ -128,6 +129,10 @@ function mountPrintBuilder(host){
   const logoEditor=bindPrintLogoEditor(controls,{state,engine:()=>engine,commit,refresh,face:pmFace,applyLogo(logo,side){writeFace({logo},side);}});
   const qrEditor=bindPrintQrEditor(controls,{state,engine:()=>engine,face:pmFace,writeFace,commit,refresh,
     modelReady:()=>!!(engine&&state.loaded&&state.key===modelKey()&&validScale&&!controls.querySelector('[data-mm][aria-invalid=true]')&&!logoEditor.busy())});
+  let projectAction=0,projectLoading=false,projectController;
+  const plate=bindPrintPlate(host,q,()=>engine,value=>{
+    q.scale=value;validScale=true;rememberPrintMaker();refresh();
+  });
   let paperJob=null,paperNotice=null;
   const paperTag=()=>state.mode==='design'&&state.shape.kind==='keytag';
   function currentPaper(snapshot){
@@ -163,7 +168,7 @@ function mountPrintBuilder(host){
   function commit(side=state.side){const next=JSON.stringify(state.shape);if(next!==committed){state.past.push({shape:committed,side});if(state.past.length>36)state.past.shift();state.future=[];committed=next;}historyButtons();rememberPrintMaker();}
   function showPanel(){
     host.querySelectorAll('[data-pm-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.pmTab===state.tab)));
-    controls.innerHTML=state.tab==='design'?pmDesignControls():state.tab==='settings'?pmSettingsControls():'<div id="pm-checks"></div>';
+    controls.innerHTML=state.tab==='design'?pmDesignControls():state.tab==='settings'?pmSettingsControls():state.tab==='plate'?printPlateControls():'<div id="pm-checks"></div>';
     if($('#model-scale'))$('#model-scale').setAttribute('aria-invalid',String(!validScale));
     logoEditor.render();qrEditor.render();historyButtons();checks();
   }
@@ -219,16 +224,16 @@ function mountPrintBuilder(host){
     plan=null;items=[];
     let m;
     if(ready){
-      plan={units:q.units,scale:q.scale,axis:q.axis,layer:q.layer,infill:q.infill,support:q.support,mesh:loaded.mesh};
+      plan={units:q.units,scale:q.scale,axis:q.axis,layer:q.layer,infill:q.infill,support:q.support,plateGap:q.plateGap,mesh:loaded.mesh};
       if(state.mode==='design')plan.shape=ServiceQuotes.validShape(state.shape);
       const scans=qrEditor.checked();if(Object.keys(scans).length)plan.qrScans=scans;
       m=ServiceQuotes.printMetrics(plan,q.material);
       const gkey=[q.units,q.scale,q.axis,q.material].join('/');
       if(geometricKey!==gkey||prepared?.source!==loaded){
-        const points=engine.preparePrintVertices(loaded.vertices,q.axis,ServiceQuotes.unitMM[q.units]*q.scale/100);
+        const points=engine.preparePrintVertices(loaded.vertices,q.axis,ServiceQuotes.unitMM[q.units]*q.scale/100,m.turned);
         prepared={source:loaded,points};geometricKey=gkey;
         const fit=state.mode==='upload'?state.upload:state.shape.kind;
-        stage.model(points,m.dims,ServiceQuotes.printProfiles[q.material].bed,fit!==fitted,loaded.vertices,plan.shape,q.axis,state.poseFace);fitted=fit;
+        stage.model(points,m.dims,ServiceQuotes.printProfiles[q.material].bed,fit!==fitted,loaded.vertices,plan.shape,q.axis,state.poseFace,m.turned);fitted=fit;
       }
       if(validQuantity)items=ServiceQuotes.suggestedQuote({service:'3d-printing',scope:{...q,printPlan:plan}}).items;
     }else if(prepared&&(state.mode==='upload'||error)){
@@ -241,6 +246,8 @@ function mountPrintBuilder(host){
     const review=m&&(!m.closed||!m.fits);
     $('#pm-total').textContent=items.length?pmMoney(items.reduce((n,it)=>n+it.price*it.quantity,0)):review?t('Team review','مراجعة الفريق'):'—';
     $('#pm-price-lines').innerHTML=items.length?items.map(it=>`<div><span>${esc(it.labels[lang])} × ${pmNum(it.quantity)}</span><strong>${pmMoney(it.price*it.quantity)}</strong></div>`).join('')+`<p>${t('Sample QAR rates. The team confirms production and delivery in the quote.','أسعار نموذجية بالريال القطري. يؤكّد الفريق تكلفة الإنتاج والتوصيل في عرض السعر.')}</p>`:`<p>${t('A sample price is available for closed models that fit the selected machine.','يتوفر سعر تقديري للنماذج المغلقة التي تقع ضمن مساحة الطابعة المختارة.')}</p>`;
+    plate.render(plan,prepared,validQuantity);
+    $('#pm-project-save').disabled=!ready||!validQuantity||qrEditor.hasUnappliedLink()||projectLoading;
     paperControls(ready);
     const qrIssue=qrEditor.issue();
     $('#model-next').disabled=!ready||!validQuantity||!!qrIssue;$('#pm-download').disabled=!ready;
@@ -275,6 +282,29 @@ function mountPrintBuilder(host){
     }catch(e){if(dead||id!==generation)return;error=message(e.message);refresh();}
   }
   function schedule(){paperControls(false);cancelAnimationFrame(queued);$('#model-next').disabled=true;$('#pm-download').disabled=true;queued=requestAnimationFrame(rebuild);}
+  async function openProject(file){
+    if(!file)return;
+    const serial=++projectAction,original=modelKey(),settingsKey=JSON.stringify(q),side=state.side,notice=$('#pm-project-note');
+    projectController?.abort();projectController=new AbortController();const signal=projectController.signal;
+    projectLoading=true;$('#pm-project-save').disabled=true;notice.textContent=t('Opening project…','جارٍ فتح المشروع…');
+    const stillHere=()=>!dead&&serial===projectAction&&original===modelKey()&&settingsKey===JSON.stringify(q)&&side===state.side;
+    try{
+      const api=await import('./interactive/viewer.js'),next=await api.readPrintProject(file);
+      signal.throwIfAborted();
+      const model=next.mode==='design'?await api.buildDesign(next.shape):await api.inspectFile(next.file,signal);
+      if(!stillHere()){if(!dead&&serial===projectAction)notice.textContent=t('The current design changed. Open the project again to load it.','تغيّر التصميم الحالي. أعد فتح ملف المشروع لتحميله.');return;}
+      engine=api;if(!stage)stage=api.printStage($('#model-canvas'));
+      ++generation;abort?.abort();cancelAnimationFrame(queued);queued=0;logoEditor.cancel();qrEditor.clearDrafts();
+      state.mode=next.mode;state.side=next.side;state.poseFace=next.side==='back'?'back':null;
+      if(next.shape)state.shape=next.shape;
+      state.upload=next.file||null;state.qrScans={};state.qrDrafts={};state.logoIssues={};state.past=[];state.future=[];
+      committed=JSON.stringify(state.shape);Object.assign(q,next.settings);validScale=true;validQuantity=true;
+      state.view='solid';state.tab='design';state.loaded=model;state.key=modelKey();geometricKey='';fitted='';error='';
+      $('#model-quantity').value=q.quantity;$('#model-quantity').removeAttribute('aria-invalid');
+      rememberPrintMaker();showPanel();notice.textContent=t('Project opened.','فُتح المشروع.');
+    }catch{if(!dead&&serial===projectAction)notice.textContent=t('Could not open this project. Choose a Dukaan .dukaan3d file.','تعذّر فتح المشروع. اختر ملف دكان بامتداد ‎.dukaan3d.');}
+    finally{if(!dead&&serial===projectAction){projectLoading=false;refresh();}}
+  }
   function pickFile(file){
     if(!file)return;
     state.upload=file;q.units=/\.glb$/i.test(file.name)?'m':'mm';q.scale=100;q.axis='z';validScale=true;
@@ -286,6 +316,17 @@ function mountPrintBuilder(host){
   }
   host.addEventListener('click',event=>{
     const b=event.target.closest('button,a');if(!b)return;
+    if(b.id==='pm-project-open'){$('#pm-project-file').click();return;}
+    if(b.id==='pm-project-save'&&!b.disabled&&state.key===modelKey()){
+      try{
+        const file=engine.makePrintProject({mode:state.mode,shape:state.shape,side:state.side,settings:q,file:state.upload});
+        const name=state.mode==='upload'?state.upload.name.replace(/\.[^.]+$/,''):state.shape.kind;
+        engine.downloadPrintBlob(file,'dukaan-'+name+'.dukaan3d');$('#pm-project-note').textContent=t('Project file ready.','ملف المشروع جاهز.');
+      }catch{$('#pm-project-note').textContent=t('The project could not be saved. Try again.','تعذّر حفظ المشروع. حاول مجدداً.');}
+      return;
+    }
+    if(b.dataset.pmBase&&plan&&state.key===modelKey()){q.axis=b.dataset.pmBase;state.poseFace=null;rememberPrintMaker();refresh();return;}
+    if((b.dataset.plateView||['pm-fit-bed','pm-set-length','pm-plate-download'].includes(b.id))&&state.key===modelKey()){plate.click(b);return;}
     if(b.id==='pm-paper-download'){exportPaper();return;}
     if(b.dataset.pmSide||b.id==='pm-flip'){
       const side=b.dataset.pmSide||(state.side==='front'?'back':'front');
@@ -365,13 +406,15 @@ function mountPrintBuilder(host){
       return;
     }
     if(el.id==='pm-letter-style'){editShape('lettering',el.value);commit();return;}
+    if(el.id==='pm-project-file'){if(event.type==='change'){const file=el.files[0];el.value='';openProject(file);}return;}
+    if(el.id==='pm-plate-select'){if(event.type==='change'){plate.select(el.value);refresh();}return;}
     if(el.id==='model-file'){if(event.type==='change')pickFile(el.files[0]);return;}
     if(el.id==='pm-cut'){state.slice=Number(el.value);refresh();return;}
     if(!el.id.startsWith('model-'))return;
     const prop=el.id.slice(6),value=el.value;
     if(prop==='quantity'||prop==='scale'){
       const digits=enDigits(value),n=Number(digits),quantity=prop==='quantity';
-      const good=(quantity?/^\d+$/:/^\d+(?:\.\d{1,2})?$/).test(digits)&&n>=1&&n<=(quantity?100000:500);
+      const good=(quantity?/^\d+$/:/^\d+(?:\.\d{1,6})?$/).test(digits)&&n>=1&&n<=(quantity?100000:500);
       if(quantity)validQuantity=good;else validScale=good;
       el.setAttribute('aria-invalid',String(!good));if(good)q[prop]=n;
     }else if(prop==='axis'){q.axis=value;state.poseFace=null;}
@@ -379,12 +422,12 @@ function mountPrintBuilder(host){
     else if(prop==='material'){
       if(q.material===value)return;
       q.material=value;q.layer=ServiceQuotes.printProfiles[value].layers[1];q.infill=value==='resin'?100:15;showPanel();
-    }else if(Object.hasOwn(q,prop))q[prop]=['layer','infill'].includes(prop)?Number(value):value;
+    }else if(Object.hasOwn(q,prop))q[prop]=['layer','infill','plateGap'].includes(prop)?Number(value):value;
     rememberPrintMaker();refresh();
   }
   host.addEventListener('input',input);host.addEventListener('change',input);
   for(const ev of ['dragover','drop'])host.addEventListener(ev,e=>{if(e.target.closest('#pm-drop')){e.preventDefault();if(ev==='drop')pickFile(e.dataTransfer.files[0]);}});
   showPanel();
   import('./interactive/viewer.js').then(api=>{if(dead)return;engine=api;stage=api.printStage($('#model-canvas'));rebuild();}).catch(()=>{if(!dead)notify(t('The viewer could not start. Reload to try again.','تعذّر تشغيل العارض. أعد تحميل الصفحة للمحاولة مجدداً.'));});
-  return ()=>{dead=true;logoEditor.dispose();qrEditor.dispose();++generation;cancelAnimationFrame(queued);abort?.abort();if(committed!==JSON.stringify(state.shape))commit();stage?.dispose();};
+  return ()=>{dead=true;projectController?.abort();plate.dispose();logoEditor.dispose();qrEditor.dispose();++generation;cancelAnimationFrame(queued);abort?.abort();if(committed!==JSON.stringify(state.shape))commit();stage?.dispose();};
 }

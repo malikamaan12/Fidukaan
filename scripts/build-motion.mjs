@@ -56,7 +56,7 @@ const imports = Object.fromEntries(['gift','jewellery','viewer','camera'].map(na
   const file='./interactive/'+name+'.js';
   return [file,withRevision(file)];
 }));
-for (const page of ['index.html','quote.html']) {
+for (const page of ['index.html','quote.html','print-status.html']) {
   const entry = new URL(page,site), html = readFileSync(entry,'utf8');
   const versioned = html.replace(/((?:src|href)=")([\w./-]+\.(?:js|css))(?:\?v=[a-f0-9]+)?"/g,
     (_,prefix,file) => prefix+withRevision(file)+'"')

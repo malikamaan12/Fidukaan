@@ -1,0 +1,22 @@
+.pj-card,.pj-queue{border:1px solid #b6c4b2;border-radius:14px;margin:18px 0;padding:clamp(14px,2.4vw,24px);background:#f2f6ef;color:#1a2b20}
+.pj-card h2{font-size:1.3rem;margin:0 0 12px}.pj-card a{display:inline-block;color:#244e33;font-size:1rem;font-weight:650;text-decoration:underline;text-underline-offset:.2em}
+.pj-progress ol{display:flex;gap:4px;align-items:stretch;padding:0;margin:18px 0;list-style:none}
+.pj-progress li{flex:1;min-width:0;border-block-start:4px solid #bfcbbd;padding:8px 2px;font-weight:550;font-size:.9rem;color:#465748;overflow-wrap:anywhere}
+.pj-progress li.done{border-color:#6b8d6b}.pj-progress [aria-current=step]{border-color:#376342;color:#1f4c2c;font-weight:750}
+.pj-progress dl{display:flex;flex-wrap:wrap;gap:10px 28px;margin:12px 0 18px}.pj-progress dt{color:#50604f;font-size:.9rem}.pj-progress dd{margin:3px 0;font-weight:600}
+.pj-queue summary{font-weight:700;cursor:pointer;font-size:1.14rem}.pj-queue :is(button,select),.pj-edit :is(button,select,input){font:inherit}.pj-queue label,.pj-edit label{display:grid;gap:4px}
+.pj-queue li{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:10px 0;border-block-end:1px solid #c9d4c7}.pj-queue ul{list-style:none;padding:0}.pj-queue .pj-pages,.pj-edit{display:flex;align-items:end;flex-wrap:wrap;gap:12px}.pj-edit{padding-top:10px;border-top:1px solid #c5d0c5}
+.pj-job-list{margin-top:14px}.pj-queue .pj-ref{font-size:.9rem;color:#435444}.pj-queue select,.pj-edit :is(select,input){padding:8px;border:1px solid #92a38d;border-radius:6px;background:white;color:#253327}
+#copied input{width:100%}#tracking h1{line-height:1.2}
+@media(max-width:520px){.pj-progress ol{display:grid;gap:0}.pj-progress li{border:0;border-inline-start:4px solid #bfcbbd;padding:5px 10px}.pj-progress [aria-current=step]{border-inline-start:4px solid #376342}.pj-progress li.done{border-inline-start-color:#6b8d6b}}
+
+@font-face{font-family:"Dukaan Print Arabic";src:url("fonts/print/IBMPlexSansArabic-Medium.ttf") format("truetype");font-weight:500;font-display:swap}
+html[lang=ar] #tracking{font-family:"Dukaan Print Arabic",Arial,sans-serif;line-height:1.65}
+#tracking .pj-progress li,#tracking .pj-progress dt{color:#d0d5d0}
+#tracking .pj-progress li{border-color:#66706a}
+#tracking .pj-progress li.done{color:#d4e4ce;border-color:#8bad83}
+#tracking .pj-progress [aria-current=step]{color:#f0f852;border-color:#e6f20a}
+#tracking .pj-progress dd{color:#fff;font-size:1.06rem}
+#tracking .pj-ref{display:grid;gap:2px}#tracking .pj-ref bdi{overflow-wrap:anywhere;font-size:.94rem}#track-message:empty,#copied:empty{display:none}
+.pj-card .secondary,.pj-queue .secondary{color:#263e2e;background:#fff;border:1px solid #788c78}.pj-queue .linkbutton{color:#204e30}
+.pj-edit [role=status]{color:#39523c}

@@ -83,3 +83,20 @@ border:1px solid #bcc4b7;border-radius:4px;background:#fff;color:#533a28;text-al
 .pm-paper button{justify-self:start;border:1px solid #809284;border-radius:6px;background:#fff;color:#263e30;min-height:39px;padding:7px 12px;font-size:.92rem;font-weight:600}
 .pm-paper [role=status]:empty{display:none}
 .pm-paper [data-result=ready]{color:#245c3c}
+
+.pm-project{padding:15px 16px;border:1px solid var(--pm-rule);border-radius:12px;background:#fafbf5;margin-top:12px}
+.pm-project summary,.pm-bases summary{cursor:pointer;font-weight:650}.pm-project>p{margin:9px 0;color:#435246;line-height:1.5}.pm-project>div,.pm-length,.pm-plate-heading,.pm-sheet-nav{display:flex;gap:10px;align-items:end;flex-wrap:wrap}
+.pm-project button,.pm-plate button{border:1px solid #8d9d89;padding:8px 12px;border-radius:8px;background:#f2f4e9;color:#273626;cursor:pointer;line-height:1.35;font-weight:600}
+.pm-plate button:disabled,.pm-project button:disabled{opacity:.5;cursor:default}
+.pm-length .pm-field{flex:1}.pm-project .pm-note:empty,.pm-plate .pm-note:empty{display:none}.pm-plate .pm-note{margin:8px 0 14px}.pm-plate h2{font-size:1.3rem;margin:0 0 14px}
+.pm-bases{margin-block:16px;border-block:1px solid var(--pm-rule);padding:12px 0}.pm-base-table table{width:100%;border-collapse:collapse;font-size:.91rem}
+.pm-base-table :is(td,th){text-align:start;padding:5px 3px;border-bottom:1px solid var(--pm-rule)}.pm-base-table button{padding:6px 8px}
+.pm-base-table button[aria-pressed=true]{background:#2f4634;border-color:#2f4634;color:white}
+.pm-plate-heading,.pm-sheet-nav{justify-content:space-between;align-items:center}.pm-plate h3{font-size:1.09rem;margin:0}
+.pm-plate-image{margin-block:12px;background:#1d292b;padding:12px;border-radius:12px}
+#pm-plate-map{display:block;width:100%;height:auto;max-width:340px;margin:auto;border:1px solid #808e7a;border-radius:3px;box-sizing:content-box}
+.pm-plate .pm-check-rows{margin:12px 0}.pm-sheet-nav>span{font-size:.875rem}
+@media(max-width:850px) and (min-width:691px),(max-width:440px){.pm-editor-tabs{display:grid;grid-template-columns:1fr 1fr}.pm-editor-tabs button{padding:8px 5px}}
+
+.pm-plate-modes{display:flex;gap:6px;align-items:center;margin-top:12px}.pm-plate-modes button[aria-pressed=true]{background:#2f4634;color:white}
+#pm-plate-orbit{height:clamp(215px,23vw,330px);background:#202b29;border-radius:12px;margin:12px 0;overflow:hidden}

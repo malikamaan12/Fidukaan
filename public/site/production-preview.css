@@ -29,3 +29,5 @@
 .production-preview[data-design-preview=print]{background:radial-gradient(ellipse at 45% 28%,#3f4c45,#192723);color:#f2e6d6}
 .production-preview[data-design-preview=print] .gift-surface{touch-action:none}
 .production-preview[data-design-preview=print] .gift-surface canvas[hidden]{display:none}
+
+.proof-batch{padding:.8rem 1rem;color:#21382b;background:#f4f6ee;border-radius:8px}.proof-batch [data-proof-toggle]{cursor:pointer;font-weight:650}.proof-batch label{display:block;margin:.6rem 0}.proof-batch select,.proof-batch button{font:inherit;padding:.4rem .65rem}.proof-batch canvas{display:block;width:100%;height:auto;max-width:300px;margin:10px auto;border:1px solid #879a88}

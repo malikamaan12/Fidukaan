@@ -1,3 +1,5 @@
+export { makePrintProject, readPrintProject } from './print-project.js';
+export { inspectBases, drawPlate, plateSTL, plateTriangleLimit, platePreview, platePreviewLimit } from './print-plate.js';
 export { scanQrFace, qrRaster, qrPanel } from '../lib/print-qr-proof.js';
 import { shapeName, necklaceFont } from './name-outline.js';
 import { logoProfile } from './print-logo-art.js';

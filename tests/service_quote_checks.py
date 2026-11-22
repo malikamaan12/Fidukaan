@@ -94,6 +94,7 @@ def verify_quote(owner,customer,base,messages,language,headers,artifacts,enquiry
     if 'printPlan' in brief['scope']:
         plan=brief['scope']['printPlan']
         row_count+=4+int(brief['scope']['material']!='resin')  # one plan expands into five or six visible rows
+        if 'plateGap' in plan: row_count+=1+int(bool(rates))
         shape=plan.get('shape')
         if shape:
             row_count+=1+(2 if shape['kind']=='organiser' else int(bool(shape['text']))+int(shape['kind']=='keytag'))
@@ -239,6 +240,7 @@ def verify_quote(owner,customer,base,messages,language,headers,artifacts,enquiry
         previous=customer.request.post(base+'/api/quote-access',data={'token':link.split('#')[1],'action':'view'}).json()['quote']
         assert previous['status']=='accepted' and previous['items'][1]['price']==rates[1][1]
     print(f'{example} {locale} | QAR {total:,.2f} | customer and owner approval verified',flush=True)
+    return team,review,quote_id,link
 
 
 def entry_points(browser,base,headers,language):

@@ -203,11 +203,12 @@ export function inspectTriangles(v) {
   }
   return {size,area,volume:Math.abs(signed),triangles:v.length/9,boundary,nonManifold,winding,degenerate};
 }
-export function preparePrintVertices(vertices,axis,factor) {
+export function preparePrintVertices(vertices,axis,factor,turn=false) {
   const out=new Float32Array(vertices.length),lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
   for(let i=0;i<out.length;i+=3) {
     const x=vertices[i],y=vertices[i+1],z=vertices[i+2];
     const p=axis==='x'?[-z,y,x]:axis==='y'?[x,-z,y]:axis==='flip'?[x,-y,-z]:[x,y,z];
+    if(turn){const x=p[0];p[0]=-p[1];p[1]=x;}
     for(let a=0;a<3;a++){out[i+a]=p[a]*factor;lo[a]=Math.min(lo[a],out[i+a]);hi[a]=Math.max(hi[a],out[i+a]);}
   }
   const cx=(lo[0]+hi[0])/2,cy=(lo[1]+hi[1])/2;

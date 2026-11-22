@@ -29,10 +29,12 @@ export function printStage(host) {
   const proj=new T.Matrix4(),v=new T.Vector3(),normal=new T.Vector3();
   const longAxis=new T.Vector3(1,0,0),verticalOnScreen=new T.Vector3(0,0,1);
   const turnFrom=new T.Quaternion(),turnTo=new T.Quaternion();
-  let turnStart=null,axis='z',face=null,isTag=false;
+  let turnStart=null,axis='z',face=null,isTag=false,bedTurn=false;
+  const undoBedTurn=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),-Math.PI/2);
   function displaySize(){
     if(!face)return dims;
-    return axis==='x'?[dims[2],dims[1],dims[0]]:axis==='y'?[dims[0],dims[2],dims[1]]:dims;
+    const [w,d,h]=bedTurn?[dims[1],dims[0],dims[2]]:dims;
+    return axis==='x'?[h,d,w]:axis==='y'?[w,h,d]:[w,d,h];
   }
   function aimFace(side,animate=false,refit=true){
     face=isTag?side:null;host.dataset.face=face||'build';
@@ -41,6 +43,7 @@ export function printStage(host) {
       // Undo the print orientation for face inspection. The STL stays on its chosen base.
       if(axis==='x')turnTo.setFromAxisAngle(verticalOnScreen,-Math.PI/2);
       if(axis==='y'||axis==='flip')turnTo.setFromAxisAngle(longAxis,axis==='y'?-Math.PI/2:-Math.PI);
+      if(bedTurn)turnTo.multiply(undoBedTurn);
       if(face==='back')turnTo.premultiply(new T.Quaternion().setFromAxisAngle(longAxis,Math.PI));
     }
     turnFrom.copy(pose.quaternion);
@@ -128,9 +131,9 @@ export function printStage(host) {
     camera.zoom=1;camera.position.copy(target).addScaledVector(new T.Vector3(...direction).normalize(),span*2.5);
     controls.target.copy(target);camera.lookAt(target);controls.update();resize();
   }
-  function model(points,size,plate,fit=false,source=null,shape=null,buildAxis='z',desiredFace=null){
+  function model(points,size,plate,fit=false,source=null,shape=null,buildAxis='z',desiredFace=null,turned=false){
     const tag=shape?.kind==='keytag',target=tag?desiredFace:null;
-    const changed=axis!==buildAxis||face!==target||isTag!==tag;axis=buildAxis;isTag=tag;
+    const changed=axis!==buildAxis||face!==target||isTag!==tag||bedTurn!==turned;axis=buildAxis;isTag=tag;bedTurn=turned;
     vertices=points;dims=size;bed=plate;geometry.dispose();geometry=new T.BufferGeometry();
     const display=new Float32Array(points.length);
     for(let i=0;i<points.length;i+=3){display[i]=points[i];display[i+1]=points[i+2];display[i+2]=-points[i+1];}
