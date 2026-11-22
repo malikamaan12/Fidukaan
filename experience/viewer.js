@@ -5,19 +5,22 @@ export { readLogoArtwork, drawLogoPlacement } from './print-logo-art.js';
 export { preparePrintVertices, binarySTL } from './print-geometry.js';
 export { printStage } from './print-stage.js';
 
-let cachedName='',cachedTextProfile=null;
-export async function buildDesign(shape) {
-  let profile=null;
-  if(shape.kind!=='organiser' && shape.text.trim()){
-    await document.fonts?.load('160px '+necklaceFont,shape.text);
-    const name=shape.text.trim();
-    if(name!==cachedName||!cachedTextProfile){
-      cachedTextProfile=shapeName(document.createElement('canvas'),name);cachedName=name;
-    }
-    profile=cachedTextProfile;if(!profile)throw Error('lettering');
-  }
-  const vertices=designTriangles(shape,profile,shape.logo?logoProfile(shape.logo):null);
-  return {vertices,mesh:inspectTriangles(vertices),letterProfile:profile};
+const textProfiles=new Map();
+async function letteringProfile(value){
+  const name=value?.trim();
+  if(!name)return null;
+  if(textProfiles.has(name))return textProfiles.get(name);
+  await document.fonts?.load('160px '+necklaceFont,name);
+  const outline=shapeName(document.createElement('canvas'),name);
+  if(!outline)throw Error('lettering');
+  if(textProfiles.size>=6)textProfiles.delete(textProfiles.keys().next().value);
+  textProfiles.set(name,outline);return outline;
+}
+export async function buildDesign(shape){
+  const [frontText,backText]=await Promise.all([letteringProfile(shape.text),letteringProfile(shape.back?.text)]);
+  const frontLogo=shape.logo?logoProfile(shape.logo):null,backLogo=shape.back?.logo?logoProfile(shape.back.logo):null;
+  const vertices=designTriangles(shape,frontText,frontLogo,{text:backText,logo:backLogo});
+  return {vertices,mesh:inspectTriangles(vertices),letterProfile:frontText,backLetterProfile:backText};
 }
 export async function inspectFile(file,signal) {
   const bytes=await file.arrayBuffer();

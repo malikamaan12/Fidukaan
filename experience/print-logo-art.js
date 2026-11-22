@@ -1,10 +1,11 @@
 import { traceName } from './name-outline.js';
 import { faceLayout, hasEditableLogo, logoRasterLimit, placementFrame } from '../lib/print-logo.js';
 
-let cachedMask='',cachedWidth=0,cachedProfile;
+const outlines=new Map();
 export function logoProfile(logo){
   if(!hasEditableLogo(logo))throw Error('logoImage');
-  if(cachedMask===logo.mask&&cachedWidth===logo.pw&&cachedProfile?.heightPixels===logo.ph)return cachedProfile;
+  const key=logo.pw+'x'+logo.ph+':'+logo.mask;
+  if(outlines.has(key))return outlines.get(key);
   const bytes=atob(logo.mask),alpha=new Uint8Array(logo.pw*logo.ph);
   for(let i=0;i<alpha.length;i++)alpha[i]=(bytes.charCodeAt(i>>3)&(1<<(i%8)))?255:0;
   const profile=traceName(alpha,logo.pw,logo.ph);
@@ -12,8 +13,8 @@ export function logoProfile(logo){
   let points=0;
   for(const region of profile.polygons)for(const ring of region)points+=ring.length;
   if(profile.polygons.length>220||points>4800)throw Error('logoDetail');
-  cachedProfile={...profile,heightPixels:logo.ph};cachedMask=logo.mask;cachedWidth=logo.pw;
-  return cachedProfile;
+  if(outlines.size>=4)outlines.delete(outlines.keys().next().value);
+  outlines.set(key,profile);return profile;
 }
 
 // Opaque artwork uses the most common colour on its perimeter as paper.

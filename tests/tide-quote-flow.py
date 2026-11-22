@@ -354,6 +354,7 @@ if __name__=='__main__':
     parser.add_argument('--digital-services',action='store_true',help='Also exercise each digital service in English and Arabic.')
     parser.add_argument('--website-services',action='store_true',help='Exercise general website and Courtyard House quotes in English and Arabic.')
     parser.add_argument('--quote-revisions',action='store_true',help='Exercise customer change requests, revised deliveries and approvals for every service.')
+    parser.add_argument('--keytag-sides',action='store_true',help='Test two-sided key tag editing, 3D flip and quote approvals.')
     parser.add_argument('--print-logos',action='store_true',help='Test logo placement, printable relief and bilingual quote approval.')
     parser.add_argument('--print-builder',action='store_true',help='Test model creation, imports, STL export and print quote approvals.')
     parser.add_argument('--production-services',action='store_true',help='Exercise all four production worlds, including both gift designers.')
@@ -395,6 +396,9 @@ if __name__=='__main__':
                 if args.digital_services:
                     from service_quote_checks import check_digital_services
                     check_digital_services(browser,base,messages,language,HEADERS,args.artifacts)
+                if args.keytag_sides:
+                    from keytag_side_checks import check_keytag_sides
+                    check_keytag_sides(browser,base,messages,language,HEADERS,args.artifacts)
                 if args.print_logos:
                     from print_logo_checks import check_print_logos
                     check_print_logos(browser,base,messages,language,HEADERS,args.artifacts)

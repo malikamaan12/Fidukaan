@@ -1,8 +1,38 @@
 import { ShapeUtils, Vector2 } from 'three';
+import { printFace, reliefPlanes } from '../lib/print-faces.js';
 import { faceLayout } from '../lib/print-logo.js';
 
+function insideRing(ring,p){
+  let inside=false;
+  for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+    const a=ring[i],b=ring[j];
+    if((a.y>p.y)!==(b.y>p.y)&&p.x<(b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x)inside=!inside;
+  }
+  return inside;
+}
+function regionsTouch(a,b){
+  const bounds=ring=>ring.reduce((box,p)=>[Math.min(box[0],p.x),Math.min(box[1],p.y),Math.max(box[2],p.x),Math.max(box[3],p.y)],
+    [Infinity,Infinity,-Infinity,-Infinity]);
+  const disjoint=(p,q)=>p[2]<q[0]-1e-8||q[2]<p[0]-1e-8||p[3]<q[1]-1e-8||q[3]<p[1]-1e-8;
+  if(disjoint(bounds(a.outer),bounds(b.outer)))return false;
+  const filled=(f,p)=>insideRing(f.outer,p)&&!f.holes.some(h=>insideRing(h,p));
+  if(filled(a,b.outer[0])||filled(b,a.outer[0]))return true;
+  const turn=(p,q,r)=>(q.x-p.x)*(r.y-p.y)-(q.y-p.y)*(r.x-p.x);
+  const sameSide=(x,y)=>(x>1e-8&&y>1e-8)||(x< -1e-8&&y< -1e-8);
+  function edges(f){
+    return [f.outer,...f.holes].flatMap(ring=>ring.map((p,i)=>{
+      const q=ring[(i+1)%ring.length];return {p,q,box:bounds([p,q])};
+    }));
+  }
+  const other=edges(b);
+  for(const {p,q,box} of edges(a))for(const {p:r,q:t,box:second} of other){
+    if(!disjoint(box,second)&&!sameSide(turn(p,q,r),turn(p,q,t))&&!sameSide(turn(r,t,p),turn(r,t,q)))return true;
+  }
+  return false;
+}
+
 // All meshes here use right-handed printer coordinates with Z pointing up.
-export function designTriangles(s,profile,logoOutline) {
+export function designTriangles(s,profile,logoOutline,backProfiles={}) {
   const vertices=[],pt=(v,z)=>[v[0],v[1],z];
   function triangle(a,b,c){vertices.push(...a,...b,...c);}
   function band(a,b) {
@@ -93,43 +123,48 @@ export function designTriangles(s,profile,logoOutline) {
     if (s.kind==='keytag') holes.push(contour(Array.from({length:40},(_,i)=>{
       const a=i*Math.PI/20;return [-w+4+s.hole/2+Math.cos(a)*s.hole/2,Math.sin(a)*s.hole/2];
     }),false));
-    const layout=faceLayout(s,profile),features=[];
-    function addFeature(outline,x,y,sx,sy,end){
-      for(const region of outline.polygons){
-        const [outer,...holes]=region.map((ring,i)=>contour(ring.map(p=>[x+p[0]*sx,y+p[1]*sy]),i===0));
-        features.push({outer,holes,end});
+    function makeFace(side,textProfile,logoProfile){
+      const face=printFace(s,side),layout=faceLayout(face,textProfile),levels=reliefPlanes(s,side);
+      const up=side==='front',direction=up?1:-1,features=[];
+      function add(outline,x,y,sx,sy,end){
+        // A half-turn around the tag's long axis preserves reading direction and the ring end.
+        for(const region of outline.polygons){
+          const [outer,...inner]=region.map((ring,i)=>contour(ring.map(([px,py])=>[x+px*sx,direction*(y+py*sy)]),i===0));
+          features.push({outer,holes:inner,end});
+        }
       }
-    }
-    if(profile&&layout.text){
-      const {x,y,scale}=layout.text;
-      addFeature(profile,x,y,scale,scale,s.wall+(s.lettering==='engraved'?-s.relief:s.relief));
-    }
-    if(s.logo&&layout.logo){
-      if(!logoOutline)throw Error('logoImage');
-      const a=s.logo,{x,y,width,height}=layout.logo;
-      addFeature(logoOutline,x,y,width/logoOutline.width,height/logoOutline.height,s.wall+(a.style==='engraved'?-a.depth:a.depth));
-    }
-    function contains(ring,p){
-      let inside=false;
-      for(let i=0,j=ring.length-1;i<ring.length;j=i++){
-        const a=ring[i],b=ring[j];
-        if((a.y>p.y)!==(b.y>p.y)&&p.x<(b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x)inside=!inside;
+      if(textProfile&&layout.text){
+        const {x,y,scale}=layout.text;
+        add(textProfile,x,y,scale,scale,levels.text);
       }
-      return inside;
+      if(layout.logo){
+        if(!logoProfile)throw Error('logoImage');
+        const {x,y,width,height}=layout.logo;
+        add(logoProfile,x,y,width/logoProfile.width,height/logoProfile.height,levels.logo);
+      }
+      return {up,base:levels.base,features};
     }
-    cap(base,holes,0,false);wall(base,0,s.wall);
-    for(const ring of holes)wall(ring,0,s.wall);
-    // A logo island such as the dot inside a ring belongs in that counter's cap.
-    const background={ring:base,holes:[...holes]},counters=features.flatMap(f=>f.holes.map(hole=>({
-      ring:hole.slice().reverse(),holes:[],area:Math.abs(ShapeUtils.area(hole))
-    }))).sort((a,b)=>a.area-b.area);
-    for(const f of features){
-      const surrounding=counters.find(c=>contains(c.ring,f.outer[0]))||background;
-      surrounding.holes.push(f.outer.slice().reverse());
-      wall(f.outer,s.wall,f.end);for(const hole of f.holes)wall(hole,s.wall,f.end);
-      cap(f.outer,f.holes,f.end,true);
+    function drawFace(face){
+      const background={ring:base,holes:[...holes]},counters=face.features.flatMap(f=>f.holes.map(hole=>({
+        ring:hole.slice().reverse(),holes:[],area:Math.abs(ShapeUtils.area(hole))
+      }))).sort((a,b)=>a.area-b.area);
+      for(const f of face.features){
+        const surrounding=counters.find(c=>insideRing(c.ring,f.outer[0]))||background;
+        surrounding.holes.push(f.outer.slice().reverse());
+        const z1=face.up?face.base:f.end,z2=face.up?f.end:face.base;
+        wall(f.outer,z1,z2);for(const hole of f.holes)wall(hole,z1,z2);
+        cap(f.outer,f.holes,f.end,face.up);
+      }
+      for(const gap of [background,...counters])cap(gap.ring,gap.holes,face.base,face.up);
     }
-    for(const gap of [background,...counters])cap(gap.ring,gap.holes,s.wall,true);
+    const front=makeFace('front',profile,logoOutline);
+    const back=s.kind==='keytag'?makeFace('back',backProfiles.text,backProfiles.logo):{up:false,base:0,features:[]};
+    // Only cuts whose actual footprints meet can break through the tag.
+    for(const a of front.features)for(const b of back.features){
+      if(a.end<=b.end+1e-8&&regionsTouch(a,b))throw Error('opposingCuts');
+    }
+    wall(base,back.base,front.base);for(const ring of holes)wall(ring,back.base,front.base);
+    drawFace(back);drawFace(front);
   }
   return new Float32Array(vertices);
 }

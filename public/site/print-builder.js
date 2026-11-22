@@ -4,12 +4,14 @@ const pmLabel=pair=>pair[lang==='ar'?1:0];
 const pmNum=(v,places=2)=>new Intl.NumberFormat(lang==='ar'?'ar-QA-u-nu-arab':'en-GB',{maximumFractionDigits:places}).format(v);
 const pmMoney=value=>new Intl.NumberFormat(lang==='ar'?'ar-QA-u-nu-arab':'en-QA',{style:'currency',currency:'QAR'}).format(value);
 const pmShapes=()=>ServiceQuotes.printShapes;
-const pmState={mode:'design',shape:null,upload:null,loaded:null,key:'',settings:null,view:'solid',slice:50,tab:'design',past:[],future:[],logoJob:null,logoIssue:''};
+const pmState={mode:'design',shape:null,upload:null,loaded:null,key:'',settings:null,view:'solid',slice:50,tab:'design',side:'front',poseFace:null,past:[],future:[],logoJobs:{},logoIssues:{}};
 const pmDefaults={material:'pla',finish:'raw',colour:'terracotta',layer:.2,infill:15,support:'auto',axis:'z',scale:100,units:'mm',quantity:1,item:'prototype',designNote:''};
 function initPrintMaker(){
   if(pmState.shape)return;
   let saved={};try{saved=JSON.parse(localStorage.getItem('dukaan-print-maker-v1')||'{}')||{};}catch{}
   pmState.shape=ServiceQuotes.restorePrintShape(saved.shape)||ServiceQuotes.defaultShape('organiser');
+  pmState.side=pmState.shape.kind==='keytag'&&saved.side==='back'?'back':'front';
+  pmState.poseFace=pmState.side==='back'?'back':null;
   const q={...pmDefaults},s=saved.settings||{};
   const fields=ServiceQuotes.fieldsFor('3d-printing');
   for(const [key,options] of Object.entries({material:ServiceQuotes.printProfiles,finish:{raw:1,sanded:1,painted:1},colour:fields.previewColour.options,axis:ServiceQuotes.printAxes,support:ServiceQuotes.printSupports,item:fields.item.options}))
@@ -22,17 +24,17 @@ function initPrintMaker(){
   pmState.settings=q;
 }
 function rememberPrintMaker(){
-  if(pmState.mode==='design')try{localStorage.setItem('dukaan-print-maker-v1',JSON.stringify({shape:pmState.shape,settings:pmState.settings}));}catch{}
+  if(pmState.mode==='design')try{localStorage.setItem('dukaan-print-maker-v1',JSON.stringify({shape:pmState.shape,side:pmState.side,settings:pmState.settings}));}catch{}
 }
 function printStudioPage(){
   initPrintMaker();
   const t=pmText,button=(key,en,ar)=>`<button type="button" data-pm-tab="${key}">${t(en,ar)}</button>`;
   return `<main class="print-maker" data-print-maker>${studioNavigation('#/service/3d-printing',t('3D printing service','خدمة الطباعة ثلاثية الأبعاد'))}
     <div class="pm-shell"><header class="pm-intro"><h1>${t('3D print builder','مصمّم الطباعة ثلاثية الأبعاد')}</h1><p>${t('Shape a desk accessory or upload your own model. See the size, material and sample price as you work.','صمّم قطعة لمكتبك أو ارفع نموذجك الخاص. عاين المقاس والخامة والسعر التقديري أثناء العمل.')}</p></header>
-    <div class="pm-workspace"><div class="pm-left"><section class="pm-stage-card"><div class="pm-view-head"><strong id="pm-model-name" dir="auto"></strong>
+    <div class="pm-workspace"><div class="pm-left"><section class="pm-stage-card"><div class="pm-view-head"><div class="pm-title-side"><strong id="pm-model-name" dir="auto"></strong><span id="pm-shown-side" hidden></span></div>
     <div class="pm-segments" role="group" aria-label="${t('Model display','عرض النموذج')}">${[['solid','Solid','مجسّم'],['wire','Wireframe','شبكة'],['section','Section','مقطع']].map(([k,en,ar])=>`<button type="button" data-pm-mode="${k}" aria-pressed="false">${t(en,ar)}</button>`).join('')}</div></div>
     <div class="pm-viewport" id="model-canvas" data-lenis-prevent tabindex="0" role="group" aria-label="${t('3D model. Drag to orbit, scroll to zoom or use the left and right arrow keys.','نموذج ثلاثي الأبعاد. اسحب للتدوير ومرّر للتكبير أو استخدم سهمي اليمين واليسار.')}"></div>
-    <div class="pm-view-tools"><span id="pm-view-hint">${t('Drag to orbit · Scroll to zoom','اسحب للتدوير · مرّر للتكبير')}</span><div><button type="button" class="pm-mobile-logo" id="pm-edit-logo" hidden>${t('Edit logo','تعديل الشعار')}</button>${[['home','Fit','احتواء'],['top','Top','علوي'],['front','Front','أمامي']].map(([key,en,ar])=>`<button type="button" data-pm-camera="${key}">${t(en,ar)}</button>`).join('')}</div></div>
+    <div class="pm-view-tools"><span id="pm-view-hint">${t('Drag to orbit · Scroll to zoom','اسحب للتدوير · مرّر للتكبير')}</span><div><button type="button" class="pm-flip" id="pm-flip" hidden></button><button type="button" class="pm-mobile-logo" id="pm-edit-logo" hidden>${t('Edit logo','تعديل الشعار')}</button>${[['home','Fit','احتواء'],['top','Top','علوي'],['front','Front','أمامي']].map(([key,en,ar])=>`<button type="button" data-pm-camera="${key}">${t(en,ar)}</button>`).join('')}</div></div>
     <label class="pm-section" hidden>${t('Section height','ارتفاع المقطع')} <output id="pm-cut-height"></output><input type="range" id="pm-cut" min="1" max="99" value="${pmState.slice}"></label></section>
     <dl class="pm-readings"><div><dt>${t('Part size · W × D × H','الأبعاد · عرض × عمق × ارتفاع')}</dt><dd id="pm-dims">—</dd></div><div><dt>${t('Material / piece','الخامة لكل قطعة')}</dt><dd id="pm-mass">—</dd></div><div><dt>${t('Print time / piece','وقت طباعة القطعة')}</dt><dd id="pm-time">—</dd></div></dl></div>
     <section class="pm-editor"><div class="pm-editor-tabs" role="group" aria-label="${t('Builder panels','أقسام المصمّم')}">${button('design','Design','التصميم')}${button('settings','Print settings','إعدادات الطباعة')}${button('checks','Model checks','فحص النموذج')}</div>
@@ -48,21 +50,43 @@ const pmKnobLabels={
 };
 function pmChoices(options,selected){return Object.entries(options).map(([value,pair])=>`<option value="${esc(value)}" ${String(selected)===value?'selected':''}>${esc(pmLabel(pair))}</option>`).join('');}
 function pmSelect(id,label,options,value){return `<label class="pm-field">${label}<select id="${id}">${pmChoices(options,value)}</select></label>`;}
+function pmSideName(side){return side==='back'?pmText('Back side','الوجه الخلفي'):pmText('Front side','الوجه الأمامي');}
+function pmFace(side=pmState.side){return ServiceQuotes.printFace(pmState.shape,side);}
+function pmArtworkKind(face){
+  const text=!!face.text?.trim();
+  return face.logo?(text?pmText('Text and logo','نص وشعار'):pmText('Logo','شعار')):(text?pmText('Text','نص'):pmText('Plain','سادة'));
+}
+function pmSideFinish(face){
+  if(face.logo&&face.text.trim()&&face.logo.style!==face.lettering)return 'mixed';
+  return face.logo?.style||face.lettering;
+}
 function pmDesignControls(){
   const t=pmText,s=pmState.shape,upload=pmState.mode==='upload';
   const sources=`<div class="pm-source" role="group" aria-label="${t('Model source','مصدر النموذج')}"><button type="button" data-pm-source="design" aria-pressed="${!upload}">${t('Create a design','إنشاء تصميم')}</button><button type="button" data-pm-source="upload" aria-pressed="${upload}">${t('Upload a model','رفع نموذج')}</button></div>`;
   if(upload)return sources+`<div id="pm-drop" class="pm-drop"><label>${t('Choose a model or drop it here','اختر نموذجاً أو اسحبه إلى هنا')}<span class="pm-browse">${t('Browse files','تصفّح الملفات')}</span><input id="model-file" type="file" accept=".stl,.obj,.glb"></label><small>${t('STL, OBJ or self-contained GLB · Up to 10 MB','‏STL أو OBJ أو GLB مضمّن بالكامل · حتى ١٠ م.ب.')}</small></div>
     <p class="pm-file" dir="auto" id="pm-file-name">${esc(pmState.upload?.name||'')}</p><p class="pm-note">${t('Files stay on this device until you send an enquiry. Set the file units and size in Print settings.','يبقى الملف على جهازك حتى إرسال الاستفسار. حدّد وحدة الملف وحجمه في إعدادات الطباعة.')}</p>`;
-  const regular=Object.entries(ServiceQuotes.printLimits[s.kind]).map(([key,[min,max]])=>{
+  const face=pmFace(),isTag=s.kind==='keytag';
+  const knob=([key,[min,max]])=>{
+    const current=key==='relief'?face.relief:s[key];
     const label=s.kind==='organiser'&&key==='width'?t('Diameter','القطر'):s.kind==='organiser'&&key==='depth'?t('Height','الارتفاع'):s.kind==='organiser'&&key==='wall'?t('Wall thickness','سماكة الجدار'):pmLabel(pmKnobLabels[key]);
     const suffix=key==='flutes'?'':key==='twist'?'°':t(' mm',' مم');
     const metric=key!=='flutes'&&key!=='twist';
-    const value=metric?`<span class="pm-number"><input id="pm-exact-${key}" data-mm="${key}" inputmode="decimal" aria-label="${label} (${t('mm','مم')})" maxlength="6" value="${pmNum(s[key])}"><small>${suffix.trim()}</small></span>`:`<output for="pm-d-${key}">${pmNum(s[key])}${suffix}</output>`;
-    return `<div class="pm-knob"><div><label for="pm-d-${key}">${label}</label>${value}</div><input id="pm-d-${key}" data-shape-key="${key}" data-suffix="${suffix}" type="range" min="${min}" max="${max}" step="${metric ? 0.1 : 1}" value="${s[key]}"></div>`;
-  }).join('');
-  const lettering=s.kind==='organiser'?'':`<label class="pm-field">${t('Your text · English or Arabic','النص · بالعربية أو الإنجليزية')}<input id="pm-lettering" data-shape-key="text" dir="auto" maxlength="48" value="${esc(s.text)}"></label>${pmSelect('pm-letter-style',t('Lettering style','شكل الحروف'),ServiceQuotes.printSurfaces,s.lettering)}`;
+    const value=metric?`<span class="pm-number"><input id="pm-exact-${key}" data-mm="${key}" inputmode="decimal" aria-label="${label} (${t('mm','مم')})" maxlength="6" value="${pmNum(current)}"><small>${suffix.trim()}</small></span>`:`<output for="pm-d-${key}">${pmNum(current)}${suffix}</output>`;
+    return `<div class="pm-knob"><div><label for="pm-d-${key}">${label}</label>${value}</div><input id="pm-d-${key}" data-shape-key="${key}" data-suffix="${suffix}" type="range" min="${min}" max="${max}" step="${metric ? 0.1 : 1}" value="${current}"></div>`;
+  };
+  const knobs=Object.entries(ServiceQuotes.printLimits[s.kind]);
+  const regular=knobs.filter(([key])=>!isTag||key!=='relief').map(knob).join('');
+  const lettering=s.kind==='organiser'?'':`<label class="pm-field">${t('Your text · English or Arabic','النص · بالعربية أو الإنجليزية')}<input id="pm-lettering" data-shape-key="text" dir="auto" maxlength="48" value="${esc(face.text)}"></label>${pmSelect('pm-letter-style',t('Lettering style','شكل الحروف'),ServiceQuotes.printSurfaces,face.lettering)}`;
+  const logoPanel='<section class="pm-logo-panel" data-print-logo></section>';
+  const sideControls=isTag?`<div class="pm-tag-art">
+    <h2>${t('Design side','وجه التصميم')}</h2><div class="pm-tag-sides" role="group" aria-label="${t('Choose the side to edit','اختر الوجه للتعديل')}">
+      ${['front','back'].map(side=>`<button type="button" data-pm-side="${side}" aria-pressed="${side===pmState.side}" aria-label="${pmSideName(side)}"><strong>${pmSideName(side)}</strong><small>${pmArtworkKind(pmFace(side))}</small></button>`).join('')}
+    </div>${pmSelect('pm-side-finish',t('Finish for this side','تشطيب هذا الوجه'),{...ServiceQuotes.printSurfaces,mixed:['Mixed','مختلط']},pmSideFinish(face))}
+    <p class="pm-face-error" role="status" hidden></p>
+    <div class="pm-knobs pm-tag-text">${lettering}${knob(knobs.find(([key])=>key==='relief'))}</div>${logoPanel}</div>
+    <h2 class="pm-tag-dimensions">${t('Tag dimensions','أبعاد الميدالية')}</h2>`:(s.kind==='organiser'?'':logoPanel);
   return sources+`<div class="pm-shapes" role="group" aria-label="${t('Choose a shape','اختر الشكل')}">${Object.entries(pmShapes()).map(([id,pair])=>`<button data-shape="${id}" type="button" aria-pressed="${id===s.kind}"><i class="pm-glyph pm-glyph-${id}" aria-hidden="true"></i><span>${pmLabel(pair)}</span></button>`).join('')}</div>
-    ${s.kind==='organiser'?'':'<section class="pm-logo-panel" data-print-logo></section>'}<div class="pm-knobs">${lettering}${regular}</div><div class="pm-history"><button type="button" id="pm-undo">${t('Undo','تراجع')}</button><button type="button" id="pm-redo">${t('Redo','إعادة')}</button><small>${t('Design saved on this device','يُحفظ التصميم على هذا الجهاز')}</small></div>`;
+    ${sideControls}<div class="pm-knobs">${isTag?'':lettering}${regular}</div><div class="pm-history"><button type="button" id="pm-undo">${t('Undo','تراجع')}</button><button type="button" id="pm-redo">${t('Redo','إعادة')}</button><small>${t('Design saved on this device','يُحفظ التصميم على هذا الجهاز')}</small></div>`;
 }
 function pmSettingsControls(){
   const t=pmText,q=pmState.settings,f=ServiceQuotes.fieldsFor('3d-printing'),p=ServiceQuotes.printProfiles[q.material];
@@ -85,18 +109,49 @@ function mountPrintBuilder(host){
   const enDigits=value=>String(value).trim().replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-0x660)).replace(/[۰-۹]/g,c=>String(c.charCodeAt(0)-0x6f0)).replace(/[٫,]/g,'.');
   const modelKey=()=>state.mode==='design'?JSON.stringify(state.shape):state.upload;
   const mm=()=>t(' mm',' مم');
-  const logoEditor=bindPrintLogoEditor(controls,{state,engine:()=>engine,commit,refresh,applyLogo(logo){
-    const shape={...state.shape};if(logo)shape.logo=logo;else delete shape.logo;
-    state.shape=shape;rememberPrintMaker();schedule();
-  }});
+  function writeFace(patch,side=state.side){
+    const back=state.shape.kind==='keytag'&&side==='back';
+    const base=back?{text:'',lettering:'raised',relief:1,...state.shape.back}:state.shape;
+    const next={...base,...patch};
+    if(!next.logo)delete next.logo;
+    state.shape=back?{...state.shape,back:next}:next;
+    rememberPrintMaker();schedule();
+  }
+  const logoEditor=bindPrintLogoEditor(controls,{state,engine:()=>engine,commit,refresh,face:pmFace,applyLogo(logo,side){writeFace({logo},side);}});
   function notify(message){$('#model-message').textContent=message;}
   function historyButtons(){if($('#pm-undo')){$('#pm-undo').disabled=!state.past.length;$('#pm-redo').disabled=!state.future.length;}}
-  function commit(){const next=JSON.stringify(state.shape);if(next!==committed){state.past.push(committed);if(state.past.length>36)state.past.shift();state.future=[];committed=next;}historyButtons();rememberPrintMaker();}
+  function commit(side=state.side){const next=JSON.stringify(state.shape);if(next!==committed){state.past.push({shape:committed,side});if(state.past.length>36)state.past.shift();state.future=[];committed=next;}historyButtons();rememberPrintMaker();}
   function showPanel(){
     host.querySelectorAll('[data-pm-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.pmTab===state.tab)));
     controls.innerHTML=state.tab==='design'?pmDesignControls():state.tab==='settings'?pmSettingsControls():'<div id="pm-checks"></div>';
     if($('#model-scale'))$('#model-scale').setAttribute('aria-invalid',String(!validScale));
     logoEditor.render();historyButtons();checks();
+  }
+  function selectSide(side,animate){
+    if(state.mode!=='design'||state.shape.kind!=='keytag')return;
+    const changed=state.side!==side;if(changed)logoEditor.endDrag();
+    state.side=side;state.poseFace=side;
+    if(state.view==='section')state.view='solid';
+    if(changed)showPanel();
+    rememberPrintMaker();stage?.showFace(side,animate);refresh();
+  }
+  function faceStatus(){
+    const tag=state.mode==='design'&&state.shape.kind==='keytag',flip=$('#pm-flip'),badge=$('#pm-shown-side');
+    flip.hidden=!tag;badge.hidden=!tag;
+    const faceView=tag&&(state.poseFace!==null||q.axis==='z');
+    $('[data-pm-camera=front]').textContent=faceView?t('Edge view','عرض الحافة'):t('Front','أمامي');
+    $('[data-pm-camera=top]').textContent=faceView?t('Face-on','عرض مباشر'):t('Top','علوي');
+    if(!tag)return;
+    badge.textContent=state.poseFace===null&&q.axis!=='z'?t('Build orientation','اتجاه الطباعة'):pmSideName(state.side);
+    flip.textContent=state.side==='front'?t('Flip to back','اقلب للوجه الخلفي'):t('Flip to front','اقلب للوجه الأمامي');
+    controls.querySelectorAll('[data-pm-side]').forEach(button=>{button.querySelector('small').textContent=pmArtworkKind(pmFace(button.dataset.pmSide));});
+    const finish=$('#pm-side-finish');
+    if(finish){
+      const value=pmSideFinish(pmFace()),mixed=finish.querySelector('[value=mixed]');
+      mixed.hidden=value!=='mixed';mixed.disabled=true;finish.value=value;
+    }
+    const issue=controls.querySelector('.pm-face-error');
+    if(issue){issue.hidden=!error;issue.textContent=error;}
   }
   function checks(){
     const box=$('#pm-checks');if(!box)return;
@@ -132,7 +187,7 @@ function mountPrintBuilder(host){
         const points=engine.preparePrintVertices(loaded.vertices,q.axis,ServiceQuotes.unitMM[q.units]*q.scale/100);
         prepared={source:loaded,points};geometricKey=gkey;
         const fit=state.mode==='upload'?state.upload:state.shape.kind;
-        stage.model(points,m.dims,ServiceQuotes.printProfiles[q.material].bed,fit!==fitted,loaded.vertices,plan.shape);fitted=fit;
+        stage.model(points,m.dims,ServiceQuotes.printProfiles[q.material].bed,fit!==fitted,loaded.vertices,plan.shape,q.axis,state.poseFace);fitted=fit;
       }
       if(validQuantity)items=ServiceQuotes.suggestedQuote({service:'3d-printing',scope:{...q,printPlan:plan}}).items;
     }else if(prepared&&(state.mode==='upload'||error)){
@@ -146,12 +201,12 @@ function mountPrintBuilder(host){
     $('#pm-total').textContent=items.length?pmMoney(items.reduce((n,it)=>n+it.price*it.quantity,0)):review?t('Team review','مراجعة الفريق'):'—';
     $('#pm-price-lines').innerHTML=items.length?items.map(it=>`<div><span>${esc(it.labels[lang])} × ${pmNum(it.quantity)}</span><strong>${pmMoney(it.price*it.quantity)}</strong></div>`).join('')+`<p>${t('Sample QAR rates. The team confirms production and delivery in the quote.','أسعار نموذجية بالريال القطري. يؤكّد الفريق تكلفة الإنتاج والتوصيل في عرض السعر.')}</p>`:`<p>${t('A sample price is available for closed models that fit the selected machine.','يتوفر سعر تقديري للنماذج المغلقة التي تقع ضمن مساحة الطابعة المختارة.')}</p>`;
     $('#model-next').disabled=!ready||!validQuantity;$('#pm-download').disabled=!ready;
-    $('#pm-edit-logo').hidden=state.mode!=='design'||!state.shape.logo;
+    $('#pm-edit-logo').hidden=state.mode!=='design'||!pmFace().logo;faceStatus();
     notify(error||(logoEditor.busy()?t('Tracing your logo…','جارٍ استخراج محيط الشعار…'):invalidSize?invalidSize.dataset.error:!validScale?t('Enter a scale from 1 to 500%.','أدخل مقياساً بين ١ و٥٠٠٪.'):!validQuantity?t('Enter a whole quantity from 1 to 100,000.','أدخل عدداً صحيحاً من ١ إلى ١٠٠٬٠٠٠.'):review?(!m.closed?t('Mesh needs review. You can still send it to the studio.','تحتاج الشبكة إلى مراجعة. لا يزال بإمكانك إرسالها إلى الاستوديو.'):t('This size exceeds the sample build volume. Resize it or request team review.','يتجاوز المقاس مساحة الطباعة النموذجية. صغّر النموذج أو اطلب مراجعة الفريق.')):''));
     host.dataset.ready=String(ready);host.dataset.meshStatus=m?(m.closed?(m.fits?'fits':'oversize'):'review'):'empty';style();checks();logoEditor.draw();
   }
   function message(code){
-    const words={size:['Choose a file up to 10 MB.','اختر ملفاً لا يتجاوز ١٠ م.ب.'],type:['Choose an STL, OBJ or GLB model.','اختر نموذج STL أو OBJ أو GLB.'],embedded:['Export a self-contained GLB with embedded geometry.','صدّر ملف GLB مستقلاً يتضمن بيانات النموذج.'],complex:['The preview supports up to 200,000 triangles. Simplify the mesh and try again.','تدعم المعاينة حتى ٢٠٠٬٠٠٠ مثلث. بسّط الشبكة ثم أعد المحاولة.'],unsupported:['Export a static triangle mesh as STL, OBJ or uncompressed GLB.','صدّر شبكة مثلثات ثابتة بصيغة STL أو OBJ أو GLB غير مضغوط.'],lettering:['Enter visible lettering or clear the text field.','أدخل نصاً ظاهراً أو اترك حقل النص فارغاً.'],mesh:['This file has no readable triangle mesh. Choose another file.','تعذرت قراءة شبكة مثلثات في هذا الملف. اختر ملفاً آخر.']};
+    const words={opposingCuts:['The two engravings meet inside the tag. Increase the base thickness, reduce a depth or move a logo.','يلتقي الحفر من الوجهين داخل الميدالية. زِد سماكة القاعدة أو خفّف عمق الحفر أو غيّر موضع الشعار.'],size:['Choose a file up to 10 MB.','اختر ملفاً لا يتجاوز ١٠ م.ب.'],type:['Choose an STL, OBJ or GLB model.','اختر نموذج STL أو OBJ أو GLB.'],embedded:['Export a self-contained GLB with embedded geometry.','صدّر ملف GLB مستقلاً يتضمن بيانات النموذج.'],complex:['The preview supports up to 200,000 triangles. Simplify the mesh and try again.','تدعم المعاينة حتى ٢٠٠٬٠٠٠ مثلث. بسّط الشبكة ثم أعد المحاولة.'],unsupported:['Export a static triangle mesh as STL, OBJ or uncompressed GLB.','صدّر شبكة مثلثات ثابتة بصيغة STL أو OBJ أو GLB غير مضغوط.'],lettering:['Enter visible lettering or clear the text field.','أدخل نصاً ظاهراً أو اترك حقل النص فارغاً.'],mesh:['This file has no readable triangle mesh. Choose another file.','تعذرت قراءة شبكة مثلثات في هذا الملف. اختر ملفاً آخر.']};
     return code?.startsWith('logo')?printLogoMessage(code):pmLabel(words[code]||words.mesh);
   }
   async function rebuild(){
@@ -183,11 +238,20 @@ function mountPrintBuilder(host){
     showPanel();rebuild();
   }
   function editShape(key,value){
+    if(['text','lettering','relief'].includes(key)){writeFace({[key]:value});return;}
     state.shape={...state.shape,[key]:value};rememberPrintMaker();schedule();
   }
   host.addEventListener('click',event=>{
     const b=event.target.closest('button,a');if(!b)return;
-    if(b.dataset.pmTab){state.tab=b.dataset.pmTab;showPanel();refresh();return;}
+    if(b.dataset.pmSide||b.id==='pm-flip'){
+      const side=b.dataset.pmSide||(state.side==='front'?'back':'front');
+      selectSide(side,true);if(b.dataset.pmSide)controls.querySelector('[data-pm-side='+side+']')?.focus({preventScroll:true});return;
+    }
+    if(b.dataset.pmTab){
+      state.tab=b.dataset.pmTab;showPanel();
+      if(state.tab==='design'&&state.mode==='design'&&state.shape.kind==='keytag'&&q.axis!=='z')selectSide(state.side,false);else refresh();
+      return;
+    }
     if(b.dataset.pmSource){
       if(state.mode===b.dataset.pmSource)return;
       logoEditor.cancel();state.mode=b.dataset.pmSource;q.units=state.mode==='upload'&&/\.glb$/i.test(state.upload?.name||'')?'m':'mm';
@@ -196,7 +260,7 @@ function mountPrintBuilder(host){
     if(b.dataset.shape){
       if(state.shape.kind===b.dataset.shape)return;
       const previous=state.shape;
-      logoEditor.cancel();state.shape=ServiceQuotes.defaultShape(b.dataset.shape);
+      logoEditor.cancel();state.side='front';state.poseFace=null;state.shape=ServiceQuotes.defaultShape(b.dataset.shape);
       if(state.shape.kind!=='organiser'){
         state.shape.text=t('Dukaan','دكان');
         if(previous.logo)Object.assign(state.shape,{logo:previous.logo,text:previous.text,lettering:previous.lettering,relief:previous.relief});
@@ -205,7 +269,10 @@ function mountPrintBuilder(host){
     }
     if(b.id==='pm-undo'||b.id==='pm-redo'){
       const undo=b.id==='pm-undo',from=undo?state.past:state.future,to=undo?state.future:state.past;
-      if(!from.length)return;logoEditor.cancel();to.push(JSON.stringify(state.shape));committed=from.pop();state.shape=JSON.parse(committed);rememberPrintMaker();showPanel();schedule();return;
+      if(!from.length)return;logoEditor.cancel();
+      const entry=from.pop();to.push({shape:JSON.stringify(state.shape),side:entry.side});committed=entry.shape;
+      state.shape=JSON.parse(committed);state.side=state.shape.kind==='keytag'?entry.side:'front';state.poseFace=state.shape.kind==='keytag'?state.side:null;
+      rememberPrintMaker();showPanel();schedule();return;
     }
     if(b.dataset.pmMode){state.view=b.dataset.pmMode;style();return;}
     if(b.id==='pm-logo-preview'||b.id==='pm-edit-logo'){
@@ -244,6 +311,14 @@ function mountPrintBuilder(host){
       }
       editShape(key,value);if(event.type==='change')commit();return;
     }
+    if(el.id==='pm-side-finish'){
+      const face=pmFace(),finish=el.value;
+      if(finish==='mixed'||(face.lettering===finish&&(!face.logo||face.logo.style===finish)))return;
+      const patch={lettering:finish};if(face.logo)patch.logo={...face.logo,style:finish};
+      writeFace(patch);commit();$('#pm-letter-style').value=finish;
+      if($('#pm-logo-style'))$('#pm-logo-style').value=finish;
+      return;
+    }
     if(el.id==='pm-letter-style'){editShape('lettering',el.value);commit();return;}
     if(el.id==='model-file'){if(event.type==='change')pickFile(el.files[0]);return;}
     if(el.id==='pm-cut'){state.slice=Number(el.value);refresh();return;}
@@ -254,7 +329,8 @@ function mountPrintBuilder(host){
       const good=(quantity?/^\d+$/:/^\d+(?:\.\d{1,2})?$/).test(digits)&&n>=1&&n<=(quantity?100000:500);
       if(quantity)validQuantity=good;else validScale=good;
       el.setAttribute('aria-invalid',String(!good));if(good)q[prop]=n;
-    }else if(prop==='description')q.designNote=value;
+    }else if(prop==='axis'){q.axis=value;state.poseFace=null;}
+    else if(prop==='description')q.designNote=value;
     else if(prop==='material'){
       if(q.material===value)return;
       q.material=value;q.layer=ServiceQuotes.printProfiles[value].layers[1];q.infill=value==='resin'?100:15;showPanel();

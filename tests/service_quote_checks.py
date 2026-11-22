@@ -98,6 +98,12 @@ def verify_quote(owner,customer,base,messages,language,headers,artifacts,enquiry
         if shape:
             row_count+=1+(2 if shape['kind']=='organiser' else int(bool(shape['text']))+int(shape['kind']=='keytag'))
             if shape.get('logo'): row_count+=4
+            if 'back' in shape:
+                back=shape['back']
+                row_count+=int(not shape.get('text') and not shape.get('logo'))
+                row_count+=int(bool(back['text']))+4*int(bool(back.get('logo')))+int(not back['text'] and not back.get('logo'))
+    plan=brief['scope'].get('printPlan',{})
+    compare_print_file=proof is not None and plan.get('shape',{}).get('back') and plan['units']=='mm' and plan['axis']=='z' and plan['scale']==100
     arabic=locale=='ar'
     other='en' if arabic else 'ar'
     team=owner.new_page()
@@ -107,9 +113,14 @@ def verify_quote(owner,customer,base,messages,language,headers,artifacts,enquiry
     if brief['scope'].get('printPlan'):
         team.locator('[data-admin-model] summary').click()
         expect(team.locator('[data-admin-model] [data-view-controls]')).to_be_visible(timeout=15000)
+        if brief['scope']['printPlan'].get('shape',{}).get('back'):
+            team.locator('[data-admin-model] [data-print-flip]').click()
+            expect(team.locator('[data-admin-model] .gift-surface')).to_have_attribute('data-face','back')
+            if check_summary:check_summary(team.locator('.tide-scope').first,brief,locale)
         with team.expect_download() as team_stl:
             team.locator('[data-admin-model] [data-print-stl]').click()
         assert team_stl.value.suggested_filename==filename.rsplit('.',1)[0]+'-print-mm.stl'
+        if compare_print_file:assert team_stl.value.path().read_bytes()==proof
         team.locator('[data-admin-model] summary').click()
     draft=team.locator('#quote-form')
     rows=draft.locator('.quote-row')
@@ -166,6 +177,14 @@ def verify_quote(owner,customer,base,messages,language,headers,artifacts,enquiry
         review.locator('.customer-design summary').click()
         preview=review.locator('[data-design-preview=print]')
         expect(preview.locator('.proof-controls')).to_be_visible(timeout=15000)
+        if brief['scope']['printPlan'].get('shape',{}).get('back'):
+            preview.locator('[data-print-flip]').click()
+            expect(preview.locator('.gift-surface')).to_have_attribute('data-face','back')
+            preview.locator('[data-print-flip]').click()
+            expect(preview.locator('.gift-surface')).to_have_attribute('data-face','front')
+            if compare_print_file:
+                with review.expect_download() as customer_stl:preview.locator('[data-print-stl]').click()
+                assert customer_stl.value.path().read_bytes()==proof
         preview.locator('[data-turn=right]').click()
         review.locator('.customer-design summary').click()
     if proof:
