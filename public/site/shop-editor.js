@@ -1,5 +1,6 @@
 const shopStudioSessions=new Map();
-function shopDesignPath(sku,id){
+function shopDesignPath(sku,id,destination='bag'){
+  if(destination==='box')return boxPath+'/design/'+sku+(id?'/'+id:'');
   if(ServiceQuotes.isUV(sku))return uvPath(sku,id);
   return '#/shop/'+sku+'/customise'+(id?'/'+id:'');
 }
@@ -39,11 +40,12 @@ function shopBuilderState(sku,line){
   }
   return {quantity,spec:structuredClone(line?.spec||Q.decorDefaults(sku))};
 }
-function mountShopDesigner(host,sku,id){
-  const Q=ServiceQuotes,p=Q.shopItems[sku],key=shopDesignPath(sku,id),t=studioText;
+function mountShopDesigner(host,sku,id,destination='bag'){
+  const Q=ServiceQuotes,p=Q.shopItems[sku],key=shopDesignPath(sku,id,destination),t=studioText;
+  const backPath=shopDestinationPath(destination),backLabel=shopDestinationLabel(destination);
   let alive=true,dispose=()=>{},pending=false,releaseLogo=null;
   async function start(){
-    const line=id?(await getShopBag()).lines.find(l=>l.id===id&&l.sku===sku):null;
+    const line=id?(await getShopBag(destination)).lines.find(l=>l.id===id&&l.sku===sku):null;
     if(!alive)return;
     if(id&&!line)throw Error('stale');
     let session=shopStudioSessions.get(key);
@@ -54,9 +56,9 @@ function mountShopDesigner(host,sku,id){
     }
     const state=session.state;
     const shop={sku,state,
-      navigation:()=>studioNavigation('#/shop/bag',t('Quote bag','سلّة عرض السعر')),
-      back:()=>`<a class="shop-studio-back" href="#/shop/${sku}">${esc(shopPair(p.name))} <span aria-hidden="true">↗</span></a>`,
-      action:()=>id?t('Save changes to bag','حفظ التعديلات في السلّة'):t('Add design to quote bag','أضف التصميم إلى سلّة عرض السعر'),
+      navigation:()=>studioNavigation(backPath,backLabel),
+      back:()=>`<a class="shop-studio-back" href="${destination==='box'?boxPath:'#/shop/'+sku}">${destination==='box'?backLabel:esc(shopPair(p.name))} <span aria-hidden="true">↗</span></a>`,
+      action:()=>shopSaveLabel(destination,id),
       priceMarkup:()=>`<div class="shop-editor-price"><small>${t('Sample total including setup','السعر التقديري شاملاً التجهيز')}</small><strong data-shop-price>—</strong></div><p class="shop-editor-status" data-shop-issue role="status"></p>`,
       price(spec,raw){
         const el=host.querySelector('[data-shop-price]');if(!el)return;
@@ -68,9 +70,10 @@ function mountShopDesigner(host,sku,id){
         if(pending||!alive)return;const qty=shopCount(raw);if(!qty){shop.issue('quantity');return;}
         pending=true;host.setAttribute('aria-busy','true');
         try{
-          await saveShopLine({sku,quantity:qty,note:line?.note||'',spec,file},id,line?.stamp);shopConfirmation='';
+          await saveShopLine({sku,quantity:qty,note:line?.note||'',spec,file},id,line?.stamp,destination);if(destination==='bag')shopConfirmation='';
           if(state.artUrl)releaseLogo=state.artUrl;
-          shopStudioSessions.delete(key);if(alive)location.hash='#/shop/bag';
+          shopStudioSessions.delete(key);
+          if(alive){if(destination==='box')boxReviewOnReturn=true;location.hash=backPath;}
         }catch(err){if(alive)shop.issue(err.message);}
         finally{pending=false;if(alive)host.removeAttribute('aria-busy');}
       }
@@ -91,6 +94,6 @@ function mountShopDesigner(host,sku,id){
     language.onclick=()=>{lang=lang==='ar'?'en':'ar';localStorage.setItem('studio-lang',lang);render();};
     refreshShopBadge();
   }
-  start().catch(err=>{if(!alive)return;host.innerHTML=`<main class="shop-shell">${studioNavigation('#/shop/bag',t('Quote bag','سلّة عرض السعر'))}<div class="shop-wrap"><p role="status">${esc(shopFailure(err))}</p><a class="shop-btn" href="#/shop/bag">${t('Return to bag','العودة إلى السلّة')}</a></div></main>`;const language=host.querySelector('#language');if(language)language.onclick=()=>{lang=lang==='ar'?'en':'ar';localStorage.setItem('studio-lang',lang);render();};});
+  start().catch(err=>{if(!alive)return;host.innerHTML=`<main class="shop-shell">${studioNavigation(backPath,backLabel)}<div class="shop-wrap"><p role="status">${esc(shopFailure(err))}</p><a class="shop-btn" href="${backPath}">${backLabel}</a></div></main>`;const language=host.querySelector('#language');if(language)language.onclick=()=>{lang=lang==='ar'?'en':'ar';localStorage.setItem('studio-lang',lang);render();};});
   return ()=>{alive=false;dispose();if(releaseLogo)URL.revokeObjectURL(releaseLogo);};
 }

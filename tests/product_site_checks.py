@@ -29,7 +29,7 @@ def check_product_site(browser,base,language,artifacts):
             for index,path in enumerate(paths):
                 home.locator('.maker-pin').nth(index).click()
                 expect(page).to_have_url(base+'/site/'+path)
-                expect(page.locator('#uv-add,#model-next,#gift-next,#necklace-editor,.shop-grid').first).to_be_visible(timeout=15000)
+                expect(page.locator('#uv-add,#model-next,#gift-next,#necklace-editor,.shop-grid,[data-box-workspace]').first).to_be_visible(timeout=15000)
                 page.goto(base+'/site/#/')
             for studio in STUDIOS:
                 page.goto(base+'/site/#/service/'+studio)

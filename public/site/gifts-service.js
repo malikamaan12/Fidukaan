@@ -42,7 +42,8 @@ function giftsServicePage() {
           <h1>${tr('Custom gifts','هدايا مخصّصة')} <em>${tr('& jewellery','ومجوهرات')}</em></h1>
           <p>${tr('Personalise a gift with your artwork, turn an English or Arabic name into a necklace, or put together an order for your team in Qatar.','زيّن هدية بتصميمك، أو حوّل اسماً عربياً أو إنجليزياً إلى قلادة، أو جهّز مجموعة هدايا لفريقك في قطر.')}</p>
           <div class="atelier-hero-actions">
-            <a class="atelier-button atelier-primary" href="#/service/gifts/collection">${tr('Explore the gifts','استكشف الهدايا')}</a>
+            <a class="atelier-button atelier-primary" href="#/shop/build-a-box">${tr('Build a gift box','كوّن صندوق هدايا')}</a>
+            <a class="atelier-button atelier-quiet" href="#/service/gifts/collection">${tr('Explore the gifts','استكشف الهدايا')}</a>
             <a class="atelier-button atelier-quiet" href="#/service/gifts/necklace">${tr('Design a necklace','صمّم قلادة')}</a>
           </div>
           <a class="atelier-brief-link" href="#/service/gifts/brief">${tr('Corporate and bespoke enquiries','طلبات الشركات والقطع الخاصة')}</a>

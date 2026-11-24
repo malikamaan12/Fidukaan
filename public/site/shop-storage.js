@@ -16,23 +16,37 @@ async function shopRecord(key,change){
     tx.oncomplete=()=>resolve(value);tx.onabort=tx.onerror=()=>reject(problem||tx.error||Error('storage'));
   });
 }
-const shopEmptyBag=()=>({lines:[],revision:crypto.randomUUID()});
-async function getShopBag(){return await shopRecord('bag')||shopEmptyBag();}
-async function changeShopBag(fn,expectedRevision){
-  const bag=await shopRecord('bag',old=>{
-    const bag=old||shopEmptyBag();
+const boxPath='#/shop/build-a-box';
+let boxReviewOnReturn=false;
+const shopDestinationPath=destination=>destination==='box'?boxPath:'#/shop/bag';
+const shopDestinationLabel=destination=>destination==='box'?studioText('Your gift box','صندوقك'):studioText('Quote bag','سلّة عرض السعر');
+function shopSaveLabel(destination,editing){
+  if(destination==='box')return editing?studioText('Save to gift box','احفظ في صندوق الهدايا'):studioText('Add to gift box','أضف إلى صندوق الهدايا');
+  return editing?studioText('Save changes to bag','حفظ التعديلات في السلّة'):studioText('Add design to quote bag','أضف التصميم إلى سلّة عرض السعر');
+}
+const shopEmptyBag=key=>({lines:[],revision:crypto.randomUUID(),...(key==='box'?{giftBox:{packaging:'kraft',message:''}}:{})});
+async function getShopBag(key='bag'){
+  const saved=await shopRecord(key);
+  if(saved)return saved;
+  return key==='box'?shopRecord(key,old=>old||shopEmptyBag(key)):shopEmptyBag(key);
+}
+async function changeShopBag(fn,expectedRevision,key='bag'){
+  const bag=await shopRecord(key,old=>{
+    const bag=old||shopEmptyBag(key);
     if(expectedRevision&&bag.revision!==expectedRevision)throw Error('stale');
-    fn(bag.lines);
+    delete bag.receipt;
+    fn(bag.lines,bag);
     if(bag.lines.length>ServiceQuotes.shopBagLimit)throw Error('count');
     if(bag.lines.reduce((sum,l)=>sum+(l.file?.size||0),0)>20000000)throw Error('bytes');
     bag.revision=crypto.randomUUID();return bag;
   });
-  window.dispatchEvent(new Event('dukaan-bag'));return bag;
+  if(key==='bag')window.dispatchEvent(new Event('dukaan-bag'));
+  return bag;
 }
 function shopLinePayload(line){
   return {sku:line.sku,quantity:line.quantity,note:line.note||'',...(line.uvPlan?{uvPlan:line.uvPlan}:{}),...(line.spec?{spec:line.spec}:{})};
 }
-async function saveShopLine(input,editId,stamp){
+async function saveShopLine(input,editId,stamp,key='bag',expectedRevision){
   const normalized=ServiceQuotes.normalizeBag([shopLinePayload(input)])?.[0];
   if(!normalized||(input.file?.name||'')!==ServiceQuotes.shopAttachment(normalized))throw Error('design');
   return changeShopBag(lines=>{
@@ -41,7 +55,19 @@ async function saveShopLine(input,editId,stamp){
     const existing=!fresh.file&&lines.find(l=>!l.file&&l.sku===fresh.sku&&l.note===fresh.note&&JSON.stringify(l.uvPlan)===JSON.stringify(fresh.uvPlan)&&JSON.stringify(l.spec)===JSON.stringify(fresh.spec));
     if(existing){if(existing.quantity+fresh.quantity>10000)throw Error('quantity');existing.quantity+=fresh.quantity;existing.stamp=fresh.stamp;}
     else lines.push(fresh);
-  });
+  },expectedRevision,key);
+}
+async function postShopOrder(order,contact,language){
+  const data=new FormData();
+  for(const k of ['name','email','details'])data.set(k,(contact[k]||'').trim());
+  data.set('service','storefront');data.set('language',language);data.set('requestKey',order.revision);
+  const quoteScope={lines:order.lines.map(shopLinePayload)};
+  if(order.giftBox)quoteScope.giftBox=order.giftBox;
+  data.set('design',JSON.stringify({kind:'shop',serviceCode:'storefront',quoteScope}));
+  order.lines.forEach((line,i)=>{if(line.file)data.set('art-'+i,line.file,ServiceQuotes.shopAttachment(line));});
+  const response=await fetch('/api/enquiries',{method:'POST',body:data});
+  if(!response.ok)throw Error('send');
+  return (await response.json()).id;
 }
 function shopFailure(e){
   const t=studioText;

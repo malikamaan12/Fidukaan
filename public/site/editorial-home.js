@@ -57,15 +57,15 @@ function makerOpening(){
         <p>${tr('Put a name on a necklace, print your artwork on acrylic or design a piece for your home. Personalise it online and request a quote in Qatar.','أضف اسماً إلى قلادة، أو اطبع رسمك على الأكريليك، أو صمّم قطعة لمنزلك. خصّص قطعتك هنا واطلب عرض سعر في قطر.')}</p>
         <div class="maker-actions">
           <a class="maker-primary" href="#/shop">${tr('Shop all products','تصفّح كل المنتجات')} <span aria-hidden="true">↗</span></a>
-          <a class="maker-secondary" href="${shopDesignPath('gift-box')}">${tr('Design a gift box','صمّم صندوق هدايا')}</a>
+          <a class="maker-secondary" href="${boxPath}">${tr('Build a gift box','كوّن صندوق هدايا')}</a>
         </div>
       </div>
       <figure class="maker-feature">
         <div class="maker-image">
           <img src="shop-media/storefront-collection.webp" width="1448" height="1086" fetchpriority="high" alt="${tr('A printed acrylic plaque, fluted pen holder, gift box, name necklace and decorative arch.','لوحة أكريليك مطبوعة وحامل أقلام وصندوق هدايا وقلادة باسم وقوس للديكور.')}">
           ${pieces.map(({sku,group,x,y})=>{
-            const label=sku?studioPair(items[sku].name):tr('Browse decor','تصفّح الديكور');
-            const href=sku?shopDesignPath(sku):'#/shop/collection/'+group;
+            const label=sku==='gift-box'?tr('Build a gift box','كوّن صندوق هدايا'):sku?studioPair(items[sku].name):tr('Browse decor','تصفّح الديكور');
+            const href=sku==='gift-box'?boxPath:sku?shopDesignPath(sku):'#/shop/collection/'+group;
             return `<a class="maker-pin" style="--pin-x:${x}%;--pin-y:${y}%" href="${href}" aria-label="${esc(label)}"><b aria-hidden="true">+</b><span aria-hidden="true">${esc(label)}</span></a>`;
           }).join('')}
         </div>

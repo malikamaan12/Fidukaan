@@ -184,6 +184,7 @@ if __name__=='__main__':
     parser.add_argument('--fresh-quotes',action='store_true',help='Test declines, expiry and fresh approvals for every service in both languages.')
     parser.add_argument('--quote-reminders',action='store_true',help='Verify the expiry reminder inbox and exclusions across all services in both languages.')
     parser.add_argument('--uv-workspace',action='store_true',help='Verify layered UV prints, editable projects, physical proofs and quote approval.')
+    parser.add_argument('--gift-box',action='store_true',help='Build a gift box across five collections and approve its quote in both languages.')
     parser.add_argument('--storefront',action='store_true',help='Personalise all 19 items and approve a whole-bag quote in English and Arabic.')
     parser.add_argument('--uv-shop',action='store_true',help='Verify bilingual UV artwork and mixed-product shop quote approvals.')
     parser.add_argument('--reminder-tracking',action='store_true',help='Verify bilingual dashboard tracking and duplicate-safe retries with a disposable inbox.')
@@ -237,6 +238,9 @@ if __name__=='__main__':
                 if args.print_builder:
                     from print_builder_checks import check_print_builder
                     check_print_builder(browser,base,messages,language,HEADERS,args.artifacts)
+                if args.gift_box:
+                    from gift_box_checks import check_gift_boxes
+                    check_gift_boxes(browser,base,messages,language,HEADERS,args.artifacts)
                 if args.storefront:
                     from storefront_checks import check_storefront
                     check_storefront(browser,base,messages,language,HEADERS,args.artifacts)

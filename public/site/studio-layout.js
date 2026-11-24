@@ -33,6 +33,7 @@ function studioNavigation(projectHref='#/contact',projectLabel=t().navContact) {
         <div class="studio-menu-links">
           <a href="#/">${studioText('Home','الرئيسية')}</a>
           <a href="#/shop">${studioText('Shop all products','تصفّح كل المنتجات')}</a>
+          <a href="#/shop/build-a-box">${studioText('Build a gift box','كوّن صندوق هدايا')}</a>
           <a href="#/services">${labels.navServices}</a>
           <a href="#/shop/collection/decor">${studioText('Personalised decor','ديكور حسب الطلب')}</a>
           <a href="#/shop/bag">${studioText('Quote bag','سلّة عرض السعر')}</a><a href="#/approach">${labels.navWork}</a>

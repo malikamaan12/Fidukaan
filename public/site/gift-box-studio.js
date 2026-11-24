@@ -1,0 +1,259 @@
+/* The gift box uses its own persistent draft and shares the catalogue design studios. */
+let giftBoxWrites=Promise.resolve();
+let giftBoxSending=false,giftBoxFilter='';
+const giftBoxContact={name:'',email:''};
+
+function giftBoxProductName(sku){
+  return sku==='gift-box'?studioText('Box with a personalised lid','علبة بغطاء مخصّص'):shopPair(ServiceQuotes.shopItems[sku].name);
+}
+
+function giftBoxPage(){
+  const t=studioText,Q=ServiceQuotes;
+  const packages=Object.entries(Q.giftBoxPackaging).map(([key,pack])=>`
+    <label class="box-option" data-pack-option="${key}">
+      <input type="radio" name="packaging" value="${key}" ${key==='kraft'?'checked':''}>
+      <i aria-hidden="true"></i><span>${shopPair(pack.name)}</span><bdi>${shopMoney(pack.price)}</bdi>
+    </label>`).join('');
+  const filters=[['',t('All','الكل')],...shopGroupOrder.map(group=>[group,shopPair(Q.shopGroups[group])])];
+  return `<main class="shop-shell box-shell" data-shop data-gift-box>
+    ${studioNavigation('#/shop/bag',t('Quote bag','سلّة عرض السعر'))}
+    <div class="shop-wrap">
+      <a class="shop-crumb" href="#/shop">${t('Back to the shop','العودة إلى المتجر')}</a>
+      <div data-box-workspace aria-busy="true" inert>
+        <header class="box-opening">
+          <div class="box-intro">
+            <h1>${t('Build your','كوّن صندوق')} <em>${t('gift box.','هداياك.')}</em></h1>
+            <p>${t('Pick the packaging, mix pieces from our five collections and tuck in a personal note. We’ll quote the whole box together.','اختر التغليف واجمع قطعاً من مجموعاتنا الخمس وأضف بطاقة بكلماتك. سنرسل لك عرض سعر واحداً للصندوق بكل محتوياته.')}</p>
+            <fieldset class="box-packaging"><legend>${t('Choose your packaging','اختر التغليف')}</legend><div>${packages}</div></fieldset>
+            <button type="button" class="shop-btn box-main-btn" data-box-jump="box-catalogue">${t('Choose your items','اختر قطعك')} <span aria-hidden="true">↓</span></button>
+          </div>
+          <figure class="box-package-preview">
+            <img data-pack-photo src="shop-media/box-kraft.webp" width="1080" height="720" fetchpriority="high" alt="${shopPair(Q.giftBoxPackaging.kraft.description)}">
+            <figcaption><strong data-pack-name>${shopPair(Q.giftBoxPackaging.kraft.name)}</strong><span data-pack-caption>${shopPair(Q.giftBoxPackaging.kraft.description)}</span></figcaption>
+          </figure>
+        </header>
+        <div class="box-layout">
+          <section class="box-catalogue" id="box-catalogue" aria-labelledby="box-catalogue-title" tabindex="-1">
+            <div class="box-section-bar"><h2 id="box-catalogue-title">${t('Fill your box','اختر محتويات الصندوق')}</h2>
+              <button type="button" class="box-jump" data-box-jump="box-review">${t('Review box','راجع الصندوق')} <bdi data-box-jump-count></bdi> <span aria-hidden="true">↓</span></button></div>
+            <div class="box-filters" role="group" aria-label="${t('Filter items by collection','تصفية القطع حسب المجموعة')}">
+              ${filters.map(([key,label])=>`<button type="button" data-box-filter="${key}" aria-pressed="${!key}">${label}</button>`).join('')}
+            </div>
+            <div class="box-grid" data-box-cards></div>
+          </section>
+          <aside id="box-review" class="box-review" tabindex="-1" aria-labelledby="box-review-title">
+            <header><h2 id="box-review-title">${t('Your gift box','صندوق هداياك')}</h2><p data-box-count></p><button class="box-more" type="button" data-box-jump="box-catalogue" hidden>${t('Add more items','أضف قطعاً أخرى')}</button></header>
+            <div data-box-lines></div>
+            <div class="box-card-note">
+              <label for="box-message">${t('Gift card message','رسالة بطاقة الهدية')} <small>${t('Optional','اختياري')}</small></label>
+              <textarea id="box-message" rows="3" dir="auto" maxlength="${Q.giftBoxMessageLimit}" aria-describedby="box-counter" placeholder="${t('Write a note for the person opening the box…','اكتب بضع كلمات لمن سيفتح الصندوق…')}"></textarea>
+              <small id="box-counter"></small>
+            </div>
+            <dl class="box-totals" data-box-totals></dl>
+            <form class="box-quote" data-box-quote>
+              <label>${L().name}<input name="name" required maxlength="150" dir="auto" autocomplete="name" value="${esc(giftBoxContact.name)}"></label>
+              <label>${L().email}<input name="email" type="email" required maxlength="254" dir="ltr" autocomplete="email" value="${esc(giftBoxContact.email)}"></label>
+              <button type="submit" class="shop-btn box-main-btn" disabled>${t('Request one box quote','اطلب عرض سعر للصندوق')}</button>
+            </form>
+          </aside>
+        </div>
+      </div>
+      <section data-box-receipt class="box-receipt" hidden tabindex="-1"></section>
+      <p class="box-feedback" data-box-status role="status" aria-live="polite"></p>
+    </div>${footer()}</main>`;
+}
+
+function giftBoxCard(sku){
+  const t=studioText,Q=ServiceQuotes,p=Q.shopItems[sku],name=giftBoxProductName(sku);
+  const path=shopDesignPath(sku,null,'box');
+  return `<article class="box-item" data-box-sku="${sku}">
+    <a class="box-item-image" href="${path}" aria-label="${esc(t('Personalise ','خصّص ')+name)}"><img src="${Q.shopImage(sku)}" alt="" loading="lazy" width="400" height="280"></a>
+    <div class="box-item-info"><small>${shopPair(Q.shopGroups[p.group])}</small><h3>${esc(name)}</h3>
+    <p>${t('From','من')} <bdi>${shopMoney(p.unit)}</bdi> ${t('per piece','للقطعة')}</p>
+    <div class="box-item-actions">${p.group==='jewellery'
+      ?`<a class="box-add" href="${path}">${t('Add a name','أضف اسماً')} <span aria-hidden="true">+</span></a>`
+      :`<button class="box-add" type="button" data-box-add="${sku}" aria-label="${esc(t('Add ','أضف ')+name)}"><span aria-hidden="true">+</span> ${t('Add','أضف')}</button>
+        <a class="box-personalise" href="${path}" aria-label="${esc(t('Personalise ','خصّص ')+name)}">${t('Personalise','خصّص')}</a>`}</div></div></article>`;
+}
+
+function giftBoxLine(line){
+  const t=studioText,Q=ServiceQuotes,name=giftBoxProductName(line.sku),rate=Q.shopLineRates(line);
+  const detail=line.uvPlan?[line.uvPlan.text,shopPair(Q.uvFinishes[line.uvPlan.finish])].filter(Boolean).join(' · '):shopDesignSummary(line);
+  return `<article class="box-line" data-box-line="${esc(line.id)}">
+    <img src="${Q.shopImage(line.sku)}" width="64" height="64" alt="">
+    <div><strong>${esc(name)}</strong>${detail?`<small dir="auto">${esc(detail)}</small>`:''}
+    <a href="${shopDesignPath(line.sku,line.id,'box')}">${t('Edit design','عدّل التصميم')}</a>
+    <div class="box-line-controls">
+      <div class="box-stepper" role="group" aria-label="${esc(t('Quantity for ','كمية ')+name)}">
+        <button type="button" data-box-step="-1" aria-label="${t('Decrease quantity','تقليل الكمية')}" ${line.quantity===1?'disabled':''}>−</button>
+        <span data-box-qty>${shopNumber(line.quantity)}</span>
+        <button type="button" data-box-step="1" aria-label="${t('Increase quantity','زيادة الكمية')}" ${line.quantity>=10000?'disabled':''}>+</button>
+      </div><button class="box-remove" type="button" data-box-remove aria-label="${esc(t('Remove ','احذف ')+name)}">${t('Remove','حذف')}</button></div></div>
+    <bdi>${shopMoney(line.quantity*Math.round(rate.unit*100)/100)}</bdi></article>`;
+}
+
+function mountGiftBox(host){
+  const Q=ServiceQuotes,t=studioText,$=selector=>host.querySelector(selector);
+  const workspace=$('[data-box-workspace]'),receipt=$('[data-box-receipt]'),status=$('[data-box-status]');
+  const form=$('[data-box-quote]'),message=$('#box-message');
+  let box,alive=true,stale=false,noticeTimer;
+  document.title=t('Build your gift box | Dukaan Qatar','كوّن صندوق هداياك | دكان قطر');
+
+  function jump(id){
+    const area=document.getElementById(id);
+    area.focus({preventScroll:true});
+    area.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'start'});
+  }
+  function showStatus(text,temporary=false){
+    clearTimeout(noticeTimer);status.textContent=text;
+    if(temporary)noticeTimer=setTimeout(()=>{if(alive)status.textContent='';},3200);
+  }
+  function drawFilter(){
+    for(const button of host.querySelectorAll('[data-box-filter]'))button.setAttribute('aria-pressed',String(button.dataset.boxFilter===giftBoxFilter));
+    $('[data-box-cards]').innerHTML=shopFeatured().filter(sku=>!giftBoxFilter||Q.shopItems[sku].group===giftBoxFilter).map(giftBoxCard).join('');
+  }
+  function drawPack(key){
+    const pack=Q.giftBoxPackaging[key],photo=$('[data-pack-photo]');
+    const src='shop-media/box-'+key+'.webp';
+    if(photo.getAttribute('src')!==src)photo.src=src;
+    photo.alt=shopPair(pack.description);
+    $('[data-pack-name]').textContent=shopPair(pack.name);
+    $('[data-pack-caption]').textContent=shopPair(pack.description);
+    host.querySelector('input[name=packaging][value="'+key+'"]').checked=true;
+  }
+  function drawCount(){
+    $('#box-counter').textContent=shopNumber(message.value.length)+' / '+shopNumber(Q.giftBoxMessageLimit);
+  }
+  function drawSelection(){
+    const count=box.lines.reduce((n,l)=>n+l.quantity,0);
+    $('.box-more').hidden=!count;
+    $('[data-box-count]').textContent=t('Pieces','عدد القطع')+' · '+shopNumber(count);
+    $('[data-box-jump-count]').textContent='('+shopNumber(count)+')';
+    const selected=host.ownerDocument.activeElement;
+    const focusedLine=selected?.closest('[data-box-line]');
+    const focusKey=focusedLine?.dataset.boxLine,delta=selected?.dataset.boxStep;
+    $('[data-box-lines]').innerHTML=box.lines.length?box.lines.map(giftBoxLine).join(''):`<p class="box-empty">${t('Choose a piece from the collections to start filling your box.','أضف قطعة من المجموعات لتبدأ بتجهيز صندوقك.')}</p>`;
+    if(focusKey){
+      const row=host.querySelector('[data-box-line="'+CSS.escape(focusKey)+'"]');
+      const next=delta?row?.querySelector('[data-box-step="'+delta+'"]:enabled'):row?.querySelector('[data-box-remove]');
+      (next||row?.querySelector('a')||$('#box-review')).focus({preventScroll:true});
+    }
+    const costs=Q.giftBoxEstimate(box.lines,box.giftBox.packaging),pack=Q.giftBoxPackaging[box.giftBox.packaging];
+    const amounts=[[t('Items','القطع'),costs.pieces],[t('Design setup','تجهيز التصاميم'),costs.setup],
+      [t('Packaging','التغليف')+' · '+shopPair(pack.name),costs.packing],[t('Sample total','الإجمالي التقديري'),costs.total]];
+    $('[data-box-totals]').innerHTML=amounts.map(([label,value],i)=>`<div><dt>${esc(label)}</dt><dd><bdi ${i===3?'data-box-total':''}>${shopMoney(value)}</bdi></dd></div>`).join('');
+    form.querySelector('[type=submit]').disabled=!count||giftBoxSending||stale;
+  }
+  function draw(){
+    const complete=!!box.receipt&&!box.lines.length;
+    workspace.hidden=complete;workspace.inert=complete||giftBoxSending;workspace.setAttribute('aria-busy',String(giftBoxSending));
+    receipt.hidden=!complete;
+    if(complete){
+      form.elements.name.value='';form.elements.email.value='';
+      receipt.innerHTML=`<img src="shop-media/box-${box.receipt.packaging}.webp" alt="" width="540" height="360"><div><h1>${t('Gift box quote requested.','تم طلب عرض سعر الصندوق.')}</h1><p>${t('Your enquiry reference','الرقم المرجعي لطلبك')} <bdi data-box-reference>${esc(box.receipt.id)}</bdi></p><button type="button" class="shop-btn box-main-btn" data-box-new>${t('Build another box','كوّن صندوقاً آخر')}</button> <a href="#/shop">${t('Back to the shop','العودة إلى المتجر')}</a></div>`;
+      return;
+    }
+    drawPack(box.giftBox.packaging);message.value=box.giftBox.message;drawCount();drawSelection();
+  }
+  function report(err){
+    if(!alive)return;
+    if(err?.message==='stale'){
+      stale=true;form.querySelector('[type=submit]').disabled=true;
+      showStatus(t('Your box changed on this device. Reload to see the saved version.','تغيّر صندوقك على هذا الجهاز. أعد تحميله لعرض النسخة المحفوظة.'));
+    }else showStatus(shopFailure(err));
+    if(stale||!box){
+      const retry=document.createElement('button');
+      retry.type='button';retry.textContent=t('Reload box','أعد تحميل الصندوق');retry.onclick=()=>render();
+      status.append(' ',retry);
+    }
+  }
+  function enqueue(write,updated,fieldEdit=false){
+    const operation=giftBoxWrites.then(async()=>{
+      if(stale)throw Error('stale');
+      box=await write();
+      if(alive&&updated)updated();
+    });
+    giftBoxWrites=operation.catch(err=>{
+      if(fieldEdit&&err?.message!=='stale'){stale=true;if(alive)form.querySelector('[type=submit]').disabled=true;}
+      report(err);
+    });
+    return operation;
+  }
+  function setField(key,value,updated){
+    return enqueue(()=>changeShopBag((_,draft)=>{draft.giftBox[key]=value;},box.revision,'box'),updated,true);
+  }
+  host.addEventListener('click',event=>{
+    const button=event.target.closest('button');if(!button)return;
+    if(button.hasAttribute('data-box-jump'))return jump(button.dataset.boxJump);
+    if(button.hasAttribute('data-box-filter')){giftBoxFilter=button.dataset.boxFilter;drawFilter();return;}
+    if(!box||giftBoxSending||stale)return;
+    if(button.hasAttribute('data-box-new')){
+      enqueue(()=>changeShopBag(()=>{},box.revision,'box'),()=>{showStatus('');giftBoxFilter='';drawFilter();draw();window.scrollTo({top:0,behavior:'instant'});});
+      return;
+    }
+    const sku=button.dataset.boxAdd;
+    if(sku){
+      enqueue(()=>saveShopLine({sku,quantity:1,note:''},null,null,'box',box.revision),()=>{
+        drawSelection();showStatus(t('Added to your box','أُضيفت إلى صندوقك')+' · '+giftBoxProductName(sku),true);
+      });return;
+    }
+    const row=button.closest('[data-box-line]');
+    if(!row)return;
+    const delta=Number(button.dataset.boxStep),remove=button.hasAttribute('data-box-remove');
+    if(!remove&&delta!==1&&delta!==-1)return;
+    enqueue(()=>changeShopBag(lines=>{
+      const pos=lines.findIndex(l=>l.id===row.dataset.boxLine);
+      if(pos<0)throw Error('stale');
+      if(remove){lines.splice(pos,1);return;}
+      const quantity=lines[pos].quantity+delta;
+      if(quantity<1||quantity>10000)throw Error('quantity');
+      Object.assign(lines[pos],{quantity,stamp:crypto.randomUUID()});
+    },box.revision,'box'),()=>{drawSelection();showStatus(remove?t('Item removed.','تم حذف القطعة.'):t('Quantity updated.','تم تحديث الكمية.'),true);});
+  });
+  for(const input of host.querySelectorAll('[name=packaging]'))input.onchange=()=>{
+    drawPack(input.value);setField('packaging',input.value,drawSelection);
+  };
+  message.oninput=()=>{drawCount();setField('message',message.value);};
+  for(const key of ['name','email'])form.elements[key].oninput=e=>{giftBoxContact[key]=e.target.value;};
+  form.onsubmit=async event=>{
+    event.preventDefault();
+    if(!box||!box.lines.length||giftBoxSending||stale)return;
+    giftBoxSending=true;workspace.inert=true;workspace.setAttribute('aria-busy','true');showStatus(t('Requesting your quote…','جارٍ إرسال طلب عرض السعر…'));
+    const locale=lang,contact={name:form.elements.name.value,email:form.elements.email.value};
+    let reference='';
+    try{
+      await giftBoxWrites;
+      const order=box,current=await getShopBag('box');
+      if(stale||current.revision!==order.revision)throw Error('stale');
+      reference=await postShopOrder(order,contact,locale);
+      box=await shopRecord('box',latest=>{
+        if(latest?.revision!==order.revision)return latest;
+        return {...shopEmptyBag('box'),receipt:{id:reference,packaging:order.giftBox.packaging}};
+      });
+      Object.assign(giftBoxContact,{name:'',email:''});form.elements.name.value='';form.elements.email.value='';
+      if(alive){
+        draw();showStatus(box.receipt?'':t('Quote requested for the earlier box. Your latest changes are saved.','أُرسل طلب الصندوق السابق وحُفظت تعديلاتك الأخيرة.')+' '+reference);
+        if(box.receipt){receipt.focus();receipt.scrollIntoView({behavior:'instant'});}
+      }
+    }catch(err){
+      if(alive){
+        if(err.message==='stale')report(err);
+        else showStatus(reference?t('Quote received. Reference ','تم استلام الطلب. الرقم المرجعي ')+reference:t('Your box is saved. Please try sending the quote request again.','صندوقك محفوظ. حاول إرسال طلب عرض السعر مجدداً.'));
+      }
+    }finally{
+      giftBoxSending=false;
+      if(alive){workspace.inert=workspace.hidden;workspace.setAttribute('aria-busy','false');form.querySelector('[type=submit]').disabled=!box?.lines.length||stale;}
+      window.dispatchEvent(new CustomEvent('dukaan-box-settled',{detail:host}));
+    }
+  };
+  function loadBox(){
+    giftBoxWrites.then(()=>getShopBag('box')).then(saved=>{
+      if(!alive)return;
+      box=saved;draw();
+      if(boxReviewOnReturn){boxReviewOnReturn=false;if(!box.receipt)jump('box-review');}
+    }).catch(report);
+  }
+  const settled=event=>{if(event.detail!==host)loadBox();};
+  drawFilter();loadBox();window.addEventListener('dukaan-box-settled',settled);
+  return ()=>{alive=false;clearTimeout(noticeTimer);window.removeEventListener('dukaan-box-settled',settled);};
+}

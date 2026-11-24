@@ -33,12 +33,13 @@ function shopProduct(sku){
   return `<a class="shop-crumb" href="#/shop/collection/${p.group}">${shopPair(Q.shopGroups[p.group])}</a><section class="shop-detail"><img class="shop-detail-image" src="${Q.shopImage(sku)}" alt="${esc(shopPair(p.name))}"><div><h1>${shopPair(p.name)}</h1><p>${shopPair(p.description)}</p>
     ${uv?`<dl class="uv-facts"><div><dt>${t('Size','المقاس')}</dt><dd>${p.method==='round'?'Ø ':''}${p.size.map(shopNumber).join(' × ')} ${t('mm','مم')}</dd></div><div><dt>${t('Materials','الخامات')}</dt><dd>${p.materials.map(m=>shopPair(Q.uvStocks[m])).join(' / ')}</dd></div><div><dt>${t('Print method','طريقة الطباعة')}</dt><dd>${shopPair(Q.uvMethods[p.method])}</dd></div></dl>`:`<dl class="uv-facts">${shopChoices(sku).map(([en,ar,v])=>`<div><dt>${t(en,ar)}</dt><dd>${v.map(shopPair).join(' / ')}</dd></div>`).join('')}</dl>`}
     <div class="shop-price"><strong>${shopMoney(p.unit)}</strong> ${t('per piece','للقطعة')}<small>${t('Sample price, plus','سعر تقديري، يضاف إليه')} <bdi>${shopMoney(p.setup)}</bdi> ${t('setup per design.','لتجهيز كل تصميم.')}</small></div>
-    <a class="shop-btn" href="${shopDesignPath(sku)}" data-customise>${uv?t('Design this print','صمّم هذه المطبوعة'):t('Personalise this item','خصّص هذه القطعة')}</a>
+    <a class="shop-btn" href="${shopDesignPath(sku)}" data-customise>${uv?t('Design this print','صمّم هذه المطبوعة'):sku==='gift-box'?t('Personalise the lid','خصّص الغطاء'):t('Personalise this item','خصّص هذه القطعة')}</a>
+    ${sku==='gift-box'?`<a class="shop-inline" href="${boxPath}">${t('Build a box filled with gifts','كوّن صندوقاً واجمع فيه هداياك')}</a>`:''}
     ${p.group==='jewellery'?'':`<form class="shop-buy"><h2>${t('Request the catalogue version','اطلب نسخة الكتالوج')}</h2><label>${t('Quantity','الكمية')}<input name="quantity" inputmode="numeric" value="1" maxlength="5" required></label><label>${t('Item notes (optional)','ملاحظات القطعة (اختياري)')}<input name="note" dir="auto" maxlength="240"></label><button class="shop-btn light" type="submit">${t('Add to quote bag','أضف إلى سلّة عرض السعر')}</button><p class="shop-status" role="status"></p></form>`}</div></section>`;
 }
 function shopCatalogue(group){
   const Q=ServiceQuotes,t=studioText;
-  return `${group?`<a class="shop-crumb" href="#/shop">${t('All products','كل المنتجات')}</a><header class="shop-collection-head"><h1>${shopPair(Q.shopGroups[group])}</h1></header>`:`<section class="shop-hero shop-cover"><div><h1>${t('The Dukaan shop','متجر دكان')}</h1><p>${t('Custom prints, gifts, jewellery and decor, made to order in Qatar. Design your pieces and request one quote for the whole bag.','مطبوعات وهدايا ومجوهرات وديكور تُصمَّم حسب طلبك في قطر. خصّص قطعك واطلب عرض سعر واحداً لكل ما في سلّتك.')}</p><button type="button" class="shop-btn lime" data-shop-browse>${t('Browse the collections','تصفّح المجموعات')} <span aria-hidden="true">↓</span></button></div><img src="shop-media/storefront-collection.webp" alt="${t('A printed acrylic plaque, fluted pen cup, gift box, gold pendant and sculptural arch','لوحة أكريليك مطبوعة وحامل أقلام مضلّع وصندوق هدايا وقلادة ذهبية وقوس منحوت')}" width="1448" height="1086" fetchpriority="high"></section>`}
+  return `${group?`<a class="shop-crumb" href="#/shop">${t('All products','كل المنتجات')}</a><header class="shop-collection-head"><h1>${shopPair(Q.shopGroups[group])}</h1></header>`:`<section class="shop-hero shop-cover"><div><h1>${t('The Dukaan shop','متجر دكان')}</h1><p>${t('Custom prints, gifts, jewellery and decor, made to order in Qatar. Design your pieces and request one quote for the whole bag.','مطبوعات وهدايا ومجوهرات وديكور تُصمَّم حسب طلبك في قطر. خصّص قطعك واطلب عرض سعر واحداً لكل ما في سلّتك.')}</p><button type="button" class="shop-btn lime" data-shop-browse>${t('Browse the collections','تصفّح المجموعات')} <span aria-hidden="true">↓</span></button> <a class="shop-cover-box" href="${boxPath}">${t('Build a gift box','كوّن صندوق هدايا')} ↗</a></div><img src="shop-media/storefront-collection.webp" alt="${t('A printed acrylic plaque, fluted pen cup, gift box, gold pendant and sculptural arch','لوحة أكريليك مطبوعة وحامل أقلام مضلّع وصندوق هدايا وقلادة ذهبية وقوس منحوت')}" width="1448" height="1086" fetchpriority="high"></section>`}
     <section id="shop-collections" class="shop-collection" tabindex="-1"><nav class="shop-filter" aria-label="${t('Product collections','مجموعات المنتجات')}">${[['',t('All products','كل المنتجات')],...shopGroupOrder.map(k=>[k,shopPair(Q.shopGroups[k])])].map(([k,v])=>`<a ${k===(group||'')?'aria-current="page"':''} href="#/shop${k?'/collection/'+k:''}">${v}</a>`).join('')}</nav>
     <div class="shop-tools"><label>${t('Find a product','ابحث عن منتج')}<input type="search" id="shop-search" value="${esc(shopSearch)}" placeholder="${t('Name, material or product type','الاسم أو الخامة أو نوع المنتج')}"></label><label>${t('Sort by','الترتيب حسب')}<select id="shop-sort">${shopOption({featured:['Featured','مختارات'],price:['Price, low to high','السعر من الأقل'],high:['Price, high to low','السعر من الأعلى'],name:['Product name','اسم المنتج']},shopSort)}</select></label></div><p class="shop-count" role="status"></p><div class="shop-grid"></div></section>
     <div class="shop-bespoke"><h2>${t('Have your own design?','لديك تصميم خاص؟')}</h2><a href="#/service/3d-printing/model">${t('Upload a 3D model','ارفع نموذجاً ثلاثي الأبعاد')} ↗</a><a href="#/contact/uv-printing">${t('Request a custom UV format','اطلب مقاساً خاصاً لطباعة UV')} ↗</a><a href="#/service/gifts">${t('Explore bespoke gifts','استكشف الهدايا المخصّصة')} ↗</a></div>`;
@@ -46,6 +47,13 @@ function shopCatalogue(group){
 function shopPage(parts){
   const Q=ServiceQuotes,t=studioText,slug=parts[0],group=parts[1];
   let main;
+  if(slug==='build-a-box'){
+    if(parts[1]==='design'&&Q.isShopItem(parts[2])){
+      if(Q.isUV(parts[2]))return uvStudioPage('box');
+      return `<div data-shop data-box-designer>${studioNavigation(boxPath,shopDestinationLabel('box'))}<p class="shop-wrap" role="status">${t('Opening your design…','جارٍ فتح تصميمك…')}</p></div>`;
+    }
+    return giftBoxPage();
+  }
   if(Q.isShopItem(slug)&&parts[1]==='customise'&&!Q.isUV(slug))return `<div data-shop data-shop-designer>${studioNavigation('#/shop/bag',t('Quote bag','سلّة عرض السعر'))}<p class="shop-wrap" role="status">${t('Opening your design…','جارٍ فتح تصميمك…')}</p></div>`;
   if(slug==='bag')main=`<a class="shop-crumb" href="#/shop">${t('Continue shopping','متابعة التسوّق')}</a><header class="shop-collection-head"><h1>${t('Your quote bag','سلّة عرض السعر')}</h1></header><div data-bag-body aria-live="polite"></div>`;
   else if(!slug||slug==='collection'&&Object.hasOwn(Q.shopGroups,group))main=shopCatalogue(group);
@@ -55,6 +63,8 @@ function shopPage(parts){
 }
 function mountShop(host,parts){
   const Q=ServiceQuotes,t=studioText,[slug,group]=parts;
+  if(host.hasAttribute('data-box-designer'))return mountShopDesigner(host,parts[2],parts[3],'box');
+  if(slug==='build-a-box')return mountGiftBox(host);
   if(host.hasAttribute('data-shop-designer'))return mountShopDesigner(host,slug,parts[2]);
   let dead=false,bag;
   const $=s=>host.querySelector(s);
@@ -135,11 +145,7 @@ function mountShop(host,parts){
         if(current.revision!==order.revision||current.lines.length!==shown.length||current.lines.some((l,i)=>l.id!==shown[i])){
           bag=current;drawBag(t('Your bag changed on this device. Review the items and submit again.','تغيّرت سلّتك على هذا الجهاز. راجع القطع ثم أرسل الطلب مجدداً.'));return;
         }
-        const data=new FormData();for(const k of ['name','email','details'])data.set(k,shopContact[k].trim());
-        data.set('service','storefront');data.set('language',language);data.set('requestKey',order.revision);
-        data.set('design',JSON.stringify({kind:'shop',serviceCode:'storefront',quoteScope:{lines:order.lines.map(shopLinePayload)}}));
-        order.lines.forEach((l,i)=>{if(l.file)data.set('art-'+i,l.file,Q.shopAttachment(l));});
-        const r=await fetch('/api/enquiries',{method:'POST',body:data});if(!r.ok)throw Error('send');const result=await r.json();submitted=result.id;shopConfirmation=submitted;
+        submitted=await postShopOrder(order,shopContact,language);shopConfirmation=submitted;
         bag=await changeShopBag(lines=>{for(const l of order.lines){const i=lines.findIndex(x=>x.id===l.id&&x.stamp===l.stamp);if(i>=0)lines.splice(i,1);}});
         Object.assign(shopContact,{name:'',email:'',details:''});
         if(!dead)drawBag(bag.lines.length?t('Quote requested','تم طلب عرض السعر')+' · '+submitted:'');

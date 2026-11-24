@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {shopItems,shopBagLimit,normalizeBag,decorDefaults,shopLineRates,shopAttachment,intakeDesign,savedBrief,summaryRows,suggestedQuote} from '../lib/service-quotes.js';
+import {shopItems,shopBagLimit,shopQuoteItems,normalizeBag,decorDefaults,shopLineRates,shopAttachment,intakeDesign,savedBrief,summaryRows,suggestedQuote} from '../lib/service-quotes.js';
 
 const gift={item:'gift-box',material:'board',finish:'foil',colour:'sage',message:'شكراً',textSize:'large',placement:'top',designFile:'art.png'};
 const necklace={item:'name-necklace',material:'sterling',finish:'satin',metalColour:'rose',inscription:'نور',chainLength:'50',pendantSize:'40',neckCircumference:36.5};
@@ -45,4 +45,45 @@ test('each catalogue design accepts only its own supported choices and files',()
     ['wall-piece',{...base,decor:{...base.decor,display:'plinth'}}],['wall-piece',{...base,decor:{...base.decor,size:[0,1,2]}}],
     ['printed-nameplate',{item:'display',material:'pla',finish:'raw',designFile:'wrong.stl'}]
   ])assert.equal(normalizeBag([line(sku,spec)]),null,sku);
+});
+
+test('one gift box preserves its bilingual card and charges packaging once across collections',()=>{
+  const lines=[
+    line('name-necklace',necklace),{sku:'maple-coaster',quantity:1,note:''},
+    {sku:'two-sided-tag',quantity:3,note:''},line('gift-keyring',undefined),line('desk-object',decorDefaults('desk-object'))
+  ];
+  const giftBox={packaging:'wood',message:'\n  نور & Noor\nWith love <3  ',price:0};
+  const intake=intakeDesign('storefront',{kind:'shop',serviceCode:'storefront',quoteScope:{lines,giftBox}},'ar','');
+  const brief=savedBrief('storefront',JSON.stringify(intake.design));
+  assert.deepEqual(brief.scope.giftBox,{packaging:'wood',message:'نور & Noor\nWith love <3'});
+  const loose=shopQuoteItems(brief.scope.lines),box=suggestedQuote(brief).items;
+  const total=items=>items.reduce((sum,item)=>sum+item.quantity*item.price,0);
+  assert.equal(total(box),total(loose)+45);
+  assert.deepEqual(box.slice(-1).map(x=>[x.quantity,x.price]),[[1,45]]);
+  for(const [locale,label] of [['en','Wooden keepsake box'],['ar','صندوق تذكاري خشبي']]){
+    const values=summaryRows(brief,locale).map(row=>row[1]);
+    assert.ok(values.includes(label));
+    assert.ok(values.includes('نور & Noor\nWith love <3'));
+  }
+});
+
+test('gift box validation rejects incomplete or unknown packaging, empty contents and unnamed necklaces',()=>{
+  const lines=[{sku:'maple-coaster',quantity:1,note:''}];
+  const submit=(box,items=lines)=>intakeDesign('storefront',{kind:'shop',serviceCode:'storefront',quoteScope:{lines:items,giftBox:box}},'en','');
+  for(const bad of [null,{},'kraft',{packaging:'invented',message:''},{packaging:'wood',message:3},{packaging:'wood',message:'x'.repeat(281)}])assert.equal(submit(bad).design,undefined);
+  const blank={packaging:'kraft',message:''};
+  assert.ok(submit(blank).design);
+  assert.ok(submit({packaging:'cobalt',message:'ن'.repeat(280)}).design);
+  assert.equal(submit(blank,[]).design,undefined);
+  assert.equal(submit(blank,[{sku:'name-necklace',quantity:1,note:''}]).design,undefined);
+});
+
+test('maximum-size gift boxes fit the existing team quote editor',()=>{
+  const lines=Array.from({length:shopBagLimit},(_,i)=>({...line('name-necklace',necklace),note:String(i)}));
+  const source={kind:'shop',serviceCode:'storefront',quoteScope:{lines,giftBox:{packaging:'cobalt',message:''}}};
+  const brief=savedBrief('storefront',JSON.stringify(source)),items=suggestedQuote(brief).items;
+  assert.equal(items.length,27);
+  assert.equal(items.at(-2).price,25*95);
+  assert.equal(items.at(-1).price,28);
+  assert.ok(items.length<=50);
 });
