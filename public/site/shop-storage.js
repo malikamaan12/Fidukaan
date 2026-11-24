@@ -24,7 +24,7 @@ function shopSaveLabel(destination,editing){
   if(destination==='box')return editing?studioText('Save to gift box','احفظ في صندوق الهدايا'):studioText('Add to gift box','أضف إلى صندوق الهدايا');
   return editing?studioText('Save changes to bag','حفظ التعديلات في السلّة'):studioText('Add design to quote bag','أضف التصميم إلى سلّة عرض السعر');
 }
-const shopEmptyBag=key=>({lines:[],revision:crypto.randomUUID(),...(key==='box'?{giftBox:{packaging:'kraft',message:''}}:{})});
+const shopEmptyBag=key=>({lines:[],revision:crypto.randomUUID(),...(key==='box'?{giftBox:{packaging:'kraft',size:'small',message:''}}:{})});
 async function getShopBag(key='bag'){
   const saved=await shopRecord(key);
   if(saved)return saved;
@@ -66,7 +66,7 @@ async function postShopOrder(order,contact,language){
   const quoteScope={lines:order.lines.map(shopLinePayload)};
   if(order.giftBox){
     const plan=ServiceQuotes.giftPackingPlan(order.lines,order.giftBox.message,order.giftBox.layout);
-    quoteScope.giftBox={...order.giftBox,layout:ServiceQuotes.giftPackingLayout(plan)};
+    quoteScope.giftBox={...order.giftBox,size:order.giftBox.size||'small',layout:ServiceQuotes.giftPackingLayout(plan)};
   }
   data.set('design',JSON.stringify({kind:'shop',serviceCode:'storefront',quoteScope}));
   order.lines.forEach((line,i)=>{if(line.file)data.set('art-'+i,line.file,ServiceQuotes.shopAttachment(line));});

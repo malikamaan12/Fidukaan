@@ -94,6 +94,8 @@ function lineTissue(group,pack,wood){
         x=4.19+.12*drop+wav*.7*drop;
         y=pack.wall+.135-drop*(.39+jag*.30);
       }
+      // Keep the loose tissue close to the wall when presenting measured contents.
+      if(pack.measured&&x<4)x=4-(4-x)*.22;
       return [side*x,y,z+.042*Math.sin(v*5+u*11)];
     },(u,v)=>.87+.11*Math.sin(13*u+3*v+side)**2);
     mesh(group,folds,tissue);
@@ -135,9 +137,14 @@ function mailerWing(parent,mat,side,start,end,deep){
   mesh(parent,tab,mat,side*4.032,0,start);
 }
 
+export function packingLidAngle(key,measured){
+  if(measured)return key==='kraft'?-1.83:-1.76;
+  return key==='kraft'?-2.18:-2.25;
+}
+
 function hingedCover(group,key,pack,materials){
   const lid=new T.Group();group.add(lid);
-  lid.position.set(0,pack.wall-.015,-3.085);lid.rotation.x=key==='kraft'?-2.18:-2.25;
+  lid.position.set(0,pack.wall-.015,-3.085);lid.rotation.x=packingLidAngle(key,pack.measured);
   const deep=5.94,width=8.09;
   plank(lid,materials.board,width,.105,deep,0,0,deep/2);
   plank(lid,materials.inside,width-.075,.018,deep-.065,0,-.056,deep/2,.008);
@@ -169,9 +176,10 @@ function slidingCover(group,pack,materials){
   }
 }
 
-export function makePackedPackaging(key){
+export function makePackedPackaging(key,interiorHeight){
   if(!Object.hasOwn(palettes,key))key='kraft';
-  const pack=palettes[key],wood=key==='wood',group=new T.Group();
+  const stock=palettes[key],wood=key==='wood',group=new T.Group();
+  const pack=interiorHeight>0?{...stock,wall:interiorHeight,measured:true}:stock;
   const map=boardTexture(wood),wrap={map,bumpMap:map,bumpScale:wood?.018:.009};
   const materials={board:finish(pack.board,wrap),inside:finish(pack.inside,wrap),edge:finish(pack.edge)};
   group.name='Gift packaging · '+key;

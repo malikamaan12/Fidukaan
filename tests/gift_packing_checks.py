@@ -108,11 +108,14 @@ def arrange_box(page, locale, language, packaging, card, artifacts):
     return layout, packing_list
 
 
-def review_box(page, details_selector, packaging, card, packing_list, role, locale, artifacts):
+def review_box(page, details_selector, packaging, card, packing_list, role, locale, artifacts, size):
     details = page.locator(details_selector)
     details.locator(':scope > summary').click()
     panel = details.locator('[data-packing-panel]')
     surface = check_scene(panel, packaging, card, len(packing_list))
+    expect(surface).to_have_attribute('data-box-size', size)
+    expect(surface).to_have_attribute('data-fit-outside','0')
+    expect(panel.locator('[data-packing-fit]')).to_have_attribute('data-fit-state','fits')
     expect(panel.locator('[data-packing-mode=arrange]')).to_have_count(0)
     panel.locator('[data-packing-list] summary').click()
     assert panel.locator('[data-packing-list] li').all_text_contents() == packing_list

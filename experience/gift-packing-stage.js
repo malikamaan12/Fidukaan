@@ -3,9 +3,11 @@ import {gpuRenderer} from './studio-renderer.js';
 import {makePackedPackaging,makePackedCard} from './packed-packaging.js';
 import {makePackedProduct} from './packed-products.js';
 import {packingCanvas} from './packing-canvas.js';
+import {measuredPackingView,makeOutsideTray,addMeasuredBlock,addOutsideSample} from './packing-fit-view.js';
 
 const rad=Math.PI/180;
 const defaultView={yaw:18,elevation:43,zoom:1};
+const measuredView={...defaultView,elevation:68};
 const floor=new T.Plane(new T.Vector3(0,1,0),0);
 const clamp=(value,low,high)=>Math.min(high,Math.max(low,value));
 
@@ -58,12 +60,13 @@ function makeContactTexture(){
 export function mountPackingStage(surface,{locale,select,drop,rotatePiece,viewChanged,backendChanged,assetWarning,loadArtwork,cameraState}){
   const scene=new T.Scene(),camera=new T.OrthographicCamera(-6,6,6,-6,.05,120);
   const collection=new T.Group(),ray=new T.Raycaster(),point=new T.Vector3(),ndc=new T.Vector2();
-  const view={...defaultView,...cameraState},resources=new Map(),instances=new Map();
+  const view={...defaultView,...cameraState},resources=new Map(),badges=[];
   const labels=document.createElement('div');labels.className='packing-labels';labels.setAttribute('aria-hidden','true');surface.append(labels);
   const canvas=document.createElement('canvas');canvas.setAttribute('aria-hidden','true');surface.prepend(canvas);
   const abort=new AbortController(),opts={signal:abort.signal};
   let device,displayCanvas=canvas,software=false,dead=false,frame=0,width=1,height=1;
   let shell,card,cardText=null,grid,gridKey='',framePoints=[],pointer=null,hover=null,cardCanvas=null;
+  let measured,shellHeight,trayBounds=[];
   let state={lines:[],packaging:'',message:'',selected:'',arranging:false,plan:{columns:2,rows:2,pieces:[]}};
   const baseBounds=[];
   for(const x of [-4.28,4.28])for(const z of [-3.28,3.28])for(const y of [-.15,1.1])baseBounds.push(new T.Vector3(x,y,z));
@@ -72,6 +75,9 @@ export function mountPackingStage(surface,{locale,select,drop,rotatePiece,viewCh
   const highlight=new T.Mesh(flatGeometry,new T.MeshBasicMaterial({color:'#5179ec',transparent:true,opacity:.20,depthWrite:false}));
   const standby=new T.Mesh(new T.BoxGeometry(1,.18,.72),new T.MeshStandardMaterial({color:'#cebaa5',roughness:.8}));
   const standbyBounds=new T.Box3().setFromObject(standby);
+  const outsideTray=makeOutsideTray();
+  const envelope=new T.Mesh(new T.BoxGeometry(1,1,1),
+    new T.MeshStandardMaterial({color:'#b99c72',roughness:.88,transparent:true,opacity:.44,depthWrite:false}));
   const ground=new T.Mesh(new T.PlaneGeometry(160,160),new T.ShadowMaterial({opacity:.14}));
   ground.rotation.x=-Math.PI/2;ground.position.y=-.42;ground.receiveShadow=true;
   const baseShadow=new T.Mesh(flatGeometry,contact);baseShadow.scale.set(12,1,9.7);baseShadow.position.y=-.41;
@@ -79,7 +85,7 @@ export function mountPackingStage(surface,{locale,select,drop,rotatePiece,viewCh
   Object.assign(sun.shadow.camera,{left:-10,right:10,top:11,bottom:-10,near:.2,far:38});
   sun.shadow.mapSize.set(1024,1024);sun.shadow.normalBias=.035;
   const fill=new T.DirectionalLight('#e1ebff',.58);fill.position.set(8,6,-2);
-  scene.add(new T.HemisphereLight('#fcf6ed','#ad8c7b',.7),sun,fill,ground,baseShadow,collection,highlight);
+  scene.add(new T.HemisphereLight('#fcf6ed','#ad8c7b',.7),sun,fill,ground,baseShadow,collection,highlight,outsideTray);
 
   function invalidate(){if(!dead&&!frame)frame=requestAnimationFrame(paint);}
   function project(x,y,z){
@@ -90,7 +96,8 @@ export function mountPackingStage(surface,{locale,select,drop,rotatePiece,viewCh
     const yaw=view.yaw*rad,up=view.elevation*rad;
     camera.position.set(32*Math.sin(yaw)*Math.cos(up),32*Math.sin(up),32*Math.cos(yaw)*Math.cos(up));
     camera.lookAt(0,0,0);camera.updateMatrixWorld();
-    const points=state.arranging||view.elevation>85?baseBounds:framePoints;
+    let points=state.arranging||view.elevation>85?baseBounds:framePoints;
+    if(!state.arranging&&trayBounds.length)points=points.concat(trayBounds);
     let left=Infinity,right=-Infinity,bottom=Infinity,top=-Infinity;
     for(const p of points.length?points:baseBounds){
       point.copy(p).applyMatrix4(camera.matrixWorldInverse);
@@ -103,9 +110,9 @@ export function mountPackingStage(surface,{locale,select,drop,rotatePiece,viewCh
     surface.dataset.yaw=String(Math.round(view.yaw));surface.dataset.elevation=String(Math.round(view.elevation));
     viewChanged?.({...view});invalidate();
   }
-  function frameShell(key){
+  function frameShell(key,wall){
     shell?.removeFromParent();disposeModel(shell);
-    shell=makePackedPackaging(key);scene.add(shell);framePoints=geometryCorners(shell);
+    shellHeight=wall;shell=makePackedPackaging(key,wall);scene.add(shell);framePoints=geometryCorners(shell);
     shell.traverse(mesh=>{if(mesh.isMesh){mesh.receiveShadow=true;mesh.castShadow=true;}});
     surface.dataset.packaging=key;setCamera();
   }
@@ -153,23 +160,65 @@ export function mountPackingStage(surface,{locale,select,drop,rotatePiece,viewCh
   }
   function clearInstances(){
     collection.traverse(node=>{if(node.isInstancedMesh)node.dispose();});
-    collection.clear();instances.clear();
+    collection.clear();badges.length=0;
+  }
+  function addBadge(text,x,y,z,outside=false){
+    const badge=document.createElement('span');badge.textContent=text;badge.style.whiteSpace='nowrap';
+    if(outside){
+      badge.style.background='#79401e';badge.style.direction=locale==='ar'?'rtl':'ltr';
+    }
+    labels.append(badge);badges.push({badge,x,y,z});
+  }
+  function visualFor(piece){
+    if(piece.key==='card'&&card)return {model:card,bounds:new T.Box3().setFromObject(card)};
+    const resource=piece.line!==null&&resources.get(keyFor(state.lines[piece.line],piece.line));
+    return resource?.model?resource:{model:standby,bounds:standbyBounds};
+  }
+  const number=n=>n.toLocaleString(locale==='ar'?'ar-QA-u-nu-arab':'en-GB');
+  function drawMeasured(){
+    for(const block of measured.contents){
+      if(!software){
+        const {model,bounds}=visualFor(block.piece);
+        addMeasuredBlock(collection,model,bounds,block,envelope);
+        if(block.y===0){
+          const shade=new T.Mesh(flatGeometry,contact);
+          shade.scale.set(block.spanX*1.05,1,block.spanZ*1.05);
+          shade.position.set(block.x+(block.cols-1)*block.stepX/2,.002,block.z+(block.rows-1)*block.stepZ/2);
+          collection.add(shade);
+        }
+      }
+      if(block.count>1&&measured.contents.length<=16){
+        addBadge('×'+number(block.count),block.x+(block.cols-1)*block.stepX/2,
+          block.y+block.spanY+.06,block.z+(block.rows-1)*block.stepZ/2);
+      }
+    }
+    const tray=measured.tray;
+    if(!tray)return;
+    outsideTray.visible=true;
+    outsideTray.position.set(tray.x,0,tray.z);outsideTray.scale.set(tray.width,1,tray.depth);
+    for(const sample of measured.samples){
+      if(!software){
+        const {model,bounds}=visualFor(sample.piece);
+        addOutsideSample(collection,model,bounds,sample);
+      }
+      if(sample.count>1&&measured.samples.length>1)addBadge('×'+number(sample.count),sample.x+.69,.06,sample.z+.47);
+    }
+    addBadge((locale==='ar'?'خارج الصندوق':'Outside')+' · '+number(measured.excluded),tray.x,-.25,tray.z+tray.depth/2+.22,true);
   }
   function rebuildPieces(){
     if(dead)return;
     clearInstances();labels.replaceChildren();
-    const {plan,lines,arranging,selected}=state,cw=8/plan.columns,cd=6/plan.rows;
+    const {plan,arranging,selected}=state,cw=8/plan.columns,cd=6/plan.rows;
     const gridId=plan.columns+'x'+plan.rows;
     if(gridKey!==gridId){grid?.removeFromParent();disposeModel(grid);grid=makeGrid(plan.columns,plan.rows);grid.renderOrder=3;scene.add(grid);gridKey=gridId;}
-    grid.visible=arranging;highlight.visible=false;
-    for(const piece of plan.pieces){
-      const resource=piece.key==='card'?null:resources.get(keyFor(lines[piece.line],piece.line));
-      const model=piece.key==='card'?card:resource?.model;
-      const bounds=piece.key==='card'&&card?new T.Box3().setFromObject(card):resource?.bounds||standbyBounds;
+    grid.visible=arranging;highlight.visible=false;outsideTray.visible=false;
+    if(measured&&!arranging)drawMeasured();
+    else for(const piece of plan.pieces){
+      const {model,bounds}=visualFor(piece);
       const slot=piece.key===selected&&hover!==null?hover:piece.slot,{x,z}=basePosition(plan,slot);
       const root=new T.Group();root.position.set(x,.09+((piece.key===selected&&hover!==null) ? .16 : 0),z);
       if(!software){
-        const visual=(model||standby).clone(true),size=bounds.getSize(new T.Vector3()),center=bounds.getCenter(new T.Vector3());
+        const visual=model.clone(true),size=bounds.getSize(new T.Vector3()),center=bounds.getCenter(new T.Vector3());
         const sideways=piece.turn%180!==0;
         const scale=Math.min(cw*.84/Math.max(.01,sideways?size.z:size.x),cd*.84/Math.max(.01,sideways?size.x:size.z),Math.min(1.46,cw,cd)/Math.max(.01,size.y));
         visual.scale.multiplyScalar(scale);
@@ -178,11 +227,7 @@ export function mountPackingStage(surface,{locale,select,drop,rotatePiece,viewCh
         const shade=new T.Mesh(flatGeometry,contact);shade.scale.set(Math.min(cw,size.x*scale*1.25),1,Math.min(cd,size.z*scale*1.32));
         shade.rotation.y=item.rotation.y;root.add(shade);collection.add(root);
       }
-      let badge;
-      if(piece.count>1){
-        badge=document.createElement('span');badge.textContent='×'+piece.count.toLocaleString(locale==='ar'?'ar-QA-u-nu-arab':'en-GB');labels.append(badge);
-      }
-      instances.set(piece.key,{root,badge});
+      if(piece.count>1)addBadge('×'+number(piece.count),x+cw*.21,.54,z+cd*.2);
       if(arranging&&piece.key===selected){highlight.visible=true;highlight.scale.set(cw*.95,1,cd*.95);highlight.position.set(x,.07,z);}
     }
     surface.dataset.readyModels=String([...resources.values()].filter(a=>a.model).length);
@@ -192,10 +237,9 @@ export function mountPackingStage(surface,{locale,select,drop,rotatePiece,viewCh
   }
   function paint(){
     frame=0;if(dead||!surface.isConnected||!state.packaging)return;
-    if(software)device.draw({...state,hover,cardCanvas});else device.draw(scene,camera);
-    const cw=8/state.plan.columns,cd=6/state.plan.rows;
-    for(const {root,badge} of instances.values())if(badge){
-      const [x,y]=project(root.position.x+cw*.21,.54,root.position.z+cd*.2);
+    if(software)device.draw({...state,measured,hover,cardCanvas});else device.draw(scene,camera);
+    for(const entry of badges){
+      const {badge}=entry,[x,y]=project(entry.x,entry.y,entry.z);
       badge.style.left=(x*100)+'%';badge.style.top=(y*100)+'%';
     }
   }
@@ -225,7 +269,7 @@ export function mountPackingStage(surface,{locale,select,drop,rotatePiece,viewCh
     return Math.floor((p.z+3)*state.plan.rows/6)*state.plan.columns+Math.floor((p.x+4)*state.plan.columns/8);
   }
   function command(action){
-    if(action==='reset')Object.assign(view,defaultView);
+    if(action==='reset')Object.assign(view,measured?measuredView:defaultView);
     if(action==='top')Object.assign(view,{yaw:0,elevation:89.9,zoom:1});
     if(action==='left'||action==='right')view.yaw=(view.yaw+(action==='left'?-24:24)+360)%360;
     if(action==='up'||action==='down')view.elevation=clamp(view.elevation+(action==='up'?12:-12),16,89.9);
@@ -282,7 +326,23 @@ export function mountPackingStage(surface,{locale,select,drop,rotatePiece,viewCh
   return {
     update(next){
       const previous=state;state=next;
-      if(next.packaging!==previous.packaging)frameShell(next.packaging);
+      if(next.fit!==previous.fit||next.plan!==previous.plan){
+        measured=next.fit?measuredPackingView(next.fit,next.plan):null;
+        const tray=measured?.tray;
+        trayBounds=[];
+        if(tray)for(const x of [-1,1])for(const z of [-1,1])for(const y of [-.25,1.05])
+          trayBounds.push(new T.Vector3(tray.x+x*(tray.width/2+.65),y,tray.z+z*(tray.depth/2+.55)));
+        if(!previous.fit&&next.fit&&!cameraState&&!next.arranging)Object.assign(view,measuredView);
+        if(next.fit){
+          surface.dataset.boxSize=next.fit.size;surface.dataset.fitPacked=String(next.fit.packed);
+          surface.dataset.fitOutside=String(measured.excluded);
+        }else{
+          delete surface.dataset.boxSize;delete surface.dataset.fitPacked;delete surface.dataset.fitOutside;
+        }
+      }
+      const wall=measured?.wall;
+      if(next.packaging!==previous.packaging||wall!==shellHeight)frameShell(next.packaging,wall);
+      else if(next.fit!==previous.fit)setCamera();
       refreshCard(next.message);
       syncModels();rebuildPieces();
       if(next.arranging!==previous.arranging){
@@ -296,7 +356,7 @@ export function mountPackingStage(surface,{locale,select,drop,rotatePiece,viewCh
       dead=true;abort.abort();observer.disconnect();cancelAnimationFrame(frame);
       for(const asset of resources.values()){asset.controller.abort();disposeModel(asset.model);}
       resources.clear();clearInstances();
-      disposeModel(shell);disposeModel(card);disposeModel(grid);disposeModel(standby);
+      disposeModel(shell);disposeModel(card);disposeModel(grid);disposeModel(standby);disposeModel(outsideTray);disposeModel(envelope);
       ground.geometry.dispose();ground.material.dispose();flatGeometry.dispose();highlight.material.dispose();contact.dispose();contactMap.dispose();sun.shadow.map?.dispose();
       device.dispose();displayCanvas.remove();labels.remove();
     }

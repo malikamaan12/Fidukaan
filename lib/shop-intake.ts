@@ -2,7 +2,7 @@ import { uvMatchesOriginals } from './uv-assets';
 import {artworkPixels} from './uv-file';
 import {sourceStlVertices,scanQrFace} from './print-qr-proof';
 import {inspectTriangles} from './print-mesh';
-import {shopAttachment,shopService,normalizeBag} from './service-quotes';
+import {shopAttachment,shopService,normalizeBag,giftPackingPlan,fitGiftBox} from './service-quotes';
 import { tokenHash } from './quote-mail';
 
 
@@ -32,7 +32,8 @@ async function matchesShopFile(line:NonNullable<ReturnType<typeof normalizeBag>>
 export async function saveShopEnquiry(db:D1Database,bucket:R2Bucket,data:FormData,design:string,name:string,email:string,language:string,details:string){
   const key=String(data.get('requestKey')||'');
   if(!/^[a-f0-9-]{36}$/.test(key))return fail(400);
-  const lines=normalizeBag(JSON.parse(design).quoteScope.lines);
+  const {lines:submittedLines,giftBox}=JSON.parse(design).quoteScope;
+  const lines=normalizeBag(submittedLines);
   if(!lines)return fail(400);
   const originals:{index:number;file:File}[]=[];
   let total=0;
@@ -54,6 +55,11 @@ export async function saveShopEnquiry(db:D1Database,bucket:R2Bucket,data:FormDat
   }
   const id=await enquiryId(key,name,email,details,design,hashes);
   if(await db.prepare('SELECT id FROM enquiries WHERE id=?').bind(id).first())return Response.json({id});
+  if(giftBox){
+    const plan=giftPackingPlan(lines,giftBox.message,giftBox.layout);
+    const fit=fitGiftBox(lines,plan,giftBox.size||'small');
+    if(fit.packed!==fit.total)return Response.json({field:'giftBox',reason:'fit',error:language==='ar'?'اختر صندوقاً يتّسع لكل المحتويات.':'Choose a box that fits every item.'},{status:400});
+  }
   const prefix='shop/'+crypto.randomUUID(),written:string[]=[];
   let keep=false;
   try{
