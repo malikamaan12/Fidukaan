@@ -171,6 +171,19 @@ function mount(force=false) {
   }
   labelMotionControl();
   bindMenu(page,signal);
+  const feature=page.querySelector('.maker-image');
+  if(feature&&fine.matches&&!still){
+    feature.addEventListener('pointermove',event=>{
+      const rect=feature.getBoundingClientRect();
+      const x=(event.clientX-rect.left)/rect.width-.5;
+      const y=(event.clientY-rect.top)/rect.height-.5;
+      feature.style.setProperty('--maker-x',(-y*3).toFixed(2)+'deg');
+      feature.style.setProperty('--maker-y',(x*4).toFixed(2)+'deg');
+    },{signal,passive:true});
+    const resetTilt=()=>{feature.style.removeProperty('--maker-x');feature.style.removeProperty('--maker-y');};
+    feature.addEventListener('pointerleave',resetTilt,{signal});
+    signal.addEventListener('abort',resetTilt,{once:true});
+  }
   const explorer=home?bindExplorer(page.querySelector('[data-world-gallery]'),{paused:still,signal}):null;
   bindWorldTransition(page,signal,explorer,()=>scene?.snapshot());
   const ribbon=home?makeRibbon(page.querySelector('#approach'),still,signal):null;

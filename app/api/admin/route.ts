@@ -48,7 +48,13 @@ export async function GET(request:Request){
  const enquiries=records.results.map(({open_until,...e})=>({
    ...e,status:open_until!==null && open_until<=now && ['new','reviewing','quoted'].includes(e.status)?'expired':e.status
  }));
- if (!id) return json({enquiries,reminderRun:await lastReminderRun(env.DB)});
+ if (!id) {
+   const [reminderRun,services]=await Promise.all([
+     lastReminderRun(env.DB),
+     env.DB.prepare('SELECT DISTINCT service FROM enquiries').all<{service:string}>()
+   ]);
+   return json({enquiries,reminderRun,recordedServices:services.results.map(row=>row.service)});
+ }
  const enquiry=enquiries[0];
  if (!enquiry) return err('Not found',404);
  const history=await env.DB.prepare(`SELECT q.*,d.status AS delivery_status,d.sent_at,d.responded_at,d.expires_at,d.change_request,

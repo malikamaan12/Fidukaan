@@ -12,6 +12,7 @@ from urllib.request import Request, urlopen
 from uuid import uuid4
 
 from playwright.sync_api import expect
+from enquiry_fixtures import fixture_enquiry
 from fresh_quote_checks import DOHA, SERVICE_NAMES, age_sample, customer_api, fixture_database
 from production_quote_checks import OBJ
 from quote_revision_checks import samples, check_total, history_card
@@ -21,7 +22,7 @@ EXCLUSIONS=('approved','declined','expired','changes_requested','superseded','dr
 LINK=re.compile(r'https?://[^\s]+/site/quote\.html#[0-9a-f]{64}')
 
 
-def fixture(client,owner,base,messages,sample,locale,scenario,deadline,variation=0):
+def fixture(client,owner,base,messages,sample,locale,scenario,deadline,database,variation=0):
     label,service,design,rates,total=sample
     email=f'reminder-{label}-{locale}-{scenario}-{uuid4().hex[:7]}@example.invalid'
     # The quote may have a different language from the enquiry.
@@ -29,9 +30,7 @@ def fixture(client,owner,base,messages,sample,locale,scenario,deadline,variation
     fields=dict(name='عميل تجريبي' if locale=='ar' else 'Sample customer',email=email,service=service,
                 language=intake,details='',design=json.dumps(design))
     if service=='3d-printing': fields['file']=dict(name='model.obj',mimeType='application/octet-stream',buffer=OBJ)
-    created=client.request.post(base+'/api/enquiries',multipart=fields)
-    assert created.status==201,created.text()
-    eid=created.json()['id']
+    eid=fixture_enquiry(client.request,base,fields,database)
     detail=owner.request.get(base+'/api/admin?id='+eid).json()
     template=detail['serviceQuote'] or detail['catalogueQuote']
     items=[dict(description=line['labels'][locale],quantity=line['quantity'],price=line['price']) for line in template['items']]
@@ -120,28 +119,28 @@ def check_quote_reminders(browser,base,messages,language,headers,run_key,artifac
         for locale in ('en','ar'):
             for i,sample in enumerate(samples(locale)):
                 date='' if i%2==0 else tomorrow
-                positive=fixture(client,team,base,messages,sample,locale,'open',date,i%3)
+                positive=fixture(client,team,base,messages,sample,locale,'open',date,database,i%3)
                 if not date:
                     age_sample(database,positive['enquiry'],positive['id'],HOUR if not open_quotes else 36*HOUR)
                 open_quotes.append(positive)
                 for scenario in EXCLUSIONS:
                     deadline='' if scenario=='outside_window' else tomorrow
-                    record=fixture(client,team,base,messages,sample,locale,scenario,deadline)
+                    record=fixture(client,team,base,messages,sample,locale,scenario,deadline,database)
                     if scenario=='expired': age_sample(database,record['enquiry'],record['id'])
                     excluded.append(record)
             print(f'{locale}: assembled 13 open quotes and 104 exclusion cases through customer and team APIs.',flush=True)
         sample=next(samples('en'))
         for name in ('sending','uncertain'):
-            record=fixture(client,team,base,messages,sample,'en',name,tomorrow)
+            record=fixture(client,team,base,messages,sample,'en',name,tomorrow,database)
             shift_delivery(database,record,state=name)
             excluded.append(record)
         for name in ('accepted_alternative','enquiry_closed_by_team','just_outside_window'):
-            r=fixture(client,team,base,messages,sample,'ar',name,'' if name=='just_outside_window' else tomorrow)
+            r=fixture(client,team,base,messages,sample,'ar',name,'' if name=='just_outside_window' else tomorrow,database)
             if name=='just_outside_window': age_sample(database,r['enquiry'],r['id'],48*HOUR+5*60000)
             excluded.append(r)
         race=[]
         for i,name in enumerate(('approved_during_check','expired_during_check')):
-            r=fixture(client,team,base,messages,sample,'en',name,'')
+            r=fixture(client,team,base,messages,sample,'en',name,'',database)
             age_sample(database,r['enquiry'],r['id'],(2+i)*HOUR)
             race.append(r)
         excluded.extend(race)
@@ -214,7 +213,7 @@ def check_quote_reminders(browser,base,messages,language,headers,run_key,artifac
         counts={name:sum(r['scenario']==name for r in excluded) for name in dict.fromkeys(r['scenario'] for r in excluded)}
         report(artifacts,open_quotes,counts,examples)
         # Simulate an acknowledgement failure. Re-running an ambiguous dispatch must not re-send it.
-        indeterminate=fixture(client,team,base,messages,sample,'en','unconfirmed_receipt',tomorrow)
+        indeterminate=fixture(client,team,base,messages,sample,'en','unconfirmed_receipt',tomorrow,database)
         key='quote-reminder/'+indeterminate['id']
         messages.on_reminder=lambda k:k!=key
         result=sweep()

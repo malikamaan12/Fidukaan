@@ -6,36 +6,29 @@ function quoteScopeMarkup(brief,locale) {
     `<div><dt>${esc(label)}</dt><dd dir="auto">${esc(value)}</dd></div>`).join('')}</dl></section>`;
 }
 
-function serviceCard(id,project,source) {
-  if (ServiceQuotes.isProduction(id)) {
-    let href='#/service/'+id,photo='objects/'+id+'.webp',label=studioText('Explore the service','استكشف الخدمة');
-    if (id==='3d-printing') {href+='/model';label=studioText('Open the 3D print studio','افتح استوديو الطباعة ثلاثية الأبعاد');}
-    if (id==='uv-printing') {href=uvPath(source?.uvPlan?.sku||'acrylic-plaque');photo='shop-media/uv-collection.webp';label=studioText('Open the UV print studio','افتح استوديو طباعة UV');}
-    if (id==='gifts') {href='#/builder';label=studioText('Open the gift studio','افتح استوديو الهدايا');}
-    const studio=['gift','jewellery','print','uv'].includes(source?.kind);
-    if (source?.kind==='gift') {photo='products/'+source.productCode+'.png';href='#/builder/'+source.productCode;}
-    if (source?.kind==='jewellery') {photo='products/name-necklace.webp';href='#/jewellery';}
-    if (studio) label=studioText('Edit your design','عدّل تصميمك');
-    if (source?.kind==='gift'||source?.kind==='jewellery'||source?.printPlan||source?.uvPlan) {
-      const scope={...ServiceQuotes.productionSeed(id,source),designFile:source.filename};
-      return `<div id="draft-summary" class="production-card">${designPreview({service:id,scope},lang)}<a class="edit-production" href="${href}">${label}</a></div>`;
-    }
-    return `<div class="production-card" ${studio?'id="draft-summary"':''}><a class="service-world-link" href="${href}"><img src="${photo}" alt="" width="640" height="420"><span>${label}</span></a>
-      ${id==='gifts'&&!studio?`<a class="production-studio-link" href="#/jewellery">${studioText('Design a name necklace','صمّم قلادة باسمك')}</a>`:''}</div>`;
+function serviceCard(id,source) {
+  let href='#/service/'+id,photo='objects/'+id+'.webp',label=studioText('Explore the service','استكشف الخدمة');
+  if (id==='3d-printing') {href+='/model';label=studioText('Open the 3D print studio','افتح استوديو الطباعة ثلاثية الأبعاد');}
+  if (id==='uv-printing') {href=uvPath(source?.uvPlan?.sku||'acrylic-plaque');photo='shop-media/uv-collection.webp';label=studioText('Open the UV print studio','افتح استوديو طباعة UV');}
+  if (id==='gifts') {href='#/builder';label=studioText('Open the gift studio','افتح استوديو الهدايا');}
+  const studio=['gift','jewellery','print','uv'].includes(source?.kind);
+  if (source?.kind==='gift') {photo='products/'+source.productCode+'.png';href='#/builder/'+source.productCode;}
+  if (source?.kind==='jewellery') {photo='products/name-necklace.webp';href='#/jewellery';}
+  if (studio) label=studioText('Edit your design','عدّل تصميمك');
+  if (source?.kind==='gift'||source?.kind==='jewellery'||source?.printPlan||source?.uvPlan) {
+    const scope={...ServiceQuotes.productionSeed(id,source),designFile:source.filename};
+    return `<div id="draft-summary" class="production-card">${designPreview({service:id,scope},lang)}<a class="edit-production" href="${href}">${label}</a></div>`;
   }
-  if (project) return `<div class="service-reference-card" id="draft-summary">${digitalCover(id,project,true)}
-    <div class="service-reference-caption"><span>${studioText('Portfolio reference','المشروع المرجعي')}</span>
-    <a href="${projectPath(id,project)}">${projectText(project.name)} <span aria-hidden="true">↗</span></a></div></div>`;
-  return `<a class="service-world-link" href="#/service/${id}"><img src="objects/${id}.webp" alt="" width="640" height="420">
-    <span>${studioText('Explore the service','استكشف الخدمة')} <span aria-hidden="true">↗</span></span></a>`;
+  return `<div class="production-card" ${studio?'id="draft-summary"':''}><a class="service-world-link" href="${href}"><img src="${photo}" alt="" width="640" height="420"><span>${label}</span></a>
+    ${id==='gifts'&&!studio?`<a class="production-studio-link" href="#/jewellery">${studioText('Design a name necklace','صمّم قلادة باسمك')}</a>`:''}</div>`;
 }
 
-function serviceEnquiryLayout(id,project,form,editorSummary) {
+function serviceEnquiryLayout(id,form,editorSummary) {
   const definition=ServiceQuotes.definitions[id];
-  const nav=ServiceQuotes.isProduction(id)?studioNavigation('#/services',studioText('Services','الخدمات')):studioNavigation('#/portfolio',studioText('Portfolio','الأعمال'));
-  return `<main class="tide-enquiry digital-enquiry" data-quote-world="${id}">${nav}
-    <section class="studio-shell columns tide-layout"><div class="tide-reference"><h1 data-service-title>${projectText(definition.title)}</h1>
-    <p data-service-intro>${projectText(definition.intro)}</p><div data-service-art>${serviceCard(id,project)}</div>${editorSummary}</div>
+  const nav=studioNavigation('#/services',studioText('Studios','الاستوديوهات'));
+  return `<main class="tide-enquiry product-enquiry" data-quote-world="${id}">${nav}
+    <section class="studio-shell columns tide-layout"><div class="tide-reference"><h1 data-service-title>${studioPair(definition.title)}</h1>
+    <p data-service-intro>${studioPair(definition.intro)}</p><div data-service-art>${serviceCard(id)}</div>${editorSummary}</div>
     <div class="panel tide-form-panel">${form}</div></section>${footer()}</main>`;
 }
 
@@ -78,18 +71,18 @@ function serviceScopeError(field,reason) {
 }
 
 function serviceField(key,field) {
-  const label=projectText(field.label),id='scope-'+key;
+  const label=studioPair(field.label),id='scope-'+key;
   const optional=field.optional&&!(key==='designNote'&&field.hint)?studioText(' (optional)',' (اختياري)'):'';
   const described=`aria-describedby="${field.hint?id+'-hint ':''}${id}-error"`;
-  const help=`${field.hint?`<small id="${id}-hint">${projectText(field.hint)}</small>`:''}<span class="tide-error" id="${id}-error" data-scope-error></span>`;
+  const help=`${field.hint?`<small id="${id}-hint">${studioPair(field.hint)}</small>`:''}<span class="tide-error" id="${id}-error" data-scope-error></span>`;
   if (field.type==='multi') {
     return `<fieldset class="scope-options" data-scope-key="${key}"><legend>${label}</legend><div class="scope-checks">
-      ${Object.entries(field.options).map(([value,name])=>`<label><input type="checkbox" name="${key}" value="${value}" ${described}>${projectText(name)}</label>`).join('')}
+      ${Object.entries(field.options).map(([value,name])=>`<label><input type="checkbox" name="${key}" value="${value}" ${described}>${studioPair(name)}</label>`).join('')}
       </div>${help}</fieldset>`;
   }
   let control;
   if (field.type==='select') control=`<select id="${id}" name="${key}" ${field.optional?'':'required'} ${described}><option value="">${studioText('Choose an option','اختر أحد الخيارات')}</option>
-    ${Object.entries(field.options).map(([value,name])=>`<option value="${value}">${projectText(name)}</option>`).join('')}</select>`;
+    ${Object.entries(field.options).map(([value,name])=>`<option value="${value}">${studioPair(name)}</option>`).join('')}</select>`;
   else if (key==='designNote') control=`<textarea id="${id}" name="${key}" maxlength="${field.max}" dir="auto" ${described}></textarea>`;
   else if (field.type==='text'||field.type==='measurement') control=`<input type="text" id="${id}" name="${key}" ${field.type==='measurement'?'inputmode="decimal"':''} maxlength="${field.max||10}" dir="auto" ${field.optional?'':'required'} ${described}>`;
   else {
@@ -106,7 +99,7 @@ function bindServiceQuoteFields(form,previous) {
   const state=serviceFormStates.get(previous)||{drafts:new Map(),seeds:new Map(),service:null};
   if (previous && state.service) state.drafts.set(state.service,readServiceScope(previous));
   serviceFormStates.set(form,state);
-  const page=form.closest('.digital-enquiry'),touched=new Set();
+  const page=form.closest('.product-enquiry'),touched=new Set();
   let active,schema={},signature='',releasePreview=()=>{};
   const previousRelease=releaseProductStudio;
   releaseProductStudio=()=>{releasePreview();previousRelease();};
@@ -129,7 +122,7 @@ function bindServiceQuoteFields(form,previous) {
     signature=layout;
     const focus=host.contains(document.activeElement)?document.activeElement:null;
     const caret=focus && (focus.type==='text'||focus.type==='textarea')?[focus.selectionStart,focus.selectionEnd]:null;
-    host.innerHTML=`<fieldset class="tide-fields service-fields"><legend>${projectText(ServiceQuotes.definitions[active].heading)}</legend>${Object.entries(schema).map(([key,field])=>serviceField(key,field)).join('')}</fieldset>`;
+    host.innerHTML=`<fieldset class="tide-fields service-fields"><legend>${studioPair(ServiceQuotes.definitions[active].heading)}</legend>${Object.entries(schema).map(([key,field])=>serviceField(key,field)).join('')}</fieldset>`;
     for (const input of host.querySelectorAll('input,select,textarea')) {
       const value=values[input.name];
       if (input.type==='checkbox') input.checked=Array.isArray(value)&&value.includes(input.value);
@@ -153,8 +146,7 @@ function bindServiceQuoteFields(form,previous) {
     releasePreview();releasePreview=()=>{};
     // Removing a focused input can dispatch its final change during the switch.
     active=null;form.studioSpecification=null;host.replaceChildren();
-    const tideActive=form.dataset.portfolioProject==='tide-objects' && selector.value==='websites';
-    active=!tideActive && ServiceQuotes.hasService(selector.value)?selector.value:null;
+    active=ServiceQuotes.isProduction(selector.value)?selector.value:null;
     state.service=active;signature='';touched.clear();host.hidden=!active;
     const definition=active && ServiceQuotes.definitions[active],source=enquirySource(form);
     const modelLocked=!!(active==='3d-printing'&&source?.printPlan||active==='uv-printing'&&source?.uvPlan),fileInput=form.querySelector('#attachment');
@@ -162,15 +154,14 @@ function bindServiceQuoteFields(form,previous) {
     const attached=form.closest('.columns')?.querySelector('#pending-attachment');
     if(modelLocked&&attached)attached.textContent=source.uvPlan?(pendingFile?studioText('Original artwork','ملف التصميم الأصلي')+' · '+pendingFile.name:''):studioText('Source model attached','تم إرفاق النموذج الأصلي')+' · '+(pendingFile?.name||source.filename);
     if (page) {
-      const project=active===form.dataset.portfolioService?digitalProjectFor(active,form.dataset.portfolioProject):null;
       page.dataset.quoteWorld=active||'';
-      page.querySelector('[data-service-title]').textContent=definition?projectText(definition.title):t().navContact;
-      page.querySelector('[data-service-intro]').textContent=definition?projectText(definition.intro):t().ctaText;
-      page.querySelector('[data-service-art]').innerHTML=active?serviceCard(active,project,source):'';
+      page.querySelector('[data-service-title]').textContent=definition?studioPair(definition.title):t().navContact;
+      page.querySelector('[data-service-intro]').textContent=definition?studioPair(definition.intro):t().ctaText;
+      page.querySelector('[data-service-art]').innerHTML=active?serviceCard(active,source):'';
     }
-    details.required=!active&&!tideActive;
-    notes.textContent=active||tideActive?tideCopy[lang].notes:t().details;
-    details.placeholder=tideActive?tideCopy[lang].notesHint:active?studioText('Anything else we should know?','هل تود إضافة تفاصيل أخرى؟'):L().placeholder;
+    details.required=!active;
+    notes.textContent=active?studioText('Additional notes (optional)','ملاحظات إضافية (اختياري)'):t().details;
+    details.placeholder=active?studioText('Anything else we should know?','هل تود إضافة تفاصيل أخرى؟'):L().placeholder;
     if (!active) return;
     const seed=ServiceQuotes.isProduction(active)?ServiceQuotes.productionSeed(active,source):source?.quoteScope||{};
     if (source && (['gift','jewellery'].includes(source.kind)||source.printPlan||source.uvPlan)) {

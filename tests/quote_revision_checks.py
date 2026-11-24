@@ -6,6 +6,7 @@ import re
 from uuid import uuid4
 
 from playwright.sync_api import expect
+from enquiry_fixtures import fixture_enquiry
 from production_quote_checks import CASES as PRODUCT_CASES, OBJ
 from service_quote_checks import CASES as DIGITAL_CASES, ARABIC_DIGITS
 from website_quote_checks import CASES as WEBSITE_CASES
@@ -80,15 +81,13 @@ def check_total(page,locale,total):
     expect(page.locator('.totals .total bdi')).to_contain_text(value)
 
 
-def cycle(owner,customer,team,review,base,messages,language,locale,sample,artifacts):
+def cycle(owner,customer,team,review,base,messages,language,locale,sample,artifacts,database):
     label,service,design,rates,total=sample
     ar=locale=='ar'
     email=f'{label}-{locale}-{uuid4().hex[:7]}@example.invalid'
     fields=dict(name='عميل تجريبي' if ar else 'Sample customer',email=email,service=service,language=locale,details='',design=json.dumps(design))
     if service=='3d-printing': fields['file']={'name':'model.obj','mimeType':'application/octet-stream','buffer':OBJ}
-    saved=customer.request.post(base+'/api/enquiries',multipart=fields)
-    assert saved.status==201,saved.text()
-    enquiry=saved.json()['id']
+    enquiry=fixture_enquiry(customer.request,base,fields,database)
     team.goto(base+'/site/#/admin',wait_until='domcontentloaded')
     if team.locator('#back-admin').count(): team.locator('#back-admin').click()
     # Refresh the list after creating this case in the customer session.
@@ -211,7 +210,7 @@ def write_results(artifacts,results):
 <div class="results"><table><thead><tr><th>Service or example</th><th>Approval language</th><th>Original QAR</th><th>Revised QAR</th><th>Customer decision</th></tr></thead><tbody>{rows}</tbody></table></div></html>''',encoding='utf-8')
 
 
-def check_version_order(browser,base,messages,headers):
+def check_version_order(browser,base,messages,headers,database):
     """A second request, two competing drafts and an unsolicited replacement share the same history."""
     ctx=browser.new_context()
     try:
@@ -220,7 +219,7 @@ def check_version_order(browser,base,messages,headers):
         design=dict(kind='service',serviceCode='websites',quoteScope=scope)
         email='version-order-'+uuid4().hex[:7]+'@example.invalid'
         form=dict(name='Version order sample',email=email,service='websites',language='en',details='',design=json.dumps(design))
-        enq=api.post(base+'/api/enquiries',multipart=form).json()['id']
+        enq=fixture_enquiry(api,base,form,database)
         def draft(price,parent=None):
             payload=dict(action='quote',id=enq,items=[dict(description='Design review',quantity=1,price=price)],revisionOf=parent)
             saved=api.post(base+'/api/admin',headers=headers,data=payload)
@@ -256,7 +255,7 @@ def check_version_order(browser,base,messages,headers):
         ctx.close()
 
 
-def check_quote_revisions(browser,base,messages,language,headers,artifacts):
+def check_quote_revisions(browser,base,messages,language,headers,artifacts,database):
     results=[]
     for locale in ('en','ar'):
         options={'viewport':{'width':390 if locale=='ar' else 1360,'height':870},
@@ -270,10 +269,10 @@ def check_quote_revisions(browser,base,messages,language,headers,artifacts):
             team=owner.new_page()
             review=customer.new_page()
             for sample in samples(locale):
-                results.append(cycle(owner,customer,team,review,base,messages,language,locale,sample,artifacts))
+                results.append(cycle(owner,customer,team,review,base,messages,language,locale,sample,artifacts,database))
         finally:
             owner.close()
             customer.close()
     assert len(results)==len({(r[0],r[1]) for r in results})==26
-    check_version_order(browser,base,messages,headers)
+    check_version_order(browser,base,messages,headers,database)
     if artifacts: write_results(artifacts,results)

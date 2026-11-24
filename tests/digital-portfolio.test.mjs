@@ -5,7 +5,7 @@ import * as ServiceQuotes from '../lib/service-quotes.js';
 import { readFileSync } from 'node:fs';
 
 const source = ['digital-projects','courtyard-stay','digital-portfolio']
-  .map(name => readFileSync(new URL('../public/site/'+name+'.js',import.meta.url),'utf8')).join('\n');
+  .map(name => readFileSync(new URL('../archive/digital-services/site/'+name+'.js',import.meta.url),'utf8')).join('\n');
 const context = vm.createContext({ServiceQuotes,studioText: (en,ar) => context.lang==='ar' ? ar : en, lang:'en'});
 vm.runInContext(source,context);
 const {courtyardToday,courtyardStayCheck,courtyardRoomChoice,newCourtyardStay,digitalProjectFor,portfolioState,digitalReferenceSummary} = context;

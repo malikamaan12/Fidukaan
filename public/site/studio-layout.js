@@ -3,6 +3,8 @@ function studioText(english, arabic) {
   return lang === 'ar' ? arabic : english;
 }
 
+const studioPair = ([english,arabic]) => studioText(english,arabic);
+
 // The same backdrops carry a model from the gallery into its service page.
 const studioPalettes = {
   '3d-printing': ['#f4ad79','#dd7959'], 'uv-printing': ['#e9ace9','#bf76c4'],
@@ -25,17 +27,18 @@ function studioNavigation(projectHref='#/contact',projectLabel=t().navContact) {
     </a>
     <div class="studio-nav-actions"><a class="shop-nav-link" href="#/shop">${studioText('Shop','المتجر')}</a>
       <button type="button" class="studio-lang" id="language" lang="${lang === 'ar' ? 'en' : 'ar'}">${studioText('العربية','English')}</button>
-      <a class="studio-project" href="${projectHref}">${projectLabel}${projectHref==='#/shop/bag'?'<span data-shop-badge></span>':''}</a>
+      <a class="studio-project" href="${projectHref}" aria-label="${projectLabel}">${projectHref==='#/shop/bag'?`<span class="bag-full-label">${projectLabel}</span><span class="bag-short-label">${studioText('Bag','السلّة')}</span><span data-shop-badge></span>`:projectLabel}</a>
       <details class="studio-menu">
         <summary><i aria-hidden="true"></i><span>${studioText('Menu','القائمة')}</span></summary>
         <div class="studio-menu-links">
           <a href="#/">${studioText('Home','الرئيسية')}</a>
+          <a href="#/shop">${studioText('Shop all products','تصفّح كل المنتجات')}</a>
           <a href="#/services">${labels.navServices}</a>
-          <a href="#/portfolio">${portfolioLabel()}</a>
+          <a href="#/shop/collection/decor">${studioText('Personalised decor','ديكور حسب الطلب')}</a>
           <a href="#/shop/bag">${studioText('Quote bag','سلّة عرض السعر')}</a><a href="#/approach">${labels.navWork}</a>
           <a href="#/builder">${labels.navCreate}</a>
           <a href="#/jewellery">${studioText('Design a name necklace','صمّم قلادة باسمك')}</a>
-          <a href="${projectHref}">${projectLabel}</a>
+          <a href="#/contact">${labels.navContact}</a>
           <a href="#/admin">${studioText('Team workspace','مساحة الفريق')}</a>
         </div>
       </details>
@@ -63,12 +66,9 @@ function studioScene(kind, poster) {
 function studioServiceHero(service) {
   const world = worlds[service.id];
   const arabic = lang === 'ar';
-  const tool = Object.hasOwn(digitalProjects,service.id)
-    ? `<a class="specimen-link" href="#/portfolio/${service.id}">${studioText('View portfolio','تصفّح الأعمال')}</a>`
-    : service.id === 'uv-printing' ? `<a class="specimen-link" href="${uvPath('acrylic-plaque')}">${studioText('Design a UV print','صمّم قطعة مطبوعة بتقنية UV')}</a>`
-    : service.id === '3d-printing'
-    ? `<a class="specimen-link" id="view-model-link" href="#/service/3d-printing/model">${studioText('Open the 3D print builder','افتح مصمّم الطباعة ثلاثية الأبعاد')}</a>`
-    : '';
+  const tool = service.id==='uv-printing' ? `<a class="specimen-link" href="${uvPath('acrylic-plaque')}">${studioText('Design a UV print','صمّم قطعة مطبوعة بتقنية UV')}</a>`
+    : service.id==='3d-printing' ? `<a class="specimen-link" id="view-model-link" href="#/service/3d-printing/model">${studioText('Open the 3D print builder','افتح مصمّم الطباعة ثلاثية الأبعاد')}</a>`
+    : service.id==='decor' ? `<a class="specimen-link" href="#/shop/collection/decor">${studioText('Customise a decor piece','خصّص قطعة ديكور')}</a>` : '';
   return `<header class="service-stage" data-service-stage>
     <div class="service-sticky">
       ${studioNavigation()}

@@ -9,6 +9,7 @@ import time
 from uuid import uuid4
 
 from playwright.sync_api import expect
+from enquiry_fixtures import fixture_enquiry
 from production_quote_checks import OBJ
 from quote_revision_checks import samples, save_draft, history_card, send_quote, respond, check_total
 
@@ -125,9 +126,7 @@ def cycle(owner,customer,team,review,base,messages,language,database,locale,clos
     email=f'fresh-{label}-{closed}-{locale}-{uuid4().hex[:6]}@example.invalid'
     fields=dict(name='عميل تجريبي' if ar else 'Sample customer',email=email,service=service,language=locale,details='',design=json.dumps(design))
     if service=='3d-printing': fields['file']={'name':'model.obj','mimeType':'application/octet-stream','buffer':OBJ}
-    saved=customer.request.post(base+'/api/enquiries',multipart=fields)
-    assert saved.status==201,saved.text()
-    enquiry=saved.json()['id']
+    enquiry=fixture_enquiry(customer.request,base,fields,database)
     open_team(team,base,enquiry,language,locale)
     form=team.locator('#quote-form')
     expect(form.locator('#quote-total')).to_have_text(f'{total:.2f} QAR')

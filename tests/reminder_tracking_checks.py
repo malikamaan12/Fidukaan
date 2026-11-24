@@ -30,7 +30,7 @@ def check_tracking(browser,base,messages,language,owner_headers,run_key,artifact
     modes={}
     key=lambda r:'quote-reminder/'+r['id']
     def add(sample,locale,scenario,mode=None,valid=deadline):
-        r=fixture(customer,team,base,messages,sample,locale,scenario,valid)
+        r=fixture(customer,team,base,messages,sample,locale,scenario,valid,dbfile)
         r['service']=sample[1]
         if mode: modes[key(r)]=mode
         return r

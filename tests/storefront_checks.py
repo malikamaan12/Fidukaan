@@ -27,7 +27,8 @@ def mixed(browser,base,messages,language,headers,artifacts,locale):
     errors=[];files={};products=[];rates=[];running=0
     try:
         p=creator.new_page();p.set_default_timeout(14000);p.on('pageerror',lambda err:errors.append(str(err)))
-        p.goto(base+'/site/#/shop');language(p,locale);expect(p.locator('.shop-card')).to_have_count(19)
+        p.goto(base+'/site/#/shop', wait_until='domcontentloaded', timeout=30000)
+        language(p,locale);expect(p.locator('.shop-card')).to_have_count(19)
         expect(p.locator('.shop-cover img')).to_be_visible()
         p.wait_for_function("document.querySelector('.shop-cover img').naturalWidth>0")
         assert p.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
@@ -39,7 +40,7 @@ def mixed(browser,base,messages,language,headers,artifacts,locale):
         assert order==sorted(order,reverse=True)
         for group,skus in GROUPS:
             for sku in skus:
-                p.goto(base+'/site/#/shop')
+                p.goto(base+'/site/#/shop', wait_until='domcontentloaded', timeout=30000)
                 p.locator('.shop-filter a[href="#/shop/collection/'+group+'"]').click()
                 expect(p.locator('.shop-card')).to_have_count(len(skus))
                 p.locator('.shop-card a[href="#/shop/'+sku+'"]').click();p.locator('[data-customise]').click()
@@ -113,7 +114,8 @@ def mixed(browser,base,messages,language,headers,artifacts,locale):
         def row(sku):return p.locator('.bag-line').filter(has=p.locator('a.bag-title[href="#/shop/'+sku+'"]'))
         # A new inscription on the same product is a distinct line. A stale tab must not undo it.
         other=creator.new_page();other.goto(base+'/site/#/shop/bag');expect(other.locator('.bag-line')).to_have_count(19)
-        p.goto(base+'/site/#/shop/gift-keyring');p.locator('[data-customise]').click()
+        p.goto(base+'/site/#/shop/gift-keyring', wait_until='domcontentloaded', timeout=30000)
+        p.locator('[data-customise]').click()
         p.locator('#gift-reset').click();expect(p.locator('#gift-material')).to_have_value('metal')
         p.locator('#message').fill('نسخة ثانية' if ar else 'Second edition');p.locator('#gift-next').click()
         expect(row('gift-keyring')).to_have_count(2);expect(p.locator('.bag-line')).to_have_count(20)

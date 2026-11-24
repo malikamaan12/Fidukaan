@@ -7,12 +7,12 @@ const reminderLabels = {
     outcomes:{sent:'تم إرسال التذكير.',already_sent:'سبق إرسال هذا التذكير.',confirmed_sent:'أكدت خدمة البريد إرسال التذكير في المحاولة السابقة.',confirmed_failed:'أكدت خدمة البريد عدم الإرسال. يمكنك إعادة المحاولة من قائمة فشل الإرسال.',failed:'أكدت خدمة البريد فشل هذه المحاولة.',uncertain:'لم يتأكد الإرسال. اختر التحقق من الإرسال في قائمة الانتظار.',unconfirmed:'لم تؤكد خدمة البريد نتيجة المحاولة بعد.',changed:'حدّث أحد أعضاء الفريق هذا التذكير.',changed_or_closed:'تغيّرت حالة العرض أو التذكير. تم تحديث القائمة.',in_progress:'توجد محاولة إرسال قيد التنفيذ.',check_first:'تحقق من نتيجة الإرسال السابق قبل إعادة المحاولة.',unavailable:'هذا التذكير غير متاح.',error:'تعذّر تأكيد النتيجة. حدّث القائمة.'}}
 };
 
-function mountReminderDashboard(root,run) {
+function mountReminderDashboard(root,run,serviceOptions) {
   const t=reminderLabels[lang], state=reminderFilter, buckets=['pending','sent','failed'];
   const locale=lang==='ar'?'ar-QA-u-nu-arab':'en-GB';
   const number=new Intl.NumberFormat(locale), currency=new Intl.NumberFormat(locale,{style:'currency',currency:'QAR',currencyDisplay:lang==='ar'?'symbol':'code'});
   root.innerHTML=`<header class="reminder-heading"><div><h3>${t.title}</h3><div data-reminder-run>${reminderRunSummary(run)}</div></div>
-    <div class="reminder-tools"><label>${t.service}<select data-reminder-service><option value="">${A().allServices}</option><option value="storefront">${serviceName('storefront')}</option>${services.map(s=>`<option value="${esc(s.id)}">${esc(title(s))}</option>`).join('')}</select></label>
+    <div class="reminder-tools"><label>${t.service}<select data-reminder-service><option value="">${A().allServices}</option><option value="storefront">${serviceName('storefront')}</option>${serviceOptions.map(s=>`<option value="${esc(s.id)}">${esc(title(s))}</option>`).join('')}</select></label>
     <button type="button" data-reminder-refresh>${t.refresh}</button></div></header>
     <div class="reminder-counts">${buckets.map(key=>`<button type="button" data-reminder-bucket="${key}" aria-expanded="false" aria-controls="reminder-table"><span>${t[key]}</span><strong>…</strong></button>`).join('')}</div>
     <p class="reminder-message" role="status" aria-live="polite"></p><div id="reminder-table" hidden></div>`;

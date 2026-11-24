@@ -53,28 +53,23 @@ html[dir=rtl] .tide-reference :is(h1,h2) { line-height:1.23; letter-spacing:0; f
   .tide-reference-card h2 { font-size:1.5rem; }
 }
 
-.digital-enquiry { --world-bg:#e5eee1; --world-ink:#293f2c; background:var(--world-bg); color:var(--world-ink); }
-.digital-enquiry[data-quote-world="3d-printing"] { --world-bg:#dfe9ef; --world-ink:#244354; }
-.digital-enquiry[data-quote-world="uv-printing"] { --world-bg:#e6def2; --world-ink:#4f365f; }
-.digital-enquiry[data-quote-world=decor] { --world-bg:#eae2d2; --world-ink:#514536; }
-.digital-enquiry[data-quote-world=gifts] { --world-bg:#f3dedc; --world-ink:#603c46; }
+.product-enquiry { --world-bg:#e5eee1; --world-ink:#293f2c; background:var(--world-bg); color:var(--world-ink); }
+.product-enquiry[data-quote-world="3d-printing"] { --world-bg:#dfe9ef; --world-ink:#244354; }
+.product-enquiry[data-quote-world="uv-printing"] { --world-bg:#e6def2; --world-ink:#4f365f; }
+.product-enquiry[data-quote-world=decor] { --world-bg:#eae2d2; --world-ink:#514536; }
+.product-enquiry[data-quote-world=gifts] { --world-bg:#f3dedc; --world-ink:#603c46; }
 .production-editor { min-width:0; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin:0; border:0; padding:0; }
 .production-editor legend { font-weight:650; margin-bottom:10px; }
 .production-editor :is(input,select) { width:100%; min-width:0; }
 @media(max-width:520px) { .production-editor { grid-template-columns:1fr; } }
 .production-studio-link { display:inline-block; margin-top:12px; text-decoration:underline; text-underline-offset:.2em; }
 .service-fields [data-scope-key=designNote] { grid-column:1/-1; }
-.digital-enquiry .form .tide-scope { margin:0; padding-block-end:12px; }
-.digital-enquiry .tide-scope dl>div { align-items:baseline; }
-.digital-enquiry[data-quote-world=websites] { --world-bg:#eae3d4; --world-ink:#3c4639; }
-.digital-enquiry[data-quote-world=social] { --world-bg:#ffdec9; --world-ink:#642d25; }
-.digital-enquiry[data-quote-world=software] { --world-bg:#d5ebe7; --world-ink:#164b4c; }
-.digital-enquiry[data-quote-world=ai] { --world-bg:#ebe0fb; --world-ink:#443354; }
-.digital-enquiry[data-quote-world=video] { --world-bg:#eedfe8; --world-ink:#54384b; }
-.digital-enquiry .tide-reference h1 { max-width:12ch; }
-.digital-enquiry .tide-reference>p { color:var(--world-ink); }
-.digital-enquiry .studio-project,.digital-enquiry .form .pill { background:var(--world-ink); color:white; }
-.digital-enquiry .tide-form-panel { background:#fffdf8; }
+.product-enquiry .form .tide-scope { margin:0; padding-block-end:12px; }
+.product-enquiry .tide-scope dl>div { align-items:baseline; }
+.product-enquiry .tide-reference h1 { max-width:12ch; }
+.product-enquiry .tide-reference>p { color:var(--world-ink); }
+.product-enquiry .studio-project,.product-enquiry .form .pill { background:var(--world-ink); color:white; }
+.product-enquiry .tide-form-panel { background:#fffdf8; }
 .service-world-link,.service-reference-card { display:block; max-width:460px; overflow:hidden; border:1px solid #26312948; border-radius:10px; background:#fffdf8; color:var(--world-ink); }
 .service-world-link>img { display:block; width:100%; height:clamp(150px,17vw,240px); object-fit:cover; }
 .service-world-link>span,.service-reference-caption { display:flex; padding:12px 18px; gap:8px; }
@@ -83,7 +78,7 @@ html[dir=rtl] .tide-reference :is(h1,h2) { line-height:1.23; letter-spacing:0; f
 .service-reference-caption a,.service-world-link>span { font-size:1.05rem; font-weight:650; }
 .service-world-link:hover>span,.service-reference-caption a:hover { text-decoration:underline; }
 .service-reference-card .pf-cover { max-height:270px; }
-.digital-enquiry .draft-summary { margin-block:18px; }
+.product-enquiry .draft-summary { margin-block:18px; }
 .service-fields { grid-template-columns:repeat(2,minmax(0,1fr)); }
 .scope-field,.scope-options { display:grid; align-content:start; gap:6px; min-width:0; }
 .scope-field input,.scope-field select { max-width:100%; width:100%; }
@@ -98,7 +93,7 @@ html[dir=rtl] .tide-reference :is(h1,h2) { line-height:1.23; letter-spacing:0; f
 .form [data-service-fields][hidden] { display:none; }
 .tide-scope dd { overflow-wrap:anywhere; }
 @media(max-width:760px) {
-  .digital-enquiry .tide-reference h1 { max-width:20ch; }
+  .product-enquiry .tide-reference h1 { max-width:20ch; }
   .service-reference-card,.service-world-link { display:grid; grid-template-columns:minmax(90px,32%) 1fr; align-items:center; max-width:none; }
   .service-reference-card .pf-cover,.service-world-link>img { height:106px; width:100%; min-width:0; aspect-ratio:auto; }
   .service-reference-card .pf-search-type,.service-reference-card .pf-cover-coffee,.service-reference-card .pf-film-name { font-size:1.55rem; }

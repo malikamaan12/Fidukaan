@@ -2,8 +2,8 @@ import { saveShopEnquiry, artworkHash, enquiryId } from '../../../lib/shop-intak
 import { uvMatchesOriginals } from '../../../lib/uv-assets';
 import { uvAttachmentName, uvArchiveName } from '../../../lib/uv-layout';
 import { env } from 'cloudflare:workers';
-import { catalogueBrief, isTideReference, qatarDate } from '../../../lib/tide-catalogue';
-import { hasService, intakeDesign, attachmentName } from '../../../lib/service-quotes';
+import { qatarDate } from '../../../lib/tide-catalogue';
+import { hasService, isProduction, intakeDesign, attachmentName } from '../../../lib/service-quotes';
 const fail=(error:string,status=400)=>Response.json({error},{status});
 export async function POST(request:Request){
  try {
@@ -11,17 +11,14 @@ export async function POST(request:Request){
   const data=await request.formData();
   const val=(key:string,max:number)=>String(data.get(key)||'').trim().slice(0,max);
   const name=val('name',150),email=val('email',254),service=val('service',100),details=val('details',5000),language=val('language',2);
+  if(service!=='storefront'&&!isProduction(service)){
+   const message=language==='ar'?'يستقبل دكان طلبات الهدايا والمجوهرات والديكور والطباعة.':'Dukaan takes enquiries for gifts, jewellery, decor and printing.';
+   return fail(message,hasService(service)?410:400);
+  }
   let design=String(data.get('design')||'').trim();
   if(design.length>(service==='storefront'?432000:12000))return fail('Project details are too long.');
   let selection;
   try {selection=design ? JSON.parse(design) : null;} catch {return fail('Invalid project details.');}
-  const tide=isTideReference(service,selection);
-  if(selection?.kind==='portfolio' && selection.referenceCode==='tide-objects') {
-   if(!tide)return fail('This catalogue belongs to the web design service.');
-   const result=catalogueBrief(selection,qatarDate());
-   if(!result.brief)return Response.json({error:'Check the catalogue brief.',field:result.error},{status:400});
-   design=JSON.stringify({kind:'portfolio',serviceCode:'websites',referenceCode:'tide-objects',reference:language==='ar'?'أواني مدّ':'Tide Objects',...result.brief});
-  }
   const file=data.get('file');
   const fileName=file instanceof File && file.size?attachmentName(file.name):null;
   if (file instanceof File && file.size) {
@@ -29,13 +26,10 @@ export async function POST(request:Request){
    const studioArchive=service==='uv-printing'&&fileName===uvArchiveName&&uvAttachmentName(selection?.quoteScope?.uvPlan)===fileName;
    if(!fileName || (!studioArchive&&!/\.(stl|obj|glb|png|jpg|jpeg|webp|pdf)$/i.test(fileName)))return fail('Unsupported file type');
   }
-  const structured=!tide && hasService(service);
-  if (structured) {
-   const result=intakeDesign(service,selection,language,qatarDate(),fileName||'');
-   if (!result.design) return Response.json({error:result.error,field:result.field,reason:result.reason},{status:400});
-   design=JSON.stringify(result.design);
-  } else if (!tide && selection?.quoteScope) return fail('Choose the service for this brief.');
-  if(!name||!email||!service||(!details&&!tide&&!structured)||!/^\S+@\S+\.\S+$/.test(email))return fail('Please complete the required fields.');
+  const result=intakeDesign(service,selection,language,qatarDate(),fileName||'');
+  if(!result.design)return Response.json({error:result.error,field:result.field,reason:result.reason},{status:400});
+  design=JSON.stringify(result.design);
+  if(!name||!email||!/^\S+@\S+\.\S+$/.test(email))return fail('Please complete the required fields.');
   if(!env.DB||!env.BUCKET)return fail('Storage is not available',503);
   if(service==='storefront')return saveShopEnquiry(env.DB,env.BUCKET,data,design,name,email,language==='ar'?'ar':'en',details);
   let qrFile:ArrayBuffer|undefined;
@@ -44,7 +38,7 @@ export async function POST(request:Request){
     qrFile=await file.arrayBuffer();
     if(!uvMatchesOriginals(qrFile,selection.quoteScope.uvPlan))return fail('Check the artwork file and dimensions.');
   }
-  if(structured && service==='3d-printing'){
+  if(service==='3d-printing'){
    const plan=JSON.parse(design).quoteScope?.printPlan;
    if(plan?.qrScans){
     if(!(file instanceof File))return fail('Missing key tag STL.');

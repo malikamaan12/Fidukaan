@@ -10,24 +10,21 @@ function designMatchesService(design, service) {
   if (design.kind==='print') return service==='3d-printing';
   return (design.kind==='service' || design.kind==='portfolio') && design.serviceCode===service;
 }
-contact=function(id,slug) {
-  const c=t(),l=L(),ar=lang==='ar',project=digitalProjectFor(id,slug);
-  const tide=project?.slug==='tide-objects', showDraft=!project&&designMatchesService(draft,id);
-  const summary=project?digitalReferenceSummary(id,project):showDraft?`<div class="draft-summary" id="draft-summary"><strong>${draft.kind==='service'?(ar?'ملخص المشروع':'Project brief'):l.design}</strong><dl>${Object.entries(draft).filter(([k,v])=>!k.endsWith('Code')&&k!=='kind'&&k!=='quoteScope'&&k!=='printPlan'&&k!=='uvPlan'&&v!==''&&v!=null).map(([k,v])=>`<div><dt>${esc(({product:ar?'المنتج':'Product',inscription:ar?'الاسم على التعليقة':'Name on the pendant',metal:ar?'لون المعدن':'Metal colour',message:ar?'الرسالة':'Message',colour:ar?'اللون':'Colour',placement:ar?'الموضع':'Placement',method:ar?'الطريقة':'Method',quantity:ar?'الكمية':'Quantity',ink:ar?'لون النص':'Text colour',textSize:ar?'حجم النص':'Text size',material:ar?'المادة':'Material',dimensions:ar?'الأبعاد المطلوبة':'Requested dimensions',finish:ar?'التشطيب':'Finish',filename:ar?'الملف':'File',scope:ar?'نطاق الاهتمام':'Areas of interest',goals:ar?'تفاصيل الفكرة':'Project details',timeline:ar?'الإطار الزمني':'Timeline',targetDate:ar?'التاريخ المستهدف':'Target date'})[k]||jewellerySizes[k]?.label?.[ar?1:0]||k)}</dt><dd dir="auto">${esc(designDisplayValue(draft,k,v))}</dd></div>`).join('')}</dl><a class="textlink" href="${draft.kind==='jewellery'?'#/jewellery':draft.kind==='gift'?'#/builder':draft.kind==='service'?'#/service/'+draft.serviceCode+(draft.serviceCode==='gifts'?'/brief':''):'#/service/3d-printing'}">${ar?'تعديل التفاصيل':'Edit details'}</a></div>`:'';
+contact=function(id) {
+  const c=t(),l=L(),ar=lang==='ar',showDraft=designMatchesService(draft,id);
+  const service=id||'gifts';
+  const summary=showDraft?`<div class="draft-summary" id="draft-summary"><strong>${draft.kind==='service'?(ar?'ملخص المشروع':'Project brief'):l.design}</strong><dl>${Object.entries(draft).filter(([k,v])=>!k.endsWith('Code')&&k!=='kind'&&k!=='quoteScope'&&k!=='printPlan'&&k!=='uvPlan'&&v!==''&&v!=null).map(([k,v])=>`<div><dt>${esc(({product:ar?'المنتج':'Product',inscription:ar?'الاسم على التعليقة':'Name on the pendant',metal:ar?'لون المعدن':'Metal colour',message:ar?'الرسالة':'Message',colour:ar?'اللون':'Colour',placement:ar?'الموضع':'Placement',method:ar?'الطريقة':'Method',quantity:ar?'الكمية':'Quantity',ink:ar?'لون النص':'Text colour',textSize:ar?'حجم النص':'Text size',material:ar?'المادة':'Material',dimensions:ar?'الأبعاد المطلوبة':'Requested dimensions',finish:ar?'التشطيب':'Finish',filename:ar?'الملف':'File',scope:ar?'نطاق الاهتمام':'Areas of interest',goals:ar?'تفاصيل الفكرة':'Project details',timeline:ar?'الإطار الزمني':'Timeline',targetDate:ar?'التاريخ المستهدف':'Target date'})[k]||jewellerySizes[k]?.label?.[ar?1:0]||k)}</dt><dd dir="auto">${esc(designDisplayValue(draft,k,v))}</dd></div>`).join('')}</dl><a class="textlink" href="${draft.kind==='jewellery'?'#/jewellery':draft.kind==='gift'?'#/builder':draft.kind==='service'?'#/service/'+draft.serviceCode+(draft.serviceCode==='gifts'?'/brief':''):'#/service/3d-printing'}">${ar?'تعديل التفاصيل':'Edit details'}</a></div>`:'';
   const contactFields=`<label>${c.name}<input required name="name" maxlength="150" autocomplete="name"></label>
     <label>${c.email}<input required type="email" name="email" maxlength="254" autocomplete="email"></label>`;
-  const form=`<form class="form" id="enquiry" data-draft-service="${showDraft?id:''}" ${project?`data-portfolio-project="${project.slug}" data-portfolio-service="${id}"`:''}>
-    ${tide?tideBriefFields(lang):''}
-    <label>${c.service}<select name="service">${services.map(s=>`<option value="${s.id}" ${id===s.id?'selected':''}>${title(s)}</option>`).join('')}</select></label>
+  const form=`<form class="form" id="enquiry" data-draft-service="${showDraft?service:''}">
+    <label>${c.service}<select name="service">${services.map(s=>`<option value="${s.id}" ${service===s.id?'selected':''}>${title(s)}</option>`).join('')}</select></label>
     <div data-service-fields hidden></div>
-    ${tide||ServiceQuotes.hasService(id)?`<div class="tide-contact-pair">${contactFields}</div>`:contactFields}
-    <label><span data-notes-label ${tide?'data-tide-notes':''}>${tide?tideCopy[lang].notes:c.details}</span><textarea name="details" maxlength="5000" ${tide?'':'required'} placeholder="${l.placeholder}">${showDraft&&draft.kind==='service'&&!ServiceQuotes.isProduction(id)?esc(draft.goals):''}</textarea></label>
+    <div class="tide-contact-pair">${contactFields}</div>
+    <label><span data-notes-label>${c.details}</span><textarea name="details" maxlength="5000" placeholder="${l.placeholder}"></textarea></label>
     <label>${l.file}<input type="file" id="attachment" accept=".stl,.obj,.glb,.png,.jpg,.jpeg,.webp,.pdf"></label>
     ${showDraft&&pendingFile?`<small id="pending-attachment">${ar?'الملف المرفق من التصميم':'Attached from your design'}: ${esc(pendingFile.name)}. ${ar?'اختيار ملف آخر يستبدله.':'Choosing another file replaces it.'}</small>`:''}
     <button class="pill" type="submit">${ar?'إرسال الاستفسار':'Send enquiry'}</button><div id="form-message" role="status"></div></form>`;
-  if (tide) return tideEnquiryLayout(project,form);
-  if (ServiceQuotes.hasService(id)) return serviceEnquiryLayout(id,project,form,showDraft&&draft.kind==='service'?summary:'');
-  return `${subHeader(c.navContact,c.contact,c.ctaText,'#a85c3d')}<section class="section"><div class="wrap columns"><div><span class="eyebrow">QATAR</span><h2>${c.ctaTitle}</h2><p>${c.placeholder}</p>${summary}</div><div class="panel">${form}</div></div></section>${footer()}`;
+  return serviceEnquiryLayout(service,form,showDraft&&draft.kind==='service'?summary:'');
 };
 builder=giftBuilderPage;
 const oldService=servicePage;
@@ -49,8 +46,6 @@ async function submitStudioEnquiry(event) {
   event.preventDefault();
   const form = event.currentTarget;
   const submit = form.querySelector('button[type=submit]');
-  const service = form.dataset.portfolioService;
-  const project = digitalProjectFor(service,form.dataset.portfolioProject);
   const route=form.dataset.contactRoute, selected=form.elements.service.value;
   if (submit.disabled || pendingEnquirySends.has(route) || !form.reportValidity()) return;
   submit.disabled = true;
@@ -58,29 +53,20 @@ async function submitStudioEnquiry(event) {
 
   const data = new FormData(form);
   form.elements.service.disabled=true;
-  const sourceDesign = project ? digitalReference(service,project) : enquirySource(form);
+  const sourceDesign = enquirySource(form);
   const matches = designMatchesService(sourceDesign,selected);
   const design = matches ? {...sourceDesign} : {};
-  if (ServiceQuotes.hasService(selected) && !(matches && project?.slug==='tide-objects')) {
-    if (!matches) design.kind='service';
-    design.serviceCode=selected;
-    design.quoteScope=readServiceScope(form);
-    for (const key of Object.keys(design.quoteScope)) data.delete(key);
-  }
-  if (matches && project?.slug==='tide-objects') {
-    design.productCount = tideCountDigits(data.get('productCount'));
-    design.catalogueLanguages = data.get('catalogueLanguages');
-    design.targetLaunchDate = data.get('targetLaunchDate');
-    for (const key of ['productCount','catalogueLanguages','targetLaunchDate']) data.delete(key);
-  }
-  if (matches && design.kind==='service' && !ServiceQuotes.isProduction(selected)) design.goals = String(data.get('details') || '');
+  if (!matches) design.kind='service';
+  design.serviceCode=selected;
+  design.quoteScope=readServiceScope(form);
+  for(const key of Object.keys(design.quoteScope))data.delete(key);
   data.set('language',lang);
   if(matches&&selected==='uv-printing'&&design.quoteScope?.uvPlan){
     if(!uvIntakeKeys.has(sourceDesign))uvIntakeKeys.set(sourceDesign,crypto.randomUUID());
     data.set('requestKey',uvIntakeKeys.get(sourceDesign));
   }
   data.set('design',JSON.stringify(design));
-  const file = enquiryAttachment(form,!project && matches ? sourceDesign : null);
+  const file = enquiryAttachment(form,matches ? sourceDesign : null);
   if (file) data.set('file',file);
 
   // A language switch can replace this form while the Worker saves the enquiry.
@@ -100,12 +86,6 @@ async function submitStudioEnquiry(event) {
         if (control) { control.setCustomValidity(message);control.reportValidity(); }
         throw new Error(message);
       }
-      const field = result.field && active.elements.namedItem(result.field);
-      if (field && project?.slug==='tide-objects' && Object.hasOwn(tideCopy[lang].errors,result.field)) {
-        field.setCustomValidity(tideCopy[lang].errors[result.field]);
-        field.reportValidity();
-        throw new Error(tideCopy[lang].errors[result.field]);
-      }
       throw new Error(result.error);
     }
     const target = currentForm();
@@ -113,17 +93,12 @@ async function submitStudioEnquiry(event) {
     target.reset();
     const columns = target.closest('.columns');
     const summary = columns?.querySelector('#draft-summary');
-    if (project) {
-      if (summary) summary.hidden=false;
-    } else {
-      summary?.remove();
-      columns?.querySelector('#pending-attachment')?.remove();
-      if (draft===sourceDesign && matches) {
-        if (matches && design.kind==='print' && pmState.mode==='upload') {pmState.upload=null;pmState.loaded=null;pmState.key='';}
-        if (matches && design.kind==='gift') setGiftLogo(null);
-        draft=null;
-        pendingFile=null;
-      }
+    summary?.remove();
+    columns?.querySelector('#pending-attachment')?.remove();
+    if (draft===sourceDesign && matches) {
+      if (design.kind==='print' && pmState.mode==='upload') {pmState.upload=null;pmState.loaded=null;pmState.key='';}
+      if (design.kind==='gift') setGiftLogo(null);
+      draft=null;pendingFile=null;
     }
   } catch (error) {
     currentForm().querySelector('#form-message').textContent = L().error+' '+(error.message || '');
@@ -150,7 +125,7 @@ const originalRender=render;render=function(){releaseProductStudio();releaseProd
 const uvHost=app.querySelector('[data-uv-studio]'),shopHost=app.querySelector('[data-shop]'),parts=location.hash.split('/');
 if(uvHost)releaseProductStudio=mountUVStudio(uvHost,parts[4],parts[5]);
 if(shopHost)releaseProductStudio=mountShop(shopHost,parts.slice(2));
-if(uvHost||shopHost)refreshShopBadge();};
+if(app.querySelector('[data-shop-badge]'))refreshShopBadge();};
 async function loadAdmin(){const root=document.getElementById('admin-root'),l=L();try{let r=await fetch('/api/admin');if(!r.ok)throw Error();let j=await r.json();if(!j.enquiries.length){root.textContent=l.empty;return}root.innerHTML=`<h2>${l.enquiries}</h2><div class="table-wrap"><table class="admin-table"><thead><tr><th>${l.customer}</th><th>${l.service}</th><th>${l.status}</th><th>${l.created}</th></tr></thead><tbody>${j.enquiries.map(x=>`<tr><td><button class="linkbutton" data-id="${esc(x.id)}">${esc(x.name)}</button><br><small>${esc(x.email)}</small></td><td>${esc(x.service)}</td><td>${esc(x.status)}</td><td>${new Date(x.created_at).toLocaleDateString(lang==='ar'?'ar-QA':'en-GB')}</td></tr>`).join('')}</tbody></table></div>`;root.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>showEnquiry(b.dataset.id));}catch{root.textContent=l.unauth}}
 async function showEnquiry(id){const root=document.getElementById('admin-root'),l=L();root.textContent=l.loading;try{let r=await fetch('/api/admin?id='+encodeURIComponent(id));if(!r.ok)throw Error();let {enquiry:e,quotes}=await r.json();let design={};try{design=JSON.parse(e.design||'{}')}catch{}root.innerHTML=`<button class="linkbutton" id="back-admin">${l.enquiries}</button><h2>${esc(e.name)}</h2><p>${esc(e.email)} · ${esc(e.service)}</p><p class="preserve">${esc(e.details)}</p>${Object.keys(design).length?`<div class="demo-note"><strong>${l.design}</strong><p>${Object.entries(design).map(([k,v])=>`${esc(k)}: ${esc(v)}`).join('<br>')}</p></div>`:''}${e.file_name?`<p><a class="textlink" href="/api/admin?file=${encodeURIComponent(id)}">${l.download}: ${esc(e.file_name)}</a></p>`:''}<div class="columns"><form id="update-enquiry" class="form"><h3>${l.status}</h3><label>${l.status}<select name="status">${['new','reviewing','quoted','accepted','declined'].map(s=>`<option value="${s}" ${s===e.status?'selected':''}>${({new:lang==='ar'?'جديد':'New',reviewing:lang==='ar'?'قيد المراجعة':'Reviewing',quoted:lang==='ar'?'تم التسعير':'Quoted',accepted:lang==='ar'?'مقبول':'Accepted',declined:lang==='ar'?'مرفوض':'Declined'})[s]}</option>`).join('')}</select></label><label>${l.notes}<textarea name="notes">${esc(e.notes)}</textarea></label><button class="pill">${l.save}</button><div id="update-status" role="status"></div></form><form id="quote-form" class="form"><h3>${l.quote}</h3><div id="quote-items"></div><button type="button" class="secondary" id="add-item">${l.add}</button><p><strong>${l.total}: <span id="total">0.00</span> QAR</strong></p><label>${l.terms}<textarea name="terms"></textarea></label><button class="pill">${l.saveQuote}</button><div id="quote-status" role="status"></div></form></div><div class="section"><h3>${l.drafts}</h3>${quotes.length?quotes.map(q=>quoteHtml(q,e)).join(''):`<p>${l.empty}</p>`}</div>`;document.getElementById('back-admin').onclick=loadAdmin;let update=document.getElementById('update-enquiry');update.onsubmit=async ev=>{ev.preventDefault();let f=new FormData(update);let r=await fetch('/api/admin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'update',id,status:f.get('status'),notes:f.get('notes')})});document.getElementById('update-status').textContent=r.ok?'✓':l.error};let items=document.getElementById('quote-items');function total(){let sum=0;items.querySelectorAll('.quote-row').forEach(row=>{sum+=(Number(row.querySelector('.qty').value)||0)*(Number(row.querySelector('.price').value)||0)});document.getElementById('total').textContent=sum.toFixed(2)}function add(){let row=document.createElement('div');row.className='quote-row';row.innerHTML=`<label>${l.description}<input class="desc" required maxlength="300"></label><label>${l.quantity}<input class="qty" type="number" min="0.01" max="100000" step="0.01" value="1" required></label><label>${l.price}<input class="price" type="number" min="0" max="10000000" step="0.01" value="0" required></label><button type="button" class="secondary">${l.remove}</button>`;row.querySelector('button').onclick=()=>{row.remove();total()};row.oninput=total;items.appendChild(row)}document.getElementById('add-item').onclick=add;add();document.getElementById('quote-form').onsubmit=async ev=>{ev.preventDefault();let list=[...items.querySelectorAll('.quote-row')].map(row=>({description:row.querySelector('.desc').value,quantity:Number(row.querySelector('.qty').value),price:Number(row.querySelector('.price').value)}));let r=await fetch('/api/admin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'quote',id,items:list,terms:ev.target.terms.value})});if(r.ok)showEnquiry(id);else document.getElementById('quote-status').textContent=l.error};root.querySelectorAll('[data-print]').forEach(b=>b.onclick=()=>{let q=quotes.find(q=>q.id===b.dataset.print);let w=window.open('','_blank');if(w){w.document.write(`<!doctype html><html lang="${lang}" dir="${lang==='ar'?'rtl':'ltr'}"><head><title>Quote</title><style>body{font:16px Arial;padding:40px;color:#222}table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid #ccc;padding:12px;text-align:start}</style></head><body>${quoteHtml(q,e,false)}</body></html>`);w.document.close();w.print()}})}catch{root.textContent=l.error}}
 function quoteHtml(q,e,button=true){let l=L(),items=[];try{items=JSON.parse(q.items)}catch{}let sum=items.reduce((a,x)=>a+x.quantity*x.price,0);return `<div class="quote-card"><h3>${l.quote} · ${esc(e.name)}</h3><p>${new Date(q.created_at).toLocaleDateString()} · ${esc(q.status)} · QAR</p><div class="table-wrap"><table class="admin-table"><thead><tr><th>${l.description}</th><th>${l.quantity}</th><th>${l.price}</th><th>${l.total}</th></tr></thead><tbody>${items.map(x=>`<tr><td>${esc(x.description)}</td><td>${x.quantity}</td><td>${Number(x.price).toFixed(2)}</td><td>${(x.quantity*x.price).toFixed(2)}</td></tr>`).join('')}</tbody></table></div><p><strong>${l.total}: ${sum.toFixed(2)} QAR</strong></p><p class="preserve">${esc(q.terms)}</p>${button?`<button class="secondary" data-print="${esc(q.id)}">${l.print}</button>`:''}</div>`}
