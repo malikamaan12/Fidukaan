@@ -53,6 +53,7 @@ def check_size_options(page, locale, packaging, row, artifacts):
     expect(surface).to_have_attribute('data-fit-outside','1')
     expect(page.locator('[data-fit-advice]')).to_contain_text('لم نجد مقاساً' if ar else 'We couldn’t fit everything')
     expect(page.locator('[data-fit-upgrade]')).to_be_hidden()
+    expect(page.locator('[data-fit-split]')).to_be_hidden()
     expect(quote).to_be_disabled()
     row('event-display').locator('[data-box-remove]').click()
     page.locator('[data-size-option=small]').click()

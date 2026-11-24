@@ -144,8 +144,9 @@ export function mountPackingStage(surface,{locale,select,drop,rotatePiece,viewCh
   }
   function syncModels(){
     if(software)return;
-    const keep=new Set();
+    const keep=new Set(),active=new Set(state.plan.pieces.map(p=>p.line));
     state.lines.forEach((line,index)=>{
+      if(!active.has(index))return;
       const key=keyFor(line,index),signature=JSON.stringify([line.sku,line.spec,line.uvPlan,line.file?.size,line.file?.lastModified]);
       keep.add(key);
       const previous=resources.get(key);

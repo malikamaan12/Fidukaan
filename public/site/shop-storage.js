@@ -30,16 +30,35 @@ async function getShopBag(key='bag'){
   if(saved)return saved;
   return key==='box'?shopRecord(key,old=>old||shopEmptyBag(key)):shopEmptyBag(key);
 }
+function shopSplitInputs(bag){
+  return JSON.stringify([bag.lines.map(l=>[l.id,l.quantity,ServiceQuotes.giftProductDimensions(l)]),
+    Boolean(bag.giftBox.message.trim()),bag.giftBox.layout]);
+}
+function refitShopSplit(bag,oldIds){
+  const Q=ServiceQuotes,{lines,giftBox}=bag,plan=Q.giftPackingPlan(lines,giftBox.message,giftBox.layout);
+  const sameDesigns=lines.length===oldIds.length&&lines.every((line,i)=>line.id===oldIds[i]);
+  if(sameDesigns&&Q.readGiftSplit(giftBox.split,plan)&&Q.giftSplitFits(lines,plan,giftBox.split))return;
+  const kept=sameDesigns&&Q.updateGiftSplitCard(lines,plan,giftBox.split);
+  const split=kept||Q.suggestGiftSplit(lines,plan);
+  if(split){giftBox.split=split;return;}
+  delete giftBox.split;
+  if(lines.length&&Q.fitGiftBox(lines,plan,giftBox.size||'small').outside.length){
+    const larger=Q.nextGiftBox(lines,plan,giftBox.size||'small');
+    if(larger)giftBox.size=larger;
+  }
+}
 async function changeShopBag(fn,expectedRevision,key='bag'){
   const bag=await shopRecord(key,old=>{
     const bag=old||shopEmptyBag(key);
     if(expectedRevision&&bag.revision!==expectedRevision)throw Error('stale');
     delete bag.receipt;
     const before=key==='box'?bag.lines.map(l=>l.id):null;
+    const oldSplit=bag.giftBox?.split,oldSplitInputs=oldSplit?shopSplitInputs(bag):null;
     fn(bag.lines,bag);
     if(before&&bag.giftBox.layout)bag.giftBox.layout=ServiceQuotes.remapGiftPacking(bag.giftBox.layout,before,bag.lines,bag.giftBox.message);
     if(bag.lines.length>ServiceQuotes.shopBagLimit)throw Error('count');
     if(bag.lines.reduce((sum,l)=>sum+(l.file?.size||0),0)>20000000)throw Error('bytes');
+    if(oldSplit&&bag.giftBox.split===oldSplit&&shopSplitInputs(bag)!==oldSplitInputs)refitShopSplit(bag,before);
     bag.revision=crypto.randomUUID();return bag;
   });
   if(key==='bag')window.dispatchEvent(new Event('dukaan-bag'));

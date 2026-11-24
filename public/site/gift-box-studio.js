@@ -28,8 +28,9 @@ function giftBoxPage(){
           <div class="box-intro">
             <h1>${t('Build your','كوّن صندوق')} <em>${t('gift box.','هداياك.')}</em></h1>
             <p>${t('Choose your packaging, add personalised pieces and see how they fit before requesting one quote.','اختر التغليف وأضف هداياك المخصّصة، ثم تأكّد من ملاءمة المقاس قبل طلب عرض سعر واحد.')}</p>
-            <fieldset class="box-packaging"><legend>${t('Choose your packaging','اختر التغليف')}</legend><div>${packages}</div></fieldset>
+            <fieldset class="box-packaging"><legend data-pack-legend>${t('Choose your packaging','اختر التغليف')}</legend><div>${packages}</div></fieldset>
             <fieldset class="box-packaging box-sizes"><legend>${t('Box size','مقاس الصندوق')} <small>${t('Inside · width × depth × height','من الداخل · العرض × العمق × الارتفاع')}</small></legend><div>${sizes}</div></fieldset>
+            <div class="box-split-mode" data-box-split-mode hidden><strong data-box-set-label></strong><button type="button" class="box-jump" data-box-single>${t('Return to one box','العودة إلى صندوق واحد')}</button></div>
             <button type="button" class="shop-btn box-main-btn" data-box-jump="box-catalogue">${t('Choose your items','اختر قطعك')} <span aria-hidden="true">↓</span></button>
           </div>
           <div class="box-visual" id="box-packing" tabindex="-1">
@@ -57,7 +58,7 @@ function giftBoxPage(){
               <textarea id="box-message" rows="3" dir="auto" maxlength="${Q.giftBoxMessageLimit}" aria-describedby="box-counter" placeholder="${t('Write a note for the person opening the box…','اكتب بضع كلمات لمن سيفتح الصندوق…')}"></textarea>
               <small id="box-counter"></small>
             </div>
-            <div class="box-fit-review" data-box-fit-review><strong data-box-fit-summary></strong><p data-box-fit-advice hidden></p><button type="button" data-box-upgrade hidden></button> <button class="box-fit-link" type="button" data-box-view-fit>${t('See the fit in 3D','تحقّق من المقاس في المعاينة ثلاثية الأبعاد')}</button></div>
+            <div class="box-fit-review" data-box-fit-review><strong data-box-fit-summary></strong><p data-box-fit-advice hidden></p><button type="button" data-box-upgrade hidden></button> <button type="button" data-box-split hidden></button> <button class="box-fit-link" type="button" data-box-view-fit>${t('See the fit in 3D','تحقّق من المقاس في المعاينة ثلاثية الأبعاد')}</button></div>
             <dl class="box-totals" data-box-totals></dl>
             <form class="box-quote" data-box-quote>
               <label>${L().name}<input name="name" required maxlength="150" dir="auto" autocomplete="name" value="${esc(giftBoxContact.name)}"></label>
@@ -108,24 +109,49 @@ function mountGiftBox(host){
   let box,alive=true,stale=false,noticeTimer,currentFit;
   function showFit(info){
     currentFit=info;
-    const {mode,name,heading,advice,action,offer,costs,size,packaging}=info;
-    const pack=Q.giftBoxPackaging[packaging];
+    const {mode,name,heading,advice,action,offer,costs,size,packaging,split,boxCount}=info;
+    const pack=Q.giftBoxPackaging[packaging],sizeCounts=split?Object.entries(Q.boxSizeCounts(split)):[[size,1]];
+    const countLabel=t(shopNumber(boxCount)+' gift boxes','عدد صناديق الهدايا '+shopNumber(boxCount));
     const amounts=[[t('Items','القطع'),costs.pieces],[t('Design setup','تجهيز التصاميم'),costs.setup],
-      [t('Packaging','التغليف')+' · '+shopPair(pack.name)+' · '+name,costs.packing],[t('Sample total','الإجمالي التقديري'),costs.total]];
-    $('[data-box-totals]').innerHTML=amounts.map(([label,value],i)=>`<div><dt>${esc(label)}</dt><dd><bdi ${i===3?'data-box-total':''}>${shopMoney(value)}</bdi></dd></div>`).join('');
-    for(const label of host.querySelectorAll('[data-pack-option]'))label.querySelector('bdi').textContent=shopMoney(Q.giftBoxPrice(label.dataset.packOption,size));
+      ...sizeCounts.map(([s,qty])=>[t('Packaging','التغليف')+' · '+shopPair(pack.name)+' · '+(split?shopNumber(qty)+' × ':'')+shopPair(Q.giftBoxSizes[s].name),qty*Q.giftBoxPrice(packaging,s)]),
+      [split?t('Combined sample total','الإجمالي التقديري لكل الصناديق'):t('Sample total','الإجمالي التقديري'),costs.total]];
+    $('[data-box-totals]').innerHTML=amounts.map(([label,value],i)=>`<div><dt>${esc(label)}</dt><dd><bdi ${i===amounts.length-1?'data-box-total':''}>${shopMoney(value)}</bdi></dd></div>`).join('');
+    for(const label of host.querySelectorAll('[data-pack-option]')){
+      const total=sizeCounts.reduce((sum,[s,qty])=>sum+qty*Q.giftBoxPrice(label.dataset.packOption,s),0);
+      label.querySelector('bdi').textContent=shopMoney(total);
+    }
+    $('[data-pack-legend]').textContent=split?t('Packaging for all boxes','تغليف جميع الصناديق'):t('Choose your packaging','اختر التغليف');
+    $('.box-sizes').hidden=!!split;$('[data-box-split-mode]').hidden=!split;
+    $('[data-box-set-label]').textContent=countLabel;
+    $('#box-review-title').textContent=split?t('Your gift boxes','صناديق هداياك'):t('Your gift box','صندوق هداياك');
     const review=$('[data-box-fit-review]');review.dataset.fitState=mode;
-    $('[data-box-fit-summary]').textContent=name+' · '+heading;
+    $('[data-box-fit-summary]').textContent=split?countLabel+' · '+(mode==='fits'?t('Each box fits','كل صندوق يتّسع لمحتوياته'):t('Check the fit','تحقّق من المقاس')):name+' · '+heading;
     const notice=$('[data-box-fit-advice]');notice.hidden=!advice;notice.textContent=advice;
     const upgrade=$('[data-box-upgrade]');upgrade.hidden=!offer;upgrade.textContent=action;
-    form.querySelector('[type=submit]').disabled=mode!=='fits'||giftBoxSending||stale;
+    const splitButton=$('[data-box-split]');splitButton.hidden=!info.splitOffer;splitButton.textContent=info.splitAction;
+    const submit=form.querySelector('[type=submit]');submit.disabled=mode!=='fits'||giftBoxSending||stale;
+    submit.textContent=split?t('Request one quote for all boxes','اطلب عرض سعر واحداً لكل الصناديق'):t('Request one box quote','اطلب عرض سعر للصندوق');
   }
   function chooseSize(size){
     if(!box||giftBoxSending||stale||!Object.hasOwn(Q.giftBoxSizes,size))return;
     host.querySelector('[name=boxSize][value="'+size+'"]').checked=true;
     updatePacking();setField('size',size);
   }
-  const packing=mountPackingPreview($('[data-packing-panel]'),lang,{memory:packingViewMemory,saveLayout:layout=>setField('layout',layout),chooseSize,fitChanged:showFit});
+  function saveSplit(split,index=0,singleSize,singleLayout){
+    if(!box||giftBoxSending||stale)return Promise.reject(Error('stale'));
+    return enqueue(()=>changeShopBag((lines,draft)=>{
+      const gift=draft.giftBox;
+      if(split){
+        const plan=Q.giftPackingPlan(lines,gift.message,gift.layout),clean=Q.readGiftSplit(split,plan);
+        if(!clean||!Q.giftSplitFits(lines,plan,clean))throw Error('design');
+        gift.split=clean;
+      }else{
+        delete gift.split;gift.size=singleSize||gift.size||'xl';
+        if(singleLayout)gift.layout=singleLayout;
+      }
+    },box.revision,'box'),()=>{if(index!==null)packing.setIndex(index);drawSelection();});
+  }
+  const packing=mountPackingPreview($('[data-packing-panel]'),lang,{memory:packingViewMemory,saveLayout:layout=>setField('layout',layout),chooseSize,saveSplit,fitChanged:showFit});
   function updatePacking(){
     if(!box||box.receipt)return;
     const packaging=host.querySelector('input[name=packaging]:checked')?.value||box.giftBox.packaging;
@@ -160,6 +186,7 @@ function mountGiftBox(host){
     $('#box-counter').textContent=shopNumber(message.value.length)+' / '+shopNumber(Q.giftBoxMessageLimit);
   }
   function drawSelection(){
+    host.querySelector('[name=boxSize][value="'+(box.giftBox.size||'small')+'"]').checked=true;
     updatePacking();
     const count=box.lines.reduce((n,l)=>n+l.quantity,0);
     $('.box-more').hidden=!count;
@@ -183,7 +210,7 @@ function mountGiftBox(host){
     if(complete){
       packing.update([],{packaging:box.giftBox.packaging,message:''});
       form.elements.name.value='';form.elements.email.value='';
-      receipt.innerHTML=`<img src="shop-media/box-${box.receipt.packaging}.webp" alt="" width="540" height="360"><div><h1>${t('Gift box quote requested.','تم طلب عرض سعر الصندوق.')}</h1><p>${t('Your enquiry reference','الرقم المرجعي لطلبك')} <bdi data-box-reference>${esc(box.receipt.id)}</bdi></p><button type="button" class="shop-btn box-main-btn" data-box-new>${t('Build another box','كوّن صندوقاً آخر')}</button> <a href="#/shop">${t('Back to the shop','العودة إلى المتجر')}</a></div>`;
+      receipt.innerHTML=`<img src="shop-media/box-${box.receipt.packaging}.webp" alt="" width="540" height="360"><div><h1>${box.receipt.boxes>1?t('One quote requested for '+shopNumber(box.receipt.boxes)+' gift boxes.','تم طلب عرض سعر واحد لصناديق الهدايا وعددها '+shopNumber(box.receipt.boxes)+'.'):t('Gift box quote requested.','تم طلب عرض سعر الصندوق.')}</h1><p>${t('Your enquiry reference','الرقم المرجعي لطلبك')} <bdi data-box-reference>${esc(box.receipt.id)}</bdi></p><button type="button" class="shop-btn box-main-btn" data-box-new>${t('Build another box','كوّن صندوقاً آخر')}</button> <a href="#/shop">${t('Back to the shop','العودة إلى المتجر')}</a></div>`;
       return;
     }
     host.querySelector('[name=boxSize][value="'+(box.giftBox.size||'small')+'"]').checked=true;
@@ -224,6 +251,10 @@ function mountGiftBox(host){
     if(button.hasAttribute('data-box-arrange')){packing.arrange();jump('box-packing');return;}
     if(button.hasAttribute('data-box-filter')){giftBoxFilter=button.dataset.boxFilter;drawFilter();return;}
     if(!box||giftBoxSending||stale)return;
+    if(button.hasAttribute('data-box-split')&&currentFit?.splitOffer){
+      saveSplit(currentFit.splitOffer).then(()=>{if(alive){packing.arrange(false);jump('box-packing');}}).catch(()=>{});return;
+    }
+    if(button.hasAttribute('data-box-single')){saveSplit(null).catch(()=>{});return;}
     if(button.hasAttribute('data-box-new')){
       enqueue(()=>changeShopBag(()=>{},box.revision,'box'),()=>{showStatus('');giftBoxFilter='';packing.arrange(false);drawFilter();draw();window.scrollTo({top:0,behavior:'instant'});});
       return;
@@ -251,7 +282,7 @@ function mountGiftBox(host){
   for(const input of host.querySelectorAll('[name=packaging]'))input.onchange=()=>{
     drawPack(input.value);updatePacking();setField('packaging',input.value,drawSelection);
   };
-  message.oninput=()=>{drawCount();updatePacking();setField('message',message.value);};
+  message.oninput=()=>{drawCount();updatePacking();setField('message',message.value,box?.giftBox.split?drawSelection:undefined);};
   for(const key of ['name','email'])form.elements[key].oninput=e=>{giftBoxContact[key]=e.target.value;};
   form.onsubmit=async event=>{
     event.preventDefault();
@@ -266,7 +297,7 @@ function mountGiftBox(host){
       reference=await postShopOrder(order,contact,locale);
       box=await shopRecord('box',latest=>{
         if(latest?.revision!==order.revision)return latest;
-        return {...shopEmptyBag('box'),receipt:{id:reference,packaging:order.giftBox.packaging}};
+        return {...shopEmptyBag('box'),receipt:{id:reference,packaging:order.giftBox.packaging,boxes:order.giftBox.split?Q.splitBoxCount(order.giftBox.split):1}};
       });
       Object.assign(giftBoxContact,{name:'',email:''});form.elements.name.value='';form.elements.email.value='';
       if(alive){

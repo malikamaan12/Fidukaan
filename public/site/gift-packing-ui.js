@@ -1,11 +1,12 @@
 function packingPreviewMarkup(locale,editable){
   const t=(en,ar)=>locale==='ar'?ar:en;
   return `<section class="packing-panel" data-packing-panel aria-label="${t('Gift box preview','معاينة صندوق الهدايا')}">
-    <div class="packing-top"><h2>${t('Your box in 3D','صندوقك ثلاثي الأبعاد')}</h2>
+    <div class="packing-top"><h2 data-packing-title>${t('Your box in 3D','صندوقك ثلاثي الأبعاد')}</h2>
       ${editable?`<div class="packing-modes" role="group" aria-label="${t('Preview mode','وضع المعاينة')}">
         <button type="button" data-packing-mode="rotate" aria-pressed="true">${t('Rotate','تدوير')}</button>
         <button type="button" data-packing-mode="arrange" aria-pressed="false">${t('Arrange','ترتيب')}</button></div>`:''}
     </div>
+    ${giftParcelsMarkup(locale,editable)}
     <p class="packing-measure" data-packing-measure hidden></p>
     <div class="packing-surface" data-packing-surface tabindex="0" role="group" aria-label="${t('Gift box. Drag or use the arrow keys to rotate.','صندوق الهدايا. اسحب أو استخدم مفاتيح الأسهم لتدويره.')}"></div>
     <div class="packing-controls">
@@ -19,7 +20,7 @@ function packingPreviewMarkup(locale,editable){
       </div>
       <section class="packing-fit" data-packing-fit hidden aria-label="${t('Box fit','ملاءمة الصندوق')}"><div aria-live="polite"><h3 data-fit-title></h3><p data-fit-count></p></div>
         <details data-fit-outside-list hidden><summary></summary><ul></ul></details>
-        <p data-fit-advice hidden></p><button type="button" data-fit-upgrade hidden></button></section>
+        <p data-fit-advice hidden></p><button type="button" data-fit-upgrade hidden></button><button type="button" data-fit-split hidden></button></section>
       <p class="packing-hint" data-packing-hint></p>
       ${editable?`<div class="packing-editor" data-packing-editor hidden>
         <label>${t('Piece to arrange','القطعة المراد ترتيبها')}<select data-packing-piece></select></label>
@@ -37,36 +38,68 @@ function packingPreviewMarkup(locale,editable){
   </section>`;
 }
 
-function mountPackingPreview(host,locale,{saveLayout,loadArtwork,memory,chooseSize,fitChanged}={}){
+function mountPackingPreview(host,locale,{saveLayout,loadArtwork,memory,chooseSize,fitChanged,saveSplit}={}){
   const Q=ServiceQuotes,ar=locale==='ar',t=(en,arabic)=>ar?arabic:en;
   const $=selector=>host.querySelector(selector),surface=$('[data-packing-surface]'),hint=$('[data-packing-hint]');
   const selectPiece=$('[data-packing-piece]'),selectSlot=$('[data-packing-slot]');
   const count=n=>n.toLocaleString(ar?'ar-QA-u-nu-arab':'en-GB');
   let stage,latest=null,selected=memory?.selected||'',arranging=Boolean(saveLayout&&memory?.arranging),dead=false,failed=false;
   let backend='',editNumber=0,optimistic=null,dataKey='',slotKey='';
-  let fitKey='',fit=null,larger=null;
-  function updateFit(){
-    const {lines,plan,box}=latest,fitBox=$('[data-packing-fit]'),measure=$('[data-packing-measure]');
-    fitBox.hidden=measure.hidden=!box.size;
-    if(!box.size){latest.fit=null;return;}
-    const size=Q.giftBoxSizes[box.size],name=size.name[ar?1:0];
-    const key=JSON.stringify([box.size,lines.map(l=>[l.sku,l.quantity,Q.giftProductDimensions(l)]),plan.pieces.map(p=>[p.slot,p.turn])]);
-    if(key!==fitKey){
-      fitKey=key;fit=Q.fitGiftBox(lines,plan,box.size);
-      larger=fit.packed<fit.total?Q.nextGiftBox(lines,plan,box.size):null;
+  let fitKey='',wholeFit,larger,splitOffer,parcelIndex=memory?.parcel||0,manifestKey='',validSplit=false;
+  const parcels=mountGiftParcels($('[data-gift-parcels]'),locale,{
+    navigate(index){setIndex(index);updateFit();refresh();},
+    async transfer(request){
+      if(!saveSplit||!latest?.split)return {error:'save'};
+      const result=Q.transferGiftPart(latest.lines,latest.orderPlan,latest.split,request);
+      if(result.error)return result;
+      await saveSplit(result.split||null,result.index,result.single,result.layout);
     }
+  });
+  const money=n=>new Intl.NumberFormat(ar?'ar-QA-u-nu-arab':'en-QA',{style:'currency',currency:'QAR',maximumFractionDigits:2,minimumFractionDigits:0}).format(n);
+  function setIndex(index){
+    parcelIndex=index;
+    if(memory)memory.parcel=parcelIndex;
+  }
+  function updateFit(){
+    const {lines,orderPlan,box}=latest,fitBox=$('[data-packing-fit]'),measure=$('[data-packing-measure]');
+    latest.plan=orderPlan;latest.message=box.message;latest.split=null;
+    fitBox.hidden=measure.hidden=!box.size;
+    if(!box.size){latest.fit=null;delete surface.dataset.boxIndex;parcels.update();return;}
+    const key=JSON.stringify([box.size,lines.map(l=>[l.sku,l.quantity,Q.giftProductDimensions(l)]),orderPlan.pieces.map(p=>[p.key,p.slot,p.turn])]);
+    if(key!==fitKey){
+      fitKey=key;wholeFit=Q.fitGiftBox(lines,orderPlan,box.size);
+      larger=wholeFit.packed<wholeFit.total?Q.nextGiftBox(lines,orderPlan,box.size):null;
+      splitOffer=wholeFit.packed<wholeFit.total&&!larger?Q.suggestGiftSplit(lines,orderPlan):null;
+    }
+    let fit=wholeFit,size=box.size;
+    const split=box.split?Q.readGiftSplit(box.split,orderPlan):null;
+    if(split){
+      const validationKey=key+JSON.stringify(split);
+      if(validationKey!==manifestKey){manifestKey=validationKey;validSplit=Q.giftSplitFits(lines,orderPlan,split);}
+      setIndex(Math.min(parcelIndex,Q.splitBoxCount(split)-1));
+      const {group}=Q.splitBoxAt(split,parcelIndex);
+      latest.plan=Q.parcelPlan(orderPlan,group.parts,group.positions);latest.split=split;
+      latest.message=group.parts.some(p=>p.key==='card')?box.message:'';
+      size=group.size;fit=Q.fitGiftBox(lines,latest.plan,size);
+      surface.dataset.boxIndex=String(parcelIndex);
+    }else{
+      delete surface.dataset.boxIndex;
+    }
+    $('[data-packing-title]').textContent=split?t('Your boxes in 3D','صناديقك ثلاثية الأبعاد'):t('Your box in 3D','صندوقك ثلاثي الأبعاد');
+    measure.hidden=!!split;
     latest.fit=fit;
+    const plan=latest.plan,name=Q.giftBoxSizes[size].name[ar?1:0];
+    parcels.update({split,index:parcelIndex,lines,plan:orderPlan,packaging:box.packaging,message:box.message});
     const excluded=fit.total-fit.packed,mode=!lines.length?'empty':excluded?'over':'fits';
-    const money=n=>new Intl.NumberFormat(ar?'ar-QA-u-nu-arab':'en-QA',{style:'currency',currency:'QAR',maximumFractionDigits:2,minimumFractionDigits:0}).format(n);
-    const costs=Q.giftBoxEstimate(lines,box.packaging,box.size);
-    const offer=larger?{size:larger,price:Q.giftBoxPrice(box.packaging,larger),delta:Q.giftBoxPrice(box.packaging,larger)-costs.packing}:null;
-    measure.textContent=name+' · '+Q.giftBoxDimensionsLabel(box.size,locale)+' · '+t('inside','من الداخل');
+    const costs=Q.giftBoxEstimate(lines,box.packaging,box.size,split);
+    const offer=!split&&larger?{size:larger,price:Q.giftBoxPrice(box.packaging,larger),delta:Q.giftBoxPrice(box.packaging,larger)-costs.packing}:null;
+    measure.textContent=name+' · '+Q.giftBoxDimensionsLabel(size,locale)+' · '+t('inside','من الداخل');
     fitBox.dataset.fitState=mode;
-    const heading=mode==='empty'?t('Your box is ready to fill','صندوقك جاهز لإضافة الهدايا'):mode==='fits'?t('Everything fits','الصندوق يتّسع لكل المحتويات'):t('This box needs more room','هذا الصندوق لا يتّسع لكل المحتويات');
+    const heading=mode==='empty'?t('Your box is ready to fill','صندوقك جاهز لإضافة الهدايا'):mode==='fits'?(split?t('Everything fits in this box','كل القطع المخصّصة لهذا الصندوق تتّسع فيه'):t('Everything fits','الصندوق يتّسع لكل المحتويات')):t('This box needs more room','هذا الصندوق لا يتّسع لكل المحتويات');
     const title=$('[data-fit-title]');if(title.textContent!==heading)title.textContent=heading;
     const details=mode==='empty'?t('Add a piece to check its fit.','أضف قطعة للتحقق من ملاءمة المقاس.'):
       t('Packed '+count(fit.packed)+' of '+count(fit.total),'داخل الصندوق '+count(fit.packed)+' من '+count(fit.total))+
-      (box.message.trim()?t(' · gift card included',' · تشمل القطع بطاقة الهدية') : '');
+      (latest.message.trim()?t(' · gift card included',' · تشمل القطع بطاقة الهدية') : '');
     const caption=$('[data-fit-count]');if(caption.textContent!==details)caption.textContent=details;
     const outside=$('[data-fit-outside-list]');
     outside.hidden=!excluded;
@@ -83,8 +116,14 @@ function mountPackingPreview(host,locale,{saveLayout,loadArtwork,memory,chooseSi
         const li=document.createElement('li');li.textContent=r.name+' × '+count(r.count)+' · '+reasons[r.reason];return li;
       }));
     }
-    let action='',advice='';
-    if(offer){
+    const proposed=split||splitOffer,boxCount=proposed?Q.splitBoxCount(proposed):1;
+    let action='',advice='',splitAction='';
+    if(proposed){
+      const boxCosts=split?costs:Q.giftBoxEstimate(lines,box.packaging,box.size,proposed);
+      const sizes=Object.entries(Q.boxSizeCounts(proposed)).map(([s,qty])=>count(qty)+' × '+Q.giftBoxSizes[s].name[ar?1:0]).join(ar?'، ':', ');
+      splitAction=t('Split into '+count(boxCount)+' boxes',boxCount===2?'وزّع الهدايا على صندوقين':'وزّع الهدايا على عدة صناديق ('+count(boxCount)+')');
+      advice=t('Box sizes · ','مقاسات الصناديق · ')+sizes+t(' · packaging ',' · التغليف ')+money(boxCosts.packing)+t(' · combined sample total ',' · الإجمالي التقديري لكل الصناديق ')+money(boxCosts.total);
+    }else if(offer){
       const newName=Q.giftBoxSizes[larger].name[ar?1:0];
       action=t('Use '+newName,'اختر صندوقاً بمقاس '+newName)+' · +'+money(offer.delta);
       advice=t(newName+' fits the full selection. Packaging ','صندوق بمقاس '+newName+' يتّسع لكل المحتويات. سعر التغليف ')+money(offer.price)+
@@ -92,7 +131,8 @@ function mountPackingPreview(host,locale,{saveLayout,loadArtwork,memory,chooseSi
     }else if(excluded)advice=t('We couldn’t fit everything into a standard size. Edit a design, reduce quantities or remove an item to request one box.','لم نجد مقاساً متاحاً يتّسع لكل المحتويات. عدّل التصميم أو قلّل الكمية أو احذف قطعة لطلب صندوق واحد.');
     const offerText=$('[data-fit-advice]');offerText.textContent=advice;offerText.hidden=!advice;
     const button=$('[data-fit-upgrade]');button.hidden=!offer||!chooseSize;button.textContent=action;
-    fitChanged?.({mode,name,heading,details,advice,action,offer,costs,size:box.size,packaging:box.packaging});
+    const splitButton=$('[data-fit-split]');splitButton.hidden=!!split||!splitOffer||!saveSplit;splitButton.textContent=splitAction;
+    fitChanged?.({mode:split&&!validSplit?'over':mode,name,heading,details,advice,action,offer,costs,size:box.size,packaging:box.packaging,split,splitOffer:split?null:splitOffer,splitAction,boxCount});
     $('.packing-scale').textContent=t('Sample product and box dimensions. The fit check allows space for tissue and the lid.','الأبعاد تقديرية للقطع والصندوق، ويشمل فحص المقاس مساحة لورق التغليف وإغلاق الغطاء.');
   }
   function positionLabel(slot){
@@ -148,7 +188,7 @@ function mountPackingPreview(host,locale,{saveLayout,loadArtwork,memory,chooseSi
   }
   function update(lines,box){
     const layout=optimistic||box.layout;
-    latest={lines,box,packaging:box.packaging,message:box.message,plan:Q.giftPackingPlan(lines,box.message,layout)};
+    latest={lines,box,packaging:box.packaging,orderPlan:Q.giftPackingPlan(lines,box.message,layout)};
     updateFit();refresh();
   }
   function arrange(value=true){
@@ -157,9 +197,18 @@ function mountPackingPreview(host,locale,{saveLayout,loadArtwork,memory,chooseSi
   }
   function apply(layout){
     if(!saveLayout||!layout||!latest)return;
+    if(latest.split){
+      const split=Q.setGiftParcelLayout(latest.lines,latest.orderPlan,latest.split,parcelIndex,layout.positions);
+      if(!split){
+        $('[data-packing-announcement]').textContent=t('This arrangement needs more space. Try a different position.','يحتاج هذا الترتيب إلى مساحة إضافية. جرّب موضعاً آخر.');refresh();return;
+      }
+      latest.box={...latest.box,split};updateFit();refresh();
+      saveSplit(split,null).catch(()=>{});
+      return;
+    }
+    const orderPlan=Q.giftPackingPlan(latest.lines,latest.box.message,layout);
     const n=++editNumber;
-    optimistic=layout;
-    latest.plan=Q.giftPackingPlan(latest.lines,latest.message,layout);updateFit();refresh();
+    optimistic=layout;latest.orderPlan=orderPlan;updateFit();refresh();
     const p=latest.plan.pieces.find(piece=>piece.key===selected);
     if(p)$('[data-packing-announcement]').textContent=titleFor(p)+' · '+positionLabel(p.slot)+' · '+count(p.turn)+'°';
     Promise.resolve(saveLayout(layout)).catch(()=>{}).finally(()=>{if(editNumber===n)optimistic=null;});
@@ -179,10 +228,16 @@ function mountPackingPreview(host,locale,{saveLayout,loadArtwork,memory,chooseSi
   host.addEventListener('click',event=>{
     const b=event.target.closest('button');if(!b)return;
     if(b.hasAttribute('data-fit-upgrade')&&larger&&chooseSize)chooseSize(larger);
+    if(b.hasAttribute('data-fit-split')&&splitOffer&&saveSplit){
+      saveSplit(splitOffer,0).then(()=>{if(!dead)$('[data-parcel-position]').focus();}).catch(()=>{});
+    }
     if(b.hasAttribute('data-packing-mode'))arrange(b.dataset.packingMode==='arrange');
     if(b.hasAttribute('data-camera'))stage?.command(b.dataset.camera);
     if(b.hasAttribute('data-packing-turn'))turn(selected);
-    if(b.hasAttribute('data-packing-auto')&&latest)apply(Q.giftPackingLayout(Q.giftPackingPlan(latest.lines,latest.message)));
+    if(b.hasAttribute('data-packing-auto')&&latest){
+      const initial=latest.split?Q.parcelPlan(latest.orderPlan,Q.splitBoxAt(latest.split,parcelIndex).group.parts):Q.giftPackingPlan(latest.lines,latest.box.message);
+      apply(Q.giftPackingLayout(initial));
+    }
   });
   import('./interactive/gift-packing.js').then(engine=>{
     if(dead)return;
@@ -197,5 +252,5 @@ function mountPackingPreview(host,locale,{saveLayout,loadArtwork,memory,chooseSi
     });
     refresh();
   }).catch(()=>{if(!dead){failed=true;surface.dataset.renderer='list';refresh();}});
-  return {update,arrange,dispose(){dead=true;stage?.dispose();}};
+  return {update,arrange,setIndex,dispose(){dead=true;stage?.dispose();}};
 }
