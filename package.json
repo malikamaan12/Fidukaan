@@ -29,6 +29,7 @@
     "date-fns": "^4.4.0",
     "drizzle-orm": "0.45.2",
     "embla-carousel-react": "^8.6.0",
+    "fflate": "0.7.4",
     "gsap": "3.13.0",
     "input-otp": "^1.4.2",
     "jsqr": "1.4.0",

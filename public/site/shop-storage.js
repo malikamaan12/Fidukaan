@@ -32,7 +32,7 @@ function shopLinePayload(line){
 }
 async function saveShopLine(input,editId,stamp){
   const normalized=ServiceQuotes.normalizeBag([shopLinePayload(input)])?.[0];
-  if(!normalized||(normalized.uvPlan?.art==='upload'&&!input.file))throw Error('design');
+  if(!normalized||(ServiceQuotes.uvAttachmentName(normalized.uvPlan)&&input.file?.name!==ServiceQuotes.uvAttachmentName(normalized.uvPlan)))throw Error('design');
   return changeShopBag(lines=>{
     const fresh={...normalized,file:input.file||null,id:editId||crypto.randomUUID(),stamp:crypto.randomUUID()};
     if(editId){const i=lines.findIndex(l=>l.id===editId);if(i<0||lines[i].stamp!==stamp)throw Error('stale');lines[i]=fresh;return;}

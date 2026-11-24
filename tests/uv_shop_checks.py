@@ -106,7 +106,7 @@ def flow(browser,base,messages,language,headers,artifacts,locale):
         p.locator('[data-uv-key=relief]').select_option('bold')
         p.locator('[data-uv-key=target]').select_option('text')
         p.locator('#uv-qty').fill('٣' if ar else '3')
-        p.locator('#uv-editor details summary').click()
+        p.locator('[data-uv-placement] summary').click()
         p.locator('[data-uv-key=scale]').fill('70')
         p.locator('[data-uv-key=x]').fill('73')
         p.locator('[data-uv-key=angle]').fill('24')

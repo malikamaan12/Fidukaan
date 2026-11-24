@@ -1,5 +1,6 @@
-import { saveShopEnquiry } from '../../../lib/shop-intake';
-import { artworkMatches } from '../../../lib/uv-file';
+import { saveShopEnquiry, artworkHash, enquiryId } from '../../../lib/shop-intake';
+import { uvMatchesOriginals } from '../../../lib/uv-assets';
+import { uvAttachmentName, uvArchiveName } from '../../../lib/uv-layout';
 import { env } from 'cloudflare:workers';
 import { catalogueBrief, isTideReference, qatarDate } from '../../../lib/tide-catalogue';
 import { hasService, intakeDesign, attachmentName } from '../../../lib/service-quotes';
@@ -11,7 +12,7 @@ export async function POST(request:Request){
   const val=(key:string,max:number)=>String(data.get(key)||'').trim().slice(0,max);
   const name=val('name',150),email=val('email',254),service=val('service',100),details=val('details',5000),language=val('language',2);
   let design=String(data.get('design')||'').trim();
-  if(design.length>(service==='storefront'?30000:10000))return fail('Project details are too long.');
+  if(design.length>(service==='storefront'?120000:12000))return fail('Project details are too long.');
   let selection;
   try {selection=design ? JSON.parse(design) : null;} catch {return fail('Invalid project details.');}
   const tide=isTideReference(service,selection);
@@ -25,7 +26,8 @@ export async function POST(request:Request){
   const fileName=file instanceof File && file.size?attachmentName(file.name):null;
   if (file instanceof File && file.size) {
    if(file.size>10_000_000)return fail('File too large',413);
-   if(!fileName || !/\.(stl|obj|glb|png|jpg|jpeg|webp|pdf)$/i.test(fileName))return fail('Unsupported file type');
+   const studioArchive=service==='uv-printing'&&fileName===uvArchiveName&&uvAttachmentName(selection?.quoteScope?.uvPlan)===fileName;
+   if(!fileName || (!studioArchive&&!/\.(stl|obj|glb|png|jpg|jpeg|webp|pdf)$/i.test(fileName)))return fail('Unsupported file type');
   }
   const structured=!tide && hasService(service);
   if (structured) {
@@ -37,10 +39,10 @@ export async function POST(request:Request){
   if(!env.DB||!env.BUCKET)return fail('Storage is not available',503);
   if(service==='storefront')return saveShopEnquiry(env.DB,env.BUCKET,data,design,name,email,language==='ar'?'ar':'en',details);
   let qrFile:ArrayBuffer|undefined;
-  if(service==='uv-printing'&&selection?.quoteScope?.uvPlan?.art==='upload'){
+  if(service==='uv-printing'&&uvAttachmentName(selection?.quoteScope?.uvPlan)){
     if(!(file instanceof File))return fail('Missing artwork.');
     qrFile=await file.arrayBuffer();
-    if(!artworkMatches(qrFile,selection.quoteScope.uvPlan))return fail('Check the artwork file and dimensions.');
+    if(!uvMatchesOriginals(qrFile,selection.quoteScope.uvPlan))return fail('Check the artwork file and dimensions.');
   }
   if(structured && service==='3d-printing'){
    const plan=JSON.parse(design).quoteScope?.printPlan;
@@ -57,13 +59,17 @@ export async function POST(request:Request){
     }
    }
   }
+  const retryKey=service==='uv-printing'&&selection?.quoteScope?.uvPlan?String(data.get('requestKey')||''):'';
+  if(retryKey&&!/^[a-f0-9-]{36}$/.test(retryKey))return fail('Invalid enquiry reference');
+  const id=retryKey?await enquiryId(retryKey,name,email,details,design,qrFile?[await artworkHash(qrFile)]:[]):crypto.randomUUID();
+  if(retryKey&&await env.DB.prepare('SELECT id FROM enquiries WHERE id=?').bind(id).first())return Response.json({id});
   let fileKey:string|null=null;
   if(file instanceof File && file.size){
    fileKey=`enquiries/${crypto.randomUUID()}`;await env.BUCKET.put(fileKey,qrFile??await file.arrayBuffer(),{httpMetadata:{contentType:'application/octet-stream'}});
   }
-  const id=crypto.randomUUID();
-  try {await env.DB.prepare('INSERT INTO enquiries (id,name,email,service,details,language,design,file_key,file_name,status,notes,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)').bind(id,name,email,service,details,language==='ar'?'ar':'en',design,fileKey,fileName,'new','',Date.now()).run();}
-  catch(e){if(fileKey)await env.BUCKET.delete(fileKey);throw e}
-  return Response.json({id},{status:201});
+  let inserted=false;
+  try {const saved=await env.DB.prepare('INSERT OR IGNORE INTO enquiries (id,name,email,service,details,language,design,file_key,file_name,status,notes,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)').bind(id,name,email,service,details,language==='ar'?'ar':'en',design,fileKey,fileName,'new','',Date.now()).run();inserted=!!saved.meta.changes;}
+  finally{if(!inserted&&fileKey)await env.BUCKET.delete(fileKey);}
+  return Response.json({id},{status:inserted?201:200});
  }catch {return fail('Unable to save the enquiry. Please try again.',500)}
 }

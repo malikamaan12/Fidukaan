@@ -24,23 +24,67 @@ function uvMotif(ctx,design){
   }
   ctx.restore();
 }
-function uvPrintTexture(plan,image,resolution){
-  const area=ServiceQuotes.uvArea(plan.sku),u=resolution||640/Math.max(area.w,area.h),W=Math.max(1,Math.round(area.w*u)),H=Math.max(1,Math.round(area.h*u));
-  const art=uvCanvas(W,H),type=uvCanvas(W,H),c=art.getContext('2d'),t=type.getContext('2d'),pos=ServiceQuotes.uvPlacement(plan);
-  c.translate(pos.cx*u,pos.cy*u);c.rotate(pos.angle);c.scale(pos.width*u,pos.height*u);
-  if(plan.art==='upload'&&image)c.drawImage(image,-.5,-.5,1,1);
-  else if(plan.art!=='none'&&plan.art!=='upload')uvMotif(c,plan.art);
-  if(plan.text){
-    t.direction=/[\u0600-\u06ff]/.test(plan.text)?'rtl':'ltr';t.textAlign='center';t.textBaseline='middle';
-    const font=Math.max(4,H*plan.textSize/100);t.font='600 '+font+'px "UV Arabic", Arial, sans-serif';
-    t.fillStyle={ink:'#131c37',white:'#fffdf5',blue:'#184bda',coral:'#fb695e'}[plan.ink];t.fillText(plan.text,W/2,H*({upper:.22,centre:.5,lower:.78}[plan.textRow]),W*.94);
+const uvInkColour={ink:'#131c37',white:'#fffdf5',blue:'#184bda',coral:'#fb695e'};
+const uvImageFor=(source,key)=>source?.images?source.images[key]:(key==='base'?source:null);
+function uvTextFont(style,text){
+  if(style==='script')return /[\u0600-\u06ff]/.test(text)?'"UV Ruqaa", "UV Arabic", serif':'"UV Script", Georgia, cursive';
+  return style==='serif'?'Georgia, "UV Ruqaa", serif':'"UV Arabic", Arial, sans-serif';
+}
+function uvBaseTextBox(plan){
+  const a=ServiceQuotes.uvArea(plan),ratio=Math.max(.9,Math.min(45,Array.from(plan.text||'').length*.62));
+  const pose=plan.letterPose,angle=pose?.angle||0,max=ServiceQuotes.uvFitBox(a.w,a.h,ratio,100,50,50,angle);
+  const size=Math.min(94,100*(a.h*plan.textSize/100)/max.height);
+  const b=ServiceQuotes.uvFitBox(a.w,a.h,ratio,size,pose?.x??50,pose?.y??50,angle);
+  if(!pose)b.cy=a.h*({upper:.22,centre:.5,lower:.78}[plan.textRow]);
+  return b;
+}
+function uvFlatRect(w,h,area){
+  const k=Math.min(w*.84/area.w,h*.79/area.h),width=k*area.w,height=k*area.h;
+  return {x:(w-width)/2,y:(h-height)/2,width,height,k};
+}
+function uvPrintTexture(plan,source,resolution){
+  const Q=ServiceQuotes;plan=Q.validUV(plan,Q.uvAttachmentName(plan))||plan;
+  const area=Q.uvArea(plan),u=resolution||640/Math.max(area.w,area.h);
+  const W=Math.max(1,Math.round(area.w*u)),H=Math.max(1,Math.round(area.h*u));
+  const colour=uvCanvas(W,H),mask=uvCanvas(W,H),white=uvCanvas(W,H),scratch=uvCanvas(W,H);
+  const cc=colour.getContext('2d'),mc=mask.getContext('2d'),wc=white.getContext('2d'),c=scratch.getContext('2d');
+  function composite(group,coat,paint){
+    c.clearRect(0,0,W,H);c.save();paint(c);c.restore();cc.drawImage(scratch,0,0);
+    const process=(ctx,covered)=>{ctx.globalCompositeOperation=covered?'source-over':'destination-out';ctx.drawImage(scratch,0,0);};
+    process(wc,plan.white==='under'||plan.white===group);
+    process(mc,plan.finish!=='matte'&&coat&&(plan.target==='both'||plan.target===group));
   }
-  const colour=uvCanvas(W,H),cc=colour.getContext('2d');cc.drawImage(art,0,0);cc.drawImage(type,0,0);
-  const mask=uvCanvas(W,H),mc=mask.getContext('2d');
-  if(plan.finish!=='matte'){if(plan.target!=='text')mc.drawImage(art,0,0);if(plan.target!=='art')mc.drawImage(type,0,0);}
-  mc.globalCompositeOperation='source-in';mc.fillStyle='#ffffff';mc.fillRect(0,0,W,H);
-  const white=uvCanvas(W,H),wc=white.getContext('2d');
-  if(plan.white==='under'){wc.drawImage(colour,0,0);wc.globalCompositeOperation='source-in';wc.fillStyle='#fff';wc.fillRect(0,0,W,H);}
+  function position(ctx,b){ctx.translate(b.cx*u,b.cy*u);ctx.rotate(b.angle);}
+  function lettering(ctx,text,ink,style,b,hex){
+    if(!text)return;
+    position(ctx,b);ctx.direction=/[\u0600-\u06ff]/.test(text)?'rtl':'ltr';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.font='500 '+Math.max(1,b.height*u)+'px '+uvTextFont(style,text);ctx.fillStyle=hex||uvInkColour[ink];ctx.fillText(text,0,0,b.width*u);
+  }
+  if(plan.art!=='none')composite('art',true,ctx=>{
+    const b=Q.uvPlacement(plan);position(ctx,b);ctx.scale(b.width*u,b.height*u);
+    if(plan.art==='upload'){const img=uvImageFor(source,'base');if(img)ctx.drawImage(img,-.5,-.5,1,1);}
+    else uvMotif(ctx,plan.art);
+  });
+  if(plan.text)composite('text',true,ctx=>{
+    const b=uvBaseTextBox(plan);
+    // Preserve the original font, fit and preset positions on previously submitted designs.
+    if(!plan.letterPose){
+      ctx.direction=/[\u0600-\u06ff]/.test(plan.text)?'rtl':'ltr';ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.font='600 '+Math.max(4,H*plan.textSize/100)+'px "UV Arabic", Arial, sans-serif';ctx.fillStyle=plan.inkHex||uvInkColour[plan.ink];ctx.fillText(plan.text,W/2,b.cy*u,W*.94);
+    }else lettering(ctx,plan.text,plan.ink,plan.letterPose.font,b,plan.inkHex);
+  });
+  for(const l of plan.layers||[]){
+    const b=Q.uvLayerBox(area,l);composite(l.type==='text'?'text':'art',l.coat,ctx=>{
+      if(l.type==='text'){lettering(ctx,l.text,l.ink,l.font,b,l.inkHex);return;}
+      position(ctx,b);
+      if(l.type==='image'){const img=uvImageFor(source,String(l.id));if(img)ctx.drawImage(img,-b.width*u/2,-b.height*u/2,b.width*u,b.height*u);return;}
+      const url=Q.qrUrl(l.url);if(!url)return;
+      const qr=Q.uvQrSymbol(url),size=b.width*u,pitch=size/qr.total;
+      ctx.translate(-size/2,-size/2);ctx.fillStyle='#fff';ctx.fillRect(0,0,size,size);
+      ctx.fillStyle='#101928';qr.rows.forEach((row,y)=>row.forEach(([x,end])=>ctx.fillRect(x*pitch,(y+4)*pitch,(end-x)*pitch,pitch+.012)));
+    });
+  }
+  for(const ctx of [mc,wc]){ctx.globalCompositeOperation='source-in';ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);}
   return {colour,mask,white,W,H};
 }
 function makeUVRenderer(){
@@ -59,7 +103,7 @@ function makeUVRenderer(){
       c.shadowColor='rgba(26,16,48,.75)';c.shadowBlur=height*1.1;c.shadowOffsetX=Math.cos(light)*height;c.shadowOffsetY=Math.sin(light)*height+height*.35;
       c.drawImage(mask,0,0);c.shadowColor='transparent';
     }
-    c.globalAlpha=plan.white==='under'?1:.69;c.drawImage(white,0,0);c.drawImage(colour,0,0);c.globalAlpha=1;
+    c.drawImage(white,0,0);c.globalAlpha=plan.white==='under'?1:.76;c.drawImage(colour,0,0);c.globalAlpha=1;
     if(plan.finish!=='matte'){
       const glint=uvCanvas(W,H),g=glint.getContext('2d');g.drawImage(mask,0,0);
       g.globalCompositeOperation='source-in';
@@ -79,14 +123,14 @@ function makeUVRenderer(){
     c.save();c.resetTransform();c.clearRect(0,0,W,H);
     const bg=c.createLinearGradient(0,0,W,H);bg.addColorStop(0,'#c5cee5');bg.addColorStop(.55,'#e4e5ed');bg.addColorStop(1,'#afbace');c.fillStyle=bg;c.fillRect(0,0,W,H);
     if(['flat','white','finish'].includes(view.mode)){
-      const k=Math.min(W*.84/picture.width,H*.79/picture.height),w=picture.width*k,h=picture.height*k,x=(W-w)/2,y=(H-h)/2;
+      const {x,y,width:w,height:h}=uvFlatRect(W,H,ServiceQuotes.uvArea(plan));
       c.fillStyle='#f8f9fc';c.fillRect(x,y,w,h);
       if(view.mode==='flat'){c.fillStyle='#e4e7ed';c.save();c.beginPath();c.rect(x,y,w,h);c.clip();for(let yy=0;yy<h;yy+=16)for(let xx=0;xx<w;xx+=16)if((xx/16+yy/16)%2===0)c.fillRect(x+xx,y+yy,16,16);c.restore();}
       c.drawImage(picture,x,y,w,h);c.strokeStyle='#677693';c.strokeRect(x,y,w,h);c.restore();return;
     }
     const macro=view.mode==='macro',zoom=macro?1.7:1;
     c.translate(W/2,H*.51);c.scale(zoom,zoom);
-    const light=(view.light??30)*Math.PI/180,area=ServiceQuotes.uvArea(plan.sku),[ww,hh]=p.size;
+    const light=(view.light??30)*Math.PI/180,area=ServiceQuotes.uvArea(plan),[ww,hh]=p.size;
     if(p.shape==='cylinder'){
       const h=H*.73,w=h*ww/hh,r=w/2,top=-h/2,bottom=h/2,lip=w*.115,x=-r;
       c.save();c.shadowColor='#536078';c.shadowBlur=W*.032;c.shadowOffsetY=H*.035;c.fillStyle='#707d89';c.beginPath();c.ellipse(4,bottom+3,r*.97,lip,0,0,Math.PI*2);c.fill();c.restore();
@@ -119,7 +163,7 @@ function makeUVRenderer(){
           c.beginPath();c.moveTo(-w/2,yy);c.bezierCurveTo(-w*.22,yy+(wood?9*Math.sin(i):0),w*.2,yy+(wood?-7:0),w/2,yy+1);c.stroke();}
       }
       if(p.shape==='case'){c.fillStyle='#384453';c.beginPath();c.roundRect(-w*.41,-h*.44,w*.38,h*.21,w*.07);c.fill();for(const [x,y] of [[-.32,-.395],[-.15,-.335],[-.32,-.278]]){c.fillStyle='#111d30';c.beginPath();c.arc(x*w,y*h,w*.062,0,Math.PI*2);c.fill();c.strokeStyle='#8599ad';c.stroke();}}
-      const ah=area.h*k,aw=area.w*k;if(face>=0||clear){c.globalAlpha=face<0?.78:1;c.drawImage(picture,-aw/2,p.shape==='case'?h/2-4*k-ah:-ah/2,aw,ah);c.globalAlpha=1;}
+      const ah=area.h*k,aw=area.w*k;if(face>=0||clear){c.globalAlpha=face<0?.78:1;c.drawImage(picture,-aw/2,p.shape==='case'?(ServiceQuotes.uvWindowOrigin(plan).y-hh/2)*k:-ah/2,aw,ah);c.globalAlpha=1;}
       if(['acrylic','glass'].includes(plan.material)){const line=c.createLinearGradient(-w*.5,-h*.45,w*.5,h*.45);line.addColorStop(0,'#ffffff0a');line.addColorStop(.43,'#ffffff00');line.addColorStop(.50,plan.side==='reverse'?'#ffffff66':'#ffffff24');line.addColorStop(.56,'#ffffff00');line.addColorStop(1,'#ffffff24');c.fillStyle=line;c.fillRect(-w/2,-h/2,w,h);}
       c.restore();c.strokeStyle=['glass','acrylic'].includes(plan.material)?'#edfefe':'#ffffff8a';c.lineWidth=2;c.stroke(path);
       if(p.shape==='decal'){c.beginPath();c.moveTo(w*.36,-h/2);c.lineTo(w/2,-h*.28);c.lineTo(w/2,-h/2);c.fillStyle='#eceef4';c.fill();}
@@ -132,9 +176,10 @@ function makeUVRenderer(){
 function uvDownload(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
 
 // PNG pHYs stores pixels per metre. Preserve every image chunk and replace the canvas encoder's nominal density.
-async function uvExportLayer(plan,image,view){
+async function uvExportLayer(plan,image,view,prepared){
+  if(!prepared&&typeof uvReadyFonts==='function')await uvReadyFonts(plan);
   if(!['flat','white','finish'].includes(view)||plan.art==='upload'&&!image)throw Error('layer');
-  const layers=uvPrintTexture(plan,image,300/25.4),layer={flat:layers.colour,white:layers.white,finish:layers.mask}[view];
+  const layers=prepared||uvPrintTexture(plan,image,300/25.4),layer={flat:layers.colour,white:layers.white,finish:layers.mask}[view];
   let output=layer;
   if(plan.side==='reverse'){
     output=uvCanvas(layer.width,layer.height);const ctx=output.getContext('2d');

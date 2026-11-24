@@ -1,3 +1,4 @@
+import { uvAttachmentName } from '../../../lib/uv-layout';
 import { productionQueue, updatePrintJob } from '../../../lib/print-production';
 import { printStages } from '../../../lib/print-jobs';
 import { env } from 'cloudflare:workers';
@@ -20,7 +21,7 @@ export async function GET(request:Request){
    let path=row.file_key;
    if(row.service==='storefront'){
      const line=u.searchParams.get('line');
-     if(!line||!/^([0-9]|1[0-5])$/.test(line)||!JSON.parse(row.design)?.quoteScope?.lines?.[Number(line)]?.uvPlan?.fileName)return err('Not found',404);
+     if(!line||!/^([0-9]|1[0-5])$/.test(line)||!uvAttachmentName(JSON.parse(row.design)?.quoteScope?.lines?.[Number(line)]?.uvPlan))return err('Not found',404);
      path+='/'+line;
    }
    const object=await env.BUCKET.get(path);if(!object)return err('Not found',404);return new Response(object.body,{headers:{'Content-Type':'application/octet-stream','Content-Disposition':'attachment; filename="download"','X-Content-Type-Options':'nosniff','Cache-Control':'no-store'}});}

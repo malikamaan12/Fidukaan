@@ -102,7 +102,7 @@ function mountShop(host,parts){
         const data=new FormData();for(const k of ['name','email','details'])data.set(k,shopContact[k].trim());
         data.set('service','storefront');data.set('language',language);data.set('requestKey',order.revision);
         data.set('design',JSON.stringify({kind:'shop',serviceCode:'storefront',quoteScope:{lines:order.lines.map(shopLinePayload)}}));
-        order.lines.forEach((l,i)=>{if(l.file)data.set('art-'+i,l.file,l.uvPlan.fileName);});
+        order.lines.forEach((l,i)=>{if(l.file)data.set('art-'+i,l.file,Q.uvAttachmentName(l.uvPlan));});
         const r=await fetch('/api/enquiries',{method:'POST',body:data});if(!r.ok)throw Error('send');const result=await r.json();submitted=result.id;shopConfirmation=submitted;
         bag=await changeShopBag(lines=>{for(const l of order.lines){const i=lines.findIndex(x=>x.id===l.id&&x.stamp===l.stamp);if(i>=0)lines.splice(i,1);}});
         Object.assign(shopContact,{name:'',email:'',details:''});

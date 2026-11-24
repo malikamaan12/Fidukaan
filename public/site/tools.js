@@ -43,6 +43,7 @@ servicePage=function(service){
 };
 function adminPage(){let c=t(),l=L();return `${subHeader(l.admin,l.enquiries,'',' #4d4743')}<section class="section"><div class="wrap"><div id="admin-root" class="panel">${l.loading}</div></div></section>${footer()}`}
 const pendingEnquirySends = new Set();
+const uvIntakeKeys=new WeakMap();
 
 async function submitStudioEnquiry(event) {
   event.preventDefault();
@@ -74,6 +75,10 @@ async function submitStudioEnquiry(event) {
   }
   if (matches && design.kind==='service' && !ServiceQuotes.isProduction(selected)) design.goals = String(data.get('details') || '');
   data.set('language',lang);
+  if(matches&&selected==='uv-printing'&&design.quoteScope?.uvPlan){
+    if(!uvIntakeKeys.has(sourceDesign))uvIntakeKeys.set(sourceDesign,crypto.randomUUID());
+    data.set('requestKey',uvIntakeKeys.get(sourceDesign));
+  }
   data.set('design',JSON.stringify(design));
   const file = enquiryAttachment(form,!project && matches ? sourceDesign : null);
   if (file) data.set('file',file);
