@@ -31,3 +31,217 @@
 .uv-measure{grid-column:1/-1;display:grid;grid-template-columns:minmax(65px,1fr) minmax(65px,1fr) auto;gap:7px;align-items:end}.uv-measure span{grid-column:1/-1;color:#243d65;font-size:13px;font-weight:650}.uv-measure button{font:inherit;color:#1b3470;background:#e3ebf9;border:1px solid #bdc9db;border-radius:17px;padding:8px 12px;cursor:pointer}
 
 .uv-window p{font-size:14px;margin:8px 0}.uv-window .uv-layer-tools{margin:8px 0}.uv-shell .uv-hex input,.uv-editor .uv-hex input{width:68px;padding:4px;cursor:pointer}
+.shop-cover {
+  background: #0d58cc;
+  color: #fff;
+  overflow: hidden;
+}
+.shop-cover>div {
+  padding: clamp(26px,4.2vw,68px);
+}
+.shop-cover h1 {
+  max-width: 7.3em;
+  color: #eff52b;
+  line-height: .98;
+}
+.shop-cover p {
+  max-width: 37ch;
+  color: #fff;
+}
+.shop-cover>img {
+  width: 100%;
+  min-height: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+.shop-cover button {
+  align-self: flex-start;
+}
+.shop-collection:focus {
+  outline: none;
+}
+.shop-card img {
+  transition: transform .34s ease;
+}
+.shop-card a:hover img,.shop-card a:focus-visible img {
+  transform: scale(1.025);
+}
+.shop-studio-back {
+  display: inline-flex;
+  align-items: center;
+  gap: .45em;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  color: inherit;
+}
+.shop-editor-price {
+  display: grid;
+  gap: 3px;
+  background: #eef2f7;
+  color: #142646;
+  border-radius: 10px;
+  padding: 12px 15px;
+}
+.shop-editor-price strong {
+  font-size: 1.5rem;
+}
+.shop-editor-status {
+  margin: 0;
+  color: #80322c;
+  overflow-wrap: anywhere;
+}
+.shop-editor-status:empty {
+  display: none;
+}
+.bag-spec {
+  overflow-wrap: anywhere;
+}
+.decor-head {
+  margin: 24px 0;
+}
+.decor-head p {
+  margin: .6em 0;
+}
+.decor-work {
+  display: grid;
+  grid-template-columns: minmax(0,1.1fr) minmax(0,.9fr);
+  gap: clamp(16px,3vw,48px);
+  align-items: start;
+}
+.decor-stage,.decor-form {
+  min-width: 0;
+  background: white;
+  border: 1px solid #d1d4d6;
+  border-radius: 16px;
+  padding: clamp(14px,2vw,30px);
+}
+.decor-stage {
+  position: sticky;
+  top: 16px;
+  display: grid;
+  grid-template-columns: 1fr 86px;
+  gap: 12px;
+  align-items: center;
+}
+.decor-stage canvas,.shop-decor-proof {
+  width: 100%;
+  height: auto;
+  border-radius: 11px;
+  grid-column: 1/-1;
+}
+.decor-stage canvas {
+  display: block;
+  aspect-ratio: 40/31;
+}
+.decor-stage p {
+  font-size: .9rem;
+}
+.decor-stage img {
+  width: 86px;
+  aspect-ratio: 4/3;
+  object-fit: cover;
+  border-radius: 6px;
+}
+.decor-form,.decor-form fieldset,.decor-form label {
+  display: grid;
+  gap: 8px;
+}
+.decor-form {
+  gap: 18px;
+}
+.decor-form fieldset {
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.decor-form legend {
+  font-weight: 730;
+  font-size: 1.18rem;
+  padding: 0 0 8px;
+}
+.decor-form label {
+  font-size: .92rem;
+  font-weight: 600;
+}
+.decor-form :is(input,select,textarea),.shop-proof-pick select {
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+  height: auto;
+  padding: 10px;
+  border-radius: 8px;
+  background: white;
+  color: #152343;
+  border: 1px solid #aab4be;
+  font: inherit;
+}
+.decor-form textarea {
+  min-height: 60px;
+}
+.decor-fields,.decor-dimensions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.decor-dimensions {
+  grid-template-columns: repeat(3,minmax(0,1fr));
+}
+.decor-form [aria-invalid=true] {
+  border-color: #ae4840;
+}
+.shop-proof-pick {
+  display: grid;
+  gap: 7px;
+  margin: 8px 0 13px;
+}
+.shop-proof-asset {
+  display: grid;
+  gap: 10px;
+}
+.shop-proof-asset>img {
+  width: min(360px,100%);
+  border-radius: 8px;
+}
+.shop-proof-asset [data-shop-source] {
+  justify-self: start;
+}
+.shop-proof-asset [role=status]:empty {
+  display: none;
+}
+.print-maker .pm-shapes[hidden] {
+  display: none!important;
+}
+@media(max-width:680px) {
+  .shop-cover>img {
+    min-height: 0;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1.65;
+  }
+  .decor-work {
+    grid-template-columns: 1fr;
+  }
+  .decor-stage {
+    position: static;
+  }
+  .shop-cover h1 {
+    font-size: clamp(43px,11vw,67px);
+  }
+  .shop-filter {
+    row-gap: 8px;
+  }
+  .bag-spec {
+    line-height: 1.45;
+  }
+}
+@media(prefers-reduced-motion:reduce) {
+  .shop-card a:hover img,.shop-card a:focus-visible img {
+    transform: none;
+  }
+  .shop-card img {
+    transition: none;
+  }
+}

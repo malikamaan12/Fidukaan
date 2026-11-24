@@ -16,30 +16,31 @@ const giftDefault = () => ({ product: 'gift-box', material:'board', message: '',
   readingLogo: false, artError: false, pose: null });
 const giftLabel = (key, code) => giftOptions[key]?.[code]?.[lang === 'ar' ? 1 : 0];
 const giftLogoEvents = new EventTarget();
-let giftLogoVersion = 0;
-async function setGiftLogo(file) {
-  const version = ++giftLogoVersion, notify = () => giftLogoEvents.dispatchEvent(new Event('change'));
-  giftState.readingLogo = giftState.artError = false;
+const giftLogoVersions = new WeakMap();
+async function setGiftLogo(file,state=giftState) {
+  const version=(giftLogoVersions.get(state)||0)+1;giftLogoVersions.set(state,version);
+  const notify = () => giftLogoEvents.dispatchEvent(new Event('change'));
+  state.readingLogo = state.artError = false;
   if (!file) {
-    if (giftState.artUrl) URL.revokeObjectURL(giftState.artUrl);
-    Object.assign(giftState, { artFile: null, artUrl: '', artImage: null });
+    if (state.artUrl) URL.revokeObjectURL(state.artUrl);
+    Object.assign(state, { artFile: null, artUrl: '', artImage: null });
     notify(); return;
   }
   if (file.size > 10_000_000 || !['image/png','image/jpeg','image/webp'].includes(file.type)) {
-    giftState.artError = true; notify(); return;
+    state.artError = true; notify(); return;
   }
   const url = URL.createObjectURL(file), image = new Image();
-  giftState.readingLogo = true; notify();
+  state.readingLogo = true; notify();
   try {
     image.src = url; await image.decode();
-    if (version !== giftLogoVersion) { URL.revokeObjectURL(url); return; }
-    if (giftState.artUrl) URL.revokeObjectURL(giftState.artUrl);
-    Object.assign(giftState, { artFile: file, artUrl: url, artImage: image });
+    if (version !== giftLogoVersions.get(state)) { URL.revokeObjectURL(url); return; }
+    if (state.artUrl) URL.revokeObjectURL(state.artUrl);
+    Object.assign(state, { artFile: file, artUrl: url, artImage: image });
   } catch {
     URL.revokeObjectURL(url);
-    if (version === giftLogoVersion) giftState.artError = true;
+    if (version === giftLogoVersions.get(state)) state.artError = true;
   } finally {
-    if (version === giftLogoVersion) { giftState.readingLogo = false; notify(); }
+    if (version === giftLogoVersions.get(state)) { state.readingLogo = false; notify(); }
   }
 }
 function designDisplayValue(design, key, value) {
@@ -67,10 +68,10 @@ function designDisplayValue(design, key, value) {
   }
   return design.kind === 'gift' ? (giftLabel(key, design[key + 'Code']) ?? value) : value;
 }
-function giftBuilderPage() {
-  const s = giftState, tr = studioText, i = lang === 'ar' ? 1 : 0;
+function giftBuilderPage(shop) {
+  const s = shop?.state||giftState, tr = studioText, i = lang === 'ar' ? 1 : 0;
   const product=location.hash.split('/')[2];
-  if (Object.hasOwn(giftOptions.product,product)) s.product=product;
+  if (!shop&&Object.hasOwn(giftOptions.product,product)) s.product=product;
   const materials=ServiceQuotes.giftMaterials(s.product);
   if (!Object.hasOwn(materials,s.material)) s.material=Object.keys(materials)[0];
   function tiles(key, title, content, extra = '') {
@@ -83,8 +84,8 @@ function giftBuilderPage() {
       `<option value="${code}" ${s[key] === code ? 'selected' : ''}>${names[i]}</option>`).join('')}</select></label>`;
   }
   return `<main class="gift-studio" data-gift-builder>
-    ${studioNavigation()}
-    <header class="gift-heading gift-shell"><div class="builder-heading-links"><a href="#/service/gifts" class="gift-back">${tr('Custom gifting', 'الهدايا المخصّصة')}</a>${studioBuilderLinks('gift')}</div>
+    ${shop?shop.navigation():studioNavigation()}
+    <header class="gift-heading gift-shell"><div class="builder-heading-links"><a href="#/service/gifts" class="gift-back">${tr('Custom gifting', 'الهدايا المخصّصة')}</a>${shop?shop.back():studioBuilderLinks('gift')}</div>
       <h1>${tr('Gift studio', 'استوديو الهدايا')}<span aria-hidden="true">.</span></h1>
       <p>${tr('Personalise a gift and turn it in the light.', 'خصّص هديتك ودوّرها لترى كيف تبدو في الضوء.')}</p>
     </header>
@@ -104,7 +105,7 @@ function giftBuilderPage() {
       </section>
       <form class="gift-editor" id="gift-editor">
         <section class="gift-block">
-          ${tiles('product', tr('Choose a gift','اختر الهدية'), (code, name) => `<img src="products/${code}.png" alt=""><strong>${name}</strong>`, 'gift-products')}
+          ${shop?'':tiles('product', tr('Choose a gift','اختر الهدية'), (code, name) => `<img src="products/${code}.png" alt=""><strong>${name}</strong>`, 'gift-products')}
           <label>${tr('Production material','خامة التصنيع')}<select id="gift-material" name="material">${Object.entries(materials).map(([code,names])=>`<option value="${code}" ${code===s.material?'selected':''}>${names[i]}</option>`).join('')}</select></label>
           ${tiles('colour', tr('Base colour','لون الهدية'), (code, name) => `<i class="gift-swatch" data-swatch="${code}"></i>${name}`, 'gift-colours')}
         </section>
@@ -122,22 +123,23 @@ function giftBuilderPage() {
           ${tiles('finish', tr('Print finish','تشطيب الطباعة'), (code, name) => `<i class="gift-finish-swatch" data-finish="${code}"></i>${name}`, 'gift-finishes')}
           <p class="gift-finish-note" data-finish-note>${giftFinishNotes[s.finish][i]}</p>
         </section>
-        <section class="gift-block gift-order"><label>${tr('Quantity','الكمية')}<input id="qty" name="quantity" type="number" min="1" max="100000" step="1" required value="${esc(s.quantity)}"></label>
-          <button type="submit" id="gift-next" class="gift-submit">${tr('Request a quote','طلب عرض سعر')}</button>
+        <section class="gift-block gift-order"><label>${tr('Quantity','الكمية')}<input id="qty" name="quantity" ${shop?'type="text" inputmode="numeric" maxlength="5"':'type="number" min="1" max="100000" step="1"'} required value="${esc(s.quantity)}"></label>
+          ${shop?shop.priceMarkup():''}<button type="submit" id="gift-next" class="gift-submit">${shop?shop.action():tr('Request a quote','طلب عرض سعر')}</button>
           <p>${tr('These are sample products. We’ll confirm the artwork, finish and price before production.', 'هذه منتجات تجريبية. سنؤكد التصميم والتشطيب والسعر معك قبل الإنتاج.')}</p>
           <button type="button" class="gift-text-button" id="gift-reset">${tr('Start a new design','بدء تصميم جديد')}</button></section>
       </form>
     </div>${footer()}</main>`;
 }
 
-function bindGiftBuilder() {
+function bindGiftBuilder(shop) {
+  const state=shop?.state||giftState;
   const root = document.querySelector('[data-gift-builder]'), host = root.querySelector('#product-stage');
   const editor = root.querySelector('#gift-editor'), status = editor.querySelector('#art-status');
   const picker = editor.querySelector('#art'), remove = editor.querySelector('#remove-art');
   const next = editor.querySelector('#gift-next'), i = lang === 'ar' ? 1 : 0;
   let alive = true, viewer = null;
   function refresh() {
-    const s = giftState, special = s.finish === 'engraved' || s.finish === 'foil';
+    const s = state, special = s.finish === 'engraved' || s.finish === 'foil';
     host.dataset.product = s.product;
     host.querySelector('[data-model-name]').textContent = giftLabel('product', s.product);
     host.querySelector('[data-finish-name]').textContent = giftLabel('finish', s.finish);
@@ -153,10 +155,11 @@ function bindGiftBuilder() {
     const overlay = host.querySelector('.gift-photo-art');
     Object.assign(overlay.dataset, { placement: s.placement, ink: s.ink, size: s.textSize, finish: s.finish });
     remove.hidden = !s.artFile;
+    if(shop)shop.price(shopGiftSpec(s),s.quantity);
     viewer?.update();
   }
   function showLogoStatus() {
-    const s = giftState, name = s.artFile?.name || '';
+    const s = state, name = s.artFile?.name || '';
     next.disabled = s.readingLogo;
     if (s.readingLogo) status.textContent = studioText('Reading logo…', 'جارٍ فتح الشعار…');
     else if (s.artError) {
@@ -168,13 +171,13 @@ function bindGiftBuilder() {
   const change = event => {
     const input = event.target;
     if (!Object.hasOwn(giftOptions, input.name) && !['message','quantity','material'].includes(input.name)) return;
-    giftState[input.name] = input.value;
+    state[input.name] = input.value;
     if (input.name==='product') {
       const options=ServiceQuotes.giftMaterials(input.value);
-      if (!Object.hasOwn(options,giftState.material)) giftState.material=Object.keys(options)[0];
+      if (!Object.hasOwn(options,state.material)) state.material=Object.keys(options)[0];
       const material=editor.elements.material;
       material.replaceChildren(...Object.entries(options).map(([value,label])=>new Option(label[i],value)));
-      material.value=giftState.material;
+      material.value=state.material;
     }
     if (input.name==='product' && location.hash.startsWith('#/builder/')) {
       history.replaceState(history.state,'','#/builder/'+input.value);
@@ -184,7 +187,7 @@ function bindGiftBuilder() {
   editor.addEventListener('input', change); editor.addEventListener('change', change);
   giftLogoEvents.addEventListener('change', showLogoStatus); showLogoStatus();
   import('./interactive/gift.js').then(module => {
-    if (alive) viewer = module.mountGiftStudio(host, giftState, lang);
+    if (alive) viewer = module.mountGiftStudio(host, state, lang);
   }).catch(() => {
     if (!alive) return;
     host.dataset.renderer = 'photo';
@@ -194,18 +197,22 @@ function bindGiftBuilder() {
     host.querySelector('[data-gift-surface]').removeAttribute('aria-describedby');
     host.querySelector('[data-gift-surface]').setAttribute('aria-label', studioText('Gift photo', 'صورة الهدية'));
   });
-  remove.onclick = () => { picker.value = ''; setGiftLogo(null); };
+  remove.onclick = () => { picker.value = ''; setGiftLogo(null,state); };
   picker.onchange = () => {
     const file = picker.files[0];
-    if (file) { picker.value = ''; setGiftLogo(file); }
+    if (file) { picker.value = ''; setGiftLogo(file,state); }
   };
   editor.querySelector('#gift-reset').onclick = () => {
     if (location.hash.startsWith('#/builder/')) history.replaceState(history.state,'','#/builder');
-    setGiftLogo(null); Object.assign(giftState, giftDefault()); draft = null; pendingFile = null; render();
+    setGiftLogo(null,state);
+    Object.assign(state,shop?shopBuilderState(shop.sku,null):giftDefault());
+    if(!shop){draft=null;pendingFile=null;}
+    render();
   };
-  editor.onsubmit = event => {
+  editor.onsubmit = async event => {
     event.preventDefault(); if (next.disabled || !editor.reportValidity()) return;
-    const s = giftState, method = s.finish === 'engraved' ? 'engrave' : s.finish === 'foil' ? 'foil' : 'uv';
+    if(shop){if(!shopCount(state.quantity)){shop.issue('quantity');return;}await shop.save(shopGiftSpec(state),state.quantity,state.artFile);return;}
+    const s = state, method = s.finish === 'engraved' ? 'engrave' : s.finish === 'foil' ? 'foil' : 'uv';
     draft = { kind:'gift', serviceCode:'gifts', materialCode:s.material, material:ServiceQuotes.giftMaterials(s.product)[s.material][i] };
     const add = (key, code) => { draft[key] = giftLabel(key, code); draft[key + 'Code'] = code; };
     add('product', s.product); add('colour', s.colour); add('method', method); add('finish', s.finish);

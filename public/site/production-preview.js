@@ -1,14 +1,43 @@
 // Rebuild the submitted product from its specification. Try-on photos and camera frames stay in the designer.
+function shopProofMarkup(scope,locale){
+  const ar=locale==='ar',i=ar?1:0;
+  return `<section class="shop-order-proof" data-design-preview="shop"><label class="shop-proof-pick">${ar?'قطعة من هذا الطلب':'Item in this quote'}<select data-shop-proof-line>${scope.lines.map((l,index)=>`<option value="${index}">${(index+1).toLocaleString(ar?'ar-QA-u-nu-arab':'en-GB')}. ${esc(ServiceQuotes.shopItems[l.sku].name[i])}</option>`).join('')}</select></label><div data-shop-proof-body></div></section>`;
+}
+function mountShopProof(host,scope,locale,loadArtwork){
+  const ar=locale==='ar',i=ar?1:0,Q=ServiceQuotes,select=host.querySelector('[data-shop-proof-line]'),body=host.querySelector('[data-shop-proof-body]');
+  let release=()=>{},revision=0;
+  function choose(){
+    release();release=()=>{};const current=++revision,index=Number(select.value),l=scope.lines[index],p=Q.shopItems[l.sku],brief=Q.shopLineBrief(l);
+    const name=Q.shopAttachment(l),load=()=>loadArtwork(index);
+    let preview='';
+    if(l.spec?.decor)preview='<canvas width="800" height="620" class="shop-decor-proof" data-shop-decor role="img"></canvas>';
+    else if(brief)preview=designPreview(brief,locale);
+    if(!preview)preview=`<img src="${Q.shopImage(l.sku)}" alt="${esc(p.name[i])}">`;
+    body.innerHTML=`<div class="shop-proof-asset">${preview}${name&&!l.uvPlan?`<button type="button" data-shop-source>${ar?'نزّل ملف التصميم الأصلي':'Download original design'} · <bdi>${esc(name)}</bdi></button><p role="status"></p>`:''}</div>`;
+    if(l.spec?.decor)drawDecorPiece(body.querySelector('[data-shop-decor]'),l.sku,l.spec,locale);
+    const nested=body.querySelector('[data-design-preview]');if(nested)release=mountDesignPreview(nested,brief.scope,locale,load);
+    const original=body.querySelector('[data-shop-source]');
+    if(original)original.onclick=async()=>{
+      original.disabled=true;try{const bytes=await load();if(current===revision&&bytes?.size)uvDownload(bytes,name);else if(current===revision)throw Error('file');}
+      catch{if(current===revision)original.nextElementSibling.textContent=ar?'تعذّر تنزيل الملف. حاول مجدداً.':'The file could not be downloaded. Try again.';}
+      finally{if(current===revision)original.disabled=false;}
+    };
+    host.dataset.renderer='shop';
+  }
+  select.onchange=choose;choose();return ()=>{++revision;release();};
+}
+
 function previewableDesign(brief) {
   const s=brief?.scope;
   if(brief?.service==='uv-printing')return !!s?.uvPlan;
-  if(brief?.service==='storefront')return !!s?.lines?.some(line=>line.uvPlan);
+  if(brief?.service==='storefront')return !!s?.lines?.length;
   if(brief?.service==='3d-printing')return !!s?.printPlan && !!s.designFile;
   return brief?.service==='gifts' && (s.item==='name-necklace' || (['gift-box','keychain','acrylic'].includes(s.item) && s.colour));
 }
 function designPreview(brief,locale) {
   if (!previewableDesign(brief)) return '';
   const s=brief.scope,ar=locale==='ar';
+  if(brief.service==='storefront'&&s.lines.some(l=>!l.uvPlan))return shopProofMarkup(s,locale);
   if(brief.service==='uv-printing'||brief.service==='storefront')return uvProofMarkup(s,locale);
   if(brief.service==='3d-printing'){
     const flip=s.printPlan.shape?.kind==='keytag'?`<button type="button" data-print-flip>${ar?'اقلب للوجه الخلفي':'Flip to back'}</button>`:'';
@@ -27,6 +56,7 @@ function designPreview(brief,locale) {
       <button type="button" data-turn="right" aria-label="${ar?'تدوير لليمين':'Rotate right'}">↷</button></div></div>`;
 }
 function mountDesignPreview(host,s,locale,loadArtwork) {
+  if(host.dataset.designPreview==='shop')return mountShopProof(host,s,locale,loadArtwork);
   if(host.dataset.designPreview==='uv')return mountUVProof(host,s,locale,loadArtwork);
   if(host.dataset.designPreview==='print')return mountPrintProof(host,s,locale,loadArtwork);
   let dead=false,viewer,url;

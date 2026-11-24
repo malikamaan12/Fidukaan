@@ -1,7 +1,10 @@
 import { uvMatchesOriginals } from './uv-assets';
-import { uvAttachmentName } from './uv-layout';
+import {artworkPixels} from './uv-file';
+import {sourceStlVertices,scanQrFace} from './print-qr-proof';
+import {inspectTriangles} from './print-mesh';
+import {shopAttachment,shopService,normalizeBag} from './service-quotes';
 import { tokenHash } from './quote-mail';
-import { normalizeBag } from './shop-catalogue';
+
 
 const fail=(status:number)=>Response.json({error:'Check the bag and its artwork.'},{status});
 export async function artworkHash(bytes:ArrayBuffer){
@@ -12,6 +15,20 @@ export async function enquiryId(key:string,name:string,email:string,details:stri
   const digest=await tokenHash(JSON.stringify([key,name,email,details,design,hashes]));
   return [digest.slice(0,8),digest.slice(8,12),digest.slice(12,16),digest.slice(16,20),digest.slice(20,32)].join('-');
 }
+async function matchesShopFile(line:NonNullable<ReturnType<typeof normalizeBag>>[number],bytes:ArrayBuffer){
+  if(line.uvPlan)return uvMatchesOriginals(bytes,line.uvPlan);
+  if(shopService(line.sku)==='gifts')return !!artworkPixels(bytes,line.spec.designFile);
+  const plan=line.spec.printPlan,points=sourceStlVertices(bytes);
+  if(!plan||!points||points.length!==plan.mesh.triangles*9)return false;
+  const mesh=inspectTriangles(points);
+  const close=(a:number,b:number)=>Math.abs(a-b)<=Math.max(.00001,Math.abs(b)*1e-6);
+  if(!mesh.size.every((n:number,i:number)=>close(n,plan.mesh.size[i]))||!close(mesh.area,plan.mesh.area)||!close(mesh.volume,plan.mesh.volume)||
+    ['boundary','nonManifold','winding','degenerate'].some(k=>mesh[k as keyof typeof mesh]!==plan.mesh[k]))return false;
+  for(const side of Object.keys(plan.qrScans||{})){
+    if(!(await scanQrFace(points,plan.shape,side,plan.scale,line.spec.material)).url)return false;
+  }
+  return true;
+}
 export async function saveShopEnquiry(db:D1Database,bucket:R2Bucket,data:FormData,design:string,name:string,email:string,language:string,details:string){
   const key=String(data.get('requestKey')||'');
   if(!/^[a-f0-9-]{36}$/.test(key))return fail(400);
@@ -20,8 +37,7 @@ export async function saveShopEnquiry(db:D1Database,bucket:R2Bucket,data:FormDat
   const originals:{index:number;file:File}[]=[];
   let total=0;
   for(const [index,line] of lines.entries()){
-    const files=data.getAll('art-'+index),plan=line.uvPlan;
-    const expected=uvAttachmentName(plan);
+    const files=data.getAll('art-'+index),expected=shopAttachment(line);
     if(expected){
       const file=files[0];
       if(files.length!==1||!(file instanceof File)||file.name!==expected||!file.size||file.size>10000000)return fail(400);
@@ -33,7 +49,7 @@ export async function saveShopEnquiry(db:D1Database,bucket:R2Bucket,data:FormDat
   const hashes:string[]=[];
   for(const {index,file} of originals){
     const bytes=await file.arrayBuffer();
-    if(!uvMatchesOriginals(bytes,lines[index].uvPlan))return fail(400);
+    try{if(!await matchesShopFile(lines[index],bytes))return fail(400);}catch{return fail(400);}
     hashes.push(await artworkHash(bytes));
   }
   const id=await enquiryId(key,name,email,details,design,hashes);

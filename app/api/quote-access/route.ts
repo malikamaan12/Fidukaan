@@ -1,4 +1,4 @@
-import { uvAttachmentName } from '../../../lib/uv-layout';
+import {shopAttachment,shopBagLimit} from '../../../lib/shop-bag';
 import { publicJob, trackingKey } from '../../../lib/print-production';
 import { env } from 'cloudflare:workers';
 import { tokenHash } from '../../../lib/quote-mail';
@@ -45,8 +45,8 @@ export async function POST(request:Request) {
     if (action==='design-file') {
       let path=row.file_key,filename=row.file_name;
       const line=body.line;
-      if(row.service==='storefront'&&typeof line==='number'&&Number.isInteger(line)&&line>=0&&line<16){
-        filename=serviceBrief && 'lines' in serviceBrief.scope ? uvAttachmentName(serviceBrief.scope.lines?.[line]?.uvPlan)||null : null;
+      if(row.service==='storefront'&&typeof line==='number'&&Number.isInteger(line)&&line>=0&&line<shopBagLimit){
+        filename=serviceBrief && 'lines' in serviceBrief.scope ? shopAttachment(serviceBrief.scope.lines?.[line])||null : null;
         if(path)path+='/'+line;
       }else if(!hasDesignFile)return json({error:'Design file unavailable.'},404);
       if(!path||!filename||!env.BUCKET)return json({error:'Design file unavailable.'},404);

@@ -28,7 +28,8 @@ function jewelleryLabel(key,code) {
   if (size?.values?.includes(String(code))) return jewelleryNumber(Number(code))+' '+size.unit[locale];
   return jewelleryOptions[key]?.[code]?.[locale];
 }
-const jewelleryState = { name:'', material:'steel', metal:'gold', finish:'polished', chainLength:'45', pendantSize:'32', neckEntry:'', neckCm:null, view:'pendant', quantity:1, pose:null };
+const jewelleryDefault=()=>({ name:'', material:'steel', metal:'gold', finish:'polished', chainLength:'45', pendantSize:'32', neckEntry:'', neckCm:null, view:'pendant', quantity:1, pose:null });
+const jewelleryState=jewelleryDefault();
 
 function studioBuilderLinks(active) {
   const tr=studioText;
@@ -38,8 +39,8 @@ function studioBuilderLinks(active) {
   </nav>`;
 }
 
-function jewelleryPage() {
-  const s=jewelleryState, tr=studioText;
+function jewelleryPage(shop) {
+  const s=shop?.state||jewelleryState, tr=studioText;
   function choices(key,title) {
     return `<fieldset class="gift-choice necklace-choices necklace-${key}"><legend>${title}</legend><div class="gift-options">${
       Object.keys(jewelleryOptions[key]).map(code=>`<label class="gift-option">
@@ -57,8 +58,8 @@ function jewelleryPage() {
   }
   const sample=tr('Noor','نور'), neckValue=jewelleryNeckValue(s.neckEntry);
   return `<main class="gift-studio jewellery-studio" data-jewellery-builder>
-    ${studioNavigation()}
-    <header class="gift-heading gift-shell"><div class="builder-heading-links"><a href="#/service/gifts" class="jewellery-service-link">${tr('Custom gifts & jewellery','الهدايا والمجوهرات المخصّصة')}</a>${studioBuilderLinks('jewellery')}</div>
+    ${shop?shop.navigation():studioNavigation()}
+    <header class="gift-heading gift-shell"><div class="builder-heading-links"><a href="#/service/gifts" class="jewellery-service-link">${tr('Custom gifts & jewellery','الهدايا والمجوهرات المخصّصة')}</a>${shop?shop.back():studioBuilderLinks('jewellery')}</div>
       <h1>${tr('Name necklace','قلادة باسمك')}<span aria-hidden="true">.</span></h1>
       <p>${tr('Shape your name in metal. Try it on with your camera, use a photo, or rotate it in 3D.','صمّم تعليقة معدنية باسمك. جرّبها بالكاميرا أو على صورة، أو دوّرها في المعاينة ثلاثية الأبعاد.')}</p>
     </header>
@@ -117,17 +118,17 @@ function jewelleryPage() {
         <section class="gift-block">${choices('finish',tr('Surface finish','تشطيب السطح'))}
           <p class="necklace-hint" data-sheen-note></p></section>
         <section class="gift-block gift-order"><label>${tr('Quantity','الكمية')}
-          <input id="necklace-qty" name="quantity" type="number" required min="1" max="100000" step="1" value="${esc(s.quantity)}"></label>
-          <button class="gift-submit" type="submit">${tr('Request a quote','طلب عرض سعر')}</button>
+          <input id="necklace-qty" name="quantity" ${shop?'type="text" inputmode="numeric" maxlength="5"':'type="number" min="1" max="100000" step="1"'} required value="${esc(s.quantity)}"></label>
+          ${shop?shop.priceMarkup():''}<button class="gift-submit" type="submit">${shop?shop.action():tr('Request a quote','طلب عرض سعر')}</button>
           <p>${tr('This is a design preview. We’ll confirm the material, dimensions and price for your necklace.','هذه معاينة للتصميم. سنؤكد معك خامة القلادة ومقاسها وسعرها.')}</p>
         </section>
       </form>
     </div>${footer()}</main>`;
 }
 
-function bindJewelleryBuilder() {
+function bindJewelleryBuilder(shop) {
   const host=document.querySelector('#necklace-stage'), form=document.querySelector('#necklace-editor');
-  const s=jewelleryState, tr=studioText, sample=tr('Noor','نور'), input=form.elements.inscription;
+  const s=shop?.state||jewelleryState, tr=studioText, sample=tr('Noor','نور'), input=form.elements.inscription;
   const measurement=form.elements.neckCircumference;
   let alive=true, viewer, lastFit, photo, camera;
   const hasName=()=>/\p{Letter}/u.test(s.name);
@@ -175,6 +176,7 @@ function bindJewelleryBuilder() {
     const route=['photo','camera'].includes(s.view)?'#/jewellery/'+s.view:'#/jewellery';
     if (location.hash!==route && ['#/jewellery','#/jewellery/photo','#/jewellery/camera'].includes(location.hash))
       history.replaceState(history.state,'',route);
+    if(shop)shop.price(shopNecklaceSpec(s),s.quantity);
     photo?.sync(); camera?.sync();
     viewer?.update();
   }
@@ -184,8 +186,8 @@ function bindJewelleryBuilder() {
       s.name=field.value;
       field.setCustomValidity(s.name.trim()?'':tr('Enter the name for your pendant.','أدخل الاسم المطلوب على التعليقة.'));
     }
-    else if (field.name==='material') { s.material=field.value; return; }
-    else if (field.name==='quantity') { s.quantity=field.value; return; }
+    else if (field.name==='material') { s.material=field.value; if(shop)shop.price(shopNecklaceSpec(s),s.quantity);return; }
+    else if (field.name==='quantity') { s.quantity=field.value;if(shop)shop.price(shopNecklaceSpec(s),s.quantity); return; }
     else if (field===measurement) {
       s.neckEntry=field.value;
       const next=jewelleryNeckValue(s.neckEntry);
@@ -241,9 +243,10 @@ function bindJewelleryBuilder() {
     surface.removeAttribute('tabindex'); surface.removeAttribute('aria-describedby');
     surface.setAttribute('aria-label',tr('Pendant lettering','كتابة التعليقة'));
   });
-  form.onsubmit=event=>{
+  form.onsubmit=async event=>{
     event.preventDefault();
     if (!form.reportValidity()) return;
+    if(shop){if(!shopCount(s.quantity)){shop.issue('quantity');return;}await shop.save(shopNecklaceSpec(s),s.quantity,null);return;}
     draft={ kind:'jewellery', serviceCode:'gifts', materialCode:s.material, material:jewelleryLabel('material',s.material), product:jewelleryLabel('product','name-necklace'), productCode:'name-necklace',
       inscription:s.name.trim(), metal:jewelleryLabel('metal',s.metal), metalCode:s.metal,
       finish:jewelleryLabel('finish',s.finish), finishCode:s.finish,

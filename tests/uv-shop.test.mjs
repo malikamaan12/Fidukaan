@@ -34,7 +34,7 @@ test('invalid reverse substrates, empty finish masks, file mismatches and invali
   const plate=uvDefaults('acrylic-plaque');
   for(const config of [{material:'wood',side:'reverse'},{finish:'gloss',target:'text'}, {art:'none',text:' '},{scale:101},{art:'upload',pixels:[500,400],fileName:'logo.png'}])assert.equal(validUV({...plate,...config}),null);
   for(const patch of [{sku:'__proto__'},{quantity:0},{quantity:10001},{quantity:2.1},{note:'x'.repeat(241)},{sku:'wall-piece',uvPlan:plate}])assert.equal(normalizeBag([{sku:'glass-panel',quantity:1,note:'',...patch}]),null);
-  assert.equal(normalizeBag(Array(17).fill({sku:'glass-panel',quantity:1,note:''})),null);
+  assert.equal(normalizeBag(Array(26).fill({sku:'glass-panel',quantity:1,note:''})),null);
   assert.equal(validUV({...plate,art:'upload',pixels:[500,400],fileName:'logo.png'},'other.png'),null);
 });
 test('a mixed bag prices each design and quantity on the server and preserves distinct artwork',()=>{

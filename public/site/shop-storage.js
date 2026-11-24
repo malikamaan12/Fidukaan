@@ -18,32 +18,34 @@ async function shopRecord(key,change){
 }
 const shopEmptyBag=()=>({lines:[],revision:crypto.randomUUID()});
 async function getShopBag(){return await shopRecord('bag')||shopEmptyBag();}
-async function changeShopBag(fn){
+async function changeShopBag(fn,expectedRevision){
   const bag=await shopRecord('bag',old=>{
-    const bag=old||shopEmptyBag();fn(bag.lines);
-    if(bag.lines.length>16)throw Error('count');
+    const bag=old||shopEmptyBag();
+    if(expectedRevision&&bag.revision!==expectedRevision)throw Error('stale');
+    fn(bag.lines);
+    if(bag.lines.length>ServiceQuotes.shopBagLimit)throw Error('count');
     if(bag.lines.reduce((sum,l)=>sum+(l.file?.size||0),0)>20000000)throw Error('bytes');
     bag.revision=crypto.randomUUID();return bag;
   });
   window.dispatchEvent(new Event('dukaan-bag'));return bag;
 }
 function shopLinePayload(line){
-  return {sku:line.sku,quantity:line.quantity,note:line.note||'',...(line.uvPlan?{uvPlan:line.uvPlan}:{})};
+  return {sku:line.sku,quantity:line.quantity,note:line.note||'',...(line.uvPlan?{uvPlan:line.uvPlan}:{}),...(line.spec?{spec:line.spec}:{})};
 }
 async function saveShopLine(input,editId,stamp){
   const normalized=ServiceQuotes.normalizeBag([shopLinePayload(input)])?.[0];
-  if(!normalized||(ServiceQuotes.uvAttachmentName(normalized.uvPlan)&&input.file?.name!==ServiceQuotes.uvAttachmentName(normalized.uvPlan)))throw Error('design');
+  if(!normalized||(input.file?.name||'')!==ServiceQuotes.shopAttachment(normalized))throw Error('design');
   return changeShopBag(lines=>{
     const fresh={...normalized,file:input.file||null,id:editId||crypto.randomUUID(),stamp:crypto.randomUUID()};
     if(editId){const i=lines.findIndex(l=>l.id===editId);if(i<0||lines[i].stamp!==stamp)throw Error('stale');lines[i]=fresh;return;}
-    const existing=!fresh.file&&lines.find(l=>!l.file&&l.sku===fresh.sku&&l.note===fresh.note&&JSON.stringify(l.uvPlan)===JSON.stringify(fresh.uvPlan));
+    const existing=!fresh.file&&lines.find(l=>!l.file&&l.sku===fresh.sku&&l.note===fresh.note&&JSON.stringify(l.uvPlan)===JSON.stringify(fresh.uvPlan)&&JSON.stringify(l.spec)===JSON.stringify(fresh.spec));
     if(existing){if(existing.quantity+fresh.quantity>10000)throw Error('quantity');existing.quantity+=fresh.quantity;existing.stamp=fresh.stamp;}
     else lines.push(fresh);
   });
 }
 function shopFailure(e){
   const t=studioText;
-  return ({count:t('A bag can hold up to 16 different designs.','تتّسع السلّة لما يصل إلى ١٦ تصميماً مختلفاً.'),bytes:t('The artwork in one bag can total up to 20 MB.','يمكن أن يبلغ مجموع ملفات السلّة ٢٠ ميغابايت.'),quantity:t('Use a quantity from 1 to 10,000 per design.','حدّد كمية من ١ إلى ١٠٬٠٠٠ لكل تصميم.'),stale:t('This bag item changed. Reopen it from the bag.','تغيّرت هذه القطعة. افتحها مجدداً من السلّة.'),design:t('Check the design and artwork before continuing.','راجع التصميم وملفه قبل المتابعة.')}[e?.message])||t('Could not save on this device. Please try again.','تعذّر الحفظ على هذا الجهاز. حاول مجدداً.');
+  return ({count:t('A bag can hold up to 25 different designs.','تتّسع السلّة لما يصل إلى ٢٥ تصميماً مختلفاً.'),bytes:t('The artwork in one bag can total up to 20 MB.','يمكن أن يبلغ مجموع ملفات السلّة ٢٠ ميغابايت.'),quantity:t('Use a quantity from 1 to 10,000 per design.','حدّد كمية من ١ إلى ١٠٬٠٠٠ لكل تصميم.'),stale:t('This bag item changed. Reopen it from the bag.','تغيّرت هذه القطعة. افتحها مجدداً من السلّة.'),design:t('Check the design and artwork before continuing.','راجع التصميم وملفه قبل المتابعة.')}[e?.message])||t('Could not save on this device. Please try again.','تعذّر الحفظ على هذا الجهاز. حاول مجدداً.');
 }
 const shopNumber=v=>new Intl.NumberFormat(lang==='ar'?'ar-QA-u-nu-arab':'en-GB',{maximumFractionDigits:1}).format(v);
 const shopMoney=v=>new Intl.NumberFormat(lang==='ar'?'ar-QA-u-nu-arab':'en-QA',{style:'currency',currency:'QAR',maximumFractionDigits:2,minimumFractionDigits:0}).format(v);

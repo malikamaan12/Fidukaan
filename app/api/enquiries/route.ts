@@ -12,7 +12,7 @@ export async function POST(request:Request){
   const val=(key:string,max:number)=>String(data.get(key)||'').trim().slice(0,max);
   const name=val('name',150),email=val('email',254),service=val('service',100),details=val('details',5000),language=val('language',2);
   let design=String(data.get('design')||'').trim();
-  if(design.length>(service==='storefront'?120000:12000))return fail('Project details are too long.');
+  if(design.length>(service==='storefront'?432000:12000))return fail('Project details are too long.');
   let selection;
   try {selection=design ? JSON.parse(design) : null;} catch {return fail('Invalid project details.');}
   const tide=isTideReference(service,selection);

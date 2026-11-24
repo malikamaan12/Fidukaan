@@ -25,6 +25,8 @@ def inspect_proof(page,summary,files):
     expect(preview).to_have_attribute('data-renderer','uv')
     select=preview.locator('[data-proof-line]')
     for i,file in files.items():
+        mixed=page.locator('[data-shop-proof-line]:visible')
+        if mixed.count():mixed.select_option(str(i))
         if select.count(): select.select_option(str(i))
         expect(preview.locator('[data-proof-original]')).to_be_visible()
         with page.expect_download() as original: preview.locator('[data-proof-original]').click()
