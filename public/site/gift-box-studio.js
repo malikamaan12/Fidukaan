@@ -2,6 +2,7 @@
 let giftBoxWrites=Promise.resolve();
 let giftBoxSending=false,giftBoxFilter='';
 const giftBoxContact={name:'',email:''};
+const packingViewMemory={};
 
 function giftBoxProductName(sku){
   return sku==='gift-box'?studioText('Box with a personalised lid','علبة بغطاء مخصّص'):shopPair(ServiceQuotes.shopItems[sku].name);
@@ -27,10 +28,12 @@ function giftBoxPage(){
             <fieldset class="box-packaging"><legend>${t('Choose your packaging','اختر التغليف')}</legend><div>${packages}</div></fieldset>
             <button type="button" class="shop-btn box-main-btn" data-box-jump="box-catalogue">${t('Choose your items','اختر قطعك')} <span aria-hidden="true">↓</span></button>
           </div>
-          <figure class="box-package-preview">
+          <div class="box-visual" id="box-packing" tabindex="-1">
+          ${packingPreviewMarkup(lang,true)}
+          <details class="box-photo"><summary>${t('Packaging photograph','صورة التغليف')}</summary><figure class="box-package-preview">
             <img data-pack-photo src="shop-media/box-kraft.webp" width="1080" height="720" fetchpriority="high" alt="${shopPair(Q.giftBoxPackaging.kraft.description)}">
             <figcaption><strong data-pack-name>${shopPair(Q.giftBoxPackaging.kraft.name)}</strong><span data-pack-caption>${shopPair(Q.giftBoxPackaging.kraft.description)}</span></figcaption>
-          </figure>
+          </figure></details></div>
         </header>
         <div class="box-layout">
           <section class="box-catalogue" id="box-catalogue" aria-labelledby="box-catalogue-title" tabindex="-1">
@@ -44,6 +47,7 @@ function giftBoxPage(){
           <aside id="box-review" class="box-review" tabindex="-1" aria-labelledby="box-review-title">
             <header><h2 id="box-review-title">${t('Your gift box','صندوق هداياك')}</h2><p data-box-count></p><button class="box-more" type="button" data-box-jump="box-catalogue" hidden>${t('Add more items','أضف قطعاً أخرى')}</button></header>
             <div data-box-lines></div>
+            <button type="button" class="box-open-packing" data-box-arrange>${t('Arrange and preview in 3D','رتّب الصندوق وعاينه ثلاثي الأبعاد')} <span aria-hidden="true">↗</span></button>
             <div class="box-card-note">
               <label for="box-message">${t('Gift card message','رسالة بطاقة الهدية')} <small>${t('Optional','اختياري')}</small></label>
               <textarea id="box-message" rows="3" dir="auto" maxlength="${Q.giftBoxMessageLimit}" aria-describedby="box-counter" placeholder="${t('Write a note for the person opening the box…','اكتب بضع كلمات لمن سيفتح الصندوق…')}"></textarea>
@@ -97,6 +101,12 @@ function mountGiftBox(host){
   const workspace=$('[data-box-workspace]'),receipt=$('[data-box-receipt]'),status=$('[data-box-status]');
   const form=$('[data-box-quote]'),message=$('#box-message');
   let box,alive=true,stale=false,noticeTimer;
+  const packing=mountPackingPreview($('[data-packing-panel]'),lang,{memory:packingViewMemory,saveLayout:layout=>setField('layout',layout)});
+  function updatePacking(){
+    if(!box||box.receipt)return;
+    const packaging=host.querySelector('input[name=packaging]:checked')?.value||box.giftBox.packaging;
+    packing.update(box.lines,{...box.giftBox,packaging,message:message.value});
+  }
   document.title=t('Build your gift box | Dukaan Qatar','كوّن صندوق هداياك | دكان قطر');
 
   function jump(id){
@@ -125,6 +135,7 @@ function mountGiftBox(host){
     $('#box-counter').textContent=shopNumber(message.value.length)+' / '+shopNumber(Q.giftBoxMessageLimit);
   }
   function drawSelection(){
+    updatePacking();
     const count=box.lines.reduce((n,l)=>n+l.quantity,0);
     $('.box-more').hidden=!count;
     $('[data-box-count]').textContent=t('Pieces','عدد القطع')+' · '+shopNumber(count);
@@ -149,6 +160,7 @@ function mountGiftBox(host){
     workspace.hidden=complete;workspace.inert=complete||giftBoxSending;workspace.setAttribute('aria-busy',String(giftBoxSending));
     receipt.hidden=!complete;
     if(complete){
+      packing.update([],{packaging:box.giftBox.packaging,message:''});
       form.elements.name.value='';form.elements.email.value='';
       receipt.innerHTML=`<img src="shop-media/box-${box.receipt.packaging}.webp" alt="" width="540" height="360"><div><h1>${t('Gift box quote requested.','تم طلب عرض سعر الصندوق.')}</h1><p>${t('Your enquiry reference','الرقم المرجعي لطلبك')} <bdi data-box-reference>${esc(box.receipt.id)}</bdi></p><button type="button" class="shop-btn box-main-btn" data-box-new>${t('Build another box','كوّن صندوقاً آخر')}</button> <a href="#/shop">${t('Back to the shop','العودة إلى المتجر')}</a></div>`;
       return;
@@ -185,10 +197,11 @@ function mountGiftBox(host){
   host.addEventListener('click',event=>{
     const button=event.target.closest('button');if(!button)return;
     if(button.hasAttribute('data-box-jump'))return jump(button.dataset.boxJump);
+    if(button.hasAttribute('data-box-arrange')){packing.arrange();jump('box-packing');return;}
     if(button.hasAttribute('data-box-filter')){giftBoxFilter=button.dataset.boxFilter;drawFilter();return;}
     if(!box||giftBoxSending||stale)return;
     if(button.hasAttribute('data-box-new')){
-      enqueue(()=>changeShopBag(()=>{},box.revision,'box'),()=>{showStatus('');giftBoxFilter='';drawFilter();draw();window.scrollTo({top:0,behavior:'instant'});});
+      enqueue(()=>changeShopBag(()=>{},box.revision,'box'),()=>{showStatus('');giftBoxFilter='';packing.arrange(false);drawFilter();draw();window.scrollTo({top:0,behavior:'instant'});});
       return;
     }
     const sku=button.dataset.boxAdd;
@@ -211,9 +224,9 @@ function mountGiftBox(host){
     },box.revision,'box'),()=>{drawSelection();showStatus(remove?t('Item removed.','تم حذف القطعة.'):t('Quantity updated.','تم تحديث الكمية.'),true);});
   });
   for(const input of host.querySelectorAll('[name=packaging]'))input.onchange=()=>{
-    drawPack(input.value);setField('packaging',input.value,drawSelection);
+    drawPack(input.value);updatePacking();setField('packaging',input.value,drawSelection);
   };
-  message.oninput=()=>{drawCount();setField('message',message.value);};
+  message.oninput=()=>{drawCount();updatePacking();setField('message',message.value);};
   for(const key of ['name','email'])form.elements[key].oninput=e=>{giftBoxContact[key]=e.target.value;};
   form.onsubmit=async event=>{
     event.preventDefault();
@@ -255,5 +268,5 @@ function mountGiftBox(host){
   }
   const settled=event=>{if(event.detail!==host)loadBox();};
   drawFilter();loadBox();window.addEventListener('dukaan-box-settled',settled);
-  return ()=>{alive=false;clearTimeout(noticeTimer);window.removeEventListener('dukaan-box-settled',settled);};
+  return ()=>{alive=false;packing.dispose();clearTimeout(noticeTimer);window.removeEventListener('dukaan-box-settled',settled);};
 }

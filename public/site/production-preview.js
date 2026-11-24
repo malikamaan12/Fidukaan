@@ -1,10 +1,13 @@
 // Rebuild the submitted product from its specification. Try-on photos and camera frames stay in the designer.
 function shopProofMarkup(scope,locale){
   const ar=locale==='ar',i=ar?1:0;
-  return `<section class="shop-order-proof" data-design-preview="shop"><label class="shop-proof-pick">${ar?'قطعة من هذا الطلب':'Item in this quote'}<select data-shop-proof-line>${scope.lines.map((l,index)=>`<option value="${index}">${(index+1).toLocaleString(ar?'ar-QA-u-nu-arab':'en-GB')}. ${esc(ServiceQuotes.shopItems[l.sku].name[i])}</option>`).join('')}</select></label><div data-shop-proof-body></div></section>`;
+  return `<section class="shop-order-proof" data-design-preview="shop">${scope.giftBox?packingPreviewMarkup(locale,false):''}<label class="shop-proof-pick">${ar?'قطعة من هذا الطلب':'Item in this quote'}<select data-shop-proof-line>${scope.lines.map((l,index)=>`<option value="${index}">${(index+1).toLocaleString(ar?'ar-QA-u-nu-arab':'en-GB')}. ${esc(ServiceQuotes.shopItems[l.sku].name[i])}</option>`).join('')}</select></label><div data-shop-proof-body></div></section>`;
 }
 function mountShopProof(host,scope,locale,loadArtwork){
   const ar=locale==='ar',i=ar?1:0,Q=ServiceQuotes,select=host.querySelector('[data-shop-proof-line]'),body=host.querySelector('[data-shop-proof-body]');
+  const boxPanel=host.querySelector('[data-packing-panel]');
+  const packed=boxPanel?mountPackingPreview(boxPanel,locale,{loadArtwork}):null;
+  if(packed)packed.update(scope.lines,scope.giftBox);
   let release=()=>{},revision=0;
   function choose(){
     release();release=()=>{};const current=++revision,index=Number(select.value),l=scope.lines[index],p=Q.shopItems[l.sku],brief=Q.shopLineBrief(l);
@@ -24,7 +27,7 @@ function mountShopProof(host,scope,locale,loadArtwork){
     };
     host.dataset.renderer='shop';
   }
-  select.onchange=choose;choose();return ()=>{++revision;release();};
+  select.onchange=choose;choose();return ()=>{++revision;packed?.dispose();release();};
 }
 
 function previewableDesign(brief) {
@@ -37,7 +40,7 @@ function previewableDesign(brief) {
 function designPreview(brief,locale) {
   if (!previewableDesign(brief)) return '';
   const s=brief.scope,ar=locale==='ar';
-  if(brief.service==='storefront'&&s.lines.some(l=>!l.uvPlan))return shopProofMarkup(s,locale);
+  if(brief.service==='storefront'&&(s.giftBox||s.lines.some(l=>!l.uvPlan)))return shopProofMarkup(s,locale);
   if(brief.service==='uv-printing'||brief.service==='storefront')return uvProofMarkup(s,locale);
   if(brief.service==='3d-printing'){
     const flip=s.printPlan.shape?.kind==='keytag'?`<button type="button" data-print-flip>${ar?'اقلب للوجه الخلفي':'Flip to back'}</button>`:'';

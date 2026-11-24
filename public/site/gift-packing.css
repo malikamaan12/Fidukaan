@@ -1,0 +1,61 @@
+.box-visual { min-width: 0; background: #eee5d9; scroll-margin-top: 12px; }
+.packing-panel { color: #1b2741; background: #f3ede3; border: 1px solid #d4cec2; border-radius: 17px; overflow: hidden; min-width: 0; }
+.box-visual .packing-panel { border: 0; border-radius: 0; }
+.packing-top { display: flex; align-items: center; justify-content: space-between; gap: 9px; flex-wrap: wrap; padding: clamp(13px,1.4vw,23px) clamp(15px,2vw,28px) 8px; }
+.packing-panel .packing-top h2 { margin: 0; font-size: clamp(21px,2vw,32px); line-height: 1.2; color: #1b2741; letter-spacing: -.035em; }
+[dir=rtl] .packing-panel .packing-top h2 { letter-spacing: normal; }
+.packing-panel button,.box-open-packing { cursor: pointer; font: inherit; }
+.packing-modes { display: flex; padding: 3px; background: #dfdacf; border: 1px solid #d0cabd; border-radius: 32px; }
+.packing-modes button { padding: 5px 14px; border-radius: 25px; border: 0; background: transparent; color: #343b49; font-size: 14px; font-weight: 650; min-height: 34px; }
+.packing-modes button[aria-pressed=true] { color: #fff; background: #20365c; }
+.packing-surface { position: relative; box-sizing: border-box; width: 100%; height: clamp(285px,27vw,440px); background: radial-gradient(ellipse at 47% 36%,#fff9ee 3%,#f3ede3 62%,#e6dbcd 100%); overflow: hidden; isolation: isolate; contain: paint; touch-action: none; cursor: grab; }
+.packing-surface.is-packing-drag { cursor: grabbing; }
+.packing-surface[data-mode=arrange] { cursor: crosshair; }
+.packing-surface[data-renderer=list] { display: none; }
+.packing-surface canvas,.packing-labels { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.packing-labels { pointer-events: none; }
+.packing-labels span { position: absolute; transform: translate(-50%,-50%); border-radius: 12px; padding: 2px 7px; background: #192b4e; color: white; font: 650 12px/1.5 Arial,sans-serif; direction: ltr; box-shadow: 0 2px 4px #1d233531; }
+.packing-controls { padding: 10px clamp(15px,2vw,28px) 15px; background: #f8f4ed; }
+.packing-camera,.packing-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
+.packing-camera button,.packing-actions button,.box-open-packing { border: 1px solid #bac0c5; border-radius: 26px; background: #fffdfa; color: #25334a; font-weight: 650; font-size: 13px; min-height: 38px; padding: 6px 13px; line-height: 1.35; }
+.packing-camera button:is([data-camera=left],[data-camera=right],[data-camera=farther],[data-camera=closer]) { min-width: 39px; padding: 4px 10px; font-size: 22px; }
+.packing-camera button:hover,.packing-actions button:hover,.box-open-packing:hover { background: #e0e8fa; }
+.packing-panel :focus-visible,.box-open-packing:focus-visible,.box-photo summary:focus-visible { outline: 3px solid #bd5727; outline-offset: 2px; }
+.packing-surface:focus-visible { outline-offset: -4px; }
+.packing-panel .packing-hint { margin: 8px 0; font-size: 14px; line-height: 1.5; color: #3a485d; }
+.packing-panel .packing-editor { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: end; gap: 9px 12px; margin: 12px 0; }
+.packing-editor label { display: grid; gap: 4px; color: #25334a; font-size: 13px; font-weight: 650; }
+.packing-panel .packing-editor select { box-sizing: border-box; width: 100%; min-width: 0; min-height: 40px; max-width: 100%; padding: 6px; border: 1px solid #a9b2bd; border-radius: 7px; background: #fff; color: #1e2d45; font: inherit; font-size: 15px; }
+.packing-actions { grid-column: 1/-1; }
+.packing-actions [data-packing-turn] { color: white; border-color: #294a95; background: #294a95; }
+.packing-actions [data-packing-turn]:hover { background: #193973; }
+.packing-notes { display: flex; flex-wrap: wrap; gap: 7px 17px; }
+.packing-notes details[open] { flex-basis: 100%; }
+.packing-notes summary,.box-photo summary { color: #213f82; text-underline-offset: 3px; cursor: pointer; font-weight: 670; font-size: 14px; padding: 5px 0; }
+.packing-notes ol { max-height: 170px; overflow: auto; margin: 4px 0 12px; padding-inline-start: 22px; color: #354357; font-size: 13px; line-height: 1.55; }
+.packing-paper { max-width: 360px; padding: 15px 19px; margin: 7px 0 12px; border-radius: 5px; border: 1px solid #e0c7b1; border-inline-start: 5px solid #ecc1c5; background: #fffdf5; box-shadow: 1px 3px 8px #3e382214; }
+.packing-paper strong { color: #22375c; font-size: 15px; }
+.packing-paper p { margin: 9px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; unicode-bidi: plaintext; line-height: 1.55; font-size: 16px; color: #293441; }
+.packing-panel [data-packing-asset-warning] { display: block; margin-block: 8px; color: #754219; font-size: 13px; }
+.packing-panel .packing-scale { display: block; margin-top: 6px; color: #59616d; font-size: 12px; line-height: 1.4; }
+.packing-announcement { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.box-photo { background: #eee5d9; border-top: 1px solid #d8ccbb; }
+.box-photo summary { padding: 10px clamp(15px,2vw,28px); color: #31425a; }
+.box-photo .box-package-preview img { display: block; width: 100%; height: auto; max-height: 380px; flex: none; object-fit: contain; }
+.box-open-packing { color: #1b3f9a; background: #edf2ff; border-color: #bccce6; margin: 12px 0 0; width: 100%; }
+.packing-panel [hidden] { display: none !important; }
+.shop-order-proof .packing-panel { margin: 9px 0 18px; }
+@media(max-width:780px) {
+  .packing-surface { height: clamp(240px,57vw,355px); }
+  .box-visual { border-top: 1px solid #d4cec2; }
+}
+@media(max-width:450px) {
+  .packing-top { padding: 11px 12px 6px; }
+  .packing-panel .packing-top h2 { font-size: 20px; }
+  .packing-controls { padding: 9px 12px 12px; }
+  .packing-camera button { padding-inline: 8px; font-size: 12px; }
+  .packing-camera button:is([data-camera=left],[data-camera=right],[data-camera=farther],[data-camera=closer]) { min-width: 31px; padding-inline: 5px; }
+  .packing-modes button { padding-inline: 10px; font-size: 13px; }
+  .packing-panel .packing-editor { grid-template-columns: minmax(0,1fr); }
+  .shop-order-proof .packing-surface { height: 238px; }
+}

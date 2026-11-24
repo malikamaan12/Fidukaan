@@ -3,6 +3,7 @@ from uuid import uuid4
 
 from playwright.sync_api import expect
 
+from gift_packing_checks import arrange_box, review_box
 from production_quote_checks import option
 from service_quote_checks import verify_quote
 from storefront_checks import money
@@ -19,7 +20,7 @@ def check_box(browser, base, messages, language, headers, artifacts, locale):
     other = 'en' if ar else 'ar'
     url = base + '/site/#/shop/build-a-box'
     viewport = {'width': 390 if ar else 1360, 'height': 860}
-    context = browser.new_context(viewport=viewport, reduced_motion='reduce')
+    context = browser.new_context(viewport=viewport, reduced_motion='reduce', has_touch=ar)
     owner = browser.new_context(extra_http_headers=headers, reduced_motion='reduce')
     customer = browser.new_context(viewport=viewport, reduced_motion='reduce')
     name = 'نور' if ar else 'Noor'
@@ -115,6 +116,7 @@ def check_box(browser, base, messages, language, headers, artifacts, locale):
         expect(p).to_have_url(url)
         expect(p.locator('[data-box-line]')).to_have_count(5)
         expect(p.locator('#box-message')).to_have_value(card)
+        layout, packing_list = arrange_box(p,locale,language,packaging,card,artifacts)
         rates=[(2,24),(1,33),(1,print_price),(1,102),(1,134),(1,365),(1,packing_price)]
         total=round(sum(q*r for q,r in rates),2)
         assert money(p.locator('[data-box-total]').inner_text())==total, (p.locator('[data-box-totals]').inner_text(),rates)
@@ -141,6 +143,13 @@ def check_box(browser, base, messages, language, headers, artifacts, locale):
         expect(p.locator('[data-box-reference]')).to_have_text(enquiry)
         retry=p.evaluate("""async()=>{const r=await fetch('/api/enquiries',{method:'POST',body:window.testBoxPayload});return [r.status,await r.json()];}""")
         assert retry==[200,{'id':enquiry}]
+        invalid=p.evaluate("""async()=>{
+          const data=new FormData();for(const [k,v] of window.testBoxPayload) data.append(k,v);
+          const design=JSON.parse(data.get('design')),poses=design.quoteScope.giftBox.layout.positions;
+          poses[0].slot=poses[1].slot;data.set('design',JSON.stringify(design));data.set('requestKey',crypto.randomUUID());
+          return (await fetch('/api/enquiries',{method:'POST',body:data})).status;
+        }""")
+        assert invalid==400,invalid
         p.reload(wait_until='domcontentloaded')
         expect(p.locator('[data-box-reference]')).to_have_text(enquiry)
         p.locator('[data-box-new]').click()
@@ -153,7 +162,7 @@ def check_box(browser, base, messages, language, headers, artifacts, locale):
 
         record=owner.request.get(base+'/api/admin?id='+enquiry).json()
         brief=record['serviceQuote']['brief']
-        assert brief['scope']['giftBox']=={'packaging':packaging,'message':card}
+        assert brief['scope']['giftBox']=={'packaging':packaging,'message':card,'layout':layout}
         lines=brief['scope']['lines']
         assert [l['sku'] for l in lines]==[sku for _,sku,_ in groups]+['name-necklace']
         assert lines[0]['uvPlan']['text']==name and lines[1]['spec']['message']==name
@@ -168,10 +177,13 @@ def check_box(browser, base, messages, language, headers, artifacts, locale):
             expect(panel.locator('.gift-card-message')).to_have_css('white-space','pre-wrap')
             assert panel.locator('.gift-card-message').text_content()==card
 
-        team,review,_,_=verify_quote(owner,customer,base,messages,language,headers,artifacts,enquiry,email,locale,brief,rates,total,check_summary=summary)
+        def review_design(page, details, role):
+            review_box(page,details,packaging,card,packing_list,role,locale,artifacts)
+
+        team,review,_,_=verify_quote(owner,customer,base,messages,language,headers,artifacts,enquiry,email,locale,brief,rates,total,check_summary=summary,check_design=review_design)
         summary(team.locator('.tide-scope').first,brief,locale)
         if artifacts: review.screenshot(path=artifacts/('gift-box-approved-'+locale+'.jpg'))
         assert not errors,errors
-        print(f'{locale} | one approved QAR {total:,.2f} box; five customised collections, one {packaging} package, original card and artwork, retry and separate bag passed.',flush=True)
+        print(f'{locale} | one approved QAR {total:,.2f} box; five customised collections, one {packaging} package, original artwork, saved 3D layout, drag, card, team/customer previews and retry passed.',flush=True)
     finally:
         for ctx in (context,owner,customer):ctx.close()

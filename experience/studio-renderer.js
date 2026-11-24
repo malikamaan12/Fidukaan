@@ -1,14 +1,14 @@
 import * as T from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
-export function gpuRenderer(canvas, scene, compact) {
+export function gpuRenderer(canvas, scene, compact, exposure=1.13) {
   const gl = canvas.getContext('webgl2', {alpha:true,antialias:true,powerPreference:'low-power'});
   if (!gl) return null;
   const renderer = new T.WebGLRenderer({canvas,context:gl,alpha:true,antialias:true});
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1,compact ? 1.3 : 1.65));
   renderer.setClearColor(0,0);
   renderer.toneMapping = T.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.13;
+  renderer.toneMappingExposure = exposure;
   renderer.shadowMap.enabled = !compact;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
 

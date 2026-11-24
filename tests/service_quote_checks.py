@@ -86,7 +86,7 @@ def flow(browser,base,messages,language,headers,artifacts,service,locale,case):
         for context in (creator,owner,customer): context.close()
 
 
-def verify_quote(owner,customer,base,messages,language,headers,artifacts,enquiry,email,locale,brief,rates,total,filename=None,proof=None,check_summary=None):
+def verify_quote(owner,customer,base,messages,language,headers,artifacts,enquiry,email,locale,brief,rates,total,filename=None,proof=None,check_summary=None,check_design=None):
     service=brief['service']
     example=brief['scope'].get('item') or service
     if service=='websites': example=brief.get('project','website')
@@ -127,6 +127,7 @@ def verify_quote(owner,customer,base,messages,language,headers,artifacts,enquiry
         assert team_stl.value.suggested_filename==filename.rsplit('.',1)[0]+'-print-mm.stl'
         if compare_print_file:assert team_stl.value.path().read_bytes()==proof
         team.locator('[data-admin-model] summary').click()
+    if check_design: check_design(team, '[data-admin-model]', 'team')
     draft=team.locator('#quote-form')
     rows=draft.locator('.quote-row')
     expect(rows).to_have_count(len(rates))
@@ -200,6 +201,7 @@ def verify_quote(owner,customer,base,messages,language,headers,artifacts,enquiry
         assert download.value.path().read_bytes()==proof
     else:
         expect(review.locator('#download-design')).to_have_count(0)
+    if check_design: check_design(review, '.customer-design', 'customer')
     review.locator('#approve').click()
     language(review,other)
     if check_summary: check_summary(scope,brief,other)

@@ -35,7 +35,9 @@ async function changeShopBag(fn,expectedRevision,key='bag'){
     const bag=old||shopEmptyBag(key);
     if(expectedRevision&&bag.revision!==expectedRevision)throw Error('stale');
     delete bag.receipt;
+    const before=key==='box'?bag.lines.map(l=>l.id):null;
     fn(bag.lines,bag);
+    if(before&&bag.giftBox.layout)bag.giftBox.layout=ServiceQuotes.remapGiftPacking(bag.giftBox.layout,before,bag.lines,bag.giftBox.message);
     if(bag.lines.length>ServiceQuotes.shopBagLimit)throw Error('count');
     if(bag.lines.reduce((sum,l)=>sum+(l.file?.size||0),0)>20000000)throw Error('bytes');
     bag.revision=crypto.randomUUID();return bag;
@@ -62,7 +64,10 @@ async function postShopOrder(order,contact,language){
   for(const k of ['name','email','details'])data.set(k,(contact[k]||'').trim());
   data.set('service','storefront');data.set('language',language);data.set('requestKey',order.revision);
   const quoteScope={lines:order.lines.map(shopLinePayload)};
-  if(order.giftBox)quoteScope.giftBox=order.giftBox;
+  if(order.giftBox){
+    const plan=ServiceQuotes.giftPackingPlan(order.lines,order.giftBox.message,order.giftBox.layout);
+    quoteScope.giftBox={...order.giftBox,layout:ServiceQuotes.giftPackingLayout(plan)};
+  }
   data.set('design',JSON.stringify({kind:'shop',serviceCode:'storefront',quoteScope}));
   order.lines.forEach((line,i)=>{if(line.file)data.set('art-'+i,line.file,ServiceQuotes.shopAttachment(line));});
   const response=await fetch('/api/enquiries',{method:'POST',body:data});
