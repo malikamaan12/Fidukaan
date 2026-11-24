@@ -15,7 +15,15 @@ function validDate(value:string){if(!value)return true;if(!/^\d{4}-\d{2}-\d{2}$/
 export async function GET(request:Request){
  if(!await allowed())return err('Not authorized',403);if(!env.DB)return err('Storage unavailable',503);
  const u=new URL(request.url);const id=u.searchParams.get('id');const file=u.searchParams.get('file');
- if(file){const row=await env.DB.prepare('SELECT file_key FROM enquiries WHERE id=?').bind(file).first<{file_key:string}>();if(!row?.file_key||!env.BUCKET)return err('Not found',404);const object=await env.BUCKET.get(row.file_key);if(!object)return err('Not found',404);return new Response(object.body,{headers:{'Content-Type':'application/octet-stream','Content-Disposition':'attachment; filename="download"','X-Content-Type-Options':'nosniff','Cache-Control':'no-store'}});}
+ if(file){const row=await env.DB.prepare('SELECT file_key,file_name,service,design FROM enquiries WHERE id=?').bind(file).first<{file_key:string,file_name:string,service:string,design:string}>();
+   if(!row?.file_key||!env.BUCKET)return err('Not found',404);
+   let path=row.file_key;
+   if(row.service==='storefront'){
+     const line=u.searchParams.get('line');
+     if(!line||!/^([0-9]|1[0-5])$/.test(line)||!JSON.parse(row.design)?.quoteScope?.lines?.[Number(line)]?.uvPlan?.fileName)return err('Not found',404);
+     path+='/'+line;
+   }
+   const object=await env.BUCKET.get(path);if(!object)return err('Not found',404);return new Response(object.body,{headers:{'Content-Type':'application/octet-stream','Content-Disposition':'attachment; filename="download"','X-Content-Type-Options':'nosniff','Cache-Control':'no-store'}});}
  const now=Date.now();
  if(u.searchParams.get('view')==='production'){
    const stage=u.searchParams.get('stage')||'',page=Number(u.searchParams.get('page')||0);

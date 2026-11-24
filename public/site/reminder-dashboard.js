@@ -12,7 +12,7 @@ function mountReminderDashboard(root,run) {
   const locale=lang==='ar'?'ar-QA-u-nu-arab':'en-GB';
   const number=new Intl.NumberFormat(locale), currency=new Intl.NumberFormat(locale,{style:'currency',currency:'QAR',currencyDisplay:lang==='ar'?'symbol':'code'});
   root.innerHTML=`<header class="reminder-heading"><div><h3>${t.title}</h3><div data-reminder-run>${reminderRunSummary(run)}</div></div>
-    <div class="reminder-tools"><label>${t.service}<select data-reminder-service><option value="">${A().allServices}</option>${services.map(s=>`<option value="${esc(s.id)}">${esc(title(s))}</option>`).join('')}</select></label>
+    <div class="reminder-tools"><label>${t.service}<select data-reminder-service><option value="">${A().allServices}</option><option value="storefront">${serviceName('storefront')}</option>${services.map(s=>`<option value="${esc(s.id)}">${esc(title(s))}</option>`).join('')}</select></label>
     <button type="button" data-reminder-refresh>${t.refresh}</button></div></header>
     <div class="reminder-counts">${buckets.map(key=>`<button type="button" data-reminder-bucket="${key}" aria-expanded="false" aria-controls="reminder-table"><span>${t[key]}</span><strong>…</strong></button>`).join('')}</div>
     <p class="reminder-message" role="status" aria-live="polite"></p><div id="reminder-table" hidden></div>`;

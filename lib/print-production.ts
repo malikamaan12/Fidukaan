@@ -1,15 +1,16 @@
-import { printStages } from './print-jobs.js';
+import { printStages, trackedServices } from './print-jobs.js';
 import { tokenHash } from './quote-mail';
 
 type JobRow = {
   print_stage:string; print_ready_date:string; print_updated_at:number; print_revision:number;
-  responded_at:number|null
+  responded_at:number|null;service?:string
 };
-const approved = "q.status='accepted' AND d.status='accepted' AND e.service='3d-printing'";
+const tracked=trackedServices.map(service=>"'"+service+"'").join(',');
+const approved = "q.status='accepted' AND d.status='accepted' AND e.service IN ("+tracked+")";
 const fromApproved = ' FROM quotes q JOIN quote_deliveries d ON d.quote_id=q.id JOIN enquiries e ON e.id=q.enquiry_id WHERE '+approved;
-const jobFields='q.print_stage,q.print_ready_date,q.print_updated_at,q.print_revision,d.responded_at';
+const jobFields='q.print_stage,q.print_ready_date,q.print_updated_at,q.print_revision,d.responded_at,e.service';
 export function publicJob(row:JobRow) {
-  return {stage:row.print_stage,readyDate:row.print_ready_date,updatedAt:row.print_updated_at || row.responded_at};
+  return {...(row.service==='storefront'?{order:true}:{}),stage:row.print_stage,readyDate:row.print_ready_date,updatedAt:row.print_updated_at || row.responded_at};
 }
 export const trackingKey=(id:string,deliveryHash:string)=>tokenHash('dukaan/print-tracking/v1/'+id+'/'+deliveryHash);
 
@@ -25,7 +26,7 @@ export async function productionQueue(db:D1Database,stage:string,page:number) {
     (stage?' AND q.print_stage=?':'')+
     " ORDER BY (q.print_stage='complete'), (q.print_ready_date=''), q.print_ready_date, d.responded_at, q.id LIMIT ? OFFSET ?")
     .bind(...(stage?[stage]:[]),size+1,page*size).all<JobRow & {id:string;enquiry_id:string;name:string}>();
-  return {jobs:records.results.slice(0,size).map(row=>({reference:row.id,enquiry:row.enquiry_id,name:row.name,...publicJob(row)})),
+  return {jobs:records.results.slice(0,size).map(row=>({reference:row.id,enquiry:row.enquiry_id,name:row.name,service:row.service,...publicJob(row)})),
     more:records.results.length>size};
 }
 export async function updatePrintJob(db:D1Database,enquiry:string,id:string,stage:string,readyDate:string,revision:number) {

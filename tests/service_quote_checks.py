@@ -112,6 +112,8 @@ def verify_quote(owner,customer,base,messages,language,headers,artifacts,enquiry
     team=owner.new_page()
     team.goto(base+'/site/#/admin')
     language(team,locale)
+    if service=='storefront' or brief['scope'].get('uvPlan'):
+        row_count=team.evaluate('([brief,locale])=>ServiceQuotes.summaryRows(brief,locale).length',[brief,locale])
     team.locator('[data-enquiry="'+enquiry+'"]').click()
     if brief['scope'].get('printPlan'):
         team.locator('[data-admin-model] summary').click()

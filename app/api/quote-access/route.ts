@@ -3,7 +3,7 @@ import { env } from 'cloudflare:workers';
 import { tokenHash } from '../../../lib/quote-mail';
 import { isFreshOffer } from '../../../lib/quote-validity';
 import { savedTideBrief, catalogueItemLabels } from '../../../lib/tide-catalogue';
-import { savedBrief, suggestedQuote, isProduction } from '../../../lib/service-quotes';
+import { savedBrief, suggestedQuote, isProduction, tracksProduction } from '../../../lib/service-quotes';
 
 const json=(data:unknown,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'}});
 const decisions={approve:'accepted',decline:'declined','request-changes':'changes_requested'} as const;
@@ -22,7 +22,7 @@ export async function POST(request:Request) {
   if (origin && origin!==new URL(request.url).origin) return json({error:'Invalid origin'},403);
   if (!env.DB) return json({error:'Unavailable'},503);
   try {
-    const body=await request.json() as {token?:string,action?:Action,note?:unknown};
+    const body=await request.json() as {token?:string,action?:Action,note?:unknown,line?:number};
     if (!/^[a-f0-9]{64}$/.test(body.token||'')) return json({error:'This link is invalid or unavailable.'},404);
     const action=body.action;
     if (action!=='view' && action!=='design-file' && !(action && Object.hasOwn(decisions,action))) return json({error:'Invalid action'},400);
@@ -42,10 +42,16 @@ export async function POST(request:Request) {
     const serviceBrief=savedBrief(row.service,row.design,row.file_name||'');
     const hasDesignFile=Boolean(serviceBrief && isProduction(row.service) && row.file_key && row.file_name);
     if (action==='design-file') {
-      if (!hasDesignFile || !row.file_key || !row.file_name || !env.BUCKET) return json({error:'Design file unavailable.'},404);
-      const object=await env.BUCKET.get(row.file_key);
+      let path=row.file_key,filename=row.file_name;
+      const line=body.line;
+      if(row.service==='storefront'&&typeof line==='number'&&Number.isInteger(line)&&line>=0&&line<16){
+        filename=serviceBrief && 'lines' in serviceBrief.scope ? serviceBrief.scope.lines?.[line]?.uvPlan?.fileName||null : null;
+        if(path)path+='/'+line;
+      }else if(!hasDesignFile)return json({error:'Design file unavailable.'},404);
+      if(!path||!filename||!env.BUCKET)return json({error:'Design file unavailable.'},404);
+      const object=await env.BUCKET.get(path);
       if (!object) return json({error:'Design file unavailable.'},404);
-      const name=encodeURIComponent(row.file_name).replace(/['()*]/g,c=>'%'+c.charCodeAt(0).toString(16));
+      const name=encodeURIComponent(filename).replace(/['()*]/g,c=>'%'+c.charCodeAt(0).toString(16));
       return new Response(object.body,{headers:{'Content-Type':'application/octet-stream','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Content-Disposition':"attachment; filename*=UTF-8''"+name}});
     }
     if (action!=='view') {
@@ -68,11 +74,11 @@ export async function POST(request:Request) {
     const catalogue=savedTideBrief(row.service,row.design),template=suggestedQuote(serviceBrief);
     let items=JSON.parse(row.items);
     if (template) items=items.map((item:{description:string})=>{
-      const match=template.items.find(line=>line && Object.values(line.labels).includes(item.description));
+      const match=template.items.find((line:{labels:Record<string,string>})=>line && Object.values(line.labels).includes(item.description));
       return {...item,labels:match?.labels||null};
     });
     if (catalogue) items=items.map((item:{description:string})=>({...item,labels:catalogueItemLabels(item.description)}));
-    const production=row.service==='3d-printing'&&row.delivery_status==='accepted'
+    const production=tracksProduction(row.service)&&row.delivery_status==='accepted'
       ? {...publicJob(row),key:await trackingKey(row.id,row.token_hash)} : null;
     const serverNow=Date.now();
     return json({quote:{reference:row.id,revisionOf:row.revision_of,fresh:isFreshOffer(row.parent_status,row.parent_delivery,row.parent_expiry,serverNow),serverNow,changeRequest:row.change_request,previousChangeRequest:row.previous_request,

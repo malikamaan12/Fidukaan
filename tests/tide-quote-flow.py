@@ -363,6 +363,7 @@ if __name__=='__main__':
     parser.add_argument('--production-services',action='store_true',help='Exercise all four production worlds, including both gift designers.')
     parser.add_argument('--fresh-quotes',action='store_true',help='Test declines, expiry and fresh approvals for every service in both languages.')
     parser.add_argument('--quote-reminders',action='store_true',help='Verify the expiry reminder inbox and exclusions across all services in both languages.')
+    parser.add_argument('--uv-shop',action='store_true',help='Verify bilingual UV artwork and mixed-product shop quote approvals.')
     parser.add_argument('--reminder-tracking',action='store_true',help='Verify bilingual dashboard tracking and duplicate-safe retries with a disposable inbox.')
     args=parser.parse_args()
     isolated=args.print_workbench or args.fresh_quotes or args.quote_reminders or args.reminder_tracking
@@ -417,6 +418,9 @@ if __name__=='__main__':
                 if args.print_builder:
                     from print_builder_checks import check_print_builder
                     check_print_builder(browser,base,messages,language,HEADERS,args.artifacts)
+                if args.uv_shop:
+                    from uv_shop_checks import check_uv_shop
+                    check_uv_shop(browser,base,messages,language,HEADERS,args.artifacts)
                 if args.production_services:
                     from production_quote_checks import check_production_services
                     check_production_services(browser,base,messages,language,HEADERS,args.artifacts)

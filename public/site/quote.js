@@ -5,8 +5,8 @@ const content=document.getElementById('content');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const itemMinor=item=>Math.round(Number(item.quantity)*Math.round(Number(item.price)*100));
 
-async function quoteRequest(action,note) {
-  const response=await fetch('/api/quote-access',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,action,note}),cache:'no-store'});
+async function quoteRequest(action,note,line) {
+  const response=await fetch('/api/quote-access',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,action,note,line}),cache:'no-store'});
   if (!response.ok) {
     const error=new Error('Quote unavailable');
     error.status=response.status;
@@ -80,7 +80,7 @@ function draw(){
     <div class="total"><span>${a.total}</span><bdi>${money(subtotal+delivery)}</bdi></div></div>
     ${quote.terms?`<h2>${a.terms}</h2><p class="terms muted" dir="auto">${esc(quote.terms)}</p>`:''}<p class="muted">${a.business}</p>
     ${note?`<section class="quote-change-note"><h2>${a.requestHeading}</h2><p dir="auto">${esc(note)}</p></section>`:''}
-    ${quote.production?`<section class="pj-card"><h2>${language==='ar'?'إنتاج طلب الطباعة':'Print production'}</h2>${printProgress(quote.production,language)}<a id="print-tracking-link" href="print-status.html?lang=${language}#${esc(quote.reference)}/${esc(quote.production.key)}">${language==='ar'?'فتح رابط تتبّع الإنتاج':'Open production tracking'}</a><p>${language==='ar'?'احتفظ برابط التتبّع لمراجعة الحالة بعد انتهاء صلاحية رابط عرض السعر.':'Save the tracking link to check progress after the quote link expires.'}</p></section>`:''}
+    ${quote.production?`<section class="pj-card"><h2>${quote.production.order?(language==='ar'?'إنتاج طلب المتجر':'Order production'):(language==='ar'?'إنتاج طلب الطباعة':'Print production')}</h2>${printProgress(quote.production,language)}<a id="print-tracking-link" href="print-status.html?lang=${language}#${esc(quote.reference)}/${esc(quote.production.key)}">${language==='ar'?'فتح رابط تتبّع الإنتاج':'Open production tracking'}</a><p>${language==='ar'?'احتفظ برابط التتبّع لمراجعة الحالة بعد انتهاء صلاحية رابط عرض السعر.':'Save the tracking link to check progress after the quote link expires.'}</p></section>`:''}
     <div class="notice" role="status">${decision||a.review}</div>${decision?'':`<div class="actions"><button class="primary" id="approve">${a.approve}</button>
     <button class="secondary" id="request-changes">${a.requestChanges}</button><button class="secondary" id="decline">${a.decline}</button></div><div id="confirm"></div>`}</article>`;
   const preview=content.querySelector('.customer-design');
@@ -91,7 +91,7 @@ function draw(){
       showing=preview.open;
       releaseDesignPreview();releaseDesignPreview=()=>{};
       if (preview.open) releaseDesignPreview=mountDesignPreview(preview.querySelector('[data-design-preview]'),quote.serviceBrief.scope,language,
-        async()=>quote.hasDesignFile?(await quoteRequest('design-file')).blob():null);
+        async line=>(quote.hasDesignFile||quote.serviceBrief?.service==='storefront')?(await quoteRequest('design-file',undefined,line)).blob():null);
     };
     preview.ontoggle=refresh;
     if (preview.open) refresh();

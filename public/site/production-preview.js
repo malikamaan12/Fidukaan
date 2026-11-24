@@ -1,12 +1,15 @@
 // Rebuild the submitted product from its specification. Try-on photos and camera frames stay in the designer.
 function previewableDesign(brief) {
   const s=brief?.scope;
+  if(brief?.service==='uv-printing')return !!s?.uvPlan;
+  if(brief?.service==='storefront')return !!s?.lines?.some(line=>line.uvPlan);
   if(brief?.service==='3d-printing')return !!s?.printPlan && !!s.designFile;
   return brief?.service==='gifts' && (s.item==='name-necklace' || (['gift-box','keychain','acrylic'].includes(s.item) && s.colour));
 }
 function designPreview(brief,locale) {
   if (!previewableDesign(brief)) return '';
   const s=brief.scope,ar=locale==='ar';
+  if(brief.service==='uv-printing'||brief.service==='storefront')return uvProofMarkup(s,locale);
   if(brief.service==='3d-printing'){
     const flip=s.printPlan.shape?.kind==='keytag'?`<button type="button" data-print-flip>${ar?'اقلب للوجه الخلفي':'Flip to back'}</button>`:'';
     const batch=s.printPlan.plateGap!==undefined&&s.quantity>1?`<div class="proof-batch" data-proof-batch hidden><button type="button" data-proof-toggle aria-expanded="false">${ar?'منصّات هذا الطلب':'Build plates for this order'}</button><div data-proof-panel hidden>
@@ -24,6 +27,7 @@ function designPreview(brief,locale) {
       <button type="button" data-turn="right" aria-label="${ar?'تدوير لليمين':'Rotate right'}">↷</button></div></div>`;
 }
 function mountDesignPreview(host,s,locale,loadArtwork) {
+  if(host.dataset.designPreview==='uv')return mountUVProof(host,s,locale,loadArtwork);
   if(host.dataset.designPreview==='print')return mountPrintProof(host,s,locale,loadArtwork);
   let dead=false,viewer,url;
   delete host.dataset.renderer;delete host.dataset.modelName;

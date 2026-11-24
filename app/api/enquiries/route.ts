@@ -1,15 +1,17 @@
+import { saveShopEnquiry } from '../../../lib/shop-intake';
+import { artworkMatches } from '../../../lib/uv-file';
 import { env } from 'cloudflare:workers';
 import { catalogueBrief, isTideReference, qatarDate } from '../../../lib/tide-catalogue';
 import { hasService, intakeDesign, attachmentName } from '../../../lib/service-quotes';
 const fail=(error:string,status=400)=>Response.json({error},{status});
 export async function POST(request:Request){
  try {
-  if(Number(request.headers.get('content-length')||0)>11_000_000)return fail('File too large',413);
+  if(Number(request.headers.get('content-length')||0)>21_000_000)return fail('File too large',413);
   const data=await request.formData();
   const val=(key:string,max:number)=>String(data.get(key)||'').trim().slice(0,max);
   const name=val('name',150),email=val('email',254),service=val('service',100),details=val('details',5000),language=val('language',2);
   let design=String(data.get('design')||'').trim();
-  if(design.length>10000)return fail('Project details are too long.');
+  if(design.length>(service==='storefront'?30000:10000))return fail('Project details are too long.');
   let selection;
   try {selection=design ? JSON.parse(design) : null;} catch {return fail('Invalid project details.');}
   const tide=isTideReference(service,selection);
@@ -33,7 +35,13 @@ export async function POST(request:Request){
   } else if (!tide && selection?.quoteScope) return fail('Choose the service for this brief.');
   if(!name||!email||!service||(!details&&!tide&&!structured)||!/^\S+@\S+\.\S+$/.test(email))return fail('Please complete the required fields.');
   if(!env.DB||!env.BUCKET)return fail('Storage is not available',503);
+  if(service==='storefront')return saveShopEnquiry(env.DB,env.BUCKET,data,design,name,email,language==='ar'?'ar':'en',details);
   let qrFile:ArrayBuffer|undefined;
+  if(service==='uv-printing'&&selection?.quoteScope?.uvPlan?.art==='upload'){
+    if(!(file instanceof File))return fail('Missing artwork.');
+    qrFile=await file.arrayBuffer();
+    if(!artworkMatches(qrFile,selection.quoteScope.uvPlan))return fail('Check the artwork file and dimensions.');
+  }
   if(structured && service==='3d-printing'){
    const plan=JSON.parse(design).quoteScope?.printPlan;
    if(plan?.qrScans){
