@@ -167,7 +167,7 @@ function mountShop(host,parts){
         <small><bdi>${shopMoney(price)}</bdi> ${t('per piece + setup','للقطعة + التجهيز')} <bdi>${shopMoney(rates.setup)}</bdi>${rates.review?' · '+t('Studio estimate','تقدير الاستوديو'):''}</small><div class="bag-edit"><label>${t('Quantity','الكمية')}<input data-qty inputmode="numeric" maxlength="5" value="${l.quantity}" required></label><label>${t('Item notes','ملاحظات القطعة')}<input data-note dir="auto" maxlength="240" value="${esc(l.note)}"></label></div><button type="button" data-remove>${t('Remove item','حذف القطعة')}</button></div><strong data-line-total>${shopMoney(subtotal)}</strong></article>`;}).join('');
     holder.innerHTML=`<form class="bag-layout"><section class="bag-products">${rows}<a class="shop-inline" href="#/shop">${t('Add more products','أضف منتجات أخرى')}</a></section><section class="bag-checkout"><h2>${t('Request your quote','اطلب عرض السعر')}</h2><small>${t('Sample total incl. setup','تقدير شامل التجهيز')}</small><strong data-bag-total>${shopMoney(total)}</strong><p>${t('The team will confirm availability, artwork and delivery in your quote.','يؤكّد الفريق التوافر والتصميم والتوصيل في عرض السعر.')}</p>
       ${states.includes('changed')?`<button type="button" class="shop-btn light" data-shop-catalogue-review>${t('Update item details and prices','حدّث تفاصيل القطع وأسعارها')}</button>`:''}
-      <label>${L().name}<input name="name" autocomplete="name" maxlength="150" dir="auto" value="${esc(shopContact.name)}" required></label><label>${L().email}<input name="email" type="email" autocomplete="email" dir="ltr" maxlength="254" value="${esc(shopContact.email)}" required></label><label>${t('Order notes (optional)','ملاحظات الطلب (اختياري)')}<textarea name="details" maxlength="5000" dir="auto">${esc(shopContact.details)}</textarea></label><button type="submit" class="shop-btn" ${shopSending||needsReview?'disabled':''}>${t('Request quote','اطلب عرض سعر')}</button><p class="shop-status" role="status">${esc(message|| (needsReview?shopFailure(Error('catalogue_changed')):''))}</p></section></form>`;
+      <label>${L().name}<input name="name" autocomplete="name" maxlength="150" dir="auto" value="${esc(shopContact.name)}" required></label><label>${L().email}<input name="email" type="email" autocomplete="email" dir="ltr" maxlength="254" value="${esc(shopContact.email)}" required></label>${shopPartnerField()}<label>${t('Order notes (optional)','ملاحظات الطلب (اختياري)')}<textarea name="details" maxlength="5000" dir="auto">${esc(shopContact.details)}</textarea></label><button type="submit" class="shop-btn" ${shopSending||needsReview?'disabled':''}>${t('Request quote','اطلب عرض سعر')}</button><p class="shop-status" role="status">${esc(message|| (needsReview?shopFailure(Error('catalogue_changed')):''))}</p></section></form>`;
     const form=holder.querySelector('form'),rowsEls=[...form.querySelectorAll('[data-line]')];
     const status=form.querySelector('.shop-status');let writes=Promise.resolve(),problem=null;
     function snapshot(){return rowsEls.map(row=>({id:row.dataset.line,quantity:shopCount(row.querySelector('[data-qty]').value),note:row.querySelector('[data-note]').value.trim()}));}
@@ -202,6 +202,7 @@ function mountShop(host,parts){
         bag=await changeShopBag(lines=>{const pos=lines.findIndex(x=>x.id===id);if(pos<0||lines[pos].stamp!==stamp)throw Error('stale');lines.splice(pos,1);},bag.revision);drawBag();}
         catch(err){reportEditError(err);}};
     }
+    form.elements.partnerCode.oninput=e=>updateShopPartnerCode(e.target.value);
     for(const key of ['name','email','details'])form.elements[key].oninput=e=>shopContact[key]=e.target.value;
     const review=form.querySelector('[data-shop-catalogue-review]');
     if(review)review.onclick=async()=>{
@@ -218,13 +219,13 @@ function mountShop(host,parts){
         if(current.revision!==order.revision||current.lines.length!==shown.length||current.lines.some((l,i)=>l.id!==shown[i])){
           bag=current;drawBag(t('Your bag changed on this device. Review the items and submit again.','تغيّرت سلّتك على هذا الجهاز. راجع القطع ثم أرسل الطلب مجدداً.'));return;
         }
-        submitted=await postShopOrder(order,shopContact,language);shopConfirmation=submitted;
+        submitted=await postShopOrder(order,{...shopContact,partnerCode:form.elements.partnerCode.value},language);shopConfirmation=submitted;
         bag=await changeShopBag(lines=>{for(const l of order.lines){const i=lines.findIndex(x=>x.id===l.id&&x.stamp===l.stamp);if(i>=0)lines.splice(i,1);}});
         Object.assign(shopContact,{name:'',email:'',details:''});
         if(!dead)drawBag(bag.lines.length?t('Quote requested','تم طلب عرض السعر')+' · '+submitted:'');
       }catch(err){if(!dead){
         if(err.message==='catalogue_changed')drawBag(shopFailure(err));
-        else status.textContent=submitted?t('Enquiry received. Reference ','تم استلام الطلب. الرقم المرجعي ')+submitted:err.message==='catalogue'?shopFailure(err):t('Your bag is saved. We could not submit the request. Please try again.','سلّتك محفوظة. تعذّر إرسال الطلب، حاول مجدداً.');
+        else status.textContent=submitted?t('Enquiry received. Reference ','تم استلام الطلب. الرقم المرجعي ')+submitted:['catalogue','partner_code','partner_changed','partner_locked'].includes(err.message)?shopFailure(err):t('Your bag is saved. We could not submit the request. Please try again.','سلّتك محفوظة. تعذّر إرسال الطلب، حاول مجدداً.');
       }}
       finally{
         shopSending=false;

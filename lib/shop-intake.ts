@@ -1,3 +1,5 @@
+import { capturePartnerTerms, codeText, validPartnerCode } from './partner-pricing';
+import { PartnerError } from './partner-data';
 import { catalogueChanged, type CatalogueGuard } from './catalogue-store';
 import { uvMatchesOriginals } from './uv-assets';
 import {artworkPixels} from './uv-file';
@@ -30,9 +32,26 @@ async function matchesShopFile(line:NonNullable<ReturnType<typeof normalizeBag>>
   }
   return true;
 }
+function referralIssue(reason:'partner_code'|'partner_changed'|'partner_locked',language:string) {
+  const text={
+    partner_code:['Check the partner code, or clear it to continue.','تحقّق من رمز الشريك أو امسحه للمتابعة.'],
+    partner_changed:['The partner account was updated. Submit again to check the code.','حُدّث حساب الشريك. أرسل الطلب مجدداً للتحقّق من الرمز.'],
+    partner_locked:['This request already has a receipt with a different referral.','سُجّل هذا الطلب مسبقاً بإحالة مختلفة.']
+  };
+  return Response.json({field:'partnerCode',reason,error:text[reason][language==='ar'?1:0]},{status:reason==='partner_code'?400:409});
+}
+async function existingReceipt(db:D1Database,id:string,code:string,language:string) {
+  const saved=await db.prepare('SELECT partner_code FROM enquiries WHERE id=?').bind(id).first<{partner_code:string|null}>();
+  if(!saved)return null;
+  return (saved.partner_code??'')===code?Response.json({id}):referralIssue('partner_locked',language);
+}
 export async function saveShopEnquiry(db:D1Database,bucket:R2Bucket,data:FormData,design:string,name:string,email:string,language:string,details:string,catalogue:CatalogueGuard){
   const key=String(data.get('requestKey')||'');
   if(!/^[a-f0-9-]{36}$/.test(key))return fail(400);
+  const referral=data.get('partnerCode');
+  if(data.getAll('partnerCode').length>1 || (referral!==null && typeof referral!=='string'))return referralIssue('partner_code',language);
+  const code=codeText(referral||'');
+  if(code && !validPartnerCode(code))return referralIssue('partner_code',language);
   const {lines:submittedLines,giftBox}=JSON.parse(design).quoteScope;
   const lines=normalizeBag(submittedLines);
   if(!lines)return fail(400);
@@ -55,7 +74,8 @@ export async function saveShopEnquiry(db:D1Database,bucket:R2Bucket,data:FormDat
     hashes.push(await artworkHash(bytes));
   }
   const id=await enquiryId(key,name,email,details,design,hashes);
-  if(await db.prepare('SELECT id FROM enquiries WHERE id=?').bind(id).first())return Response.json({id});
+  const receipt=await existingReceipt(db,id,code,language);
+  if(receipt)return receipt;
   if(catalogue.stale.length)return catalogueChanged(catalogue.stale,language);
   if(giftBox){
     const plan=giftPackingPlan(lines,giftBox.message,giftBox.layout);
@@ -66,6 +86,9 @@ export async function saveShopEnquiry(db:D1Database,bucket:R2Bucket,data:FormDat
       return Response.json({field:'giftBox',reason:'fit',error},{status:400});
     }
   }
+  let partner;
+  try{partner=await capturePartnerTerms(db,code,lines);}
+  catch(error){if(error instanceof PartnerError&&error.code==='partner_code')return referralIssue('partner_code',language);throw error;}
   const prefix='shop/'+crypto.randomUUID(),written:string[]=[];
   let keep=false;
   try{
@@ -73,12 +96,17 @@ export async function saveShopEnquiry(db:D1Database,bucket:R2Bucket,data:FormDat
     // Read current revisions in the same statement as the insert, including edits made during artwork validation.
     const newer="SELECT DISTINCT v.sku FROM json_each(?) j JOIN shop_product_versions v ON v.sku_key=json_extract(j.value,'$.key') WHERE COALESCE(v.quote_revision,v.revision)>json_extract(j.value,'$.revision')";
     const guard=JSON.stringify(catalogue.references);
-    const result=await db.prepare('INSERT OR IGNORE INTO enquiries (id,name,email,service,details,language,design,file_key,file_name,status,notes,created_at) SELECT ?,?,?,?,?,?,?,?,?,?,?,? WHERE NOT EXISTS ('+newer+')')
-      .bind(id,name,email,'storefront',details,language,design,written.length?prefix:null,null,'new','',Date.now(),guard).run();
+    const termsGuard=partner?" AND EXISTS (SELECT 1 FROM partner_accounts WHERE id=? AND revision=? AND status='active' AND user_id IS NOT NULL)":"";
+    const result=await db.prepare('INSERT OR IGNORE INTO enquiries (id,name,email,service,details,language,design,file_key,file_name,status,notes,created_at,partner_id,partner_code,partner_terms,partner_estimate_minor) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE NOT EXISTS ('+newer+')'+termsGuard)
+      .bind(id,name,email,'storefront',details,language,design,written.length?prefix:null,null,'new','',Date.now(),
+        partner?.id??null,partner?.code??null,partner?JSON.stringify(partner.terms):null,partner?.estimate??null,guard,
+        ...(partner?[partner.id,partner.revision]:[])).run();
     keep=!!result.meta.changes;
     if(keep)return Response.json({id},{status:201});
-    if(await db.prepare('SELECT id FROM enquiries WHERE id=?').bind(id).first())return Response.json({id});
+    const duplicate=await existingReceipt(db,id,code,language);
+    if(duplicate)return duplicate;
     const changed=await db.prepare(newer).bind(guard).all<{sku:string}>();
+    if(!changed.results.length && partner)return referralIssue('partner_changed',language);
     return catalogueChanged(changed.results.map(row=>row.sku),language);
   }finally{if(!keep&&written.length)await bucket.delete(written);}
 }

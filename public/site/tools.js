@@ -113,7 +113,22 @@ async function submitStudioEnquiry(event) {
   }
 }
 
-const originalRender=render;render=function(){releaseProductStudio();releaseProductStudio=()=>{};let page=location.hash.replace(/^#\/?/,'').split('/')[0];if(page==='admin'){document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';const catalogue=location.hash.split('/')[2]==='catalogue';app.innerHTML=catalogue?adminCataloguePage():adminPage();document.getElementById('language').onclick=()=>{lang=lang==='en'?'ar':'en';localStorage.setItem('studio-lang',lang);render()};if(catalogue)mountAdminCatalogue();else loadAdmin();window.scrollTo(0,0);return}originalRender();const form=document.getElementById('enquiry');if(form){form.onsubmit=submitStudioEnquiry;if(pendingEnquirySends.has(location.hash)){form.querySelector('[type=submit]').disabled=true;form.elements.service.disabled=true;}}if(page==='builder')releaseProductStudio=bindGiftBuilder();else if(page==='jewellery')releaseProductStudio=bindJewelleryBuilder();const printHost=document.querySelector('[data-print-maker]');if(printHost){
+const originalRender=render;render=function(){releaseProductStudio();releaseProductStudio=()=>{};let page=location.hash.replace(/^#\/?/,'').split('/')[0];if(page==='admin'||page==='partners'){
+    document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';
+    const section=location.hash.split('/')[2];
+    if(page==='partners')app.innerHTML=partnersPage();
+    else if(section==='partners')app.innerHTML=adminPartnersPage();
+    else if(section==='catalogue')app.innerHTML=adminCataloguePage();
+    else app.innerHTML=adminPage();
+    document.getElementById('language').onclick=()=>{lang=lang==='en'?'ar':'en';localStorage.setItem('studio-lang',lang);render()};
+    if(page==='partners'||section==='partners'){
+      const cleanup=page==='partners'?mountPartners():mountAdminPartners();
+      if(typeof cleanup==='function')releaseProductStudio=cleanup;
+    }
+    else if(section==='catalogue')mountAdminCatalogue();
+    else loadAdmin();
+    window.scrollTo(0,0);return;
+  }originalRender();const form=document.getElementById('enquiry');if(form){form.onsubmit=submitStudioEnquiry;if(pendingEnquirySends.has(location.hash)){form.querySelector('[type=submit]').disabled=true;form.elements.service.disabled=true;}}if(page==='builder')releaseProductStudio=bindGiftBuilder();else if(page==='jewellery')releaseProductStudio=bindJewelleryBuilder();const printHost=document.querySelector('[data-print-maker]');if(printHost){
   releaseProductStudio=mountPrintBuilder(printHost);
   const shape=location.hash.split('/')[4];
   if(shape&&Object.hasOwn(pmShapes(),shape)){

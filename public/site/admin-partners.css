@@ -1,0 +1,44 @@
+.pa-columns { display: grid; grid-template-columns: minmax(245px,.64fr) minmax(0,1.55fr); gap: clamp(14px,2vw,26px); align-items: start; }
+.pa-detail { display: grid; gap: 16px; min-width: 0; }
+.pa-invitation { margin-block-end: 18px; border-block-start: 3px solid var(--cat-blue); }
+.pa-fields,.pa-product-search { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(175px,100%),1fr)); gap: 12px; margin-block: 13px; }
+.pa-section-head,.pa-form-actions { display: flex; align-items: start; gap: 10px; justify-content: space-between; flex-wrap: wrap; }
+.pa-form-actions { align-items: center; justify-content: start; }
+.pa-account { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 12px 8px; background: #fff; color: var(--cat-ink); text-align: start; border: none; border-block-end: 1px solid var(--cat-rule); cursor: pointer; }
+.pa-account:hover { background: #f2f5fa; }
+.pa-account[aria-current=true] { background: #edf2ff; box-shadow: inset 3px 0 var(--cat-blue); }
+[dir=rtl] .pa-account[aria-current=true] { box-shadow: inset -3px 0 var(--cat-blue); }
+.pa-account > span { display: grid; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
+.pa-account strong { font-size: .97rem; }
+.pa-account bdi,.pa-account small { font-size: .8rem; font-weight: 500; color: var(--cat-muted); }
+.pa-account small { flex-shrink: 0; }
+.pa-section-head > div { min-width: 0; overflow-wrap: anywhere; }
+.pa-shortcuts { display: flex; align-items: center; flex-wrap: wrap; gap: 1px 16px; margin-block-start: 8px; }
+.pa-back-list { display: none; }
+.pa-detail h2 small { font-size: .86rem; color: var(--cat-muted); }
+.pa-facts,.pa-metrics,.pa-credit { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(130px,100%),1fr)); gap: 12px 18px; margin: 11px 0 18px; }
+.pa-facts dt,.pa-metrics span,.pa-credit span { color: var(--cat-muted); font-size: .85rem; line-height: 1.5; }
+.pa-facts dd { margin: 2px 0 0; color: var(--cat-ink); font-weight: 600; overflow-wrap: anywhere; }
+.pa-metrics,.pa-credit { background: #edf2fc; padding: 14px; border-radius: 10px; }
+.pa-metrics { margin-block: 20px; }
+.pa-metrics strong,.pa-credit strong { display: block; margin-top: 4px; font-variant-numeric: tabular-nums; }
+.pa-rule,.pa-payout { border-block-start: 1px solid var(--cat-rule); padding-block-start: 16px; }
+.pa-rule button,.pa-payout button { width: fit-content; }
+.pa-payout { margin-block: 15px 22px; }
+.pa-offer-summary { display: flex; align-items: center; gap: 12px; min-width: 0; overflow-wrap: anywhere; }
+.pa-offer-summary img { width: 80px; height: 60px; object-fit: contain; border-radius: 7px; background: #edf0f5; }
+.pa-offer-summary bdi { display: block; font-size: .85rem; color: var(--cat-muted); }
+.pa-ref,.pa-entry { border-block-end: 1px solid var(--cat-rule); padding-block: 9px; }
+.pa-ref summary,.pa-entry summary { cursor: pointer; color: var(--cat-ink); font-size: .93rem; padding-block: 6px; min-height: 40px; overflow-wrap: anywhere; }
+.pa-ref summary strong,.pa-entry summary strong { margin-inline-start: 12px; }
+.pa-line { display: grid; grid-template-columns: minmax(0,1.4fr) minmax(75px,.55fr) minmax(110px,.85fr); align-items: end; gap: 12px; padding-block: 13px; border-block-end: 1px solid var(--cat-rule); }
+.pa-line > div,.pa-ledger-line { overflow-wrap: anywhere; }
+.pa-read-lines .pa-line { grid-template-columns: 1fr; }
+.pa-check { display: flex; align-items: center; gap: 8px; min-height: 44px; width: fit-content; margin-block: 5px; color: var(--cat-ink); font-size: .94rem; cursor: pointer; }
+.pa-check input { flex: 0 0 auto; width: 18px; height: 18px; margin: 0; accent-color: var(--cat-blue); }
+.pa-credit { margin-block: 13px 6px; }
+.pa-ledger-line { padding-block: 4px; font-size: .9rem; }
+@media(max-width:900px) { .pa-columns { grid-template-columns: minmax(218px,.68fr) minmax(0,1.5fr); }.pa-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:760px) { .pa-columns { grid-template-columns: minmax(0,1fr); }.pa-index .cat-list { max-height: 45vh; overflow-y: auto; }.pa-line { grid-template-columns: repeat(2,minmax(0,1fr)); }.pa-line > div { grid-column: 1 / -1; } }
+@media(max-width:760px) { .pa-back-list { display: inline-flex; } }
+@media(max-width:420px) { .pa-metrics { padding: 10px; gap: 9px; }.pa-facts { grid-template-columns: repeat(2,minmax(0,1fr)); }.pa-offer-summary img { width:65px; height:55px; } }

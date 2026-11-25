@@ -1,0 +1,37 @@
+import {env} from 'cloudflare:workers';
+import {isStudioAdmin} from '../../../../lib/admin-access';
+import {accountById,createPartner,editTerms,listPartners,uuid} from '../../../../lib/partner-data';
+import {editOffer} from '../../../../lib/partner-pricing';
+import {confirmSale,partnerDashboard,recordPayout} from '../../../../lib/partner-ledger';
+import {finishRejectedBody,partnerFailure,partnerInput,partnerJson} from '../../../../lib/partner-http';
+
+const denied=()=>partnerJson({error:'not_authorized'},403);
+export async function GET(request:Request){
+  try{
+    if(!await isStudioAdmin())return denied();
+    if(!env.DB)return partnerJson({error:'storage_unavailable'},503);
+    const url=new URL(request.url),id=url.searchParams.get('id');
+    if(id===null)return partnerJson(await listPartners(env.DB,url));
+    const account=await accountById(env.DB,uuid(id,'id'));
+    return partnerJson(await partnerDashboard(env.DB,account,url,true));
+  }catch(error){return partnerFailure(error);}
+}
+export async function POST(request:Request){
+  try{
+    if(!await isStudioAdmin()){await finishRejectedBody(request);return denied();}
+    const body=await partnerInput(request);
+    if(!env.DB)return partnerJson({error:'storage_unavailable'},503);
+    if(body.action==='invite'){
+      const result=await createPartner(env.DB,body,null);
+      return partnerJson({id:result.id},201);
+    }
+    const id=uuid(body.id,'id');
+    if(body.action==='terms')await editTerms(env.DB,id,body);
+    else if(body.action==='offer')await editOffer(env.DB,id,body);
+    else if(body.action==='confirm'||body.action==='payout'){
+      const result=body.action==='confirm'?await confirmSale(env.DB,id,body):await recordPayout(env.DB,id,body);
+      return partnerJson({id:result.id},result.created?201:200);
+    }else return partnerJson({error:'invalid_field',field:'action'},400);
+    return partnerJson({id});
+  }catch(error){return partnerFailure(error);}
+}

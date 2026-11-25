@@ -100,9 +100,32 @@ async function reviewShopCatalogueChanges(order,key='bag'){
     }
   },order.revision,key);
 }
+let shopReferralCode='';
+function updateShopPartnerCode(value){
+  shopReferralCode=String(value||'').trim().toUpperCase().slice(0,32);
+  try{
+    if(shopReferralCode)sessionStorage.setItem('dukaan-partner-ref',shopReferralCode);
+    else sessionStorage.removeItem('dukaan-partner-ref');
+  }catch{}
+}
+{
+  const url=new URL(location.href);
+  if(url.searchParams.has('ref')){
+    updateShopPartnerCode(url.searchParams.get('ref'));
+    url.searchParams.delete('ref');
+    history.replaceState(history.state,'',url.pathname+url.search+url.hash);
+  }else{
+    try{updateShopPartnerCode(sessionStorage.getItem('dukaan-partner-ref'));}catch{}
+  }
+}
+function shopPartnerField(){
+  return '<label>'+studioText('Partner code (optional)','رمز الشريك (اختياري)')+'<input name="partnerCode" dir="ltr" maxlength="32" autocapitalize="characters" spellcheck="false" value="'+esc(shopReferralCode)+'"></label>';
+}
 async function postShopOrder(order,contact,language){
   const data=new FormData();
   for(const k of ['name','email','details'])data.set(k,(contact[k]||'').trim());
+  const code=String(contact.partnerCode||'').trim().toUpperCase();
+  if(code)data.set('partnerCode',code);
   data.set('service','storefront');data.set('language',language);data.set('requestKey',order.revision);
   const quoteScope={lines:order.lines.map(shopLinePayload)};
   if(order.giftBox){
@@ -112,8 +135,9 @@ async function postShopOrder(order,contact,language){
   data.set('design',JSON.stringify({kind:'shop',serviceCode:'storefront',quoteScope}));
   order.lines.forEach((line,i)=>{if(line.file)data.set('art-'+i,line.file,ServiceQuotes.shopAttachment(line));});
   const response=await fetch('/api/enquiries',{method:'POST',body:data});
-  if(response.status===409){
+  if(response.status===400||response.status===409){
     const error=await response.json().catch(()=>null);
+    if(['partner_code','partner_changed','partner_locked'].includes(error?.reason))throw Error(error.reason);
     if(error?.reason==='catalogue_changed'){
       try{await ensureShopCatalogue(true);}catch{throw Error('catalogue');}
       throw Error('catalogue_changed');
@@ -124,6 +148,9 @@ async function postShopOrder(order,contact,language){
 }
 function shopFailure(e){
   const t=studioText;
+  if(e?.message==='partner_code')return t('This partner code is unavailable. Check the code or clear it to continue.','رمز الشريك غير متاح. تحقّق من الرمز أو امسحه للمتابعة.');
+  if(e?.message==='partner_changed')return t('The partner terms just changed. Submit your request again to use the current terms.','تغيّرت شروط الشريك للتو. أعد إرسال الطلب لتطبيق الشروط الحالية.');
+  if(e?.message==='partner_locked')return t('This request already has a referral recorded. Use the original partner code to retrieve its reference.','سُجّلت إحالة لهذا الطلب بالفعل. استخدم رمز الشريك الأصلي لاسترجاع رقم الطلب.');
   if(e?.message==='catalogue')return t('The catalogue could not be refreshed. Please try again.','تعذّر تحديث الكتالوج. يرجى المحاولة مجدداً.');
   if(e?.message==='catalogue_changed')return t('The catalogue has changed. Review the marked items before requesting your quote.','تغيّر الكتالوج. راجع القطع المحدّدة قبل طلب عرض السعر.');
   return ({count:t('A bag can hold up to 25 different designs.','تتّسع السلّة لما يصل إلى ٢٥ تصميماً مختلفاً.'),bytes:t('The artwork in one bag can total up to 20 MB.','يمكن أن يبلغ مجموع ملفات السلّة ٢٠ ميغابايت.'),quantity:t('Use a quantity from 1 to 10,000 per design.','حدّد كمية من ١ إلى ١٠٬٠٠٠ لكل تصميم.'),stale:t('This bag item changed. Reopen it from the bag.','تغيّرت هذه القطعة. افتحها مجدداً من السلّة.'),design:t('Check the design and artwork before continuing.','راجع التصميم وملفه قبل المتابعة.')}[e?.message])||t('Could not save on this device. Please try again.','تعذّر الحفظ على هذا الجهاز. حاول مجدداً.');

@@ -1,4 +1,4 @@
-import { sqliteTable, text, integer, index, primaryKey } from 'drizzle-orm/sqlite-core';
+import { sqliteTable, text, integer, index, primaryKey, uniqueIndex } from 'drizzle-orm/sqlite-core';
 export const shopProductVersions = sqliteTable('shop_product_versions', {
   skuKey: text('sku_key').notNull(),
   revision: integer('revision').notNull(),
@@ -31,9 +31,56 @@ export const shopProductGallery = sqliteTable('shop_product_gallery', {
   index('shop_gallery_photo').on(table.imageKey)
 ]);
 
+export const partnerAccounts = sqliteTable('partner_accounts', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').unique(),
+  email: text('email').notNull(),
+  emailKey: text('email_key').notNull().unique(),
+  name: text('name').notNull(),
+  role: text('role').notNull(),
+  company: text('company').notNull().default(''),
+  phone: text('phone').notNull().default(''),
+  website: text('website').notNull().default(''),
+  locale: text('locale').notNull().default('en'),
+  payoutMethod: text('payout_method').notNull().default('contact'),
+  payoutContact: text('payout_contact').notNull().default(''),
+  status: text('status').notNull().default('pending'),
+  code: text('code').notNull().unique(),
+  defaultBps: integer('default_bps').notNull().default(0),
+  revision: integer('revision').notNull().default(1),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull()
+}, t=>[index('partner_account_status').on(t.status,t.createdAt)]);
+
+export const partnerRates = sqliteTable('partner_rates', {
+  partnerId: text('partner_id').notNull(),
+  skuKey: text('sku_key').notNull(),
+  kind: text('kind').notNull(),
+  value: integer('value').notNull()
+}, t=>[primaryKey({columns:[t.partnerId,t.skuKey]})]);
+
+export const partnerEntries = sqliteTable('partner_entries', {
+  id: text('id').primaryKey(),
+  partnerId: text('partner_id').notNull(),
+  kind: text('kind').notNull(),
+  amountMinor: integer('amount_minor').notNull(),
+  enquiryId: text('enquiry_id').unique(),
+  quoteId: text('quote_id'),
+  reference: text('reference').notNull(),
+  referenceKey: text('reference_key'),
+  requestKey: text('request_key'),
+  lines: text('lines'),
+  createdAt: integer('created_at').notNull()
+}, t=>[
+  index('partner_entry_account_date').on(t.partnerId,t.createdAt),
+  uniqueIndex('partner_payout_reference').on(t.partnerId,t.referenceKey),
+  uniqueIndex('partner_payout_request').on(t.partnerId,t.requestKey)
+]);
+
 export const enquiries = sqliteTable('enquiries', {
- id: text('id').primaryKey(), name: text('name').notNull(), email: text('email').notNull(), service: text('service').notNull(), details: text('details').notNull(), language: text('language').notNull(), design: text('design').notNull().default(''), fileKey: text('file_key'), fileName: text('file_name'), status: text('status').notNull().default('new'), notes: text('notes').notNull().default(''), createdAt: integer('created_at').notNull()
-});
+ id: text('id').primaryKey(), name: text('name').notNull(), email: text('email').notNull(), service: text('service').notNull(), details: text('details').notNull(), language: text('language').notNull(), design: text('design').notNull().default(''), fileKey: text('file_key'), fileName: text('file_name'), status: text('status').notNull().default('new'), notes: text('notes').notNull().default(''), createdAt: integer('created_at').notNull(),
+ partnerId: text('partner_id'), partnerCode: text('partner_code'), partnerTerms: text('partner_terms'), partnerEstimateMinor: integer('partner_estimate_minor')
+}, t=>[index('enquiries_partner_date').on(t.partnerId,t.createdAt)]);
 export const quotes = sqliteTable('quotes', {
  id: text('id').primaryKey(), enquiryId: text('enquiry_id').notNull(), currency: text('currency').notNull().default('QAR'), items: text('items').notNull(), terms: text('terms').notNull().default(''), status: text('status').notNull().default('draft'), createdAt: integer('created_at').notNull(), language: text('language').notNull().default('en'), validUntil: text('valid_until').notNull().default(''), deliveryMinor: integer('delivery_minor').notNull().default(0), revisionOf: text('revision_of'),
  printStage: text('print_stage').notNull().default('queued'), printReadyDate: text('print_ready_date').notNull().default(''),

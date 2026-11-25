@@ -69,7 +69,7 @@ function giftBoxPage(){
             <p data-box-catalogue-notice hidden></p><button type="button" class="shop-btn light" data-box-catalogue-review hidden>${t('Update item details and prices','حدّث تفاصيل القطع وأسعارها')}</button>
             <form class="box-quote" data-box-quote>
               <label>${L().name}<input name="name" required maxlength="150" dir="auto" autocomplete="name" value="${esc(giftBoxContact.name)}"></label>
-              <label>${L().email}<input name="email" type="email" required maxlength="254" dir="ltr" autocomplete="email" value="${esc(giftBoxContact.email)}"></label>
+              <label>${L().email}<input name="email" type="email" required maxlength="254" dir="ltr" autocomplete="email" value="${esc(giftBoxContact.email)}"></label>${shopPartnerField()}
               <button type="submit" class="shop-btn box-main-btn" disabled>${t('Request one box quote','اطلب عرض سعر للصندوق')}</button>
             </form>
           </aside>
@@ -395,12 +395,13 @@ function mountGiftBox(host){
   };
   recipient.oninput=()=>{updatePacking();setField('recipient',recipient.value);};
   message.oninput=()=>{drawCount();updatePacking();setField('message',message.value,box?.giftBox.split?drawSelection:undefined);};
+  form.elements.partnerCode.oninput=e=>updateShopPartnerCode(e.target.value);
   for(const key of ['name','email'])form.elements[key].oninput=e=>{giftBoxContact[key]=e.target.value;};
   form.onsubmit=async event=>{
     event.preventDefault();
     if(!box||!box.lines.length||currentFit?.mode!=='fits'||giftBoxSending||stale||box.lines.some(l=>shopLineListingState(l)!=='current'))return;
     giftBoxSending=true;workspace.inert=true;workspace.setAttribute('aria-busy','true');showStatus(t('Requesting your quote…','جارٍ إرسال طلب عرض السعر…'));
-    const locale=lang,contact={name:form.elements.name.value,email:form.elements.email.value};
+    const locale=lang,contact={name:form.elements.name.value,email:form.elements.email.value,partnerCode:form.elements.partnerCode.value};
     let reference='';const previousErrors=parcelErrors;
     try{
       await giftBoxWrites;
@@ -420,7 +421,7 @@ function mountGiftBox(host){
     }catch(err){
       if(alive){
         if(err.message==='catalogue_changed'){drawFilter();drawSelection();report(err);}
-        else if(err.message==='stale'||err.message==='catalogue')report(err);
+        else if(['stale','catalogue','partner_code','partner_changed','partner_locked'].includes(err.message))report(err);
         else showStatus(reference?t('Quote received. Reference ','تم استلام الطلب. الرقم المرجعي ')+reference:t('Your box is saved. Please try sending the quote request again.','صندوقك محفوظ. حاول إرسال طلب عرض السعر مجدداً.'));
       }
     }finally{

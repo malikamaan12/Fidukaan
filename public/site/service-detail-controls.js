@@ -102,7 +102,7 @@ render=function() {
     history.replaceState(history.state,'',idRequested==='storefront'?'#/shop/bag':'#/shop');
   }
   const hash=location.hash,[page,id,slug]=hash.replace(/^#\/?/,'').split('/');
-  if(!['admin','contact'].includes(page) && !shopCatalogueReady()){
+  if(!['admin','partners','contact'].includes(page) && !shopCatalogueReady()){
     waitForCatalogue(ticket);return;
   }
   const contact=hash==='#/contact/gifts';
@@ -117,8 +117,8 @@ render=function() {
   const restore=(previous?.dataset.contactRoute===hash?previous:null) || returningFromService || (contact && previous?.dataset.giftEnquiry==='true' ? previous : fromEditor?.form);
   const brand=studioText('Dukaan Qatar','دكان قطر');
   const name=services.find(s=>s.id===id);
-  const titles={shop:studioText('Shop personalised products','متجر المنتجات المخصّصة'),builder:studioText('Design a gift','صمّم هديتك'),jewellery:studioText('Name necklace studio','استوديو قلادات الأسماء'),contact:t().navContact,admin:L().admin};
-  document.title=(page==='admin'&&id==='catalogue'?studioText('Product catalogue','كتالوج المنتجات'):page==='service'&&name?title(name):titles[page]||studioText('Personalised gifts, prints and decor','هدايا ومطبوعات وديكور حسب الطلب'))+' | '+brand;
+  const titles={shop:studioText('Shop personalised products','متجر المنتجات المخصّصة'),builder:studioText('Design a gift','صمّم هديتك'),jewellery:studioText('Name necklace studio','استوديو قلادات الأسماء'),partners:studioText('Partner account','حساب الشريك'),contact:t().navContact,admin:L().admin};
+  document.title=(page==='admin'&&id==='partners'?studioText('Partner accounts','حسابات الشركاء'):page==='admin'&&id==='catalogue'?studioText('Product catalogue','كتالوج المنتجات'):page==='service'&&name?title(name):titles[page]||studioText('Personalised gifts, prints and decor','هدايا ومطبوعات وديكور حسب الطلب'))+' | '+brand;
   const metadata=document.querySelector('meta[name=description]');
   if(metadata)metadata.content=studioText('Design personalised gifts, name jewellery, custom decor, UV prints and 3D-printed pieces in Qatar. Request one quote for your bag.','صمّم هدايا ومجوهرات بأسماء وقطع ديكور ومطبوعات UV وقطعاً مطبوعة ثلاثية الأبعاد في قطر. اطلب عرض سعر واحداً لكل ما في سلّتك.');
   priorDetailRender();

@@ -64,6 +64,13 @@
       "when": 1795645442830,
       "tag": "0008_perpetual_groot",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1795647603223,
+      "tag": "0009_salty_mauler",
+      "breakpoints": true
     }
   ]
 }

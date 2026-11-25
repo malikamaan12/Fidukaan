@@ -40,6 +40,7 @@ function studioNavigation(projectHref='#/contact',projectLabel=t().navContact) {
           <a href="#/builder">${labels.navCreate}</a>
           <a href="#/jewellery">${studioText('Design a name necklace','صمّم قلادة باسمك')}</a>
           <a href="#/contact">${labels.navContact}</a>
+          <a href="#/partners">${studioText('Partner account','حساب الشريك')}</a>
           <a href="#/admin">${studioText('Team workspace','مساحة الفريق')}</a>
         </div>
       </details>
