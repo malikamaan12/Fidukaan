@@ -4,11 +4,12 @@ import {baseProduct,cataloguePhotoPrefix,photoKey,validPair,validRate,validSku} 
 type Template = keyof typeof shopItems;
 export type Product = {
   sku:string; template:string; group:string; name:string[]; description:string[];
-  unit:number; setup:number; active:boolean; image:string; revision:number;
+  unit:number; setup:number; active:boolean; image:string; gallery:string[]; featured:boolean; revision:number; quoteRevision:number;
 };
 type Row = {
   sku_key:string; revision:number; sku:string; template:Template; name_en:string; name_ar:string;
   description_en:string; description_ar:string; unit_minor:number; setup_minor:number; active:number; image_key:string|null;
+  featured:number; quote_revision:number|null; extra_images?:string;
 };
 export class CatalogueError extends Error {
   constructor(readonly code:string, readonly status=400, readonly field?:string, readonly row?:number) {
@@ -17,13 +18,22 @@ export class CatalogueError extends Error {
 }
 export type Edit = {product:unknown; expectedRevision:unknown; row?:number};
 type Pending = {product:Product; prior:Product|undefined; row?:number};
-const headRows = 'SELECT v.* FROM shop_product_versions v JOIN (SELECT sku_key,MAX(revision) AS revision FROM shop_product_versions GROUP BY sku_key) h USING (sku_key,revision) ORDER BY sku_key';
+const headRows = `
+  SELECT v.*, (SELECT json_group_array(image_key) FROM (
+    SELECT g.image_key FROM shop_product_gallery g
+    WHERE g.sku_key=v.sku_key AND g.revision=v.revision ORDER BY g.position
+  )) AS extra_images
+  FROM shop_product_versions v
+  JOIN (SELECT sku_key,MAX(revision) AS revision FROM shop_product_versions GROUP BY sku_key) h
+  USING (sku_key,revision) ORDER BY sku_key`;
 export const templateProducts = () => Object.keys(shopItems).map(key=>baseProduct(key) as Product);
 function storedProduct(row:Row):Product {
+  const path=(key:string|null)=>key?cataloguePhotoPrefix+key:shopImage(row.template);
+  const image=path(row.image_key), extra:(string|null)[]=JSON.parse(row.extra_images||'[]');
   return {sku:row.sku,template:row.template,group:shopItems[row.template].group,
     name:[row.name_en,row.name_ar],description:[row.description_en,row.description_ar],
     unit:row.unit_minor/100,setup:row.setup_minor/100,active:!!row.active,
-    image:row.image_key?cataloguePhotoPrefix+row.image_key:shopImage(row.template),revision:row.revision};
+    image,gallery:[image,...extra.map(path)],featured:!!row.featured,revision:row.revision,quoteRevision:row.quote_revision??row.revision};
 }
 export async function currentCatalogue(db:D1Database) {
   const list = new Map(templateProducts().map(p=>[p.sku,p]));
@@ -58,20 +68,53 @@ export function prepareEdits(edits:Edit[],current:Map<string,Product>):Pending[]
     if(typeof unit!=='number' || !validRate(unit))return fail('invalid_field','unit');
     if(typeof setup!=='number' || !validRate(setup))return fail('invalid_field','setup');
     if(typeof active!=='boolean')return fail('invalid_field','active');
-    const productImage=prior && photoKey(prior.image) ? prior.image : shopImage(template);
+    const featured=data.featured===undefined?(prior?.featured??false):data.featured;
+    if(typeof featured!=='boolean')return fail('invalid_field','featured');
+    const fallback=shopImage(template);
+    const gallery=prior?prior.gallery.map(src=>photoKey(src)?src:fallback):[fallback];
     const next:Product={sku:prior?.sku||sku,template,group:shopItems[template as Template].group,
       name:names,description:descriptions,unit:Math.round(unit*100)/100,setup:Math.round(setup*100)/100,active,
-      image:productImage,revision:(prior?.revision||0)+1};
+      image:gallery[0],gallery,featured,revision:(prior?.revision||0)+1,quoteRevision:prior?.quoteRevision??0};
     return {product:next,prior,row};
   });
 }
 
+// Only an edit to what the customer is buying requires a new basket review.
+function sameQuoteDetails(p:Product,prior:Product) {
+  return p.template===prior.template && p.active===prior.active && p.unit===prior.unit && p.setup===prior.setup &&
+    p.image===prior.image && p.name.every((v,i)=>v===prior.name[i]) && p.description.every((v,i)=>v===prior.description[i]);
+}
+export async function photoPublication(db:D1Database,key:string) {
+  const row=await db.prepare(`SELECT MAX(active) AS published FROM (
+    SELECT active FROM shop_product_versions WHERE image_key=?
+    UNION ALL SELECT v.active FROM shop_product_gallery g
+    JOIN shop_product_versions v USING(sku_key,revision) WHERE g.image_key=?
+  )`).bind(key,key).first<{published:number|null}>();
+  return row?.published??null;
+}
 export async function writeEdits(db:D1Database,pending:Pending[]) {
-  const insert=db.prepare('INSERT INTO shop_product_versions (sku_key,revision,sku,template,name_en,name_ar,description_en,description_ar,unit_minor,setup_minor,active,image_key,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)');
-  const now=Date.now();
+  const insert='INSERT INTO shop_product_versions (sku_key,revision,sku,template,name_en,name_ar,description_en,description_ar,unit_minor,setup_minor,active,image_key,updated_at,featured,quote_revision) VALUES ';
+  const now=Date.now(),galleryRows:{sku:string;revision:number;position:number;image:string|null}[]=[];
+  const versions=pending.map(({product:p,prior})=>{
+    p.quoteRevision=prior && sameQuoteDetails(p,prior)?prior.quoteRevision:p.revision;
+    const key=p.sku.toLowerCase();
+    p.gallery.slice(1).forEach((image,index)=>galleryRows.push({sku:key,revision:p.revision,position:index+1,image:photoKey(image)}));
+    return [key,p.revision,p.sku,p.template,...p.name,...p.description,Math.round(p.unit*100),Math.round(p.setup*100),
+      Number(p.active),photoKey(p.image),now,Number(p.featured),p.quoteRevision];
+  });
+  const writes:D1PreparedStatement[]=[];
+  // Six rows bind 90 values. Even a full CSV stays within the per-statement and per-request limits.
+  for(let start=0;start<versions.length;start+=6){
+    const group=versions.slice(start,start+6);
+    const values=group.map(()=>'(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').join(',');
+    writes.push(db.prepare(insert+values).bind(...group.flat()));
+  }
+  if(galleryRows.length)writes.push(db.prepare(`INSERT INTO shop_product_gallery (sku_key,revision,position,image_key)
+    SELECT json_extract(value,'$.sku'), json_extract(value,'$.revision'), json_extract(value,'$.position'), json_extract(value,'$.image')
+    FROM json_each(?)`).bind(JSON.stringify(galleryRows)));
   try {
-    // The composite primary key makes competing edits conflict. D1 commits the batch as one transaction.
-    await db.batch(pending.map(({product:p})=>insert.bind(p.sku.toLowerCase(),p.revision,p.sku,p.template,...p.name,...p.description,Math.round(p.unit*100),Math.round(p.setup*100),Number(p.active),photoKey(p.image),now)));
+    // Gallery membership, covers and listing revisions commit together, including a bulk import.
+    await db.batch(writes);
   } catch(error) {
     const current=await currentCatalogue(db);
     for(const {product,prior,row} of pending) {
@@ -113,8 +156,10 @@ export async function resolveShopSubmission(db:D1Database,lines:SubmittedLine[])
     const selected=revision===0?original:history.get(key+':'+revision);
     const current=heads.get(key)||original;
     if(!selected || selected.template!==line.sku)throw new CatalogueError('invalid_field',400,'lines');
-    if(!selected.active || !current?.active || current.revision!==revision)stale.push(selected.sku);
-    if(revision>0)line.product=selected;
+    if(!selected.active || !current?.active || current.quoteRevision!==selected.quoteRevision)stale.push(selected.sku);
+    // Older shop clients can send the display revision. Canonicalise it to the same order and idempotency key.
+    references[i].revision=selected.quoteRevision;
+    if(selected.quoteRevision>0)line.product={...selected,revision:selected.quoteRevision};
     else delete line.product; // Preserve legacy enquiry fingerprints for untouched templates.
   }
   return {references,stale};

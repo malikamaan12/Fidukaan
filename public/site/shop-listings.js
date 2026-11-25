@@ -35,13 +35,22 @@ async function ensureShopCatalogue(force = false) {
       if (product.active === false) continue;
       if (!ServiceQuotes.isShopItem(product.template)) throw Error('catalogue');
       const template = ServiceQuotes.shopItems[product.template];
-      const saved = product.revision === 0 && product.sku === product.template ?
+      const revision = product.quoteRevision ?? product.revision;
+      const saved = revision === 0 && product.sku === product.template ?
         {...template, sku: product.sku, template: product.template, image: ServiceQuotes.shopImage(product.template), revision: 0} :
-        ServiceQuotes.catalogueSnapshot(product, product.template);
+        ServiceQuotes.catalogueSnapshot({...product, revision}, product.template);
       if (!saved) throw Error('catalogue');
       const key = product.sku.toLowerCase();
       if (next.has(key)) throw Error('catalogue');
-      next.set(key, {...saved, group: template.group});
+      const cover = shopListingImage(saved);
+      const gallery = [cover];
+      if (Array.isArray(product.gallery)) {
+        for (const photo of product.gallery) {
+          if (gallery.length === 4) break;
+          if (shopPhotoAllowed(product.template, photo) && !gallery.includes(photo)) gallery.push(photo);
+        }
+      }
+      next.set(key, {...saved, group: template.group, featured: product.featured === true, gallery});
     }
     publicShopListings = next;
     loadedShopGeneration = generation;
@@ -64,10 +73,13 @@ function shopListingForTemplate(template) {
   return original?.template === template ? original : shopListings().find(p => p.template === template);
 }
 
+function shopPhotoAllowed(template, photo) {
+  return typeof photo === 'string' && (photo === ServiceQuotes.shopImage(template) ||
+    /^\/api\/catalogue\/photo\?id=[a-f0-9]{64}$/.test(photo));
+}
+
 function shopListingImage(product) {
-  const src = typeof product.image === 'string' ? product.image : '';
-  if (/^\/api\/catalogue\/photo\?id=[a-f0-9]{64}$/.test(src)) return src;
-  return ServiceQuotes.shopImage(product.template);
+  return shopPhotoAllowed(product.template, product.image) ? product.image : ServiceQuotes.shopImage(product.template);
 }
 
 function shopListingSnapshot(product) {

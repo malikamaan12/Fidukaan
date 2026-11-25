@@ -71,7 +71,7 @@ export async function saveShopEnquiry(db:D1Database,bucket:R2Bucket,data:FormDat
   try{
     for(const {index,file} of originals){const path=prefix+'/'+index;await bucket.put(path,await file.arrayBuffer());written.push(path);}
     // Read current revisions in the same statement as the insert, including edits made during artwork validation.
-    const newer="SELECT DISTINCT v.sku FROM json_each(?) j JOIN shop_product_versions v ON v.sku_key=json_extract(j.value,'$.key') WHERE v.revision>json_extract(j.value,'$.revision')";
+    const newer="SELECT DISTINCT v.sku FROM json_each(?) j JOIN shop_product_versions v ON v.sku_key=json_extract(j.value,'$.key') WHERE COALESCE(v.quote_revision,v.revision)>json_extract(j.value,'$.revision')";
     const guard=JSON.stringify(catalogue.references);
     const result=await db.prepare('INSERT OR IGNORE INTO enquiries (id,name,email,service,details,language,design,file_key,file_name,status,notes,created_at) SELECT ?,?,?,?,?,?,?,?,?,?,?,? WHERE NOT EXISTS ('+newer+')')
       .bind(id,name,email,'storefront',details,language,design,written.length?prefix:null,null,'new','',Date.now(),guard).run();

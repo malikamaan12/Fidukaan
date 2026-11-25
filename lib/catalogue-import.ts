@@ -1,6 +1,8 @@
-import { CatalogueError, type Edit } from './catalogue-store';
+import { validSku } from './shop-product';
+import { CatalogueError, type Product, type Edit } from './catalogue-store';
 
-const columns=['sku','template','name_en','name_ar','description_en','description_ar','unit_qar','setup_qar','active','revision'];
+const legacyColumns=['sku','template','name_en','name_ar','description_en','description_ar','unit_qar','setup_qar','active','revision'];
+const columns=[...legacyColumns.slice(0,-1),'featured','revision'];
 type RecordLine={fields:string[];row:number};
 
 function csvRecords(input:string) {
@@ -39,14 +41,50 @@ function csvRecords(input:string) {
 }
 export function readCatalogueCsv(text:string):Edit[] {
   const [header,...records]=csvRecords(text);
-  if(!header || header.fields.length!==columns.length || columns.some((c,i)=>header.fields[i].trim()!==c))throw new CatalogueError('invalid_header',400,'csv',header?.row||1);
+  const format=header?.fields.length===legacyColumns.length?legacyColumns:columns;
+  if(!header || header.fields.length!==format.length || format.some((c,i)=>header.fields[i].trim()!==c))throw new CatalogueError('invalid_header',400,'csv',header?.row||1);
   if(!records.length)throw new CatalogueError('invalid_csv',400,'csv');
   return records.map(({fields,row})=>{
-    if(fields.length!==columns.length)throw new CatalogueError('invalid_csv',400,'csv',row);
-    const [sku,template,en,ar,descEn,descAr,unit,setup,active,revision]=fields.map(f=>f.trim());
+    if(fields.length!==format.length)throw new CatalogueError('invalid_csv',400,'csv',row);
+    const values=fields.map(f=>f.trim());
+    const [sku,template,en,ar,descEn,descAr,unit,setup,active]=values,revision=values[values.length-1];
+    const extended=format===columns;
+    const copy=(v:string)=>extended?unescapeCell(v):v;
     const rate=(s:string)=>/^\d+(?:\.\d{1,2})?$/.test(s)?Number(s):NaN;
-    const visibility=({true:true,false:false,'1':true,'0':false} as Record<string,boolean>)[active.toLowerCase()];
+    const toggle=(s:string,field:string)=>{
+      if(/^(?:true|1)$/i.test(s))return true;
+      if(/^(?:false|0)$/i.test(s))return false;
+      throw new CatalogueError('invalid_field',400,field,row);
+    };
     return {row,expectedRevision:revision===''?null:/^\d+$/.test(revision)?Number(revision):NaN,
-      product:{sku,template,name:[en,ar],description:[descEn,descAr],unit:rate(unit),setup:rate(setup),active:visibility}};
+      product:{sku:extended?unescapeCell(sku,true):sku,template,name:[copy(en),copy(ar)],description:[copy(descEn),copy(descAr)],
+        unit:rate(unit),setup:rate(setup),active:toggle(active,'active'),...(extended?{featured:toggle(values[9],'featured')}:{})}};
   });
+}
+
+// The editable format escapes formula-like text and digit-leading SKUs for spreadsheet applications.
+// Escape a literal leading apostrophe as well, so importing our export restores the original copy.
+function needsTextMarker(value:string,sku=false) {
+  return /^['=+\-@\t\r\n＝＋－＠]/u.test(value) || (sku && /^\d/.test(value));
+}
+function unescapeCell(value:string,sku=false) {
+  return value.startsWith("'") && needsTextMarker(value.slice(1),sku)?value.slice(1):value;
+}
+function csvCell(value:string,sku=false) {
+  const marked=needsTextMarker(value,sku)?"'"+value:value;
+  return '"'+marked.replace(/"/g,'""')+'"';
+}
+export function exportCatalogueCsv(selection:unknown,products:Map<string,Product>) {
+  if(!Array.isArray(selection)||selection.length===0)throw new CatalogueError('invalid_field',400,'skus');
+  if(selection.length>100)throw new CatalogueError('too_many_rows',400,'skus');
+  const seen=new Set<string>();
+  const rows=selection.map(sku=>{
+    if(typeof sku!=='string'||!validSku(sku))throw new CatalogueError('invalid_sku',400,'skus');
+    const key=sku.toLowerCase(),p=products.get(key);
+    if(!p||seen.has(key))throw new CatalogueError('invalid_field',400,'skus');
+    seen.add(key);
+    return [csvCell(p.sku,true),csvCell(p.template),...p.name.map(v=>csvCell(v)),...p.description.map(v=>csvCell(v)),
+      p.unit.toFixed(2),p.setup.toFixed(2),String(p.active),String(p.featured),String(p.revision)].join(',');
+  });
+  return '\uFEFF'+[columns.join(','),...rows].join('\r\n')+'\r\n';
 }
