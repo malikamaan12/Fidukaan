@@ -58,7 +58,11 @@ export async function saveShopEnquiry(db:D1Database,bucket:R2Bucket,data:FormDat
   if(giftBox){
     const plan=giftPackingPlan(lines,giftBox.message,giftBox.layout);
     const fits=giftBox.split?giftSplitFits(lines,plan,giftBox.split):fitGiftBox(lines,plan,giftBox.size||'small').outside?.length===0;
-    if(!fits)return Response.json({field:'giftBox',reason:'fit',error:language==='ar'?'اختر صندوقاً يتّسع لكل المحتويات.':'Choose a box that fits every item.'},{status:400});
+    if(!fits){
+      const error=giftBox.split?(language==='ar'?'راجع مقاس كل صندوق ومحتوياته وبطاقة الهدية.':'Check the size, contents and gift card in each box.'):
+        (language==='ar'?'اختر صندوقاً يتّسع لكل المحتويات.':'Choose a box that fits every item.');
+      return Response.json({field:'giftBox',reason:'fit',error},{status:400});
+    }
   }
   const prefix='shop/'+crypto.randomUUID(),written:string[]=[];
   let keep=false;

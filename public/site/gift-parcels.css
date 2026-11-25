@@ -1,4 +1,5 @@
 .gift-parcels {
+  container-type: inline-size;
   margin: 4px clamp(12px,2vw,28px) 8px;
   padding: 10px 13px;
   min-width: 0;
@@ -46,7 +47,7 @@
 .parcel-controls button { min-width: 39px; min-height: 37px; padding: 3px 9px; font-size: 20px; }
 .parcel-jump { margin-block: 7px 3px; }
 .parcel-jump label { display: flex; align-items: center; gap: 7px; font-size: 13px; }
-.gift-parcels input, .gift-parcels select {
+.gift-parcels input, .gift-parcels select, .gift-parcels textarea {
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
@@ -63,14 +64,16 @@
 }
 .parcel-jump input { width: 6.4em; }
 .gift-parcels input[readonly] { background: #f3f0e9; }
+.gift-parcels textarea { resize: vertical; }
 .gift-parcels [aria-invalid=true] { border-color: #a34124; }
-.gift-parcels .parcel-spec, .gift-parcels .parcel-card {
+.gift-parcels .parcel-spec, .gift-parcels .parcel-card, .gift-parcels .parcel-to {
   margin: 3px 0 0;
   font-size: 13px;
   color: #43516a;
 }
 .parcel-spec span { unicode-bidi: isolate; }
 .parcel-spec span + span { border-inline-start: 1px solid #c9c3b8; padding-inline-start: 10px; }
+.parcel-to bdi { overflow-wrap: anywhere; font-weight: 650; }
 .gift-parcels .parcel-contents {
   display: flex;
   flex-wrap: wrap;
@@ -88,8 +91,8 @@
 .parcel-contents li { margin: 0; padding: 0; }
 .parcel-contents li + li::before { content: "·"; margin-inline-end: 7px; color: #67778d; }
 .gift-parcels .parcel-card { font-size: 12px; }
-.parcel-transfer { margin-block-start: 6px; }
-.parcel-transfer summary {
+.parcel-transfer, .parcel-personalise { margin-block-start: 6px; }
+.parcel-transfer summary, .parcel-personalise summary {
   width: fit-content;
   padding-block: 4px;
   color: #244782;
@@ -111,7 +114,14 @@
   font-size: 13px;
   font-weight: 650;
 }
-.parcel-key-field { grid-column: 1/-1; }
+.parcel-key-field, .parcel-message-field { grid-column: 1/-1; }
+.parcel-personal-fields { grid-template-columns: minmax(0,1.4fr) minmax(0,1fr); }
+@container (max-width: 510px) { .parcel-personal-fields { grid-template-columns: minmax(0,1fr); } }
+.parcel-personal-fields label > span { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 6px; }
+.parcel-personal-fields small { color: #576579; font-size: 11px; font-weight: 500; white-space: nowrap; }
+.gift-parcels .parcel-personal-status { margin: 0; font-size: 13px; color: #435970; }
+.gift-parcels .parcel-personal-status:not(:empty) { margin-block-start: 5px; }
+.gift-parcels .parcel-personal-status[data-state=error] { color: #853a24; }
 .gift-parcels .parcel-move { color: #fff; background: #243f79; border-color: #243f79; }
 .gift-parcels .parcel-move:hover:enabled { background: #182f63; }
 .gift-parcels .parcel-status { margin: 0; color: #853a24; font-size: 13px; }
@@ -119,6 +129,7 @@
 @media (max-width: 450px) {
   .gift-parcels { padding: 8px 10px; }
   .parcel-fields { gap: 8px; }
+  .parcel-personal-fields { grid-template-columns: minmax(0,1fr); }
   .parcel-controls button { min-height: 38px; min-width: 38px; }
   .parcel-spec { gap: 3px 7px; }
   .parcel-spec span + span { padding-inline-start: 7px; }

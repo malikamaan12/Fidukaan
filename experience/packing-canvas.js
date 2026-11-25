@@ -1,6 +1,6 @@
 // Use the same orthographic camera and packing positions on devices without WebGL.
 import {visibleColumns} from './packing-fit-view.js';
-import {packingLidAngle} from './packed-packaging.js';
+import {packingLidAngle,recipientLabelPose} from './packed-packaging.js';
 
 const palette={
   kraft:{edge:'#977347',wall:'#c39c6b',paper:'#f4ebda'},
@@ -33,11 +33,12 @@ export function packingCanvas(canvas,project,invalidate){
   }
   function draw(state){
     ctx.clearRect(0,0,width,height);
-    const {packaging,plan,lines,selected,arranging,hover,cardCanvas,measured}=state,colour=palette[packaging];
+    const {packaging,plan,lines,selected,arranging,hover,cardCanvas,recipientCanvas,measured}=state,colour=palette[packaging];
     const faces=[];
     function face(points,fill,edge,img,background=false){
       const vertices=points.map(v=>project(...v));
-      faces.push({vertices,fill,edge,img,depth:background?2:vertices.reduce((n,p)=>n+p[2],0)/vertices.length});
+      const f={vertices,fill,edge,img,depth:background?2:vertices.reduce((n,p)=>n+p[2],0)/vertices.length};
+      faces.push(f);return f;
     }
     function corners(x,z,width,depth,y,turn=0){
       const angle=turn*Math.PI/180,ax=(turn%180?depth:width)/2,az=(turn%180?width:depth)/2;
@@ -55,10 +56,18 @@ export function packingCanvas(canvas,project,invalidate){
       const a=outline[i],b=outline[(i+1)%4];
       face([[a[0],-.18,a[1]],[b[0],-.18,b[1]],[b[0],h,b[1]],[a[0],h,a[1]]],colour.wall,colour.edge);
     }
-    if(packaging==='wood')face([[-3.9,4.55,-7.03],[4.16,4.55,-7.03],[4.16,-.1,-3.26],[-3.9,-.1,-3.26]],'#dfbe94',colour.edge);
+    let lid;
+    if(packaging==='wood')lid=face([[-3.9,4.55,-7.03],[4.16,4.55,-7.03],[4.16,-.1,-3.26],[-3.9,-.1,-3.26]],'#dfbe94',colour.edge);
     else{
       const angle=packingLidAngle(packaging,!!measured),edgeY=h-Math.sin(angle)*5.94,edgeZ=-3.085+Math.cos(angle)*5.94;
-      face([[-w,edgeY,edgeZ],[w,edgeY,edgeZ],[w,h,-d],[-w,h,-d]],colour.wall,colour.edge);
+      lid=face([[-w,edgeY,edgeZ],[w,edgeY,edgeZ],[w,h,-d],[-w,h,-d]],colour.wall,colour.edge);
+    }
+    if(recipientCanvas){
+      const pos=recipientLabelPose(packaging,measured?.wall);
+      const corners=[[-1,1],[1,1],[1,-1],[-1,-1]].map(([right,up])=>project(
+        pos.x+right*pos.width/2,pos.y+up*pos.height/2*Math.cos(pos.angle),pos.z+up*pos.height/2*Math.sin(pos.angle)));
+      const [a,b,,d]=corners;
+      if((b[0]-a[0])*(d[1]-a[1])>(b[1]-a[1])*(d[0]-a[0]))lid.nameLabel=corners;
     }
     const cw=8/plan.columns,ch=6/plan.rows;
     const grid=(slot,scale,y,turn=0)=>{
@@ -102,7 +111,11 @@ export function packingCanvas(canvas,project,invalidate){
       face(coords,'#faf5e9',arranging&&piece.key===selected?'#1a48bd':'#aca394',img);
     }
     faces.sort((a,b)=>b.depth-a.depth);
-    for(const f of faces){polygon(f.vertices,f.fill,f.edge);if(f.img)paintPhoto(f.vertices,f.img);}
+    for(const f of faces){
+      polygon(f.vertices,f.fill,f.edge);
+      if(f.img)paintPhoto(f.vertices,f.img);
+      if(f.nameLabel)paintPhoto(f.nameLabel,recipientCanvas);
+    }
   }
   return {
     mode:'canvas',

@@ -28,7 +28,7 @@ function packingPreviewMarkup(locale,editable){
         <div class="packing-actions"><button type="button" data-packing-turn>${t('Turn piece 90°','دوّر القطعة ٩٠°')}</button>
         <button type="button" data-packing-auto>${t('Auto-arrange','ترتيب تلقائي')}</button></div></div>`:''}
       <div class="packing-notes">
-        <details data-packing-read hidden><summary>${t('Read gift card','اقرأ بطاقة الهدية')}</summary><div class="packing-paper"><strong lang="en">Dukaan <span lang="ar">دكان</span></strong><p data-packing-message dir="auto"></p></div></details>
+        <details data-packing-read hidden><summary>${t('Read gift card','اقرأ بطاقة الهدية')}</summary><div class="packing-paper"><strong lang="en">Dukaan <span lang="ar">دكان</span></strong><span data-packing-card-to hidden></span><p data-packing-message dir="auto"></p></div></details>
         <details data-packing-list hidden><summary>${t('Packing list','قائمة ترتيب القطع')}</summary><ol></ol></details>
       </div>
       <small data-packing-asset-warning hidden></small>
@@ -38,7 +38,7 @@ function packingPreviewMarkup(locale,editable){
   </section>`;
 }
 
-function mountPackingPreview(host,locale,{saveLayout,loadArtwork,memory,chooseSize,fitChanged,saveSplit}={}){
+function mountPackingPreview(host,locale,{saveLayout,loadArtwork,memory,chooseSize,fitChanged,saveSplit,personalise,transferParcel,arrangeParcel}={}){
   const Q=ServiceQuotes,ar=locale==='ar',t=(en,arabic)=>ar?arabic:en;
   const $=selector=>host.querySelector(selector),surface=$('[data-packing-surface]'),hint=$('[data-packing-hint]');
   const selectPiece=$('[data-packing-piece]'),selectSlot=$('[data-packing-slot]');
@@ -48,7 +48,9 @@ function mountPackingPreview(host,locale,{saveLayout,loadArtwork,memory,chooseSi
   let fitKey='',wholeFit,larger,splitOffer,parcelIndex=memory?.parcel||0,manifestKey='',validSplit=false;
   const parcels=mountGiftParcels($('[data-gift-parcels]'),locale,{
     navigate(index){setIndex(index);updateFit();refresh();},
+    personalise,
     async transfer(request){
+      if(transferParcel)return transferParcel(request);
       if(!saveSplit||!latest?.split)return {error:'save'};
       const result=Q.transferGiftPart(latest.lines,latest.orderPlan,latest.split,request);
       if(result.error)return result;
@@ -62,7 +64,7 @@ function mountPackingPreview(host,locale,{saveLayout,loadArtwork,memory,chooseSi
   }
   function updateFit(){
     const {lines,orderPlan,box}=latest,fitBox=$('[data-packing-fit]'),measure=$('[data-packing-measure]');
-    latest.plan=orderPlan;latest.message=box.message;latest.split=null;
+    latest.plan=orderPlan;latest.message=box.message;latest.recipient=box.recipient||'';latest.packaging=box.packaging;latest.split=null;
     fitBox.hidden=measure.hidden=!box.size;
     if(!box.size){latest.fit=null;delete surface.dataset.boxIndex;parcels.update();return;}
     const key=JSON.stringify([box.size,lines.map(l=>[l.sku,l.quantity,Q.giftProductDimensions(l)]),orderPlan.pieces.map(p=>[p.key,p.slot,p.turn])]);
@@ -74,12 +76,12 @@ function mountPackingPreview(host,locale,{saveLayout,loadArtwork,memory,chooseSi
     let fit=wholeFit,size=box.size;
     const split=box.split?Q.readGiftSplit(box.split,orderPlan):null;
     if(split){
-      const validationKey=key+JSON.stringify(split);
+      const validationKey=key+JSON.stringify(split.groups.map(g=>[g.size,g.parts,g.positions]));
       if(validationKey!==manifestKey){manifestKey=validationKey;validSplit=Q.giftSplitFits(lines,orderPlan,split);}
       setIndex(Math.min(parcelIndex,Q.splitBoxCount(split)-1));
       const {group}=Q.splitBoxAt(split,parcelIndex);
       latest.plan=Q.parcelPlan(orderPlan,group.parts,group.positions);latest.split=split;
-      latest.message=group.parts.some(p=>p.key==='card')?box.message:'';
+      Object.assign(latest,Q.giftParcelDetails(box,parcelIndex));
       size=group.size;fit=Q.fitGiftBox(lines,latest.plan,size);
       surface.dataset.boxIndex=String(parcelIndex);
     }else{
@@ -89,7 +91,8 @@ function mountPackingPreview(host,locale,{saveLayout,loadArtwork,memory,chooseSi
     measure.hidden=!!split;
     latest.fit=fit;
     const plan=latest.plan,name=Q.giftBoxSizes[size].name[ar?1:0];
-    parcels.update({split,index:parcelIndex,lines,plan:orderPlan,packaging:box.packaging,message:box.message});
+    const detailsForBox={packaging:latest.packaging,recipient:latest.recipient,message:latest.message};
+    parcels.update({split,index:parcelIndex,lines,plan:orderPlan,packaging:box.packaging,message:box.message,details:detailsForBox});
     const excluded=fit.total-fit.packed,mode=!lines.length?'empty':excluded?'over':'fits';
     const costs=Q.giftBoxEstimate(lines,box.packaging,box.size,split);
     const offer=!split&&larger?{size:larger,price:Q.giftBoxPrice(box.packaging,larger),delta:Q.giftBoxPrice(box.packaging,larger)-costs.packing}:null;
@@ -132,7 +135,7 @@ function mountPackingPreview(host,locale,{saveLayout,loadArtwork,memory,chooseSi
     const offerText=$('[data-fit-advice]');offerText.textContent=advice;offerText.hidden=!advice;
     const button=$('[data-fit-upgrade]');button.hidden=!offer||!chooseSize;button.textContent=action;
     const splitButton=$('[data-fit-split]');splitButton.hidden=!!split||!splitOffer||!saveSplit;splitButton.textContent=splitAction;
-    fitChanged?.({mode:split&&!validSplit?'over':mode,name,heading,details,advice,action,offer,costs,size:box.size,packaging:box.packaging,split,splitOffer:split?null:splitOffer,splitAction,boxCount});
+    fitChanged?.({mode:split&&!validSplit?'over':mode,name,heading,details,advice,action,offer,costs,size:box.size,packaging:box.packaging,split,splitOffer:split?null:splitOffer,splitAction,boxCount,index:parcelIndex,detailsForBox,visibleSize:size});
     $('.packing-scale').textContent=t('Sample product and box dimensions. The fit check allows space for tissue and the lid.','الأبعاد تقديرية للقطع والصندوق، ويشمل فحص المقاس مساحة لورق التغليف وإغلاق الغطاء.');
   }
   function positionLabel(slot){
@@ -183,6 +186,8 @@ function mountPackingPreview(host,locale,{saveLayout,loadArtwork,memory,chooseSi
     const piece=pieces.find(p=>p.key===selected);
     if(selectPiece&&piece){selectPiece.value=selected;selectSlot.value=String(piece.slot);}
     $('[data-packing-read]').hidden=!message.trim();$('[data-packing-message]').textContent=message;
+    const cardTo=$('[data-packing-card-to]');cardTo.hidden=!latest.recipient;
+    cardTo.textContent=t('To ','إلى ')+latest.recipient;
     $('[data-packing-list]').hidden=!pieces.length;
     syncStage();
   }
@@ -203,7 +208,8 @@ function mountPackingPreview(host,locale,{saveLayout,loadArtwork,memory,chooseSi
         $('[data-packing-announcement]').textContent=t('This arrangement needs more space. Try a different position.','يحتاج هذا الترتيب إلى مساحة إضافية. جرّب موضعاً آخر.');refresh();return;
       }
       latest.box={...latest.box,split};updateFit();refresh();
-      saveSplit(split,null).catch(()=>{});
+      if(arrangeParcel)arrangeParcel(parcelIndex,layout.positions).catch(()=>{});
+      else saveSplit(split,null).catch(()=>{});
       return;
     }
     const orderPlan=Q.giftPackingPlan(latest.lines,latest.box.message,layout);
@@ -252,5 +258,5 @@ function mountPackingPreview(host,locale,{saveLayout,loadArtwork,memory,chooseSi
     });
     refresh();
   }).catch(()=>{if(!dead){failed=true;surface.dataset.renderer='list';refresh();}});
-  return {update,arrange,setIndex,dispose(){dead=true;stage?.dispose();}};
+  return {update,arrange,setIndex,showBox(index){setIndex(index);if(latest){updateFit();refresh();}},dispose(){dead=true;stage?.dispose();}};
 }

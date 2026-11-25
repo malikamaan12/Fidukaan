@@ -38,6 +38,16 @@ function refitShopSplit(bag,oldIds){
   const Q=ServiceQuotes,{lines,giftBox}=bag,plan=Q.giftPackingPlan(lines,giftBox.message,giftBox.layout);
   const sameDesigns=lines.length===oldIds.length&&lines.every((line,i)=>line.id===oldIds[i]);
   if(sameDesigns&&Q.readGiftSplit(giftBox.split,plan)&&Q.giftSplitFits(lines,plan,giftBox.split))return;
+  if(giftBox.split.version===2){
+    const result=Q.refitPersonalParcels(lines,plan,giftBox.split,oldIds,giftBox.packaging);
+    if(!result)throw Error('design');
+    if(result.split)giftBox.split=result.split;
+    else{
+      delete giftBox.split;
+      if(result.single)Object.assign(giftBox,result.details,{size:result.single,layout:result.layout});
+    }
+    return;
+  }
   const kept=sameDesigns&&Q.updateGiftSplitCard(lines,plan,giftBox.split);
   const split=kept||Q.suggestGiftSplit(lines,plan);
   if(split){giftBox.split=split;return;}

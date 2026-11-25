@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {gpuRenderer} from './studio-renderer.js';
-import {makePackedPackaging,makePackedCard} from './packed-packaging.js';
+import {makePackedPackaging,makePackedCard,makePackedRecipient,recipientLabelPose} from './packed-packaging.js';
 import {makePackedProduct} from './packed-products.js';
 import {packingCanvas} from './packing-canvas.js';
 import {measuredPackingView,makeOutsideTray,addMeasuredBlock,addOutsideSample} from './packing-fit-view.js';
@@ -66,7 +66,7 @@ export function mountPackingStage(surface,{locale,select,drop,rotatePiece,viewCh
   const abort=new AbortController(),opts={signal:abort.signal};
   let device,displayCanvas=canvas,software=false,dead=false,frame=0,width=1,height=1;
   let shell,card,cardText=null,grid,gridKey='',framePoints=[],pointer=null,hover=null,cardCanvas=null;
-  let measured,shellHeight,trayBounds=[];
+  let measured,shellHeight,trayBounds=[],recipientName='',recipientLabel=null;
   let state={lines:[],packaging:'',message:'',selected:'',arranging:false,plan:{columns:2,rows:2,pieces:[]}};
   const baseBounds=[];
   for(const x of [-4.28,4.28])for(const z of [-3.28,3.28])for(const y of [-.15,1.1])baseBounds.push(new T.Vector3(x,y,z));
@@ -116,11 +116,24 @@ export function mountPackingStage(surface,{locale,select,drop,rotatePiece,viewCh
     shell.traverse(mesh=>{if(mesh.isMesh){mesh.receiveShadow=true;mesh.castShadow=true;}});
     surface.dataset.packaging=key;setCamera();
   }
-  function refreshCard(message){
-    if(message===cardText)return;
+  function refreshStationery(message,name){
+    const changed=name!==recipientName;
+    if(changed){
+      recipientName=name;recipientLabel?.removeFromParent();disposeModel(recipientLabel);
+      recipientLabel=name?makePackedRecipient(name,locale,invalidate):null;
+      if(recipientLabel)scene.add(recipientLabel);
+    }
+    if(recipientLabel){
+      const pose=recipientLabelPose(state.packaging,shellHeight);
+      recipientLabel.position.set(pose.x,pose.y,pose.z);recipientLabel.rotation.x=pose.angle;
+      recipientLabel.scale.set(pose.width,pose.height,1);
+    }
+    surface.dataset.hasRecipient=String(!!name);
+    surface.dataset.cardHasRecipient=String(!!name&&!!message.trim());
+    if(!changed&&message===cardText)return;
     cardText=message;disposeModel(card);card=null;cardCanvas=null;
     if(message.trim()){
-      card=makePackedCard(message,locale,invalidate);
+      card=makePackedCard(message,locale,invalidate,name);
       card.traverse(node=>{if(node.material?.map?.isCanvasTexture)cardCanvas=node.material.map.image;});
     }
   }
@@ -238,7 +251,7 @@ export function mountPackingStage(surface,{locale,select,drop,rotatePiece,viewCh
   }
   function paint(){
     frame=0;if(dead||!surface.isConnected||!state.packaging)return;
-    if(software)device.draw({...state,measured,hover,cardCanvas});else device.draw(scene,camera);
+    if(software)device.draw({...state,measured,hover,cardCanvas,recipientCanvas:recipientLabel?.material.map.image});else device.draw(scene,camera);
     for(const entry of badges){
       const {badge}=entry,[x,y]=project(entry.x,entry.y,entry.z);
       badge.style.left=(x*100)+'%';badge.style.top=(y*100)+'%';
@@ -344,7 +357,7 @@ export function mountPackingStage(surface,{locale,select,drop,rotatePiece,viewCh
       const wall=measured?.wall;
       if(next.packaging!==previous.packaging||wall!==shellHeight)frameShell(next.packaging,wall);
       else if(next.fit!==previous.fit)setCamera();
-      refreshCard(next.message);
+      refreshStationery(next.message,next.recipient?.trim()?next.recipient:'');
       syncModels();rebuildPieces();
       if(next.arranging!==previous.arranging){
         hover=null;pointer=null;surface.classList.remove('is-packing-drag');
@@ -357,7 +370,7 @@ export function mountPackingStage(surface,{locale,select,drop,rotatePiece,viewCh
       dead=true;abort.abort();observer.disconnect();cancelAnimationFrame(frame);
       for(const asset of resources.values()){asset.controller.abort();disposeModel(asset.model);}
       resources.clear();clearInstances();
-      disposeModel(shell);disposeModel(card);disposeModel(grid);disposeModel(standby);disposeModel(outsideTray);disposeModel(envelope);
+      disposeModel(shell);disposeModel(card);disposeModel(recipientLabel);disposeModel(grid);disposeModel(standby);disposeModel(outsideTray);disposeModel(envelope);
       ground.geometry.dispose();ground.material.dispose();flatGeometry.dispose();highlight.material.dispose();contact.dispose();contactMap.dispose();sun.shadow.map?.dispose();
       device.dispose();displayCanvas.remove();labels.remove();
     }

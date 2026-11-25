@@ -142,6 +142,15 @@ export function packingLidAngle(key,measured){
   return key==='kraft'?-2.18:-2.25;
 }
 
+// The name label lies flush on the inside of a hinged lid or on the face of the withdrawn wooden lid.
+export function recipientLabelPose(key,wall){
+  const wood=key==='wood',angle=wood?.89-Math.PI/2:packingLidAngle(key,wall>0)+Math.PI/2;
+  const up=Math.cos(angle),slope=Math.sin(angle),distance=3.05,offset=.079;
+  const hinge=wood?-.10:(wall??palettes[key].wall)-.015;
+  return {x:wood?.12:0,y:hinge+distance*up-offset*slope,z:(wood?-3.26:-3.085)+distance*slope+offset*up,
+    width:5.12,height:1.66,angle};
+}
+
 function hingedCover(group,key,pack,materials){
   const lid=new T.Group();group.add(lid);
   lid.position.set(0,pack.wall-.015,-3.085);lid.rotation.x=packingLidAngle(key,pack.measured);
@@ -208,10 +217,10 @@ function paragraphLines(ctx,value,maxWidth,locale) {
     const direction=/\p{Letter}/u.test(paragraph)?letteringDirection(paragraph):locale==='ar'?'rtl':'ltr';
     ctx.direction=direction;
     const push=text=>rows.push({text,direction});
-    const words=paragraph.match(/\S+/gu)||[];
+    const words=paragraph.match(/\s+|\S+/gu)||[];
     let line='';
     for(const word of words){
-      const next=line?line+' '+word:word;
+      const next=line+word;
       if(ctx.measureText(next).width<=maxWidth){line=next;continue;}
       if(line)push(line);
       line=word;
@@ -230,7 +239,26 @@ function paragraphLines(ctx,value,maxWidth,locale) {
   return rows;
 }
 
-function paintCard(canvas,value,locale) {
+function printText(ctx,value,locale,{x,y,width,height,limit,weight=500,align='start'}){
+  const font=px=>weight+' '+px+'px "UV Arabic", "Segoe UI", Arial, sans-serif';
+  let min=.5,max=limit;
+  for(let n=0;n<11;n++){
+    const size=(min+max)/2;ctx.font=font(size);
+    const rows=paragraphLines(ctx,value,width,locale);
+    if(rows.length*size*1.52<=height&&rows.every(row=>ctx.measureText(row.text).width<=width))min=size;
+    else max=size;
+  }
+  ctx.font=font(min);ctx.textAlign=align;ctx.textBaseline='middle';
+  const rows=paragraphLines(ctx,value,width,locale),step=min*1.52;
+  const firstY=y+(height-step*rows.length)/2+step/2;
+  for(const [index,row] of rows.entries()){
+    ctx.direction=row.direction;
+    const right=align==='right'||(align==='start'&&row.direction==='rtl');
+    ctx.fillText(row.text,x+(align==='center'?width/2:right?width:0),firstY+index*step,width);
+  }
+}
+
+function paintCard(canvas,value,locale,recipient) {
   const ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height,pad=62;
   ctx.fillStyle='#fff8e9';ctx.fillRect(0,0,w,h);
   ctx.strokeStyle='#d6c8b8';ctx.lineWidth=2;ctx.strokeRect(18,18,w-36,h-36);
@@ -241,50 +269,68 @@ function paintCard(canvas,value,locale) {
   ctx.fillStyle='#f0b9c7';
   ctx.beginPath();ctx.arc(rtl?pad:w-pad,62,11,0,Math.PI*2);ctx.fill();
   ctx.fillStyle='#dfd1c3';ctx.fillRect(pad,94,w-2*pad,1.4);
-  const usableWidth=w-2*pad,usableHeight=h-158,top=108;
-  const font=px=>'500 '+px+'px "UV Arabic", "Segoe UI", Arial, sans-serif';
-  let min=.5,max=62;
-  for(let n=0;n<11;n++){
-    const size=(min+max)/2;ctx.font=font(size);
-    const rows=paragraphLines(ctx,value,usableWidth,locale);
-    if(rows.length*size*1.52<=usableHeight&&rows.every(row=>ctx.measureText(row.text).width<=usableWidth))min=size;
-    else max=size;
+  const usableWidth=w-2*pad;
+  let top=108;
+  if(recipient){
+    ctx.fillStyle='#5c5868';ctx.font='500 26px "UV Arabic", "Segoe UI", Arial, sans-serif';
+    ctx.fillText(rtl?'إلى':'For',rtl?w-pad:pad,121);
+    ctx.fillStyle='#20356c';
+    printText(ctx,recipient,locale,{x:pad,y:138,width:usableWidth,height:86,limit:53,weight:650,align:rtl?'right':'left'});
+    top=239;
   }
-  ctx.font=font(min);
-  const rows=paragraphLines(ctx,value,usableWidth,locale),step=min*1.52;
-  const firstY=top+(usableHeight-step*rows.length)/2+step/2;
-  ctx.fillStyle='#292c3f';ctx.textAlign='start';
-  for(const [index,row] of rows.entries()){
-    ctx.direction=row.direction;ctx.fillText(row.text,row.direction==='rtl'?w-pad:pad,firstY+index*step,usableWidth);
-  }
+  ctx.fillStyle='#292c3f';
+  printText(ctx,value,locale,{x:pad,y:top,width:usableWidth,height:h-top-50,limit:62});
 }
 
-export function packedCardCanvas(message,locale){
+export function packedCardCanvas(message,locale,recipient=''){
   const canvas=document.createElement('canvas');canvas.width=1008;canvas.height=576;
-  paintCard(canvas,String(message||'').replace(/\r\n?/g,'\n'),locale);
+  paintCard(canvas,String(message||'').replace(/\r\n?/g,'\n'),locale,recipient);
   return canvas;
 }
 
-export function makePackedCard(message,locale,invalidate){
+function printedMap(canvas,redraw,letters,invalidate){
+  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+  const fonts=document.fonts,request='500 32px "UV Arabic"';
+  if(fonts&&!fonts.check(request,letters)){
+    let disposed=false;
+    const cancel=()=>{disposed=true;map.removeEventListener('dispose',cancel);};
+    map.addEventListener('dispose',cancel);
+    fonts.load(request,letters).then(()=>{
+      if(disposed)return;
+      redraw();map.needsUpdate=true;invalidate?.();
+      map.removeEventListener('dispose',cancel);
+    }).catch(()=>map.removeEventListener('dispose',cancel));
+  }
+  return map;
+}
+
+export function makePackedRecipient(recipient,locale,invalidate){
+  const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=332;
+  const ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height,pad=46,rtl=locale==='ar';
+  function paint(){
+    ctx.fillStyle='#fff5df';ctx.fillRect(0,0,w,h);
+    ctx.strokeStyle='#bd9f77';ctx.lineWidth=3;ctx.strokeRect(8,8,w-16,h-16);
+    ctx.direction=rtl?'rtl':'ltr';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillStyle='#50475b';ctx.font='600 38px "UV Arabic", "Segoe UI", Arial, sans-serif';
+    ctx.fillText(rtl?'إلى':'For',w/2,64);
+    ctx.fillStyle='#192956';
+    printText(ctx,recipient,locale,{x:pad,y:92,width:w-2*pad,height:h-128,limit:132,weight:650,align:'center'});
+  }
+  paint();
+  const map=printedMap(canvas,paint,recipient+' إلى For',invalidate);
+  const label=new T.Mesh(new T.PlaneGeometry(1,1),finish('#ffffff',{map}));
+  label.name='Recipient label';return label;
+}
+
+export function makePackedCard(message,locale,invalidate,recipient=''){
   const group=new T.Group();group.name='Gift message card';
   plank(group,finish('#efd9ba'),1.75,.03,1,0,.015,0,.012);
   if(typeof document==='undefined')return group;
   const value=String(message||'').replace(/\r\n?/g,'\n');
-  const canvas=packedCardCanvas(value,locale);
-  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+  const canvas=packedCardCanvas(value,locale,recipient);
+  const map=printedMap(canvas,()=>paintCard(canvas,value,locale,recipient),'Dukaan دكان '+recipient+' '+value,invalidate);
   // Plane geometry maps its top edge toward the rear wall after the rotation.
   const face=mesh(group,new T.PlaneGeometry(1.734,.984),finish('#ffffff',{map}),0,.0308,0);
   face.rotation.x=-Math.PI/2;
-  const fonts=document.fonts,request='500 32px "UV Arabic"';
-  if(fonts&&!fonts.check(request,'Dukaan دكان')){
-    let disposed=false;
-    const cancel=()=>{disposed=true;map.removeEventListener('dispose',cancel);};
-    map.addEventListener('dispose',cancel);
-    fonts.load(request,'Dukaan دكان').then(()=>{
-      if(disposed)return;
-      paintCard(canvas,value,locale);map.needsUpdate=true;invalidate?.();
-      map.removeEventListener('dispose',cancel);
-    }).catch(()=>map.removeEventListener('dispose',cancel));
-  }
   return group;
 }

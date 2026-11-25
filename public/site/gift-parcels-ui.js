@@ -13,10 +13,22 @@ function giftParcelsMarkup(locale, editable) {
       <label>${t('Go to box', 'انتقل إلى الصندوق')} <input type="text" inputmode="numeric" dir="ltr" data-parcel-jump></label>
       <button type="button" data-parcel-go>${t('Go', 'انتقل')}</button>
     </div>
-    <p class="parcel-spec"><span data-parcel-size></span><span data-parcel-price></span></p>
+    <p class="parcel-spec"><span data-parcel-size></span><span data-parcel-packaging-name></span><span data-parcel-price></span></p>
+    <p class="parcel-to" hidden>${t('For', 'إلى')} <bdi dir="auto" data-parcel-to></bdi></p>
     <ul class="parcel-contents" data-parcel-contents aria-label="${t('Items in this box', 'محتويات هذا الصندوق')}"></ul>
     <p class="parcel-card" data-parcel-card hidden></p>
-    ${editable ? `<details class="parcel-transfer" data-parcel-transfer>
+    ${editable ? `<details class="parcel-personalise" data-parcel-personalise>
+      <summary>${t('Personalise this box', 'خصّص هذا الصندوق')}</summary>
+      <div class="parcel-fields parcel-personal-fields">
+        <label>${t('Packaging · sample price', 'التغليف والسعر التقديري')}<select data-parcel-packaging></select></label>
+        <label><span>${t('Recipient (optional)', 'اسم المستلم (اختياري)')} <small data-parcel-recipient-count dir="ltr" aria-hidden="true"></small></span>
+          <input type="text" dir="auto" maxlength="80" autocomplete="off" data-parcel-recipient></label>
+        <label class="parcel-message-field"><span>${t('Gift card message (optional)', 'رسالة بطاقة الهدية (اختيارية)')} <small data-parcel-message-count dir="ltr" aria-hidden="true"></small></span>
+          <textarea rows="2" dir="auto" maxlength="280" data-parcel-message></textarea></label>
+      </div>
+    </details>
+    <p class="parcel-personal-status" data-parcel-personal-status role="status" aria-live="polite" aria-atomic="true"></p>
+    <details class="parcel-transfer" data-parcel-transfer>
       <summary>${t('Move items between boxes', 'انقل القطع بين الصناديق')}</summary>
       <div class="parcel-fields">
         <label class="parcel-key-field">${t('Item to move', 'القطعة المراد نقلها')}<select data-parcel-key></select></label>
@@ -33,7 +45,7 @@ function giftParcelsMarkup(locale, editable) {
   </section>`;
 }
 
-function mountGiftParcels(host, locale, {navigate, transfer} = {}) {
+function mountGiftParcels(host, locale, {navigate, transfer, personalise} = {}) {
   const Q = ServiceQuotes, ar = locale === 'ar';
   const t = (english, arabic) => ar ? arabic : english;
   const $ = selector => host.querySelector(selector);
@@ -45,7 +57,13 @@ function mountGiftParcels(host, locale, {navigate, transfer} = {}) {
   const keyInput = $('[data-parcel-key]'), quantity = $('[data-parcel-quantity]');
   const target = $('[data-parcel-target]'), destination = $('[data-parcel-destination]');
   const move = $('[data-parcel-move]'), jump = $('[data-parcel-jump]'), status = $('[data-parcel-status]');
+  const editor = $('[data-parcel-personalise]'), personalStatus = $('[data-parcel-personal-status]');
+  const fields = editor ? {
+    packaging:$('[data-parcel-packaging]'), recipient:$('[data-parcel-recipient]'), message:$('[data-parcel-message]')
+  } : null;
+  const changes = new Map();
   let current, contentsKey = '', busy = false;
+  let draft, savedIndex, writing = 0;
 
   function integer(value) {
     const digits = value.trim().replace(/[٠-٩]/g, c => c.charCodeAt(0) - 0x660)
@@ -65,10 +83,98 @@ function mountGiftParcels(host, locale, {navigate, transfer} = {}) {
       quantity:t('Enter a whole quantity between 1 and ' + limit + '.', 'أدخل عدداً صحيحاً من ١ إلى ' + limit + '.'),
       destination:t('Choose another box in this quote or select a new box.', 'اختر صندوقاً آخر في عرض السعر أو حدّد صندوقاً جديداً.'),
       empty:t('Keep an item in this box when creating a new one.', 'اترك قطعة في هذا الصندوق عند إنشاء صندوق جديد.'),
+      personalised:t('Keep a gift in a box with a recipient or a message. Clear those details to move its last gift.',
+        'اترك هدية في الصندوق الذي يحمل اسم مستلم أو رسالة. لنقل الهدية الأخيرة، امسح الاسم والرسالة أولاً.'),
       jump:t('Enter a box number from 1 to ' + number.format(current?.total || 1) + '.',
         'أدخل رقم صندوق من ١ إلى ' + number.format(current?.total || 1) + '.')
     };
     status.textContent = code ? messages[code] || t('The move could not be saved. Try again.', 'تعذّر حفظ النقل. حاول مجدداً.') : '';
+  }
+
+  function renderDetails() {
+    if (!current) return;
+    const {index, group, details} = current, edits = changes.get(index) || {};
+    const values = {...details};
+    for (const [key, entry] of Object.entries(edits)) {
+      if (!entry.error) values[key] = entry.value;
+    }
+    // The store trims text. Leave the typing buffer and selection intact until the customer leaves the field.
+    if (draft?.index === index && !edits[draft.key]) {
+      values[draft.key] = draft.value;
+    }
+    const packagingName = Q.giftBoxPackaging[values.packaging].name[ar ? 1 : 0];
+    $('[data-parcel-packaging-name]').textContent = packagingName;
+    $('[data-parcel-price]').textContent = t('Packaging ', 'التغليف ') + money.format(Q.giftBoxPrice(values.packaging, group.size));
+    const recipient = $('[data-parcel-to]');
+    recipient.textContent = values.recipient.trim();
+    recipient.parentElement.hidden = !recipient.textContent;
+    if (!fields || !personalise) return;
+
+    if (fields.packaging.dataset.size !== group.size) {
+      fields.packaging.dataset.size = group.size;
+      fields.packaging.replaceChildren(...Object.entries(Q.giftBoxPackaging).map(([key, pack]) =>
+        new Option(money.format(Q.giftBoxPrice(key, group.size)) + ' · ' + pack.name[ar ? 1 : 0], key)));
+    }
+    for (const [key, control] of Object.entries(fields)) {
+      if (control.value !== values[key]) control.value = values[key];
+      control.setAttribute('aria-invalid', String(Boolean(edits[key]?.error)));
+      if (key !== 'packaging') {
+        $('[data-parcel-' + key + '-count]').textContent = number.format(values[key].length) + ' / ' + number.format(control.maxLength);
+      }
+    }
+    const entries = Object.values(edits), failure = entries.find(entry => entry.error);
+    let notice = '';
+    if (failure) {
+      notice = failure.error === 'capacity'
+        ? t('There isn’t room for a gift card in this box. Move a gift to another box, then add your message again.',
+          'لا يتّسع هذا الصندوق لبطاقة الهدية. انقل هدية إلى صندوق آخر ثم أضف رسالتك مجدداً.')
+        : t('This change could not be saved. Try again.', 'تعذّر حفظ هذا التغيير. حاول مجدداً.');
+    } else if (entries.length) notice = t('Saving…', 'جارٍ الحفظ…');
+    else if (savedIndex === index) notice = t('Saved', 'تم الحفظ');
+    personalStatus.dataset.state = failure ? 'error' : entries.length ? 'saving' : notice ? 'saved' : '';
+    if (personalStatus.textContent !== notice) personalStatus.textContent = notice;
+  }
+
+  async function saveField(key) {
+    if (!current || !personalise) return;
+    const index = current.index, control = fields[key], edits = changes.get(index) || {};
+    let value = control.value;
+    if (control.maxLength > 0 && value.length > control.maxLength) {
+      value = value.slice(0, control.maxLength).replace(/[\uD800-\uDBFF]$/u, '');
+      control.value = value;
+    }
+    if (key !== 'packaging') draft = {index, key, value};
+    if (edits[key]?.value === value || (!edits[key] && current.details[key] === value)) {
+      renderDetails();
+      return;
+    }
+    const request = {value};
+    edits[key] = request;
+    changes.set(index, edits);
+    writing++;
+    move.disabled = true;
+    renderDetails();
+    let result;
+    try {
+      result = await personalise(index, {[key]:value});
+    } catch (error) {
+      result = {error:error?.code || 'save'};
+    }
+    writing--;
+    move.disabled = busy || writing > 0;
+    // An older response can arrive after another keystroke, a parcel switch or a split reset.
+    if (changes.get(index)?.[key] !== request) return;
+    if (result?.error) {
+      edits[key] = {error:result.error};
+      if (draft?.index === index && draft.key === key) draft = null;
+    } else {
+      delete edits[key];
+      if (!Object.keys(edits).length) changes.delete(index);
+    }
+    if (current?.index !== index) return;
+    if (result?.details) current.details[key] = result.details[key];
+    if (!result?.error) savedIndex = index;
+    renderDetails();
   }
 
   function resetQuantity() {
@@ -92,7 +198,7 @@ function mountGiftParcels(host, locale, {navigate, transfer} = {}) {
   }
 
   async function moveItem() {
-    if (!current || !transfer || busy) return;
+    if (!current || !transfer || busy || writing) return;
     const part = selectedPart(), count = integer(quantity.value);
     if (!part || !Number.isInteger(count) || count < 1 || count > part.count) {
       quantity.setAttribute('aria-invalid', 'true');
@@ -115,7 +221,7 @@ function mountGiftParcels(host, locale, {navigate, transfer} = {}) {
       showError('save');
     } finally {
       busy = false;
-      move.disabled = false;
+      move.disabled = writing > 0;
     }
   }
 
@@ -124,6 +230,14 @@ function mountGiftParcels(host, locale, {navigate, transfer} = {}) {
   $('[data-parcel-go]').onclick = () => goTo(jump.value);
   jump.onkeydown = event => { if (event.key === 'Enter') { event.preventDefault(); goTo(jump.value); } };
   jump.oninput = () => { jump.setAttribute('aria-invalid', 'false'); showError(''); };
+  if (editor) {
+    editor.hidden = !personalise;
+    fields.packaging.onchange = () => saveField('packaging');
+    for (const key of ['recipient', 'message']) {
+      fields[key].oninput = () => saveField(key);
+      fields[key].onblur = () => { draft = null; renderDetails(); };
+    }
+  }
   if (move) {
     keyInput.onchange = () => { resetQuantity(); showError(''); };
     quantity.oninput = () => { quantity.setAttribute('aria-invalid', 'false'); showError(''); };
@@ -133,18 +247,23 @@ function mountGiftParcels(host, locale, {navigate, transfer} = {}) {
     destination.onkeydown = event => { if (event.key === 'Enter') { event.preventDefault(); moveItem(); } };
   }
 
-  function update({split, index = 0, lines = [], plan, packaging, message = ''} = {}) {
+  function update({split, index = 0, lines = [], plan, packaging, message = '', details} = {}) {
     const total = split ? Q.splitBoxCount(split) : 0;
     host.hidden = !total;
     if (!total) {
-      current = null; contentsKey = ''; showError('');
+      current = null; contentsKey = ''; draft = null; savedIndex = null; changes.clear(); showError('');
       if (move) $('[data-parcel-transfer]').open = false;
+      if (editor) editor.open = false;
       return;
     }
     index = Number.isSafeInteger(index) ? Math.min(Math.max(index, 0), total - 1) : 0;
     const {group} = Q.splitBoxAt(split, index);
+    const hasCard = group.parts.some(part => part.key === 'card'), localCards = split.version === 2;
     const selectionChanged = !current || current.index !== index || current.total !== total;
-    current = {index, total, group};
+    if (current && current.total !== total) changes.clear();
+    if (selectionChanged) { draft = null; savedIndex = null; }
+    current = {index, total, group, details:{packaging:group.packaging || packaging, recipient:group.recipient || '',
+      message:group.message ?? (hasCard ? message : ''), ...details}};
     const position = t('Box ' + number.format(index + 1) + ' of ' + number.format(total),
       'الصندوق ' + number.format(index + 1) + ' من ' + number.format(total));
     const heading = $('[data-parcel-position]');
@@ -167,7 +286,7 @@ function mountGiftParcels(host, locale, {navigate, transfer} = {}) {
     }
     const size = Q.giftBoxSizes[group.size].name[ar ? 1 : 0];
     $('[data-parcel-size]').textContent = size + ' · ' + Q.giftBoxDimensionsLabel(group.size, locale) + t(' inside', ' من الداخل');
-    $('[data-parcel-price]').textContent = t('Packaging ', 'التغليف ') + money.format(Q.giftBoxPrice(packaging, group.size));
+    renderDetails();
 
     const byKey = new Map(plan.pieces.map(piece => [piece.key, piece]));
     const skuCounts = new Map();
@@ -179,6 +298,7 @@ function mountGiftParcels(host, locale, {navigate, transfer} = {}) {
     };
     const options = [];
     for (const part of group.parts) {
+      if (part.key === 'card' && localCards) continue;
       const piece = byKey.get(part.key);
       if (!piece) continue;
       let name = t('Gift card', 'بطاقة الهدية');
@@ -209,8 +329,10 @@ function mountGiftParcels(host, locale, {navigate, transfer} = {}) {
       }
     }
     const card = $('[data-parcel-card]');
-    card.hidden = !message.trim();
-    if (!card.hidden) {
+    card.hidden = localCards ? !hasCard : !message.trim();
+    if (localCards || card.hidden) {
+      card.textContent = card.hidden ? '' : t('Gift card enclosed', 'بطاقة الهدية مرفقة');
+    } else {
       let cardIndex = 0;
       for (const run of split.groups) {
         if (run.parts.some(part => part.key === 'card')) break;

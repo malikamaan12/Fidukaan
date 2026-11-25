@@ -184,6 +184,7 @@ if __name__=='__main__':
     parser.add_argument('--fresh-quotes',action='store_true',help='Test declines, expiry and fresh approvals for every service in both languages.')
     parser.add_argument('--quote-reminders',action='store_true',help='Verify the expiry reminder inbox and exclusions across all services in both languages.')
     parser.add_argument('--uv-workspace',action='store_true',help='Verify layered UV prints, editable projects, physical proofs and quote approval.')
+    parser.add_argument('--recipient-boxes',action='store_true',help='Personalise packaging, recipients and cards per box and approve one combined bilingual quote.')
     parser.add_argument('--split-boxes',action='store_true',help='Offer a measured split, preview each parcel and approve a combined quotation in both languages.')
     parser.add_argument('--gift-box',action='store_true',help='Build a gift box across five collections and approve its quote in both languages.')
     parser.add_argument('--storefront',action='store_true',help='Personalise all 19 items and approve a whole-bag quote in English and Arabic.')
@@ -239,6 +240,9 @@ if __name__=='__main__':
                 if args.print_builder:
                     from print_builder_checks import check_print_builder
                     check_print_builder(browser,base,messages,language,HEADERS,args.artifacts)
+                if args.recipient_boxes:
+                    from gift_recipient_checks import check_recipient_boxes
+                    check_recipient_boxes(browser,base,messages,language,HEADERS,args.artifacts)
                 if args.split_boxes:
                     from gift_split_checks import check_split_boxes
                     check_split_boxes(browser,base,messages,language,HEADERS,args.artifacts)

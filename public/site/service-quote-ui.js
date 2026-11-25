@@ -5,7 +5,7 @@ function quoteScopeMarkup(brief,locale) {
   const heading=(box?boxHeading:ServiceQuotes.definitions[brief.service].heading)[locale==='ar'?1:0];
   const rows=ServiceQuotes.summaryRows(brief,locale);
   return `<section class="tide-scope" aria-label="${esc(heading)}"><h3>${esc(heading)}</h3><dl>${rows.map(([label,value])=>
-    `<div><dt>${esc(label)}</dt><dd dir="auto" ${box&&['Gift card message','رسالة بطاقة الهدية'].includes(label)?'class="gift-card-message"':''}>${esc(value)}</dd></div>`).join('')}</dl></section>`;
+    `<div><dt>${esc(label)}</dt><dd dir="auto" ${box&&['Gift card message','رسالة بطاقة الهدية'].some(s=>label.endsWith(s))?'class="gift-card-message"':''}>${esc(value)}</dd></div>`).join('')}</dl></section>`;
 }
 
 function serviceCard(id,source) {
