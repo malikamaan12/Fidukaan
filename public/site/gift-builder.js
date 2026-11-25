@@ -91,7 +91,7 @@ function giftBuilderPage(shop) {
     </header>
     <div class="gift-workspace gift-shell">
       <section class="gift-preview-panel" aria-label="${tr('Product preview', 'معاينة المنتج')}" id="product-stage">
-        <div class="gift-stage-heading"><div><p class="gift-live">${tr('Live preview', 'معاينة مباشرة')}</p><h2 data-model-name>${giftLabel('product', s.product)}</h2>
+        <div class="gift-stage-heading"><div><p class="gift-live">${tr('Live preview', 'معاينة مباشرة')}</p><h2 data-model-name>${shop?esc(shopPair(shop.product.name)):giftLabel('product', s.product)}</h2>
           <small data-sample-lettering>${tr('Sample lettering', 'نموذج للكتابة')}</small></div>
           <span class="gift-finish-chip" data-finish-name>${giftLabel('finish', s.finish)}</span></div>
         <div class="gift-surface" data-gift-surface tabindex="0" role="group" aria-label="${tr('Rotate the gift', 'تدوير الهدية')}" aria-describedby="gift-gesture gift-keys">
@@ -141,7 +141,7 @@ function bindGiftBuilder(shop) {
   function refresh() {
     const s = state, special = s.finish === 'engraved' || s.finish === 'foil';
     host.dataset.product = s.product;
-    host.querySelector('[data-model-name]').textContent = giftLabel('product', s.product);
+    host.querySelector('[data-model-name]').textContent = shop?shopPair(shop.product.name):giftLabel('product', s.product);
     host.querySelector('[data-finish-name]').textContent = giftLabel('finish', s.finish);
     host.querySelector('[data-sample-lettering]').hidden = Boolean(s.message.trim() || s.artFile);
     root.querySelector('[data-finish-note]').textContent = giftFinishNotes[s.finish][i];

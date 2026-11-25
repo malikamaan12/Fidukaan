@@ -57,10 +57,10 @@ async function uvAttachment(plan,files){
   const archive=Q.uvZip(await uvSourceEntries(plan,files));if(archive.length>10000000)throw Error('size');
   return new File([archive],name,{type:'application/zip'});
 }
-function uvProjectRecord(plan,quantity){return {format:'dukaan-uv-project',version:1,quantity,design:plan};}
-async function uvWriteProject(plan,files,quantity){
+function uvProjectRecord(plan,quantity,product){return {format:'dukaan-uv-project',version:1,quantity,design:plan,...(product?.revision?{listingSku:product.sku}:{})};}
+async function uvWriteProject(plan,files,quantity,product){
   const entries=await uvSourceEntries(plan,files);
-  entries['project.json']=new TextEncoder().encode(JSON.stringify(uvProjectRecord(plan,quantity)));
+  entries['project.json']=new TextEncoder().encode(JSON.stringify(uvProjectRecord(plan,quantity,product)));
   return new Blob([ServiceQuotes.uvZip(entries)],{type:'application/zip'});
 }
 async function uvReadProject(file){
@@ -81,28 +81,30 @@ async function uvReadProject(file){
     files[ref.key]=source;images[ref.key]=img;
   }
   if(Q.uvAttachmentName(plan)===Q.uvArchiveName&&Q.uvZip(Object.fromEntries(Object.entries(entries).filter(([k])=>k!=='project.json'))).length>10000000)throw Error('size');
-  return {plan,qty:doc.quantity,files,images};
+  const listingSku=typeof doc.listingSku==='string'&&/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(doc.listingSku)?doc.listingSku:null;
+  return {plan,qty:doc.quantity,files,images,listingSku};
 }
-async function uvPaper(plan,quantity,locale,colour){
+async function uvPaper(plan,quantity,locale,colour,product){
   const Q=ServiceQuotes,i=locale==='ar'?1:0,p=Q.shopItems[plan.sku],area=Q.uvArea(plan);
   const {uvPaperProof}=await import('./interactive/uv-output.js');
   const png=new Uint8Array(await (await uvPlainBlob(colour)).arrayBuffer());
-  return uvPaperProof({png,width:area.w,height:area.h,origin:plan.window?Q.uvWindowOrigin(plan):null,locale,title:p.name[i],stock:Q.uvStocks[plan.material][i],finish:Q.uvFinishes[plan.finish][i],reverse:plan.side==='reverse',quantity,wrap:p.method==='round'});
+  return uvPaperProof({png,width:area.w,height:area.h,origin:plan.window?Q.uvWindowOrigin(plan):null,locale,title:(product||p).name[i],stock:Q.uvStocks[plan.material][i],finish:Q.uvFinishes[plan.finish][i],reverse:plan.side==='reverse',quantity,wrap:p.method==='round'});
 }
-async function uvDeliveryFile(action,plan,source,quantity,locale){
+async function uvDeliveryFile(action,plan,source,quantity,locale,product){
   const Q=ServiceQuotes;plan=Q.validUV(plan,Q.uvAttachmentName(plan));if(!plan)throw Error('design');await uvReadyFonts(plan);
-  if(action==='project')return {blob:await uvWriteProject(plan,source.files,quantity),name:plan.sku+'.dukaan-uv.zip'};
-  const layers=uvPrintTexture(plan,source,300/25.4),paper=await uvPaper(plan,quantity,locale,layers.colour);
-  if(action==='paper')return {blob:new Blob([paper],{type:'application/pdf'}),name:'dukaan-'+plan.sku+'-'+locale+'-actual-size.pdf'};
+  const sku=product?.sku||plan.sku;
+  if(action==='project')return {blob:await uvWriteProject(plan,source.files,quantity,product),name:sku+'.dukaan-uv.zip'};
+  const layers=uvPrintTexture(plan,source,300/25.4),paper=await uvPaper(plan,quantity,locale,layers.colour,product);
+  if(action==='paper')return {blob:new Blob([paper],{type:'application/pdf'}),name:'dukaan-'+sku+'-'+locale+'-actual-size.pdf'};
   const area=Q.uvArea(plan),manifest={format:'dukaan-uv-production',version:1,quantity,locale,unit:'mm',area:{width:area.w,height:area.h},ppi:300,blankSize:Q.shopItems[plan.sku].size,originMm:Q.uvWindowOrigin(plan),mirrored:plan.side==='reverse',design:plan,
-    specification:Q.uvSpecRows(plan,locale),separations:[]};
+    ...(product?.revision?{listingSku:sku,productName:product.name}:{}),specification:Q.uvSpecRows(plan,locale),separations:[]};
   const names={flat:'colour',white:'white-underbase',finish:'varnish'};
   const order=['flat',...(plan.white==='off'?[]:['white']),...(plan.finish==='matte'?[]:['finish'])];
   const entries=await uvSourceEntries(plan,source.files);
   for(const key of order){const path='layers/'+names[key]+'.png';entries[path]=new Uint8Array(await (await uvExportLayer(plan,source,key,layers)).arrayBuffer());manifest.separations.push(path);}
   entries['proof-'+locale+'.pdf']=paper;const enc=new TextEncoder();
-  entries['job.json']=enc.encode(JSON.stringify(manifest,null,2));entries['project.json']=enc.encode(JSON.stringify(uvProjectRecord(plan,quantity)));
-  return {blob:new Blob([Q.uvZip(entries)],{type:'application/zip'}),name:'dukaan-'+plan.sku+'-'+locale+'-production.zip'};
+  entries['job.json']=enc.encode(JSON.stringify(manifest,null,2));entries['project.json']=enc.encode(JSON.stringify(uvProjectRecord(plan,quantity,product)));
+  return {blob:new Blob([Q.uvZip(entries)],{type:'application/zip'}),name:'dukaan-'+sku+'-'+locale+'-production.zip'};
 }
 async function uvScanLayout(plan,source){
   const l=plan.layers?.find(x=>x.type==='qr'),Q=ServiceQuotes,url=l&&Q.qrUrl(l.url);if(!url)return false;
@@ -115,7 +117,7 @@ async function uvScanLayout(plan,source){
 }
 
 
-async function uvProofPoster(plan,source,locale,light,turn){
+async function uvProofPoster(plan,source,locale,light,turn,product){
   const Q=ServiceQuotes,ar=locale==='ar',i=ar?1:0,scene=uvCanvas(1260,785),renderer=makeUVRenderer();
   renderer.draw(scene,plan,source,{mode:'object',turn,light});renderer.clear();
   const measure=uvCanvas(2,2).getContext('2d'),font='500 25px "UV Arabic", Arial';measure.font=font;
@@ -125,8 +127,8 @@ async function uvProofPoster(plan,source,locale,light,turn){
   }
   const out=uvCanvas(1360,Math.max(1450,1055+lines.length*36)),ctx=out.getContext('2d'),x=ar?1290:70;
   ctx.fillStyle='#f5f3ed';ctx.fillRect(0,0,out.width,out.height);ctx.direction=ar?'rtl':'ltr';ctx.textAlign=ar?'right':'left';ctx.fillStyle='#18254a';
-  ctx.font='600 44px "UV Arabic", Arial';ctx.fillText((ar?'دكان':'Dukaan')+' · '+Q.shopItems[plan.sku].name[i],x,75);ctx.drawImage(scene,50,110);
+  ctx.font='600 44px "UV Arabic", Arial';ctx.fillText((ar?'دكان':'Dukaan')+' · '+(product||Q.shopItems[plan.sku]).name[i],x,75,1220);ctx.drawImage(scene,50,110);
   ctx.font=font;lines.forEach((s,j)=>ctx.fillText(s,x,950+j*36));
   ctx.font='500 23px "UV Arabic", Arial';ctx.fillText(ar?'معاينة رقمية · يراجع الاستوديو العيّنة قبل الإنتاج':'Digital proof · studio sample review before production',x,out.height-40);
-  return {blob:await uvPlainBlob(out),name:'dukaan-'+plan.sku+'-'+locale+'-proof.png'};
+  return {blob:await uvPlainBlob(out),name:'dukaan-'+(product?.sku||plan.sku)+'-'+locale+'-proof.png'};
 }

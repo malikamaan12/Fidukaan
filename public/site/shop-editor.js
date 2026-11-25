@@ -1,8 +1,9 @@
 const shopStudioSessions=new Map();
 function shopDesignPath(sku,id,destination='bag'){
-  if(destination==='box')return boxPath+'/design/'+sku+(id?'/'+id:'');
-  if(ServiceQuotes.isUV(sku))return uvPath(sku,id);
-  return '#/shop/'+sku+'/customise'+(id?'/'+id:'');
+  const product=shopListing(sku),key=encodeURIComponent(product?.sku||sku),suffix=id?'/'+encodeURIComponent(id):'';
+  if(destination==='box')return boxPath+'/design/'+key+suffix;
+  if(product?.group==='uv')return uvPath(key,id);
+  return '#/shop/'+key+'/customise'+suffix;
 }
 function shopGiftSpec(s){
   const spec={item:s.product,material:s.material,colour:s.colour,finish:s.finish};
@@ -40,37 +41,37 @@ function shopBuilderState(sku,line){
   }
   return {quantity,spec:structuredClone(line?.spec||Q.decorDefaults(sku))};
 }
-function mountShopDesigner(host,sku,id,destination='bag'){
-  const Q=ServiceQuotes,p=Q.shopItems[sku],key=shopDesignPath(sku,id,destination),t=studioText;
+function mountShopDesigner(host,listingSku,id,destination='bag'){
+  const Q=ServiceQuotes,product=shopListing(listingSku),sku=product.template,p=Q.shopItems[sku],key=shopDesignPath(product.sku,id,destination),t=studioText;
   const backPath=shopDestinationPath(destination),backLabel=shopDestinationLabel(destination);
   let alive=true,dispose=()=>{},pending=false,releaseLogo=null;
   async function start(){
-    const line=id?(await getShopBag(destination)).lines.find(l=>l.id===id&&l.sku===sku):null;
+    const line=id?(await getShopBag(destination)).lines.find(l=>l.id===id&&l.sku===sku&&shopLineSku(l)===product.sku):null;
     if(!alive)return;
     if(id&&!line)throw Error('stale');
     let session=shopStudioSessions.get(key);
-    const fresh=!session||session.stamp!==line?.stamp;
+    const fresh=!session||session.template!==sku||session.stamp!==line?.stamp;
     if(fresh){
       if(session?.state.artUrl)URL.revokeObjectURL(session.state.artUrl);
-      session={state:shopBuilderState(sku,line),stamp:line?.stamp};shopStudioSessions.set(key,session);
+      session={state:shopBuilderState(sku,line),template:sku,stamp:line?.stamp};shopStudioSessions.set(key,session);
     }
     const state=session.state;
-    const shop={sku,state,
+    const shop={sku,product,state,
       navigation:()=>studioNavigation(backPath,backLabel),
-      back:()=>`<a class="shop-studio-back" href="${destination==='box'?boxPath:'#/shop/'+sku}">${destination==='box'?backLabel:esc(shopPair(p.name))} <span aria-hidden="true">↗</span></a>`,
+      back:()=>`<a class="shop-studio-back" href="${destination==='box'?boxPath:'#/shop/'+encodeURIComponent(product.sku)}">${destination==='box'?backLabel:esc(shopPair(product.name))} <span aria-hidden="true">↗</span></a>`,
       action:()=>shopSaveLabel(destination,id),
       priceMarkup:()=>`<div class="shop-editor-price"><small>${t('Sample total including setup','السعر التقديري شاملاً التجهيز')}</small><strong data-shop-price>—</strong></div><p class="shop-editor-status" data-shop-issue role="status"></p>`,
       price(spec,raw){
         const el=host.querySelector('[data-shop-price]');if(!el)return;
         const qty=shopCount(raw);if(!qty){el.textContent='—';return;}
-        const r=Q.shopLineRates({sku,quantity:qty,spec});el.textContent=shopMoney((Math.round(r.setup*100)+Math.round(r.unit*100)*qty)/100);
+        const r=Q.shopLineRates(shopListingLine(product,{quantity:qty,spec}));el.textContent=shopMoney((Math.round(r.setup*100)+Math.round(r.unit*100)*qty)/100);
       },
       issue(code){const el=host.querySelector('[data-shop-issue]');if(el)el.textContent=shopFailure(Error(code));},
       async save(spec,raw,file){
         if(pending||!alive)return;const qty=shopCount(raw);if(!qty){shop.issue('quantity');return;}
         pending=true;host.setAttribute('aria-busy','true');
         try{
-          await saveShopLine({sku,quantity:qty,note:line?.note||'',spec,file},id,line?.stamp,destination);if(destination==='bag')shopConfirmation='';
+          await saveShopLine(shopListingLine(product,{quantity:qty,note:line?.note||'',spec,file}),id,line?.stamp,destination);if(destination==='bag')shopConfirmation='';
           if(state.artUrl)releaseLogo=state.artUrl;
           shopStudioSessions.delete(key);
           if(alive){if(destination==='box')boxReviewOnReturn=true;location.hash=backPath;}

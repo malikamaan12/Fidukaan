@@ -40,7 +40,7 @@ function studioDirectory() {
 }
 
 function makerOpening(){
-  const tr=studioText,items=ServiceQuotes.shopItems;
+  const tr=studioText;
   const pieces=[
     {sku:'acrylic-plaque',x:23,y:47},
     {sku:'desk-organiser',x:47,y:52},
@@ -64,8 +64,10 @@ function makerOpening(){
         <div class="maker-image">
           <img src="shop-media/storefront-collection.webp" width="1448" height="1086" fetchpriority="high" alt="${tr('A printed acrylic plaque, fluted pen holder, gift box, name necklace and decorative arch.','لوحة أكريليك مطبوعة وحامل أقلام وصندوق هدايا وقلادة باسم وقوس للديكور.')}">
           ${pieces.map(({sku,group,x,y})=>{
-            const label=sku==='gift-box'?tr('Build a gift box','كوّن صندوق هدايا'):sku?studioPair(items[sku].name):tr('Browse decor','تصفّح الديكور');
-            const href=sku==='gift-box'?boxPath:sku?shopDesignPath(sku):'#/shop/collection/'+group;
+            const product=sku&&shopListingForTemplate(sku);
+            if(sku&&sku!=='gift-box'&&!product)return '';
+            const label=sku==='gift-box'?tr('Build a gift box','كوّن صندوق هدايا'):product?studioPair(product.name):tr('Browse decor','تصفّح الديكور');
+            const href=sku==='gift-box'?boxPath:product?shopDesignPath(product.sku):'#/shop/collection/'+group;
             return `<a class="maker-pin" style="--pin-x:${x}%;--pin-y:${y}%" href="${href}" aria-label="${esc(label)}"><b aria-hidden="true">+</b><span aria-hidden="true">${esc(label)}</span></a>`;
           }).join('')}
         </div>

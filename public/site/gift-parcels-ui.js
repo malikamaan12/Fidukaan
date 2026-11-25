@@ -290,10 +290,13 @@ function mountGiftParcels(host, locale, {navigate, transfer, personalise} = {}) 
 
     const byKey = new Map(plan.pieces.map(piece => [piece.key, piece]));
     const skuCounts = new Map();
-    for (const line of lines) skuCounts.set(line.sku, (skuCounts.get(line.sku) || 0) + 1);
+    for (const line of lines) {
+      const sku = shopLineSku(line);
+      skuCounts.set(sku, (skuCounts.get(sku) || 0) + 1);
+    }
     const quantities = new Map();
     const nameFor = lineIndex => {
-      const sku = lines[lineIndex].sku, name = Q.shopItems[sku].name[ar ? 1 : 0];
+      const line = lines[lineIndex], sku = shopLineSku(line), name = shopLineProduct(line).name[ar ? 1 : 0];
       return skuCounts.get(sku) > 1 ? name + t(' · design ', ' · التصميم ') + number.format(lineIndex + 1) : name;
     };
     const options = [];

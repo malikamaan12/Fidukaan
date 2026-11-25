@@ -184,6 +184,7 @@ if __name__=='__main__':
     parser.add_argument('--fresh-quotes',action='store_true',help='Test declines, expiry and fresh approvals for every service in both languages.')
     parser.add_argument('--quote-reminders',action='store_true',help='Verify the expiry reminder inbox and exclusions across all services in both languages.')
     parser.add_argument('--uv-workspace',action='store_true',help='Verify layered UV prints, editable projects, physical proofs and quote approval.')
+    parser.add_argument('--admin-catalogue',action='store_true',help='Verify bilingual SKU management, photo uploads, CSV imports, storefront checkout and historical quotes.')
     parser.add_argument('--recipient-boxes',action='store_true',help='Personalise packaging, recipients and cards per box and approve one combined bilingual quote.')
     parser.add_argument('--split-boxes',action='store_true',help='Offer a measured split, preview each parcel and approve a combined quotation in both languages.')
     parser.add_argument('--gift-box',action='store_true',help='Build a gift box across five collections and approve its quote in both languages.')
@@ -191,7 +192,7 @@ if __name__=='__main__':
     parser.add_argument('--uv-shop',action='store_true',help='Verify bilingual UV artwork and mixed-product shop quote approvals.')
     parser.add_argument('--reminder-tracking',action='store_true',help='Verify bilingual dashboard tracking and duplicate-safe retries with a disposable inbox.')
     args=parser.parse_args()
-    isolated=any((args.print_workbench,args.fresh_quotes,args.quote_reminders,args.reminder_tracking,args.quote_revisions,args.digital_services,args.website_services))
+    isolated=any((args.admin_catalogue,args.print_workbench,args.fresh_quotes,args.quote_reminders,args.reminder_tracking,args.quote_revisions,args.digital_services,args.website_services))
     if isolated and args.existing_preview:
         parser.error('These checks use historical sample records in an isolated temporary database.')
     if args.artifacts: args.artifacts.mkdir(parents=True,exist_ok=True)
@@ -240,6 +241,9 @@ if __name__=='__main__':
                 if args.print_builder:
                     from print_builder_checks import check_print_builder
                     check_print_builder(browser,base,messages,language,HEADERS,args.artifacts)
+                if args.admin_catalogue:
+                    from catalogue_admin_checks import check_admin_catalogue
+                    check_admin_catalogue(browser,base,messages,language,HEADERS,args.artifacts)
                 if args.recipient_boxes:
                     from gift_recipient_checks import check_recipient_boxes
                     check_recipient_boxes(browser,base,messages,language,HEADERS,args.artifacts)

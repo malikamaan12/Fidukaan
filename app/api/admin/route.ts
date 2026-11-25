@@ -8,10 +8,9 @@ import { actOnReminder, lastReminderRun, openQuote, reminderWindow, reminderLeas
 import { deliveryState, isFreshOffer } from '../../../lib/quote-validity';
 import { savedTideBrief, catalogueQuoteTemplate } from '../../../lib/tide-catalogue';
 import { definitions, savedBrief, suggestedQuote } from '../../../lib/service-quotes';
-import { getChatGPTUser } from '../../chatgpt-auth';
+import { isStudioAdmin as allowed } from '../../../lib/admin-access';
 const err=(message:string,status=400)=>Response.json({error:message},{status,headers:{'Cache-Control':'no-store'}});
 const json=(data:unknown,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
-async function allowed(){const user=await getChatGPTUser();const admin=(env as unknown as {ADMIN_EMAIL?:string}).ADMIN_EMAIL;return !!(user&&admin&&user.email.toLowerCase()===admin.toLowerCase());}
 function validDate(value:string){if(!value)return true;if(!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;const d=new Date(value+'T00:00:00Z');return !Number.isNaN(d.valueOf())&&d.toISOString().slice(0,10)===value;}
 export async function GET(request:Request){
  if(!await allowed())return err('Not authorized',403);if(!env.DB)return err('Storage unavailable',503);

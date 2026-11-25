@@ -1,4 +1,23 @@
-import { sqliteTable, text, integer, index } from 'drizzle-orm/sqlite-core';
+import { sqliteTable, text, integer, index, primaryKey } from 'drizzle-orm/sqlite-core';
+export const shopProductVersions = sqliteTable('shop_product_versions', {
+  skuKey: text('sku_key').notNull(),
+  revision: integer('revision').notNull(),
+  sku: text('sku').notNull(),
+  template: text('template').notNull(),
+  nameEn: text('name_en').notNull(),
+  nameAr: text('name_ar').notNull(),
+  descriptionEn: text('description_en').notNull(),
+  descriptionAr: text('description_ar').notNull(),
+  unitMinor: integer('unit_minor').notNull(),
+  setupMinor: integer('setup_minor').notNull(),
+  active: integer('active').notNull(),
+  imageKey: text('image_key'),
+  updatedAt: integer('updated_at').notNull()
+}, table => [
+  primaryKey({columns: [table.skuKey, table.revision]}),
+  index('shop_product_photo').on(table.imageKey, table.active)
+]);
+
 export const enquiries = sqliteTable('enquiries', {
  id: text('id').primaryKey(), name: text('name').notNull(), email: text('email').notNull(), service: text('service').notNull(), details: text('details').notNull(), language: text('language').notNull(), design: text('design').notNull().default(''), fileKey: text('file_key'), fileName: text('file_name'), status: text('status').notNull().default('new'), notes: text('notes').notNull().default(''), createdAt: integer('created_at').notNull()
 });

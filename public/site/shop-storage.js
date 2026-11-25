@@ -75,18 +75,30 @@ async function changeShopBag(fn,expectedRevision,key='bag'){
   return bag;
 }
 function shopLinePayload(line){
-  return {sku:line.sku,quantity:line.quantity,note:line.note||'',...(line.uvPlan?{uvPlan:line.uvPlan}:{}),...(line.spec?{spec:line.spec}:{})};
+  return {sku:line.sku,quantity:line.quantity,note:line.note||'',...(line.product?{product:line.product}:{}),...(line.uvPlan?{uvPlan:line.uvPlan}:{}),...(line.spec?{spec:line.spec}:{})};
 }
 async function saveShopLine(input,editId,stamp,key='bag',expectedRevision){
   const normalized=ServiceQuotes.normalizeBag([shopLinePayload(input)])?.[0];
   if(!normalized||(input.file?.name||'')!==ServiceQuotes.shopAttachment(normalized))throw Error('design');
   return changeShopBag(lines=>{
     const fresh={...normalized,file:input.file||null,id:editId||crypto.randomUUID(),stamp:crypto.randomUUID()};
-    if(editId){const i=lines.findIndex(l=>l.id===editId);if(i<0||lines[i].stamp!==stamp)throw Error('stale');lines[i]=fresh;return;}
-    const existing=!fresh.file&&lines.find(l=>!l.file&&l.sku===fresh.sku&&l.note===fresh.note&&JSON.stringify(l.uvPlan)===JSON.stringify(fresh.uvPlan)&&JSON.stringify(l.spec)===JSON.stringify(fresh.spec));
+    if(editId){const i=lines.findIndex(l=>l.id===editId);if(i<0||lines[i].stamp!==stamp||lines[i].sku!==fresh.sku||shopLineSku(lines[i])!==shopLineSku(fresh))throw Error('stale');lines[i]=fresh;return;}
+    const existing=!fresh.file&&lines.find(l=>!l.file&&l.sku===fresh.sku&&shopLineSku(l)===shopLineSku(fresh)&&
+      (l.product?.revision||0)===(fresh.product?.revision||0)&&l.note===fresh.note&&JSON.stringify(l.uvPlan)===JSON.stringify(fresh.uvPlan)&&JSON.stringify(l.spec)===JSON.stringify(fresh.spec));
     if(existing){if(existing.quantity+fresh.quantity>10000)throw Error('quantity');existing.quantity+=fresh.quantity;existing.stamp=fresh.stamp;}
     else lines.push(fresh);
   },expectedRevision,key);
+}
+async function reviewShopCatalogueChanges(order,key='bag'){
+  return changeShopBag(lines=>{
+    for(const line of lines){
+      if(shopLineListingState(line)!=='changed')continue;
+      const current=shopListing(shopLineSku(line));
+      if(current.revision)line.product=shopListingSnapshot(current);
+      else delete line.product;
+      line.stamp=crypto.randomUUID();
+    }
+  },order.revision,key);
 }
 async function postShopOrder(order,contact,language){
   const data=new FormData();
@@ -100,11 +112,20 @@ async function postShopOrder(order,contact,language){
   data.set('design',JSON.stringify({kind:'shop',serviceCode:'storefront',quoteScope}));
   order.lines.forEach((line,i)=>{if(line.file)data.set('art-'+i,line.file,ServiceQuotes.shopAttachment(line));});
   const response=await fetch('/api/enquiries',{method:'POST',body:data});
+  if(response.status===409){
+    const error=await response.json().catch(()=>null);
+    if(error?.reason==='catalogue_changed'){
+      try{await ensureShopCatalogue(true);}catch{throw Error('catalogue');}
+      throw Error('catalogue_changed');
+    }
+  }
   if(!response.ok)throw Error('send');
   return (await response.json()).id;
 }
 function shopFailure(e){
   const t=studioText;
+  if(e?.message==='catalogue')return t('The catalogue could not be refreshed. Please try again.','تعذّر تحديث الكتالوج. يرجى المحاولة مجدداً.');
+  if(e?.message==='catalogue_changed')return t('The catalogue has changed. Review the marked items before requesting your quote.','تغيّر الكتالوج. راجع القطع المحدّدة قبل طلب عرض السعر.');
   return ({count:t('A bag can hold up to 25 different designs.','تتّسع السلّة لما يصل إلى ٢٥ تصميماً مختلفاً.'),bytes:t('The artwork in one bag can total up to 20 MB.','يمكن أن يبلغ مجموع ملفات السلّة ٢٠ ميغابايت.'),quantity:t('Use a quantity from 1 to 10,000 per design.','حدّد كمية من ١ إلى ١٠٬٠٠٠ لكل تصميم.'),stale:t('This bag item changed. Reopen it from the bag.','تغيّرت هذه القطعة. افتحها مجدداً من السلّة.'),design:t('Check the design and artwork before continuing.','راجع التصميم وملفه قبل المتابعة.')}[e?.message])||t('Could not save on this device. Please try again.','تعذّر الحفظ على هذا الجهاز. حاول مجدداً.');
 }
 const shopNumber=v=>new Intl.NumberFormat(lang==='ar'?'ar-QA-u-nu-arab':'en-GB',{maximumFractionDigits:1}).format(v);

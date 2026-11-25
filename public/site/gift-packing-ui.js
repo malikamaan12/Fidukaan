@@ -110,7 +110,7 @@ function mountPackingPreview(host,locale,{saveLayout,loadArtwork,memory,chooseSi
       const groups=new Map(),byKey=new Map(plan.pieces.map(p=>[p.key,p]));
       for(const item of fit.outside){
         const p=byKey.get(item.key),id=p.line+'-'+item.reason;
-        const row=groups.get(id)||{name:p.key==='card'?t('Gift card','بطاقة الهدية'):Q.shopItems[lines[p.line].sku].name[ar?1:0],count:0,reason:item.reason};
+        const row=groups.get(id)||{name:p.key==='card'?t('Gift card','بطاقة الهدية'):shopLineProduct(lines[p.line]).name[ar?1:0],count:0,reason:item.reason};
         row.count+=item.count;groups.set(id,row);
       }
       outside.querySelector('summary').textContent=t('Outside the box','خارج الصندوق')+' ('+count(excluded)+')';
@@ -144,7 +144,7 @@ function mountPackingPreview(host,locale,{saveLayout,loadArtwork,memory,chooseSi
   }
   function titleFor(p){
     if(p.key==='card')return t('Gift card','بطاقة الهدية');
-    const line=latest.lines[p.line],name=Q.shopItems[line.sku].name[ar?1:0];
+    const line=latest.lines[p.line],name=shopLineProduct(line).name[ar?1:0];
     if(p.count>1)return name+' · '+t('Stack of ','مجموعة من ')+count(p.count);
     return line.quantity>1?name+' · '+t('piece ','قطعة ')+count(p.copy+1):name;
   }
@@ -170,7 +170,7 @@ function mountPackingPreview(host,locale,{saveLayout,loadArtwork,memory,chooseSi
     const fitInstructions=latest.fit&&!arranging?t('Drag to rotate. Pieces can turn or stack to fit.','اسحب للتدوير. قد تُدار القطع أو تُرصّ لتناسب الصندوق.') :instructions;
     hint.textContent=(failed?t('Use the position menu and packing list to review your layout.','استخدم قائمة المواضع وقائمة ترتيب القطع لمراجعة التوزيع.'):backend==='canvas'?t('Illustrated view. ','معاينة توضيحية. ')+fitInstructions:fitInstructions);
     if(pieces.some(p=>p.count>1))hint.textContent+=' '+t('Extra identical pieces are grouped in a stack marked with their quantity.','تُجمع النسخ الإضافية المتطابقة في مجموعة يظهر عليها عددها.');
-    const modelKey=JSON.stringify([lines.map(l=>[l.sku,l.quantity]),pieces.map(p=>[p.key,p.count,p.slot,p.turn])]);
+    const modelKey=JSON.stringify([lines.map(l=>[shopLineSku(l),l.product?.revision||0,l.quantity]),pieces.map(p=>[p.key,p.count,p.slot,p.turn])]);
     if(modelKey!==dataKey){
       dataKey=modelKey;
       if(selectPiece)selectPiece.replaceChildren(...pieces.map(p=>new Option(titleFor(p),p.key)));

@@ -1,12 +1,19 @@
 const uvSessions=new Map();
-const uvPath=(sku,id)=>'#/service/uv-printing/studio/'+sku+(id?'/'+id:'');
+function uvPath(sku,id){
+  const listing=shopListing(sku)||shopListingForTemplate(sku)||(sku==='acrylic-plaque'&&shopListings().find(p=>p.group==='uv'));
+  const key=listing?.group==='uv'?listing.sku:!shopCatalogueReady()&&ServiceQuotes.isUV(sku)?sku:null;
+  return key?'#/service/uv-printing/studio/'+encodeURIComponent(key)+(id?'/'+encodeURIComponent(id):''):'#/shop/collection/uv';
+}
 function uvSurfaceFeature(){
   const t=studioText;
   return `<section class="uv-feature"><div><h2>${t('Ink you can feel.','حبر يمكنك أن تلمسه.')}</h2><p>${t('See how the same artwork changes on clear acrylic, brushed metal and wood. Move the light across spot gloss and raised details in the print studio.','اكتشف كيف يتغيّر الرسم نفسه على الأكريليك الشفاف والمعدن المصقول والخشب. حرّك الضوء في الاستوديو لمعاينة اللمعان الموضعي والتفاصيل البارزة.')}</p><a class="shop-btn" href="${uvPath('acrylic-plaque')}">${t('Design a UV print','صمّم قطعة مطبوعة بتقنية UV')}</a> <a class="shop-inline" href="#/shop/collection/uv">${t('Shop UV products','تسوّق مطبوعات UV')}</a></div><img src="shop-media/uv-collection.webp" alt="${t('Illustrative print finishes on a plaque, card, coaster and tumbler','نماذج توضيحية لتشطيبات الطباعة على لوحة وبطاقة وقاعدة كوب وكوب سفر')}" loading="lazy"></section>`;
 }
 function uvSampleProducts(){
   const t=studioText;
-  return `<section class="uv-samples shop-shell"><div class="shop-wrap"><h2>${t('Explore the print formats','استكشف أشكال الطباعة')}</h2><div class="shop-grid">${['acrylic-plaque','travel-tumbler','transfer-decal'].map(shopCard).join('')}</div><a class="shop-inline" href="#/shop/collection/uv">${t('View the full UV collection','اعرض مجموعة مطبوعات UV كاملة')} ↗</a></div></section>`;
+  const preferred=['acrylic-plaque','travel-tumbler','transfer-decal'].map(shopListingForTemplate).filter(Boolean);
+  const samples=[...new Set([...preferred,...shopListings().filter(p=>p.group==='uv')])].slice(0,3);
+  if(!samples.length)return '';
+  return `<section class="uv-samples shop-shell"><div class="shop-wrap"><h2>${t('Explore the print formats','استكشف أشكال الطباعة')}</h2><div class="shop-grid">${samples.map(p=>shopCard(p.sku)).join('')}</div><a class="shop-inline" href="#/shop/collection/uv">${t('View the full UV collection','اعرض مجموعة مطبوعات UV كاملة')} ↗</a></div></section>`;
 }
 function uvStudioPage(destination='bag'){
   const t=studioText,inBox=destination==='box';
@@ -18,10 +25,16 @@ function uvStudioPage(destination='bag'){
     <section class="uv-editor" id="uv-editor" aria-busy="true"></section></div></div>${footer()}</main>`;
 }
 function mountUVStudio(host,slug,editId){
-  const t=studioText,Q=ServiceQuotes,$=sel=>host.querySelector(sel),editor=$('#uv-editor'),canvas=$('#uv-canvas'),renderer=makeUVRenderer();
+  const t=studioText,Q=ServiceQuotes,$=sel=>host.querySelector(sel);
   const destination=host.hasAttribute('data-box-uv')?'box':'bag',inBox=destination==='box',backPath=shopDestinationPath(destination);
+  const product=slug?shopListing(slug):shopListingForTemplate('acrylic-plaque')||shopListings().find(p=>p.group==='uv');
+  if(product?.group!=='uv'){
+    $('.shop-wrap').innerHTML=`<h1>${t('Product unavailable','المنتج غير متاح')}</h1><a class="shop-btn" href="#/shop/collection/uv">${t('Shop UV products','تسوّق مطبوعات UV')}</a>`;
+    return ()=>{};
+  }
+  const editor=$('#uv-editor'),canvas=$('#uv-canvas'),renderer=makeUVRenderer();
   const draftKey=sku=>(inBox?'box-design/':'design/')+sku;
-  const requested=Q.isUV(slug)?slug:'acrylic-plaque',sessionKey=editId?destination+'/'+editId:draftKey(requested);
+  const requested=product.template,sessionKey=editId?destination+'/'+editId:draftKey(product.sku);
   let session,image={files:{},images:{}},plan,qty=1,mode='object',light=35,turn=0,loading=true,dead=false,generation=0,frame=0,validQuantity=true,busy=false;
   let drag,changed=false,issue='',stamp=null,selected='base',board=null,guides=true,uploadKey=null,scan='',lastEdit='',lastEditAt=0;
   let past=[],future=[],fontKey='',draftTimer,writeRevision=0,exporting=false;
@@ -63,7 +76,7 @@ function mountUVStudio(host,slug,editId){
   }
   function productControls(){
     const p=Q.shopItems[plan.sku],stock=Object.fromEntries(p.materials.map(k=>[k,Q.uvStocks[k]]));
-    editor.innerHTML=`<label>${t('Product','المنتج')}<select id="uv-product" ${editId?'disabled':''}>${shopOption(Object.fromEntries(Object.entries(Q.shopItems).filter(([,v])=>v.group==='uv').map(([k,v])=>[k,v.name])),plan.sku)}</select></label>
+    editor.innerHTML=`<label>${t('Product','المنتج')}<select id="uv-product" ${editId?'disabled':''}>${shopOption(Object.fromEntries(shopListings().filter(v=>v.group==='uv').map(v=>[v.sku,v.name])),product.sku)}</select></label>
       <div class="uv-fields">${label('material',t('Material','الخامة'),stock)}${label('side',t('Print side','وجه الطباعة'),['acrylic','glass'].includes(plan.material)?Q.uvSides:{front:Q.uvSides.front})}</div>
       <details class="uv-window"><summary>${t('Print window in millimetres','نافذة الطباعة بالمليمتر')}</summary><p>${t('Set a smaller print area centred on this product.','حدّد مساحة طباعة أصغر تتوسّط هذه القطعة.')}</p><div class="uv-fields">${[['w',t('Width (mm)','العرض (مم)')],['h',t('Height (mm)','الارتفاع (مم)')]].map(([k,n])=>`<label>${n}<input data-window="${k}" inputmode="decimal" dir="ltr" value="${Q.uvArea(plan)[k]}"></label>`).join('')}</div><div class="uv-layer-tools"><button type="button" id="uv-apply-window">${t('Apply size','تطبيق المقاس')}</button><button type="button" id="uv-reset-window">${t('Full print area','مساحة الطباعة الكاملة')}</button></div><small id="uv-window-note" role="status"></small></details>
       <fieldset><legend>${t('Artwork and lettering','الرسم والنص')}</legend>${label('art',t('Artwork','الرسم'),Q.uvArt)}
@@ -76,7 +89,7 @@ function mountUVStudio(host,slug,editId){
       <div id="uv-coverage">${label('target',t('Apply finish to','موضع تطبيق التشطيب'),Q.uvTargets)}</div><div id="uv-relief">${label('relief',t('Texture depth','بروز الملمس'),Q.uvRelief)}</div></fieldset>
       <dl class="uv-facts" id="uv-facts"></dl><p id="uv-file-check" class="uv-caption"></p>
       <section class="uv-preflight"><h3>${t('Print checks','فحوص الطباعة')}</h3><ul id="uv-checks"></ul><button type="button" id="uv-scan" hidden>${t('Test QR on final artwork','اختبر الرمز في التصميم النهائي')}</button><p id="uv-scan-result" role="status"></p></section><div class="uv-cost"><label>${t('Quantity','الكمية')}<input id="uv-qty" type="text" inputmode="numeric" value="${qty}" maxlength="5"></label><div><small>${t('Sample total incl. setup','تقدير شامل التجهيز')}</small><strong id="uv-price"></strong></div></div>
-      <div class="uv-actions"><button class="shop-btn" id="uv-add" type="button">${shopSaveLabel(destination,editId)}</button><button id="uv-quote" type="button" ${inBox?'hidden':''}>${t('Request this quote','اطلب عرضاً لهذا التصميم')}</button><button id="uv-paper" type="button">${t('Actual-size PDF','ملف PDF بالحجم الفعلي')}</button><button id="uv-production" type="button">${t('Download production pack','نزّل حزمة الإنتاج')}</button><button id="uv-download" type="button">${t('Download proof PNG','تنزيل المعاينة بصيغة PNG')}</button></div><p id="uv-status" role="status"></p>`;
+      <div class="uv-actions"><button class="shop-btn" id="uv-add" type="button">${shopSaveLabel(destination,editId)}</button><button id="uv-quote" type="button" ${inBox||product.revision?'hidden':''}>${t('Request this quote','اطلب عرضاً لهذا التصميم')}</button><button id="uv-paper" type="button">${t('Actual-size PDF','ملف PDF بالحجم الفعلي')}</button><button id="uv-production" type="button">${t('Download production pack','نزّل حزمة الإنتاج')}</button><button id="uv-download" type="button">${t('Download proof PNG','تنزيل المعاينة بصيغة PNG')}</button></div><p id="uv-status" role="status"></p>`;
     editor.setAttribute('aria-busy','false');
   }
   function paint(){
@@ -87,15 +100,16 @@ function mountUVStudio(host,slug,editId){
   function update(){
     if(dead||!plan||!$('#uv-facts'))return;
     const p=Q.shopItems[plan.sku],area=Q.uvArea(plan),placement=Q.uvPlacement(plan);
-    $('#uv-title').textContent=shopPair(p.name);$('#uv-method').textContent=shopPair(Q.uvMethods[p.method]);
+    $('#uv-title').textContent=shopPair(product.name);$('#uv-method').textContent=shopPair(Q.uvMethods[p.method]);
     $('#uv-file-name').textContent=plan.art==='upload'&&image.files.base?image.files.base.name:'';
     $('#uv-base-hex').hidden=plan.ink!=='custom';$('#uv-coverage').hidden=plan.finish==='matte';$('#uv-relief').hidden=plan.finish!=='raised';
     for(const control of editor.querySelectorAll('input[type=range][data-uv-key]'))editor.querySelector('[data-for='+control.dataset.uvKey+']').textContent=shopNumber(plan[control.dataset.uvKey])+control.dataset.suffix;
-    const rows=[[t('Printable area','مساحة الطباعة'),shopNumber(area.w)+' × '+shopNumber(area.h)+t(' mm',' مم')],[t('Setup per design','تجهيز التصميم'),shopMoney(p.setup)],[t('Per piece','للقطعة'),shopMoney(Q.unitPrice(plan.sku,plan))]];
+    const rates=Q.shopLineRates(shopListingLine(product,{quantity:qty,uvPlan:plan}));
+    const rows=[[t('Printable area','مساحة الطباعة'),shopNumber(area.w)+' × '+shopNumber(area.h)+t(' mm',' مم')],[t('Setup per design','تجهيز التصميم'),shopMoney(rates.setup)],[t('Per piece','للقطعة'),shopMoney(rates.unit)]];
     if(placement.ppi)rows.push([t('Resolution at this size','دقّة الصورة بهذا المقاس'),shopNumber(placement.ppi)+' PPI']);
     $('#uv-facts').innerHTML=rows.map(([k,v])=>`<div><dt>${k}</dt><dd><bdi>${v}</bdi></dd></div>`).join('');
     $('#uv-file-check').textContent=placement.ppi&&placement.ppi<150?t('Fine details may appear soft at this size. Try a larger image or reduce its printed width.','قد تبدو التفاصيل الدقيقة غير حادّة بهذا المقاس. جرّب صورة أكبر أو صغّر عرض الطباعة.'):'';
-    $('#uv-price').textContent=validQuantity?shopMoney(p.setup+qty*Q.unitPrice(plan.sku,plan)):'—';
+    $('#uv-price').textContent=validQuantity?shopMoney((Math.round(rates.setup*100)+qty*Math.round(rates.unit*100))/100):'—';
     const refs=Q.uvOriginals(plan),noArt=refs.some(ref=>!image.files[ref.key]||!image.images[ref.key]),valid=Q.validUV(plan,Q.uvAttachmentName(plan));
     const oversize=refs.reduce((sum,ref)=>sum+(image.files[ref.key]?.size||0),0)>10000000;
     const lqr=plan.layers?.find(l=>l.type==='qr'),hasQR=!!lqr;
@@ -171,11 +185,13 @@ function mountUVStudio(host,slug,editId){
       const imported=await uvReadProject(file);if(dead||token!==generation)return;
       if(editId&&imported.plan.sku!==requested){issue=t('This bag item uses a different product. Open the project from the main UV studio.','يستخدم هذا البند منتجاً مختلفاً. افتح المشروع من استوديو UV الرئيسي.');return;}
       if(imported.plan.sku!==requested){
-        const k=draftKey(imported.plan.sku);const previous=uvSessions.get(k)||await shopRecord(k).catch(()=>null);
+        const target=imported.listingSku?shopListing(imported.listingSku):shopListingForTemplate(imported.plan.sku);
+        if(!target||target.template!==imported.plan.sku){issue=t('This project’s product is no longer available. Choose a product from the UV collection.','لم يعد منتج هذا المشروع متاحاً. اختر منتجاً من مجموعة UV.');return;}
+        const k=draftKey(target.sku);const previous=uvSessions.get(k)||await shopRecord(k).catch(()=>null);
         if(dead||generation!==token)return;
         const before=previous?.plan?{plan:previous.plan,files:previous.files||(previous.file?{base:previous.file}:{}),qty:previous.qty||1}:{plan:Q.uvDefaults(imported.plan.sku),files:{},qty:1};
         uvSessions.set(k,{plan:imported.plan,qty:imported.qty,files:imported.files,past:[before],future:[],imported:true,selected:'base',mode:'layout'});
-        location.hash=shopDesignPath(imported.plan.sku,null,destination);return;
+        location.hash=shopDesignPath(target.sku,null,destination);return;
       }
       history('open',true);plan=imported.plan;qty=imported.qty;image={files:imported.files,images:imported.images};selected='base';validQuantity=true;mode='layout';productControls();updated();
     }catch{if(!dead&&token===generation)issue=t('This project could not be opened. Choose a Dukaan editable project ZIP with its original images.','تعذّر فتح المشروع. اختر ملف ZIP لمشروع دكان القابل للتعديل ويحتوي على صوره الأصلية.');}
@@ -248,8 +264,8 @@ function mountUVStudio(host,slug,editId){
   async function exportFile(action){
     if(exporting)return;const design=structuredClone(plan),source=image,locale=lang,num=qty;exporting=true;issue=t('Preparing download…','جارٍ تجهيز الملف…');update();
     try{await uvReadyFonts(design);
-      const out=action==='poster'?await uvProofPoster(design,source,locale,light,turn):action==='layer'?{blob:await uvExportLayer(design,source,mode),name:'dukaan-'+design.sku+'-'+mode+'-300ppi.png'}:
-        await uvDeliveryFile(action,design,source,num,locale);
+      const out=action==='poster'?await uvProofPoster(design,source,locale,light,turn,product):action==='layer'?{blob:await uvExportLayer(design,source,mode),name:'dukaan-'+product.sku+'-'+mode+'-300ppi.png'}:
+        await uvDeliveryFile(action,design,source,num,locale,product);
       if(!dead){uvDownload(out.blob,out.name);issue='';}
     }catch(e){if(!dead)issue=friendly(e);}finally{exporting=false;if(!dead)update();}
   }
@@ -257,7 +273,7 @@ function mountUVStudio(host,slug,editId){
     busy=true;update();const snap=state(),locale=lang;
     try{
       const original=await uvAttachment(snap.plan,snap.files);if(dead)return;
-      if(bag){await saveShopLine({sku:snap.plan.sku,quantity:snap.qty,note:session.note||'',uvPlan:snap.plan,file:original},editId,stamp,destination);if(!dead){if(inBox)boxReviewOnReturn=true;location.hash=backPath;}}
+      if(bag||product.revision){await saveShopLine(shopListingLine(product,{quantity:snap.qty,note:session.note||'',uvPlan:snap.plan,file:original}),editId,stamp,destination);if(!dead){if(inBox)boxReviewOnReturn=true;location.hash=backPath;}}
       else{pendingFile=original;draft={kind:'uv',serviceCode:'uv-printing',uvPlan:snap.plan,quantity:snap.qty,filename:original?.name||''};location.hash='#/contact/uv-printing';}
     }catch(e){if(!dead&&locale===lang)issue=friendly(e);}finally{busy=false;if(!dead)update();}
   }
@@ -346,10 +362,12 @@ function mountUVStudio(host,slug,editId){
   (async()=>{
     try{
       let stored=uvSessions.get(sessionKey);
-      if(editId){const l=(await getShopBag(destination)).lines.find(l=>l.id===editId&&l.sku===requested&&l.uvPlan);if(!l)throw Error('stale');
+      if(editId){const l=(await getShopBag(destination)).lines.find(l=>l.id===editId&&l.sku===requested&&shopLineSku(l)===product.sku&&l.uvPlan);if(!l)throw Error('stale');
         if(!stored||stored.stamp!==l.stamp)stored={plan:l.uvPlan,file:l.file,qty:l.quantity,stamp:l.stamp,note:l.note};}
       else if(!stored){try{stored=await shopRecord(sessionKey);}catch{}}
-      if(dead)return;session=stored||{};plan=session.plan?.sku===requested?structuredClone(session.plan):Q.uvDefaults(requested);
+      if(dead)return;
+      if(stored?.plan?.sku!==requested)stored=null;
+      session=stored||{};plan=session.plan?structuredClone(session.plan):Q.uvDefaults(requested);
       qty=shopCount(session.qty)||1;stamp=session.stamp;selected=session.selected||'base';mode=session.mode||'object';light=session.light??35;turn=session.turn??0;
       past=session.past||[];future=session.future||[];$('#uv-light').value=light;$('#uv-turn').value=turn;
       if(session.files){image={files:{...session.files},images:{}};for(const ref of Q.uvOriginals(plan))if(image.files[ref.key])try{image.images[ref.key]=await uvDecode(image.files[ref.key]);}catch{}}

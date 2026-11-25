@@ -1,7 +1,7 @@
 // Rebuild the submitted product from its specification. Try-on photos and camera frames stay in the designer.
 function shopProofMarkup(scope,locale){
   const ar=locale==='ar',i=ar?1:0;
-  return `<section class="shop-order-proof" data-design-preview="shop">${scope.giftBox?packingPreviewMarkup(locale,false):''}<label class="shop-proof-pick">${ar?'قطعة من هذا الطلب':'Item in this quote'}<select data-shop-proof-line>${scope.lines.map((l,index)=>`<option value="${index}">${(index+1).toLocaleString(ar?'ar-QA-u-nu-arab':'en-GB')}. ${esc(ServiceQuotes.shopItems[l.sku].name[i])}</option>`).join('')}</select></label><div data-shop-proof-body></div></section>`;
+  return `<section class="shop-order-proof" data-design-preview="shop">${scope.giftBox?packingPreviewMarkup(locale,false):''}<label class="shop-proof-pick">${ar?'قطعة من هذا الطلب':'Item in this quote'}<select data-shop-proof-line>${scope.lines.map((l,index)=>`<option value="${index}">${(index+1).toLocaleString(ar?'ar-QA-u-nu-arab':'en-GB')}. ${esc(shopLineProduct(l).name[i])}</option>`).join('')}</select></label><div data-shop-proof-body></div></section>`;
 }
 function mountShopProof(host,scope,locale,loadArtwork){
   const ar=locale==='ar',i=ar?1:0,Q=ServiceQuotes,select=host.querySelector('[data-shop-proof-line]'),body=host.querySelector('[data-shop-proof-body]');
@@ -10,14 +10,15 @@ function mountShopProof(host,scope,locale,loadArtwork){
   if(packed)packed.update(scope.lines,scope.giftBox);
   let release=()=>{},revision=0;
   function choose(){
-    release();release=()=>{};const current=++revision,index=Number(select.value),l=scope.lines[index],p=Q.shopItems[l.sku],brief=Q.shopLineBrief(l);
+    release();release=()=>{};const current=++revision,index=Number(select.value),l=scope.lines[index],p=shopLineProduct(l),brief=Q.shopLineBrief(l);
+    if(brief&&l.product)brief.scope={...brief.scope,product:l.product};
     const name=Q.shopAttachment(l),load=()=>loadArtwork(index);
     let preview='';
     if(l.spec?.decor)preview='<canvas width="800" height="620" class="shop-decor-proof" data-shop-decor role="img"></canvas>';
     else if(brief)preview=designPreview(brief,locale);
-    if(!preview)preview=`<img src="${Q.shopImage(l.sku)}" alt="${esc(p.name[i])}">`;
+    if(!preview)preview=`<img src="${esc(shopListingImage(p))}" alt="${esc(p.name[i])}">`;
     body.innerHTML=`<div class="shop-proof-asset">${preview}${name&&!l.uvPlan?`<button type="button" data-shop-source>${ar?'نزّل ملف التصميم الأصلي':'Download original design'} · <bdi>${esc(name)}</bdi></button><p role="status"></p>`:''}</div>`;
-    if(l.spec?.decor)drawDecorPiece(body.querySelector('[data-shop-decor]'),l.sku,l.spec,locale);
+    if(l.spec?.decor)drawDecorPiece(body.querySelector('[data-shop-decor]'),l.sku,l.spec,locale,p);
     const nested=body.querySelector('[data-design-preview]');if(nested)release=mountDesignPreview(nested,brief.scope,locale,load);
     const original=body.querySelector('[data-shop-source]');
     if(original)original.onclick=async()=>{

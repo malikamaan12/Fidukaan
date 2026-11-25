@@ -1,0 +1,101 @@
+// A listing has its own SKU. Its template selects the physical designer and packing geometry.
+let publicShopListings = null;
+let shopCatalogueRequest = null;
+let shopCatalogueGeneration = 0;
+let loadedShopGeneration = -1;
+
+function shopCatalogueReady() {
+  return loadedShopGeneration === shopCatalogueGeneration;
+}
+
+function invalidateShopCatalogue() {
+  ++shopCatalogueGeneration;
+  shopCatalogueRequest = null;
+}
+
+async function ensureShopCatalogue(force = false) {
+  if (force) invalidateShopCatalogue();
+  if (shopCatalogueRequest) return shopCatalogueRequest;
+  if (shopCatalogueReady()) return;
+  const generation = shopCatalogueGeneration;
+  const request = (async () => {
+    let products;
+    try {
+      const response = await fetch('/api/catalogue', {cache: 'no-store'});
+      if (!response.ok) throw Error('catalogue');
+      ({products} = await response.json());
+    } catch (error) {
+      if (generation !== shopCatalogueGeneration) return ensureShopCatalogue();
+      throw error;
+    }
+    if (generation !== shopCatalogueGeneration) return ensureShopCatalogue();
+    if (!Array.isArray(products)) throw Error('catalogue');
+    const next = new Map();
+    for (const product of products) {
+      if (product.active === false) continue;
+      if (!ServiceQuotes.isShopItem(product.template)) throw Error('catalogue');
+      const template = ServiceQuotes.shopItems[product.template];
+      const saved = product.revision === 0 && product.sku === product.template ?
+        {...template, sku: product.sku, template: product.template, image: ServiceQuotes.shopImage(product.template), revision: 0} :
+        ServiceQuotes.catalogueSnapshot(product, product.template);
+      if (!saved) throw Error('catalogue');
+      const key = product.sku.toLowerCase();
+      if (next.has(key)) throw Error('catalogue');
+      next.set(key, {...saved, group: template.group});
+    }
+    publicShopListings = next;
+    loadedShopGeneration = generation;
+  })();
+  shopCatalogueRequest = request;
+  try { await request; }
+  finally { if (shopCatalogueRequest === request) shopCatalogueRequest = null; }
+}
+
+function shopListings() {
+  return publicShopListings ? Array.from(publicShopListings.values()) : [];
+}
+
+function shopListing(sku) {
+  return typeof sku === 'string' ? publicShopListings?.get(sku.toLowerCase()) : undefined;
+}
+
+function shopListingForTemplate(template) {
+  const original = shopListing(template);
+  return original?.template === template ? original : shopListings().find(p => p.template === template);
+}
+
+function shopListingImage(product) {
+  const src = typeof product.image === 'string' ? product.image : '';
+  if (/^\/api\/catalogue\/photo\?id=[a-f0-9]{64}$/.test(src)) return src;
+  return ServiceQuotes.shopImage(product.template);
+}
+
+function shopListingSnapshot(product) {
+  return ServiceQuotes.catalogueSnapshot(product, product.template);
+}
+
+function shopListingLine(product, details) {
+  return {...details, sku: product.template, ...(product.revision ? {product: shopListingSnapshot(product)} : {})};
+}
+
+function shopLineSku(line) {
+  return line.product?.sku || line.sku;
+}
+
+function shopLineProduct(line) {
+  return line.product || {...ServiceQuotes.shopItems[line.sku], sku: line.sku, template: line.sku, revision: 0};
+}
+
+function shopLineListingState(line) {
+  const current = shopListing(shopLineSku(line));
+  if (!current) return 'unavailable';
+  if (current.template !== line.sku) return 'replaced';
+  return current.revision === (line.product?.revision || 0) ? 'current' : 'changed';
+}
+
+function shopCatalogueNotice(state) {
+  if (state === 'changed') return studioText('This item has updated details or prices.','تغيّرت تفاصيل هذه القطعة أو أسعارها.');
+  if (state === 'replaced') return studioText('This product now uses a different base item. Remove this design and customise the updated product.','تغيّرت القطعة المستخدمة لهذا المنتج. احذف هذا التصميم وخصّص المنتج المحدّث.');
+  if (state === 'unavailable') return studioText('This design is no longer available. Remove it to request your quote.','لم يعد هذا التصميم متاحاً. احذفه لمتابعة طلب عرض السعر.');
+  return '';
+}

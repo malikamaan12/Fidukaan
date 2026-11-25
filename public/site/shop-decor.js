@@ -3,8 +3,8 @@ function shopDecorPage(shop){
   const fields=Q.fieldsFor('decor',{item:p.code});
   const options=(key,keys)=>Object.fromEntries(keys.map(k=>[k,fields[key].options[k]]));
   const select=(key,title,entries,value)=>`<label>${title}<select name="${key}">${shopOption(entries,value)}</select></label>`;
-  return `<main class="shop-shell decor-studio">${shop.navigation()}<div class="shop-wrap">${shop.back()}<div class="decor-head"><h1>${esc(shopPair(p.name))}</h1><p>${t('Set the dimensions, finish and display fitting for your piece.','حدّد أبعاد قطعتك وتشطيبها وطريقة عرضها.')}</p></div>
-    <div class="decor-work"><section class="decor-stage"><canvas width="800" height="620" data-decor-canvas role="img"></canvas><p data-decor-caption></p><img src="${Q.shopImage(shop.sku)}" alt="${esc(shopPair(p.name))}"></section>
+  return `<main class="shop-shell decor-studio">${shop.navigation()}<div class="shop-wrap">${shop.back()}<div class="decor-head"><h1>${esc(shopPair(shop.product.name))}</h1><p>${t('Set the dimensions, finish and display fitting for your piece.','حدّد أبعاد قطعتك وتشطيبها وطريقة عرضها.')}</p></div>
+    <div class="decor-work"><section class="decor-stage"><canvas width="800" height="620" data-decor-canvas role="img"></canvas><p data-decor-caption></p><img src="${esc(shopListingImage(shop.product))}" alt="${esc(shopPair(shop.product.name))}"></section>
     <form data-decor-form class="decor-form"><fieldset><legend>${t('Dimensions','الأبعاد')}</legend><div class="decor-dimensions">${[[t('Width','العرض'),0],[t('Height','الارتفاع'),1],[t('Depth','العمق'),2]].map(([label,i])=>`<label>${label} (${t('mm','مم')})<input data-decor-mm="${i}" inputmode="numeric" dir="ltr" required value="${d.size[i]}"></label>`).join('')}</div></fieldset>
     <fieldset><legend>${t('Surface and display','السطح وطريقة العرض')}</legend><div class="decor-fields">${select('material',t('Material','الخامة'),options('material',['wood','acrylic','metal']),s.material)}${select('finish',t('Finish','التشطيب'),options('finish',['natural','painted','polished']),s.finish)}
     ${select('colour',t('Colour','اللون'),Q.decorColours,d.colour)}${select('display',t('Display fitting','طريقة العرض'),Q.decorFormats[shop.sku].options,d.display)}</div></fieldset>
@@ -13,7 +13,7 @@ function shopDecorPage(shop){
     <label>${t('Quantity','الكمية')}<input name="quantity" inputmode="numeric" maxlength="5" required value="${esc(shop.state.quantity)}"></label>${shop.priceMarkup()}
     <button type="submit" class="shop-btn">${shop.action()}</button></form></div></div>${footer()}</main>`;
 }
-function drawDecorPiece(canvas,sku,s,locale){
+function drawDecorPiece(canvas,sku,s,locale,product){
   const ctx=canvas.getContext('2d'),[W,H]=[canvas.width,canvas.height],d=s.decor,[width,height,depth]=d.size;
   ctx.clearRect(0,0,W,H);const background=ctx.createLinearGradient(0,0,W,H);background.addColorStop(0,'#f8f2e8');background.addColorStop(1,'#e7dee4');
   ctx.fillStyle=background;ctx.fillRect(0,0,W,H);
@@ -66,7 +66,7 @@ function drawDecorPiece(canvas,sku,s,locale){
   }
   ctx.restore();
 
-  const i=locale==='ar'?1:0;canvas.setAttribute('aria-label',ServiceQuotes.shopItems[sku].name[i]+' · '+width+' × '+height+' × '+depth+' '+(i?'مم':'mm')+(d.text?' · '+d.text:''));
+  const i=locale==='ar'?1:0;canvas.setAttribute('aria-label',(product||ServiceQuotes.shopItems[sku]).name[i]+' · '+width+' × '+height+' × '+depth+' '+(i?'مم':'mm')+(d.text?' · '+d.text:''));
 }
 function bindShopDecor(host,shop){
   const form=host.querySelector('[data-decor-form]'),s=shop.state.spec,d=s.decor,t=studioText;
@@ -82,7 +82,7 @@ function bindShopDecor(host,shop){
     shop.state.quantity=form.quantity.value;
     s.material=form.material.value;s.finish=form.finish.value;s.designNote=form.designNote.value;
     d.colour=form.colour.value;d.display=form.display.value;d.text=form.inscription.value;
-    drawDecorPiece(host.querySelector('[data-decor-canvas]'),shop.sku,s,lang);
+    drawDecorPiece(host.querySelector('[data-decor-canvas]'),shop.sku,s,lang,shop.product);
     host.querySelector('[data-decor-caption]').textContent=t('Design preview','معاينة التصميم')+' · '+d.size.map(shopNumber).join(' × ')+t(' mm',' مم');
     if(valid)shop.price(s,qty);else host.querySelector('[data-shop-price]').textContent='—';
   }

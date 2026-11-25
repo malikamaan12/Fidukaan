@@ -72,13 +72,39 @@ function bindServiceBrief(id) {
   });
 }
 
+let catalogueRender=0;
+window.addEventListener('dukaan-catalogue-changed',()=>{
+  invalidateShopCatalogue();
+  try{localStorage.setItem('dukaan-catalogue-update',crypto.randomUUID());}catch{}
+});
+window.addEventListener('storage',event=>{
+  if(event.key==='dukaan-catalogue-update')invalidateShopCatalogue();
+});
+function waitForCatalogue(ticket){
+  releaseProductStudio();releaseProductStudio=()=>{};
+  document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';
+  app.innerHTML=nav()+'<main class="section wrap" role="status"><p>'+studioText('Loading products…','جارٍ تحميل المنتجات…')+'</p></main>';
+  document.getElementById('language').onclick=()=>{lang=lang==='ar'?'en':'ar';localStorage.setItem('studio-lang',lang);render();};
+  ensureShopCatalogue().then(()=>{
+    if(ticket===catalogueRender)render();
+  }).catch(()=>{
+    if(ticket!==catalogueRender)return;
+    const main=app.querySelector('main');
+    main.innerHTML='<p>'+studioText('The catalogue could not be loaded.','تعذّر تحميل الكتالوج.')+'</p><button class="secondary" type="button">'+studioText('Try again','حاول مجدداً')+'</button>';
+    main.querySelector('button').onclick=render;
+  });
+}
 render=function() {
+  const ticket=++catalogueRender;
   const previous=document.getElementById('enquiry');
   const [requested,idRequested]=location.hash.replace(/^#\/?/,'').split('/');
   if(requested==='portfolio'||(['service','contact'].includes(requested)&&idRequested&&!ServiceQuotes.isProduction(idRequested))){
     history.replaceState(history.state,'',idRequested==='storefront'?'#/shop/bag':'#/shop');
   }
   const hash=location.hash,[page,id,slug]=hash.replace(/^#\/?/,'').split('/');
+  if(!['admin','contact'].includes(page) && !shopCatalogueReady()){
+    waitForCatalogue(ticket);return;
+  }
   const contact=hash==='#/contact/gifts';
   if (editingGiftEnquiry && !contact && !(page==='service' && id==='gifts' && editingGiftEnquiry.kind==='service') &&
       !(page==='builder' && editingGiftEnquiry.kind==='gift') && !(page==='jewellery' && editingGiftEnquiry.kind==='jewellery')) editingGiftEnquiry=null;
@@ -92,7 +118,7 @@ render=function() {
   const brand=studioText('Dukaan Qatar','دكان قطر');
   const name=services.find(s=>s.id===id);
   const titles={shop:studioText('Shop personalised products','متجر المنتجات المخصّصة'),builder:studioText('Design a gift','صمّم هديتك'),jewellery:studioText('Name necklace studio','استوديو قلادات الأسماء'),contact:t().navContact,admin:L().admin};
-  document.title=(page==='service'&&name?title(name):titles[page]||studioText('Personalised gifts, prints and decor','هدايا ومطبوعات وديكور حسب الطلب'))+' | '+brand;
+  document.title=(page==='admin'&&id==='catalogue'?studioText('Product catalogue','كتالوج المنتجات'):page==='service'&&name?title(name):titles[page]||studioText('Personalised gifts, prints and decor','هدايا ومطبوعات وديكور حسب الطلب'))+' | '+brand;
   const metadata=document.querySelector('meta[name=description]');
   if(metadata)metadata.content=studioText('Design personalised gifts, name jewellery, custom decor, UV prints and 3D-printed pieces in Qatar. Request one quote for your bag.','صمّم هدايا ومجوهرات بأسماء وقطع ديكور ومطبوعات UV وقطعاً مطبوعة ثلاثية الأبعاد في قطر. اطلب عرض سعر واحداً لكل ما في سلّتك.');
   priorDetailRender();

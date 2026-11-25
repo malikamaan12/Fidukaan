@@ -1,0 +1,681 @@
+/* Staff product catalogue. Product identity and edit revisions are issued by the server. */
+const dukaanCatalogueAdmin = (() => {
+  const t = (english, arabic) => studioText(english, arabic);
+  const pair = values => values?.[lang === 'ar' ? 1 : 0] || '';
+  const groups = ['uv', 'print', 'gifts', 'jewellery', 'decor'];
+  const groupName = key => pair(ServiceQuotes.shopGroups[key]);
+  const endpoint = '/api/admin/catalogue';
+  const pageSize = 8;
+  const maxImageBytes = 5 * 1024 * 1024;
+  const skuPattern = /^[a-z\d](?:[a-z\d_-]{0,62}[a-z\d])?$/i;
+  const csvHeader = 'sku,template,name_en,name_ar,description_en,description_ar,unit_qar,setup_qar,active,revision';
+  let previousMount;
+  let resume;
+
+  function html(value) {
+    return String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[char]));
+  }
+
+  function imageUrl(path) {
+    if (!path) return '';
+    try {
+      const url = new URL(path, document.baseURI);
+      return url.origin === location.origin && /^https?:$/.test(url.protocol) ? url.href : '';
+    } catch {
+      return '';
+    }
+  }
+
+  function numberText(value) {
+    return new Intl.NumberFormat(lang === 'ar' ? 'ar-QA' : 'en-QA').format(value);
+  }
+
+  function decimal(value) {
+    const input = String(value).trim().replace(/[٠-٩]/g, n => String(n.charCodeAt(0) - 1632))
+      .replace(/[۰-۹]/g, n => String(n.charCodeAt(0) - 1776)).replace(/٫/g, '.');
+    if (!/^\d+(?:\.\d{1,2})?$/.test(input)) return NaN;
+    const amount = Number(input);
+    return amount <= 1000000 ? amount : NaN;
+  }
+
+  function option(value, text, selected) {
+    return `<option value="${html(value)}"${value === selected ? ' selected' : ''}>${html(text)}</option>`;
+  }
+
+  function notify(element, message, error = false) {
+    element.textContent = message;
+    element.classList.toggle('cat-error', error);
+    element.setAttribute('role', error ? 'alert' : 'status');
+  }
+
+  async function request(body) {
+    const init = {cache:'no-store', credentials:'same-origin'};
+    if (body) {
+      init.method = 'POST';
+      if (body instanceof FormData) init.body = body;
+      else {
+        init.headers = {'Content-Type':'application/json'};
+        init.body = JSON.stringify(body);
+      }
+    }
+    const response = await fetch(endpoint, init);
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const error = new Error(String(result.error || ''));
+      Object.assign(error, {status:response.status, field:result.field, row:result.row});
+      throw error;
+    }
+    return result;
+  }
+
+  function fieldTitle(key) {
+    const labels = {
+      sku: ['SKU', 'رمز المنتج'], template: ['Design template', 'قالب التخصيص'],
+      name_en: ['English name', 'الاسم بالإنجليزية'], name_ar: ['Arabic name', 'الاسم بالعربية'],
+      description_en: ['English description', 'الوصف بالإنجليزية'], description_ar: ['Arabic description', 'الوصف بالعربية'],
+      name: ['Product names', 'أسماء المنتج'], description: ['Descriptions', 'أوصاف المنتج'],
+      unit: ['Unit price', 'سعر القطعة'], setup: ['Setup fee', 'رسوم التجهيز'],
+      unit_qar: ['Unit price', 'سعر القطعة'], setup_qar: ['Setup fee', 'رسوم التجهيز'],
+      active: ['Visibility', 'حالة العرض'], revision: ['Revision', 'رقم الإصدار'],
+      image: ['Product photo', 'صورة المنتج'], photo: ['Product photo', 'صورة المنتج'],
+      csv: ['CSV file', 'ملف CSV']
+    };
+    return pair(labels[key]) || String(key || '');
+  }
+
+  function errorText(error) {
+    const code = String(error.message || '').toLowerCase();
+    let reason;
+    if (error.status === 403 || error.status === 401) reason = L().unauth;
+    else if (code === 'duplicate_row') reason = t('This SKU appears more than once in the CSV. Keep one row per SKU.', 'تكرّر هذا الرمز في ملف CSV. احتفظ بصف واحد لكل رمز منتج.');
+    else if (code === 'duplicate_sku') reason = t('This SKU already exists. Select it to edit the product, or choose a different SKU.', 'هذا الرمز موجود بالفعل. اختره لتعديل المنتج، أو استخدم رمزاً آخر.');
+    else if (code === 'reserved_sku') reason = t('The shop uses this code for navigation. Choose a different SKU.', 'هذا الرمز مستخدم للتنقّل في المتجر. اختر رمزاً آخر.');
+    else if (code === 'invalid_sku') reason = skuHelp();
+    else if (code === 'revision_conflict' || error.status === 409) reason = t('The saved revision has changed. Review the latest version before applying your changes.', 'تغيّر الإصدار المحفوظ. راجع أحدث إصدار قبل تطبيق تعديلاتك.');
+    else if (code === 'invalid_header') reason = t('Use the column names and order in the CSV template.', 'استخدم أسماء الأعمدة وترتيبها كما في قالب CSV.');
+    else if (code === 'file_too_large') reason = t('Upload a CSV file of 1 MB or less.', 'ارفع ملف CSV بحجم ١ ميغابايت أو أقل.');
+    else if (/photo|image/.test(code)) reason = imageHelp();
+    else if (code === 'template_locked') reason = t('A built-in product keeps its original design template.', 'يحتفظ المنتج الأساسي بقالب تخصيصه الأصلي.');
+    else if (/template/.test(code)) reason = t('Choose a valid design template for this SKU.', 'اختر قالب تخصيص صالحاً لهذا الرمز.');
+    else if (error.field === 'revision') reason = t('Leave the revision blank for a new SKU or enter the saved revision for an update.', 'اترك رقم الإصدار فارغاً للمنتج الجديد أو أدخل رقم الإصدار المحفوظ للتحديث.');
+    else if (code === 'too_many_rows') reason = t('Upload up to 100 product rows at a time.', 'ارفع حتى ١٠٠ صف منتج في كل مرة.');
+    else if (/csv|rows|encoding/.test(code)) reason = t('Check the CSV format and upload up to 100 product rows in UTF-8.', 'تحقّق من تنسيق CSV وارفع حتى ١٠٠ صف منتج بترميز UTF-8.');
+    else if (['unit','unit_qar','setup','setup_qar'].includes(error.field)) reason = priceHelp();
+    else if (error.field === 'active') reason = t('Enter true for visible or false for hidden.', 'أدخل true للعرض أو false للإخفاء.');
+    else if (error.field === 'name') reason = t('Enter a name in each language, up to 120 characters each.', 'أدخل اسماً بكل لغة، وبحد أقصى ١٢٠ حرفاً لكل اسم.');
+    else if (error.field === 'description') reason = t('Enter a description in each language, up to 1,000 characters each.', 'أدخل وصفاً بكل لغة، وبحد أقصى ١٠٠٠ حرف لكل وصف.');
+    else if (error.status === 400 || error.status === 422) reason = t('Check the product details and try again.', 'تحقّق من تفاصيل المنتج وحاول مجدداً.');
+    else reason = t('Could not reach the catalogue. Please try again.', 'تعذّر الاتصال بالكتالوج. حاول مجدداً.');
+    const where = [];
+    if (Number.isInteger(error.row)) where.push(t('Row ', 'الصف ') + numberText(error.row));
+    if (error.field) where.push(fieldTitle(error.field));
+    return where.length ? where.join(' · ') + ' — ' + reason : reason;
+  }
+
+  function imageHelp() {
+    return t('Use a JPG, PNG or WebP image up to 5 MB and 20 megapixels.', 'استخدم صورة JPG أو PNG أو WebP بحجم أقصاه ٥ ميغابايت وبدقّة تصل إلى ٢٠ ميغابكسل.');
+  }
+
+  function skuHelp() {
+    return t('Use 1–64 English letters or digits. Hyphens and underscores may go between letters or digits.', 'استخدم من ١ إلى ٦٤ حرفاً إنجليزياً أو رقماً. يمكن وضع الشرطة أو الشرطة السفلية بين الحروف والأرقام.');
+  }
+
+  function priceHelp() {
+    return t('Enter a QAR amount from 0 to 1,000,000 with up to two decimal places.', 'أدخل مبلغاً بين ٠ ومليون ريال قطري، وبمنزلتين عشريتين كحد أقصى.');
+  }
+
+  function page() {
+    resume = previousMount?.root.isConnected ? previousMount.snapshot() : null;
+    previousMount?.release();
+    previousMount = null;
+    return `<main class="cat-page">${studioNavigation('#/admin', t('Team workspace','مساحة الفريق'))}
+      <div class="cat-wrap"><header class="cat-heading">
+        <h1>${t('Shop catalogue','كتالوج المتجر')}</h1>
+        <a href="#/shop" class="cat-text-link">${t('View shop','عرض المتجر')} <span aria-hidden="true">↗</span></a>
+      </header><div id="admin-catalogue"><p class="cat-message" role="status">${t('Loading products…','جارٍ تحميل المنتجات…')}</p></div></div>
+      ${footer()}</main>`;
+  }
+
+  function workspace() {
+    return `<div class="cat-actions">
+      <button type="button" class="cat-button cat-primary" data-catalogue-new>${t('Add product','أضف منتجاً')}</button>
+      <button type="button" class="cat-button" data-catalogue-import aria-expanded="false" aria-controls="cat-import-panel">${t('Import CSV','استيراد CSV')}</button>
+    </div>
+    <section class="cat-panel cat-import-panel" id="cat-import-panel" hidden>
+      <h2>${t('Import products','استيراد منتجات')}</h2>
+      <p class="cat-help">${t('Use one row per product, up to 100 rows. For new SKUs leave the revision empty. For updates, use the revision shown in the product editor.', 'استخدم صفاً لكل منتج وبحد أقصى ١٠٠ صف. اترك الإصدار فارغاً للمنتجات الجديدة. للتحديث استخدم رقم الإصدار الظاهر في محرّر المنتج.')}</p>
+      <div class="cat-import-tools"><label class="cat-field">${t('CSV file (UTF-8)','ملف CSV بترميز UTF-8')}
+        <input type="file" data-catalogue-csv accept=".csv,text/csv">
+      </label><button type="button" class="cat-text-link" data-catalogue-template>${t('Download CSV template','تنزيل قالب CSV')}</button></div>
+      <p data-catalogue-import-status class="cat-message" role="status"></p>
+      <div class="cat-import-buttons"><button type="button" class="cat-button cat-primary" data-catalogue-import-confirm disabled>${t('Import products','استيراد المنتجات')}</button>
+      <button type="button" class="cat-button" data-catalogue-import-check hidden>${t('Check file again','إعادة فحص الملف')}</button></div>
+    </section>
+    <p data-catalogue-status-message class="cat-message" role="status"></p>
+    <div class="cat-columns">
+      <section class="cat-panel cat-index" aria-labelledby="cat-products-title">
+        <div class="cat-index-head"><h2 id="cat-products-title">${t('Products','المنتجات')}</h2></div>
+        <div class="cat-filters"><label class="cat-field cat-search">${t('Search products','البحث في المنتجات')}
+          <input type="search" dir="auto" data-catalogue-search placeholder="${t('SKU or product name','رمز المنتج أو اسمه')}"></label>
+          <label class="cat-field">${t('Collection','المجموعة')}<select data-catalogue-collection>
+            ${option('',t('All collections','كل المجموعات'),'')}${groups.map(key=>option(key,groupName(key),'')).join('')}</select></label>
+          <label class="cat-field">${t('Visibility','حالة العرض')}<select data-catalogue-status>
+            ${option('',t('All products','كل المنتجات'),'')}${option('visible',t('Visible','ظاهر'),'')}${option('hidden',t('Hidden','مخفي'),'')}</select></label>
+        </div><p class="cat-count" data-catalogue-count aria-live="polite"></p>
+        <div class="cat-list" data-catalogue-list></div>
+        <div class="cat-pager" data-catalogue-pager></div>
+      </section>
+      <section class="cat-panel cat-editor" data-catalogue-editor aria-labelledby="cat-editor-title"></section>
+    </div>`;
+  }
+
+  function emptyDraft(template) {
+    return {sku:'', template:template.sku, name:['',''], description:['',''], unit:String(template.unit),
+      setup:String(template.setup), active:false, revision:null, image:'', removePhoto:false};
+  }
+
+  function draftFrom(product) {
+    return {...product, name:[...product.name], description:[...product.description],
+      unit:String(product.unit), setup:String(product.setup), removePhoto:false};
+  }
+
+  function downloadTemplate(template) {
+    const sample = ['DUK-SAMPLE-01',template.sku,'Sample product','منتج تجريبي',
+      'A customisable sample item.','قطعة تجريبية قابلة للتخصيص.',String(template.unit),String(template.setup),'false',''];
+    const csv = '\uFEFF' + csvHeader + '\r\n' + sample.join(',') + '\r\n';
+    const url = URL.createObjectURL(new Blob([csv], {type:'text/csv;charset=utf-8'}));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'dukaan-product-template.csv';
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function editorMarkup(draft, templates) {
+    const selected = templates.find(item => item.sku === draft.template);
+    const existing = draft.revision !== null;
+    const builtIn = existing && templates.some(item => item.sku.toLowerCase() === draft.sku.toLowerCase());
+    const languages = lang === 'ar' ? ['ar','en'] : ['en','ar'];
+    function languageFields(language) {
+      const arabic = language === 'ar', index = arabic ? 1 : 0, dir = arabic ? 'rtl' : 'ltr';
+      return `<div class="cat-language-fields"><label class="cat-field">${fieldTitle('name_' + language)}
+        <input name="name_${language}" lang="${language}" dir="${dir}" value="${html(draft.name[index])}" maxlength="120" required></label>
+        <label class="cat-field">${fieldTitle('description_' + language)}<textarea name="description_${language}" lang="${language}" dir="${dir}" rows="3" maxlength="1000" required>${html(draft.description[index])}</textarea></label></div>`;
+    }
+    return `<div class="cat-editor-head"><div><h2 id="cat-editor-title" tabindex="-1">${existing?t('Edit product','تعديل المنتج'):t('New product','منتج جديد')}</h2>
+      ${existing?`<p class="cat-revision"><bdi>${html(draft.sku)}</bdi> · ${t('Revision ','الإصدار ')}${numberText(draft.revision)}</p>`:''}</div>
+      <button type="button" class="cat-text-link cat-browse" data-catalogue-browse>${t('Product list','قائمة المنتجات')}</button></div>
+      <form data-catalogue-form novalidate><fieldset class="cat-form-controls">
+        <div class="cat-identity">
+          <label class="cat-field">${t('SKU','رمز المنتج (SKU)')}<input name="sku" value="${html(draft.sku)}" dir="ltr" maxlength="64" spellcheck="false" autocapitalize="off" autocomplete="off" ${existing?'readonly':'required'}></label>
+          <label class="cat-field">${t('Collection','المجموعة')}<select name="collection" ${builtIn?'disabled':''}>
+            ${groups.map(key=>option(key,groupName(key),selected.group)).join('')}</select></label>
+          <label class="cat-field">${fieldTitle('template')}<select name="template" ${builtIn?'disabled':''}>
+            ${templates.filter(item=>item.group===selected.group).map(item=>option(item.sku,pair(item.name),draft.template)).join('')}</select>
+            <bdi class="cat-template-code" data-catalogue-template-code>${html(draft.template)}</bdi></label>
+        </div>
+        <div class="cat-block"><h3>${t('Product details','تفاصيل المنتج')}</h3>
+          <div class="cat-language-grid">${languages.map(languageFields).join('')}</div></div>
+        <div class="cat-block"><h3>${t('Sample pricing','الأسعار التقديرية')}</h3><div class="cat-prices">
+          ${['unit','setup'].map(key=>`<label class="cat-field">${fieldTitle(key)} <span class="cat-price-input"><input name="${key}" value="${html(draft[key])}" inputmode="decimal" dir="ltr" required><span>${t('QAR','ر.ق.')}</span></span></label>`).join('')}
+        </div></div>
+        <div class="cat-block"><h3>${t('Product photo','صورة المنتج')}</h3><div class="cat-photo-row">
+          <div class="cat-photo"><img data-catalogue-photo-preview alt="${t('Product photo preview','معاينة صورة المنتج')}"></div>
+          <div><label class="cat-field">${t('Upload a photo','رفع صورة')}<input type="file" name="image" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" aria-describedby="cat-photo-help"></label>
+            <p class="cat-help" id="cat-photo-help">${imageHelp()}</p><p class="cat-file-name" data-catalogue-photo-name dir="auto"></p><button type="button" class="cat-text-link" data-catalogue-reset-photo hidden>${t('Use template photo','استخدم صورة القالب')}</button></div></div></div>
+        <label class="cat-publish"><input type="checkbox" name="active" ${draft.active?'checked':''}><span>${t('Visible in the shop','عرض المنتج في المتجر')}</span></label>
+      </fieldset>
+      <div class="cat-save-row"><button type="submit" class="cat-button cat-primary" data-catalogue-save>${t('Save product','احفظ المنتج')}</button>
+        <a data-catalogue-view class="cat-text-link" ${existing && draft.active?`href="#/shop/${encodeURIComponent(draft.sku)}"`:'hidden'}>${t('View product','عرض المنتج')} <span aria-hidden="true">↗</span></a></div>
+      <p class="cat-message" data-catalogue-form-status role="status"></p><button type="button" data-catalogue-latest class="cat-text-link" hidden>${t('Load the latest saved version','تحميل أحدث إصدار محفوظ')}</button>
+      </form>`;
+  }
+
+  async function mount() {
+    const root = document.getElementById('admin-catalogue');
+    if (!root) return;
+    const savedState = resume;
+    resume = null;
+    let products, templates;
+    try {
+      ({products, templates} = await request());
+      if (!Array.isArray(products) || !Array.isArray(templates) || !templates.length) throw new Error();
+    } catch (error) {
+      if (!root.isConnected) return;
+      const denied = error.status === 401 || error.status === 403;
+      root.innerHTML = `<div class="cat-panel cat-load-error"><p role="alert">${html(errorText(error))}</p>
+        ${denied?'':`<button type="button" class="cat-button" data-catalogue-retry>${t('Try again','حاول مجدداً')}</button>`}</div>`;
+      root.querySelector('[data-catalogue-retry]')?.addEventListener('click', () => {
+        resume = savedState;
+        root.textContent = t('Loading products…','جارٍ تحميل المنتجات…');
+        mount();
+      });
+      return;
+    }
+    if (!root.isConnected) return;
+    root.innerHTML = workspace();
+    const find = selector => root.querySelector(selector);
+    const editor = find('[data-catalogue-editor]');
+    const search = find('[data-catalogue-search]');
+    const collection = find('[data-catalogue-collection]');
+    const status = find('[data-catalogue-status]');
+    const bulkPanel = find('#cat-import-panel');
+    const bulkStatus = find('[data-catalogue-import-status]');
+    const confirmImport = find('[data-catalogue-import-confirm]');
+    const checkImport = find('[data-catalogue-import-check]');
+    const templateMap = new Map(templates.map(item => [item.sku, item]));
+    const templateFor = () => templateMap.get(draft.template);
+    let draft = savedState?.draft || (products[0] ? draftFrom(products[0]) : emptyDraft(templates[0]));
+    let photoFile = savedState?.photoFile || null;
+    let dirty = savedState?.dirty || false;
+    let listPage = savedState?.listPage || 0;
+    let photoUrl = '', photoCheck = 0, photoPending = false, busy = false;
+    let csvFile = null, csvCheck = 0, csvReady = false;
+    const getForm = () => find('[data-catalogue-form]');
+    const bySku = sku => products.find(row => row.sku.toLowerCase() === sku.toLowerCase());
+    search.value = savedState?.search || '';
+    collection.value = savedState?.collection || '';
+    status.value = savedState?.status || '';
+
+    function releasePhoto() {
+      if (photoUrl) URL.revokeObjectURL(photoUrl);
+      photoUrl = '';
+    }
+
+    function readFields() {
+      const f = getForm().elements;
+      Object.assign(draft, {sku:f.sku.value.trim(), name:[f.name_en.value,f.name_ar.value],
+        description:[f.description_en.value,f.description_ar.value], unit:f.unit.value, setup:f.setup.value, active:f.active.checked});
+    }
+
+    previousMount = {root, snapshot:() => {
+      readFields();
+      return {draft, dirty, photoFile, listPage, search:search.value, collection:collection.value, status:status.value,
+        bulkOpen:!bulkPanel.hidden, csvFile};
+    }, release:releasePhoto};
+
+    function drawList() {
+      const needle = shopSearchText(search.value);
+      const rows = products.filter(item => (!collection.value || collection.value === item.group)
+        && (!status.value || item.active === (status.value === 'visible'))
+        && (!needle || [item.sku,...item.name].some(value=>shopSearchText(value).includes(needle))));
+      const pages = Math.max(1,Math.ceil(rows.length / pageSize));
+      listPage = Math.max(0, Math.min(pages - 1,listPage));
+      const start = rows.length ? listPage * pageSize + 1 : 0;
+      const end = Math.min(rows.length, (listPage + 1) * pageSize);
+      const range = start === end ? numberText(start) : numberText(start) + '–' + numberText(end);
+      find('[data-catalogue-count]').textContent = t('Showing ','عرض ') + range + t(' of ',' من أصل ') + numberText(rows.length);
+      find('[data-catalogue-list]').innerHTML = rows.length ? rows.slice(listPage*pageSize,(listPage+1)*pageSize).map(item => {
+        const src = imageUrl(item.image);
+        return `<button type="button" class="cat-item" data-catalogue-row="${html(item.sku)}"
+          ${draft.revision !== null && draft.sku === item.sku?'aria-current="true"':''}>
+          ${src?`<img src="${html(src)}" alt="" loading="lazy" width="54" height="54">`:'<span class="cat-item-no-image"></span>'}
+          <span class="cat-item-text"><strong dir="auto">${html(pair(item.name))}</strong><span><bdi>${html(item.sku)}</bdi></span></span>
+          <span class="cat-state ${item.active?'visible':''}">${item.active?t('Visible','ظاهر'):t('Hidden','مخفي')}</span>
+        </button>`;
+      }).join('') : `<p class="cat-empty">${t('No products match these filters.','لا توجد منتجات تطابق عوامل التصفية.')}</p>`;
+      find('[data-catalogue-pager]').innerHTML = pages > 1 ?
+        `<button type="button" class="cat-page-button" data-catalogue-step="-1" ${listPage===0?'disabled':''}>${t('Previous','السابق')}</button>
+        <span>${numberText(listPage+1)} / ${numberText(pages)}</span>
+        <button type="button" class="cat-page-button" data-catalogue-step="1" ${listPage===pages-1?'disabled':''}>${t('Next','التالي')}</button>` : '';
+    }
+
+    function originalPhoto() {
+      if (draft.revision === null) return '';
+      const saved = bySku(draft.sku);
+      if (!saved) return '';
+      const source = imageUrl(saved.image);
+      return source !== imageUrl(templateMap.get(saved.template)?.image) ? source : '';
+    }
+
+    function drawPhoto() {
+      releasePhoto();
+      if (photoFile) photoUrl = URL.createObjectURL(photoFile);
+      const override = originalPhoto();
+      const src = photoUrl || (!draft.removePhoto && override) || imageUrl(templateFor().image);
+      const image = find('[data-catalogue-photo-preview]');
+      if (src) image.src = src;
+      else image.removeAttribute('src');
+      image.hidden = !src;
+      find('[data-catalogue-photo-name]').textContent = photoFile?.name || '';
+      find('[data-catalogue-reset-photo]').hidden = !photoFile && (draft.removePhoto || !override);
+    }
+
+    function locks() {
+      const form = getForm();
+      form.querySelector('.cat-form-controls').disabled = busy;
+      find('[data-catalogue-save]').disabled = busy || photoPending;
+      find('[data-catalogue-new]').disabled = busy;
+      find('[data-catalogue-import]').disabled = busy;
+      find('[data-catalogue-csv]').disabled = busy;
+      confirmImport.disabled = busy || !csvReady;
+      checkImport.disabled = busy;
+      const language = root.closest('.cat-page')?.querySelector('#language');
+      if (language) language.disabled = busy || photoPending;
+      form.setAttribute('aria-busy',String(busy || photoPending));
+    }
+
+    function drawEditor(focus = false) {
+      editor.innerHTML = editorMarkup(draft,templates);
+      drawPhoto();
+      locks();
+      if (focus) editor.querySelector('#cat-editor-title').focus();
+    }
+
+    function selectProduct(product, focus = true) {
+      photoCheck++;
+      photoPending = false;
+      photoFile = null;
+      dirty = false;
+      draft = product ? draftFrom(product) : emptyDraft(templates[0]);
+      drawEditor(focus);
+      drawList();
+    }
+
+    function canLeaveDraft() {
+      return !busy && (!dirty || window.confirm(t('Discard your unsaved product changes?', 'هل تريد تجاهل التعديلات غير المحفوظة على المنتج؟')));
+    }
+
+    function invalid(field, message) {
+      const control = getForm().elements.namedItem(field);
+      if (control) {
+        control.setAttribute('aria-invalid','true');
+        control.focus();
+      }
+      notify(find('[data-catalogue-form-status]'), message, true);
+      return false;
+    }
+
+    function validDraft() {
+      const f = getForm().elements;
+      if (!skuPattern.test(draft.sku)) return invalid('sku',skuHelp());
+      const fields = ['name_en','name_ar','description_en','description_ar'];
+      for (const key of fields) {
+        if (!f[key].value.trim()) return invalid(key, t('Enter the ', 'يرجى إدخال ') + fieldTitle(key) + '.');
+      }
+      for (const key of ['unit','setup']) {
+        if (!Number.isFinite(decimal(draft[key]))) return invalid(key,fieldTitle(key) + ' — ' + priceHelp());
+      }
+      return true;
+    }
+
+    async function selectPhoto(input) {
+      const file = input.files[0];
+      if (!file) return;
+      const check = ++photoCheck;
+      photoPending = true;
+      locks();
+      let testUrl;
+      try {
+        const allowed = /\.(?:png|jpe?g|webp)$/i.test(file.name) && (!file.type || ['image/png','image/jpeg','image/webp'].includes(file.type));
+        if (!allowed || !file.size || file.size > maxImageBytes) throw new Error();
+        testUrl = URL.createObjectURL(file);
+        const image = new Image();
+        image.src = testUrl;
+        await image.decode();
+        if (!image.naturalWidth || !image.naturalHeight || image.naturalWidth * image.naturalHeight > 20000000) throw new Error();
+        if (check !== photoCheck || !root.isConnected) return;
+        photoFile = file;
+        draft.removePhoto = false;
+        dirty = true;
+        notify(find('[data-catalogue-form-status]'),'');
+        drawPhoto();
+      } catch {
+        if (check !== photoCheck || !root.isConnected) return;
+        input.value = '';
+        invalid('image',imageHelp());
+      } finally {
+        if (testUrl) URL.revokeObjectURL(testUrl);
+        if (check === photoCheck && root.isConnected) {
+          photoPending = false;
+          locks();
+        }
+      }
+    }
+
+    function editTemplate(control) {
+      const old = templateFor();
+      const f = getForm().elements;
+      if (control.name === 'collection') {
+        const options = templates.filter(item=>item.group === control.value);
+        f.template.innerHTML = options.map(item=>option(item.sku,pair(item.name),options[0].sku)).join('');
+      }
+      draft.template = f.template.value;
+      find('[data-catalogue-template-code]').textContent = draft.template;
+      const next = templateFor();
+      if (draft.revision === null) {
+        for (const key of ['unit','setup']) {
+          if (decimal(f[key].value) === old[key]) f[key].value = draft[key] = String(next[key]);
+        }
+      }
+      dirty = true;
+      drawPhoto();
+    }
+
+    async function saveProduct() {
+      if (busy || photoPending) return;
+      readFields();
+      if (!validDraft()) return;
+      const product = {sku:draft.sku, template:draft.template, name:draft.name.map(s=>s.trim()),
+        description:draft.description.map(s=>s.trim()), unit:decimal(draft.unit), setup:decimal(draft.setup), active:draft.active};
+      const payload = {action:'save', product, expectedRevision:draft.revision};
+      if (draft.removePhoto) payload.removePhoto = true;
+      let body = payload;
+      if (photoFile) {
+        body = new FormData();
+        body.set('payload',JSON.stringify(payload));
+        body.set('photo',photoFile);
+      }
+      busy = true;
+      locks();
+      notify(find('[data-catalogue-form-status]'),t('Saving product…','جارٍ حفظ المنتج…'));
+      find('[data-catalogue-latest]').hidden = true;
+      try {
+        const {product:saved} = await request(body);
+        window.dispatchEvent(new Event('dukaan-catalogue-changed'));
+        if (!root.isConnected) return;
+        const index = products.findIndex(item=>item.sku.toLowerCase() === saved.sku.toLowerCase());
+        if (index === -1) {
+          products = [saved,...products];
+          listPage = 0;
+        }
+        else products[index] = saved;
+        selectProduct(saved,false);
+        notify(find('[data-catalogue-form-status]'),t('Product saved.','تم حفظ المنتج.'));
+      } catch (error) {
+        if (!root.isConnected) return;
+        notify(find('[data-catalogue-form-status]'),errorText(error),true);
+        const field = ({unit_qar:'unit',setup_qar:'setup',photo:'image'})[error.field] || error.field;
+        const control = field && getForm().elements.namedItem(field);
+        if (control) control.setAttribute('aria-invalid','true');
+        find('[data-catalogue-latest]').hidden = error.status !== 409;
+      } finally {
+        busy = false;
+        if (root.isConnected) locks();
+      }
+    }
+
+    async function reloadSelected() {
+      if (busy) return;
+      const sku = draft.sku;
+      busy = true;
+      locks();
+      try {
+        const data = await request();
+        if (!root.isConnected) return;
+        products = data.products;
+        const saved = bySku(sku);
+        if (saved) {
+          selectProduct(saved);
+          notify(find('[data-catalogue-form-status]'),t('Loaded the latest saved version.','تم تحميل أحدث إصدار محفوظ.'));
+        } else {
+          drawList();
+          notify(find('[data-catalogue-form-status]'),t('This SKU is no longer in the catalogue.','لم يعد هذا الرمز موجوداً في الكتالوج.'),true);
+        }
+      } catch (error) {
+        if (root.isConnected) notify(find('[data-catalogue-form-status]'),errorText(error),true);
+      } finally {
+        busy = false;
+        if (root.isConnected) locks();
+      }
+    }
+
+    function importSummary(result) {
+      return lang === 'ar'
+        ? `منتجات جديدة ${numberText(result.created)} · منتجات محدّثة ${numberText(result.updated)}`
+        : `${numberText(result.created)} new · ${numberText(result.updated)} updated`;
+    }
+
+    async function runImport(preview) {
+      if (busy || !csvFile || (!preview && !csvReady)) return;
+      const check = ++csvCheck;
+      const file = csvFile;
+      csvReady = false;
+      checkImport.hidden = true;
+      if (!preview) busy = true;
+      locks();
+      const body = new FormData();
+      body.set('payload',JSON.stringify({action:'import',preview}));
+      body.set('csv',file);
+      notify(bulkStatus,preview?t('Checking file…','جارٍ فحص الملف…'):t('Importing products…','جارٍ استيراد المنتجات…'));
+      try {
+        if (!file.size || file.size > 1024 * 1024) {
+          throw Object.assign(new Error(file.size ? 'file_too_large' : 'invalid_csv'), {status:400});
+        }
+        const result = await request(body);
+        if (!preview) window.dispatchEvent(new Event('dukaan-catalogue-changed'));
+        if (!root.isConnected || check !== csvCheck) return;
+        if (preview) {
+          csvReady = true;
+          notify(bulkStatus,file.name + ' · ' + importSummary(result));
+        } else {
+          csvFile = null;
+          find('[data-catalogue-csv]').value = '';
+          notify(bulkStatus,t('Import complete. ','اكتمل الاستيراد. ') + importSummary(result));
+          try {
+            const data = await request();
+            if (!root.isConnected) return;
+            products = data.products;
+            if (!dirty && draft.revision !== null) selectProduct(bySku(draft.sku) || products[0],false);
+            else drawList();
+          } catch {
+            if (root.isConnected) notify(find('[data-catalogue-status-message]'),
+              t('Products were imported. Reload the page to refresh the list.','تم استيراد المنتجات. أعد تحميل الصفحة لتحديث القائمة.'));
+          }
+        }
+      } catch (error) {
+        if (!root.isConnected || check !== csvCheck) return;
+        notify(bulkStatus,errorText(error),true);
+        checkImport.hidden = false;
+      } finally {
+        if (!preview) busy = false;
+        if (root.isConnected && check === csvCheck) locks();
+      }
+    }
+
+    function setBulkOpen(open) {
+      bulkPanel.hidden = !open;
+      find('[data-catalogue-import]').setAttribute('aria-expanded',String(open));
+      if (open) find('[data-catalogue-csv]').focus();
+    }
+
+    root.addEventListener('click', event => {
+      const button = event.target.closest('button');
+      if (!button || busy) return;
+      if (button.hasAttribute('data-catalogue-new')) {
+        if (canLeaveDraft()) selectProduct(null);
+      } else if (button.hasAttribute('data-catalogue-row')) {
+        const item = bySku(button.dataset.catalogueRow);
+        if (item && draft.revision !== null && draft.sku === item.sku) editor.querySelector('#cat-editor-title').focus();
+        else if (item && canLeaveDraft()) selectProduct(item);
+      } else if (button.hasAttribute('data-catalogue-step')) {
+        listPage += Number(button.dataset.catalogueStep);
+        drawList();
+        find('[data-catalogue-row]')?.focus();
+      } else if (button.hasAttribute('data-catalogue-browse')) search.focus();
+      else if (button.hasAttribute('data-catalogue-import')) setBulkOpen(bulkPanel.hidden);
+      else if (button.hasAttribute('data-catalogue-template')) downloadTemplate(templateFor());
+      else if (button.hasAttribute('data-catalogue-import-check')) runImport(true);
+      else if (button.hasAttribute('data-catalogue-import-confirm')) runImport(false);
+      else if (button.hasAttribute('data-catalogue-latest')) reloadSelected();
+      else if (button.hasAttribute('data-catalogue-reset-photo')) {
+        photoCheck++;
+        photoPending = false;
+        photoFile = null;
+        draft.removePhoto = !!originalPhoto();
+        getForm().elements.image.value = '';
+        dirty = true;
+        drawPhoto();
+        locks();
+      }
+    });
+    root.addEventListener('input', event => {
+      const input = event.target;
+      if (input === search) {
+        listPage = 0;
+        drawList();
+      } else if (input.form === getForm() && input.type !== 'file') {
+        input.removeAttribute('aria-invalid');
+        readFields();
+        dirty = true;
+      }
+    });
+    root.addEventListener('change', event => {
+      const input = event.target;
+      if (input === collection || input === status) {
+        listPage = 0;
+        drawList();
+      } else if (input.matches('[data-catalogue-csv]')) {
+        csvFile = input.files[0] || null;
+        if (csvFile) runImport(true);
+        else {
+          csvCheck++;
+          csvReady = false;
+          checkImport.hidden = true;
+          notify(bulkStatus,'');
+          locks();
+        }
+      } else if (input.form === getForm()) {
+        if (input.name === 'image') selectPhoto(input);
+        else if (input.name === 'collection' || input.name === 'template') editTemplate(input);
+        else {
+          readFields();
+          dirty = true;
+        }
+      }
+    });
+    root.addEventListener('submit', event => {
+      if (!event.target.matches('[data-catalogue-form]')) return;
+      event.preventDefault();
+      saveProduct();
+    });
+    drawList();
+    drawEditor();
+    if (savedState?.bulkOpen) {
+      bulkPanel.hidden = false;
+      find('[data-catalogue-import]').setAttribute('aria-expanded','true');
+      if (savedState.csvFile) {
+        csvFile = savedState.csvFile;
+        runImport(true);
+      }
+    }
+  }
+
+  window.addEventListener('hashchange', () => {
+    if (previousMount && !previousMount.root.isConnected) {
+      previousMount.release();
+      previousMount = null;
+    }
+  });
+  return {page,mount};
+})();
+
+function adminCataloguePage() {
+  return dukaanCatalogueAdmin.page();
+}
+
+function mountAdminCatalogue() {
+  return dukaanCatalogueAdmin.mount();
+}

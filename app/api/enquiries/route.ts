@@ -1,3 +1,5 @@
+import { CatalogueError, resolveShopSubmission, type CatalogueGuard } from '../../../lib/catalogue-store';
+import { shopBagLimit } from '../../../lib/shop-bag';
 import { saveShopEnquiry, artworkHash, enquiryId } from '../../../lib/shop-intake';
 import { uvMatchesOriginals } from '../../../lib/uv-assets';
 import { uvAttachmentName, uvArchiveName } from '../../../lib/uv-layout';
@@ -26,12 +28,24 @@ export async function POST(request:Request){
    const studioArchive=service==='uv-printing'&&fileName===uvArchiveName&&uvAttachmentName(selection?.quoteScope?.uvPlan)===fileName;
    if(!fileName || (!studioArchive&&!/\.(stl|obj|glb|png|jpg|jpeg|webp|pdf)$/i.test(fileName)))return fail('Unsupported file type');
   }
+  let catalogue:CatalogueGuard|undefined;
+  if(service==='storefront') {
+    if(!env.DB||!env.BUCKET)return fail('Storage is not available',503);
+    const lines=selection?.quoteScope?.lines;
+    if(Array.isArray(lines) && lines.length>0 && lines.length<=shopBagLimit) {
+      try{catalogue=await resolveShopSubmission(env.DB,lines);}
+      catch(error){
+        if(error instanceof CatalogueError)return Response.json({error:language==='ar'?'راجع المنتجات في سلّتك.':'Check the products in your bag.',field:'lines',reason:error.code},{status:error.status});
+        throw error;
+      }
+    }
+  }
   const result=intakeDesign(service,selection,language,qatarDate(),fileName||'');
   if(!result.design)return Response.json({error:result.error,field:result.field,reason:result.reason},{status:400});
   design=JSON.stringify(result.design);
   if(!name||!email||!/^\S+@\S+\.\S+$/.test(email))return fail('Please complete the required fields.');
   if(!env.DB||!env.BUCKET)return fail('Storage is not available',503);
-  if(service==='storefront')return saveShopEnquiry(env.DB,env.BUCKET,data,design,name,email,language==='ar'?'ar':'en',details);
+  if(service==='storefront' && catalogue)return saveShopEnquiry(env.DB,env.BUCKET,data,design,name,email,language==='ar'?'ar':'en',details,catalogue);
   let qrFile:ArrayBuffer|undefined;
   if(service==='uv-printing'&&uvAttachmentName(selection?.quoteScope?.uvPlan)){
     if(!(file instanceof File))return fail('Missing artwork.');

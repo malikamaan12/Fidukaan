@@ -60,7 +60,7 @@ function jewelleryPage(shop) {
   return `<main class="gift-studio jewellery-studio" data-jewellery-builder>
     ${shop?shop.navigation():studioNavigation()}
     <header class="gift-heading gift-shell"><div class="builder-heading-links"><a href="#/service/gifts" class="jewellery-service-link">${tr('Custom gifts & jewellery','الهدايا والمجوهرات المخصّصة')}</a>${shop?shop.back():studioBuilderLinks('jewellery')}</div>
-      <h1>${tr('Name necklace','قلادة باسمك')}<span aria-hidden="true">.</span></h1>
+      <h1>${shop?esc(shopPair(shop.product.name)):tr('Name necklace','قلادة باسمك')}<span aria-hidden="true">.</span></h1>
       <p>${tr('Shape your name in metal. Try it on with your camera, use a photo, or rotate it in 3D.','صمّم تعليقة معدنية باسمك. جرّبها بالكاميرا أو على صورة، أو دوّرها في المعاينة ثلاثية الأبعاد.')}</p>
     </header>
     <div class="gift-workspace gift-shell">
