@@ -298,7 +298,11 @@ def check_payout_requests(browser, base, messages, language, headers, artifacts=
         assert {winner,before}.issubset(ids)
         assert not supplier.request.get(base + MEMBER + '?payoutPage=1').json()['payoutRequests']['items']
         assert first.request.get(base + MEMBER).json()['payoutRequests']['total'] == 1
-        assert set(messages) == after_quotes
+        expected_mail = {f'payout/{rid}/{event}' for rid,_ in records.values() for event in ('requested','approved','paid')}
+        expected_mail.update(f'payout/{winner}/{event}' for event in ('requested','approved','declined'))
+        expected_mail.update(f'payout/{before}/{event}' for event in ('requested','declined'))
+        assert set(messages) - after_quotes == expected_mail
+        assert all(messages.delivered_keys[key] == 1 for key in expected_mail)
         print('Payout requests | All three roles received QAR 20.00 in confirmed sample earnings. '
               'Recorded requests of QAR 8.50, 7.25 and 5.00 once. Concurrent and declined reservations, '
               'legacy payouts and bilingual staff/member balances verified.',flush=True)

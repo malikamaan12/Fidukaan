@@ -131,18 +131,21 @@ const dukaanPartners = (() => {
         <button class="partner-code" type="button" data-partner-copy="code" aria-label="${esc(t('Copy referral code ','نسخ رمز الإحالة ')+account.code)}"><span>${t('Copy code','نسخ الرمز')}</span> <bdi dir="ltr" data-partner-code>${esc(account.code)}</bdi></button></div></section>`;
   }
 
-  function header(data) {
-    const {account,summary} = data;
+  function header(account) {
     const notes = {
       pending: t('The team is reviewing your application. You can update your contact and payout details below.','يراجع الفريق طلب الشراكة. يمكنك تحديث بيانات التواصل والمستحقات أدناه.'),
       paused: t('New referrals are paused. You can still review your history and request a payout from your available balance.','تم إيقاف الإحالات الجديدة مؤقتاً. يمكنك مراجعة سجلّك وطلب صرف رصيدك المتاح.'),
       declined: t('Your application was declined. Your submitted details and account history are available below.','رُفض طلب الشراكة. يمكنك الاطّلاع على بياناتك وسجل حسابك أدناه.')
     };
-    const metrics = [['available',summary?.availableMinor],['reserved',summary?.reservedMinor],['balance',summary?.balanceMinor],['pending',summary?.pendingMinor],['earned',summary?.earnedMinor],['paid',summary?.paidMinor]];
     return `<header class="partner-heading"><div><h1>${t('Partner dashboard','لوحة الشريك')}</h1>
       <p class="partner-identity">${bdi(account.name)} <span>·</span> ${esc(textFor(roleNames,account.role))}${account.company?' <span>·</span> '+bdi(account.company):''}</p></div>${accountBadge(account.status)}</header>
-      ${account.status !== 'active' ? `<p class="partner-account-note">${esc(notes[account.status] || '')}</p>` : ''}
-      <dl class="partner-metrics">${metrics.map(([key,value])=>`<div><dt>${key==='available'?`<button class="partner-metric-link" type="button" data-partner-open-payouts>${esc(textFor(earningsLabels,key))} <span aria-hidden="true">↗</span></button>`:esc(textFor(earningsLabels,key))}</dt><dd data-partner-metric="${key}">${bdi(cash(value))}</dd></div>`).join('')}</dl>
+      ${account.status !== 'active' ? `<p class="partner-account-note">${esc(notes[account.status] || '')}</p>` : ''}`;
+  }
+
+  function earnings(data) {
+    const {account,summary}=data;
+    const metrics = [['available',summary?.availableMinor],['reserved',summary?.reservedMinor],['balance',summary?.balanceMinor],['pending',summary?.pendingMinor],['earned',summary?.earnedMinor],['paid',summary?.paidMinor]];
+    return `<dl class="partner-metrics">${metrics.map(([key,value])=>`<div><dt>${key==='available'?`<button class="partner-metric-link" type="button" data-partner-open-payouts>${esc(textFor(earningsLabels,key))} <span aria-hidden="true">↗</span></button>`:esc(textFor(earningsLabels,key))}</dt><dd data-partner-metric="${key}">${bdi(cash(value))}</dd></div>`).join('')}</dl>
       ${share(account)}`;
   }
 
@@ -285,6 +288,7 @@ const dukaanPartners = (() => {
       const result=await api({action:'requestPayout',amountMinor:intent.amountMinor,requestKey:intent.requestKey});
       if(typeof result.id!=='string'||!result.id||!Object.hasOwn(payoutStates,result.status))throw Error('unconfirmed');
       outcome={confirmedId:result.id};
+      dukaanPayoutNotices.changed();
     } catch(error) {
       if(error.status===409&&['insufficient_balance','request_conflict'].includes(error.message))outcome={rejected:error.message};
       else if(error.status===400&&error.message==='invalid_field')outcome={rejected:'amount'};
@@ -362,6 +366,7 @@ const dukaanPartners = (() => {
     const initialTab=route.replace(/\/$/,'')==='#/partners/payouts'?'payouts':'rates';
     let alive=true,data=null,currentTab=initialTab,query='',draft=null,draftRevision=null,dirty=false,writing=false,timer=0;
     let payoutAmount='',payoutMessage='',payoutIntent=null,payoutStorageError=false;
+    let notices=null,noticeAccount=null;
     let pageNumbers=previous?.pages||{referrals:0,entries:0,payouts:0},controller=null,requestNumber=0,restored=false;
 
     function notify(message) {
@@ -393,8 +398,12 @@ const dukaanPartners = (() => {
           t('No partner rates are available yet.','لا توجد أسعار متاحة للشركاء بعد.');
       list.innerHTML=rateTable(offers,data.account.code);
     }
+    function clearNotices() {
+      notices?.dispose();notices=null;noticeAccount=null;
+    }
     function draw() {
       if(!data.account){
+        clearNotices();
         body.innerHTML=application(data,draft);
         return;
       }
@@ -405,10 +414,19 @@ const dukaanPartners = (() => {
         currentTab==='profile'?`<div class="partner-section-heading"><div><h2>${t('Your profile','ملفك الشخصي')}</h2>
           <p>${t('Partner since','تاريخ الانضمام')} ${date(data.account.createdAt)}</p></div></div>${profileForm(data.identity,data.account,draft)}`:
         historyPanel(currentTab,data);
-      body.innerHTML=header(data)+nav(choices,currentTab)+`<section id="partner-content" class="partner-panel" role="tabpanel" aria-labelledby="partner-tab-${currentTab}" tabindex="-1">${content}</section>`;
+      if(noticeAccount!==data.account.id||!notices){
+        clearNotices();
+        body.innerHTML='<div data-partner-heading></div><section class="payout-notices" data-partner-notices hidden></section><div data-partner-workspace></div>';
+        noticeAccount=data.account.id;
+        const saved=previous?.id===noticeAccount&&previous.email===data.identity.email?previous.notices:null;
+        notices=dukaanPayoutNotices.mount(body.querySelector('[data-partner-notices]'),'partner',noticeAccount,saved);
+      }
+      body.querySelector('[data-partner-heading]').innerHTML=header(data.account);
+      body.querySelector('[data-partner-workspace]').innerHTML=earnings(data)+nav(choices,currentTab)+`<section id="partner-content" class="partner-panel" role="tabpanel" aria-labelledby="partner-tab-${currentTab}" tabindex="-1">${content}</section>`;
       if(currentTab==='rates')drawRates();
     }
     function signIn(error) {
+      clearNotices();
       data=null;draft=null;draftRevision=null;dirty=false;resume=null;
       payoutIntent=null;payoutAmount='';payoutMessage='';
       body.innerHTML=access(error.signInUrl);
@@ -454,7 +472,7 @@ const dukaanPartners = (() => {
           pageNumbers={referrals:data.referrals?.page??0,entries:data.entries?.page??0,payouts:data.payoutRequests?.page??0};
           draw();notify(t('Could not refresh these details. Please try again.','تعذّر تحديث هذه التفاصيل. يرجى المحاولة مجدداً.'));return;
         }
-        data=null;body.innerHTML=`<section class="partner-panel"><h1>${t('Partner account','حساب الشريك')}</h1>
+        clearNotices();data=null;body.innerHTML=`<section class="partner-panel"><h1>${t('Partner account','حساب الشريك')}</h1>
           <p role="alert">${t('Your account could not be loaded. Please try again.','تعذّر تحميل حسابك. يرجى المحاولة مجدداً.')}</p><button class="partner-button" type="button" data-partner-retry>${t('Try again','حاول مجدداً')}</button></section>`;
       } finally {if(alive&&seq===requestNumber)body.setAttribute('aria-busy','false');}
     }
@@ -584,7 +602,7 @@ const dukaanPartners = (() => {
       }
       if(button.hasAttribute('data-partner-claim')){mutate('claim');return;}
       if(button.hasAttribute('data-partner-open-payouts')){setTab('payouts','panel');return;}
-      if(button.hasAttribute('data-partner-payout-refresh')){refreshPayouts();return;}
+      if(button.hasAttribute('data-partner-payout-refresh')){notices?.refresh();refreshPayouts();return;}
       if(button.hasAttribute('data-partner-tab')){setTab(button.dataset.partnerTab,true);return;}
       if(button.hasAttribute('data-partner-copy')){copy(button);return;}
       if(button.hasAttribute('data-partner-page')){
@@ -623,8 +641,8 @@ const dukaanPartners = (() => {
     if(pendingWrite)pendingWrite.catch(()=>{}).then(()=>load());else load();
     return ()=>{
       rememberForm();
-      resume=location.hash===route&&data?{email:data.identity.email,id:data.account?.id??null,draftRevision,tab:currentTab,query,pages:pageNumbers,draft,payoutAmount,payoutMessage,sendingPayout:writing&&currentTab==='payouts'}:null;
-      alive=false;controller?.abort();clearTimeout(timer);
+      resume=location.hash===route&&data?{email:data.identity.email,id:data.account?.id??null,draftRevision,tab:currentTab,query,pages:pageNumbers,draft,payoutAmount,payoutMessage,sendingPayout:writing&&currentTab==='payouts',notices:notices?.snapshot()}:null;
+      alive=false;controller?.abort();clearTimeout(timer);clearNotices();
       host.removeEventListener('click',click);host.removeEventListener('input',input);host.removeEventListener('submit',submit);host.removeEventListener('keydown',keys);
       window.removeEventListener('focus',refreshPayouts);document.removeEventListener('visibilitychange',refreshPayouts);
     };

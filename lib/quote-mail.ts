@@ -12,8 +12,8 @@ export type QuoteMailEnvironment = {
 export type QuoteMailSettings = {gateway: string; base: string; key: string; from: string; name: string};
 export type Mail = {to: string; subject: string; text: string};
 
-export function quoteMailSettings(request: Request, c: QuoteMailEnvironment): QuoteMailSettings | null {
-  if (c.QUOTE_DELIVERY_ENABLED !== 'true' || c.QUOTE_CUSTOMER_ACCESS_READY !== 'true' ||
+export function studioMailSettings(request: Request, c: QuoteMailEnvironment): QuoteMailSettings | null {
+  if (c.QUOTE_DELIVERY_ENABLED !== 'true' ||
       !c.QUOTE_EMAIL_GATEWAY_KEY || !/^\S+@\S+\.\S+$/.test(c.QUOTE_FROM_EMAIL || '')) return null;
   try {
     const gateway = new URL(c.QUOTE_EMAIL_GATEWAY_URL || '');
@@ -30,6 +30,10 @@ export function quoteMailSettings(request: Request, c: QuoteMailEnvironment): Qu
   } catch {
     return null;
   }
+}
+
+export function quoteMailSettings(request: Request, c: QuoteMailEnvironment): QuoteMailSettings | null {
+  return c.QUOTE_CUSTOMER_ACCESS_READY === 'true' ? studioMailSettings(request,c) : null;
 }
 
 const hex = (bytes: Uint8Array) => Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
@@ -69,7 +73,7 @@ export async function deliverQuoteMail(config: QuoteMailSettings, idempotencyKey
   });
   const receipt = await result.json() as GatewayReceipt | null;
   const id = acceptedId(receipt);
-  if (result.ok && id) return id;
+  if (result.ok && id && (receipt?.idempotency_key === undefined || receipt.idempotency_key === idempotencyKey)) return id;
   if ((result.ok || result.status === 422 || result.status === 429) && receipt?.status === 'not_accepted' &&
       receipt.idempotency_key === idempotencyKey) throw new MailNotAccepted('Gateway confirmed non-delivery');
   throw new Error('Mail gateway acceptance unconfirmed');

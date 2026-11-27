@@ -121,6 +121,7 @@ const dukaanStaffPartners = (() => {
       <section class="cat-panel pa-queue" data-pa-payout-queue aria-labelledby="pa-queue-title">
         <div class="pa-section-head"><h2 id="pa-queue-title">${t('Payout requests across all partners','طلبات الدفع لجميع الشركاء')}</h2>
         <button type="button" class="cat-text-link" data-pa-queue-refresh>${t('Refresh requests','تحديث الطلبات')}</button></div>
+        <section class="payout-notices" data-pa-notices hidden></section>
         <div class="pa-queue-tools"><label class="cat-field">${t('Request status','حالة الطلب')}<select data-pa-queue-status>${options(queueFilters,'open')}</select></label>
           <span class="cat-count" data-pa-queue-count aria-live="polite"></span></div><p class="cat-message" data-pa-queue-message role="status"></p>
         <div data-pa-queue-list><p class="cat-help" role="status">${t('Loading requests…','جارٍ تحميل الطلبات…')}</p></div></section>
@@ -355,6 +356,8 @@ const dukaanStaffPartners = (() => {
     if (!active()) return;
     root.innerHTML = workspace();
     const find = selector => root.querySelector(selector);
+    const notices=dukaanPayoutNotices.mount(find('[data-pa-notices]'),'staff','team',state.notices);
+    signal.addEventListener('abort',()=>notices.dispose(),{once:true});
     const pane = find('[data-pa-detail]'), listRoot = find('[data-pa-list]');
     const invite = find('[data-pa-invite]'), invitePanel = find('#pa-invitation');
     const message = find('[data-pa-message]'), search = find('[data-pa-search]');
@@ -393,6 +396,7 @@ const dukaanStaffPartners = (() => {
     current = {root,snapshot:()=>{
       capture();
       captureRequests(queueRoot,state.queueDrafts);
+      state.notices=notices.snapshot();
       state.inviteOpen = !invitePanel.hidden;
       state.invitation = Object.fromEntries(['email','name','role','defaultPercent'].map(k=>[k,invite.elements[k].value]));
       return state;
@@ -526,6 +530,7 @@ const dukaanStaffPartners = (() => {
       if (language) language.disabled=value;
       if (value) {
         for (const ctl of root.querySelectorAll('button:enabled,input:enabled,select:enabled')) {
+          if(ctl.closest('[data-payout-notices]'))continue;
           ctl.dataset.paLocked='true'; ctl.disabled=true;
         }
       } else {
@@ -668,6 +673,7 @@ const dukaanStaffPartners = (() => {
       notice(localMessage,t('Saving…','جارٍ الحفظ…'));
       try {
         const result=await api(null,payload);
+        dukaanPayoutNotices.changed();
         if(!active())return;
         // The partner account remains selected even when a different request is handled in the global queue.
         for(const drafts of [state.queueDrafts,state.forms.requests]){
@@ -699,7 +705,7 @@ const dukaanStaffPartners = (() => {
       if(button.hasAttribute('data-pa-invite-open'))inviteOpen(invitePanel.hidden);
       else if(button.hasAttribute('data-pa-invite-close')){inviteOpen(false);find('[data-pa-invite-open]').focus();}
       else if(button.hasAttribute('data-pa-queue-refresh')){
-        captureRequests(queueRoot,state.queueDrafts);loadQueue();
+        captureRequests(queueRoot,state.queueDrafts);notices.refresh();loadQueue();
       } else if(button.hasAttribute('data-pa-queue-partner')){
         const id=button.dataset.paQueuePartner;
         if(id===state.id && detail)find('[data-pa-name]').focus();

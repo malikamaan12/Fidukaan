@@ -4,6 +4,8 @@ import {accountById,createPartner,editTerms,listPartners,uuid} from '../../../..
 import {editOffer} from '../../../../lib/partner-pricing';
 import {confirmSale,partnerDashboard} from '../../../../lib/partner-ledger';
 import {payRequest,payoutQueue,recordPayout,reviewPayout} from '../../../../lib/partner-payouts';
+import {listPayoutNotices,readPayoutNotice} from '../../../../lib/payout-notices';
+import {notifyAfterPayout} from '../../../../lib/payout-notice-delivery';
 import {finishRejectedBody,partnerFailure,partnerInput,partnerJson} from '../../../../lib/partner-http';
 
 const denied=()=>partnerJson({error:'not_authorized'},403);
@@ -12,6 +14,7 @@ export async function GET(request:Request){
     if(!await isStudioAdmin())return denied();
     if(!env.DB)return partnerJson({error:'storage_unavailable'},503);
     const url=new URL(request.url),id=url.searchParams.get('id');
+    if(url.searchParams.get('view')==='notices')return partnerJson(await listPayoutNotices(env.DB,url,{admin:true}));
     if(url.searchParams.get('view')==='payouts')return partnerJson(await payoutQueue(env.DB,url));
     if(id===null)return partnerJson(await listPartners(env.DB,url));
     const account=await accountById(env.DB,uuid(id,'id'));
@@ -23,6 +26,7 @@ export async function POST(request:Request){
     if(!await isStudioAdmin()){await finishRejectedBody(request);return denied();}
     const body=await partnerInput(request);
     if(!env.DB)return partnerJson({error:'storage_unavailable'},503);
+    if(body.action==='readPayoutNotice')return partnerJson(await readPayoutNotice(env.DB,body,{admin:true}));
     if(body.action==='invite'){
       const result=await createPartner(env.DB,body,null);
       return partnerJson({id:result.id},201);
@@ -31,6 +35,7 @@ export async function POST(request:Request){
     if(body.action==='approvePayout'||body.action==='declinePayout'||body.action==='payPayout'){
       const result=body.action==='payPayout'?await payRequest(env.DB,id,body):
         await reviewPayout(env.DB,id,body,body.action==='approvePayout'?'approved':'declined');
+      await notifyAfterPayout(env.DB,request,result.id);
       return partnerJson({id:result.id,status:result.status,...(result.entryId?{entryId:result.entryId}:{})},result.created?201:200);
     }
     if(body.action==='terms')await editTerms(env.DB,id,body);

@@ -64,15 +64,32 @@ function transferReference(v:unknown) {
 const mutationResult=(id:string,status:PayoutStatus,created=false,entryId?:string)=>
   ({id,status,created,...(entryId?{entryId}:{})});
 
-export async function requestPayout(db:D1Database,id:string,input:Input) {
+// The state transition and its notification share a D1 transaction. changes() belongs
+// to the immediately preceding mutation; a replay cannot manufacture a historical alert.
+async function recordChange(db:D1Database,change:D1PreparedStatement,requestId:string,event:PayoutStatus,adminEmail='') {
+  const timestamp={requested:'r.requested_at',approved:'r.approved_at',declined:'r.declined_at',paid:'p.created_at'}[event];
+  const toAdmin=event==='requested';
+  const recipient=toAdmin?'?':'a.email',locale=toAdmin?"'en'":'a.locale';
+  const reason=event==='declined'?'r.decline_reason':"''",reference=event==='paid'?'p.reference':"''";
+  const notice=db.prepare(`INSERT INTO payout_notifications
+    (request_id,event,partner_id,partner_name,recipient,locale,amount_minor,available_minor,reserved_minor,paid_minor,reason,reference,created_at)
+    SELECT r.id,?,a.id,a.name,${recipient},${locale},r.amount_minor,${available},${heldTotal('a.id')},
+      (SELECT COALESCE(SUM(amount_minor),0) FROM partner_entries WHERE partner_id=a.id AND kind='payout'),
+      ${reason},${reference},${timestamp} FROM ${accountJoin} WHERE r.id=? AND changes()=1`)
+    .bind(event,...(toAdmin?[adminEmail]:[]),requestId);
+  const [result]=await db.batch([change,notice]);
+  return result.meta.changes>0;
+}
+
+export async function requestPayout(db:D1Database,id:string,input:Input,adminEmail:string) {
   const amount=positiveAmount(input.amountMinor),key=uuid(input.requestKey,'requestKey');
   const requestId=crypto.randomUUID();
-  const result=await db.prepare(`INSERT OR IGNORE INTO partner_payout_requests
+  const change=db.prepare(`INSERT OR IGNORE INTO partner_payout_requests
     (id,partner_id,request_key,amount_minor,status,requested_at,payout_method,payout_contact)
     SELECT ?,a.id,?,?,'requested',?,a.payout_method,COALESCE(NULLIF(a.payout_contact,''),a.email)
     FROM partner_accounts a WHERE a.id=? AND a.user_id IS NOT NULL AND ?<=${available}`)
-    .bind(requestId,key,amount,Date.now(),id,amount).run();
-  if(result.meta.changes)return mutationResult(requestId,'requested',true);
+    .bind(requestId,key,amount,Date.now(),id,amount);
+  if(await recordChange(db,change,requestId,'requested',adminEmail))return mutationResult(requestId,'requested',true);
   const prior=await db.prepare(`SELECT r.id,r.amount_minor,${effectiveStatus} AS status FROM ${requestsAndPayments}
     WHERE r.partner_id=? AND r.request_key=?`).bind(id,key).first<Pick<PayoutRow,'id'|'amount_minor'|'status'>>();
   if(prior){
@@ -105,7 +122,7 @@ export async function reviewPayout(db:D1Database,id:string,input:Input,decision:
       AND NOT EXISTS (SELECT 1 FROM partner_entries WHERE payout_request_id=partner_payout_requests.id)`)
       .bind(now,reason,requestId,id,...(previous===undefined?[]:[previous]));
   }
-  if((await edit.run()).meta.changes)return mutationResult(requestId,decision);
+  if(await recordChange(db,edit,requestId,decision))return mutationResult(requestId,decision);
   const prior=await reviewRow(db,id,requestId);
   if(decision==='declined' && prior.status==='declined' && prior.decline_reason!==reason)return reject('request_conflict',409,'reason');
   if(prior.status===decision || (decision==='approved' && prior.status==='paid'))return mutationResult(requestId,prior.status);
@@ -114,13 +131,13 @@ export async function reviewPayout(db:D1Database,id:string,input:Input,decision:
 export async function payRequest(db:D1Database,id:string,input:Input) {
   const requestId=uuid(input.payoutRequestId,'payoutRequestId'),{reference,normalized}=transferReference(input.reference);
   const entryId=crypto.randomUUID(),now=Date.now();
-  const result=await db.prepare(`INSERT OR IGNORE INTO partner_entries
+  const change=db.prepare(`INSERT OR IGNORE INTO partner_entries
     (id,partner_id,kind,amount_minor,payout_request_id,reference,reference_key,created_at)
     SELECT ?,r.partner_id,'payout',r.amount_minor,r.id,?,?,? FROM partner_payout_requests r
     WHERE r.id=? AND r.partner_id=? AND r.status='approved'
     AND NOT EXISTS (SELECT 1 FROM partner_entries WHERE payout_request_id=r.id)`)
-    .bind(entryId,reference,normalized,now,requestId,id).run();
-  if(result.meta.changes)return mutationResult(requestId,'paid',true,entryId);
+    .bind(entryId,reference,normalized,now,requestId,id);
+  if(await recordChange(db,change,requestId,'paid'))return mutationResult(requestId,'paid',true,entryId);
   const prior=await reviewRow(db,id,requestId);
   if(prior.status==='paid'){
     if(prior.reference?.normalize('NFKC').toLowerCase()===normalized)return mutationResult(requestId,'paid',false,prior.entry_id!);

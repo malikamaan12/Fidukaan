@@ -1,10 +1,10 @@
-# Quote delivery setup
+# Quote and payout email delivery
 
 The site remains owner-private and quote sending stays disabled until a real delivery provider is chosen and customer access is explicitly configured. Never mark the customer-access flag ready while recipients cannot open the quote page. Do not use production customer details for local tests.
 
 The provider-neutral HTTPS gateway contract accepts POST JSON `{from,to,subject,text,idempotency_key}` with an Authorization bearer token and Idempotency-Key header. A successful response must be JSON `{ "status": "accepted", "message_id": "..." }`. Provider acceptance is not proof of inbox delivery. The gateway must enforce idempotency for each quote and reminder key, including concurrent requests, until the approval link expires. A timeout or ambiguous response leaves the handoff unconfirmed.
 
-Configure these runtime variables via the Sites environment controls only after selecting and validating the provider and customer access:
+Configure the verified sender and gateway in the Sites environment controls. Enable customer quote approvals when the intended recipients can open their links.
 
 - `QUOTE_EMAIL_GATEWAY_URL`: HTTPS gateway endpoint.
 - `QUOTE_EMAIL_GATEWAY_KEY`: gateway bearer token, stored as a secret.
@@ -12,7 +12,7 @@ Configure these runtime variables via the Sites environment controls only after 
 - `QUOTE_BUSINESS_NAME`: real business name to appear in messages (optional while testing).
 - `QUOTE_CUSTOMER_BASE_URL`: same origin as the site address used by the owner and customer.
 - `QUOTE_CUSTOMER_ACCESS_READY`: `true` only when recipients can open approval links.
-- `QUOTE_DELIVERY_ENABLED`: `true` only after the above are verified.
+- Set `QUOTE_DELIVERY_ENABLED` to `true` to use the verified mail transport. Quote delivery additionally requires `QUOTE_CUSTOMER_ACCESS_READY`.
 
 The site must be accessible to intended customers for approval links to work. This may require a separately authorized change to its current private audience. The owner-only admin API remains independently authorized.
 
@@ -29,6 +29,14 @@ The updater uses the same sender, gateway and customer-access settings as quote 
 In Pending, **Check delivery** makes a read-only GET to the configured gateway with the original key in the `idempotency_key` query parameter and `Idempotency-Key` header. An HTTP 2xx reply must echo the same key. The accepted result includes `status: "accepted"` and the original `message_id`. A definitive `not_accepted` result from the original gateway moves the record to Failed. Missing, mismatched and unavailable receipts stay pending.
 
 In Failed, **Retry reminder** rechecks quote eligibility and claims the displayed attempt number before contacting the gateway. It repeats the exact original message, recipient, approval link and idempotency key. The stored template omits the secret part of the link. The server reproduces it with the Site's reminder key and checks its hash. Confirmed sends discard the template. The original gateway credentials and sender are required for replay. Older unconfirmed attempts can be matched to an accepted receipt, while retries require a recorded replay template. The hourly schedule handles the first attempt only.
+
+### Payout notifications
+
+A payout request creates a notification for the studio administrator. Approval, decline and recorded payment create notifications for the partner’s verified account email. Both dashboards can display and mark their own notifications as read. New events capture the amount, available balance, held amount and total paid in QAR when the change commits.
+
+Each event produces one email containing English and Arabic, using the existing verified sender and gateway. Payout messages link to the private partner dashboards. Their email delivery uses `QUOTE_DELIVERY_ENABLED` independently of the customer quote approval setting. With delivery disabled, the dashboard notification is available immediately and the email stays queued.
+
+The gateway must deduplicate `payout/<request-id>/<event>` for the lifetime of the notification and support receipt lookups for that key. Payout actions attempt delivery immediately. The existing hourly maintenance run also processes queued notices, checks uncertain receipts and retries confirmed non-deliveries. Retries use the original key and message. The local `--payout-notices` test exercises the gateway and counts actual deliveries in the test inbox.
 
 ### Running the linked schedule
 

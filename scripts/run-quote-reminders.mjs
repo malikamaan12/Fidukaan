@@ -39,15 +39,17 @@ async function run() {
     return response.json();
   }
   let batch, sent = 0, failed = 0, uncertain = 0, skipped = 0;
+  const payoutNotifications = {sent:0, failed:0, uncertain:0};
   do {
     batch = await request('POST');
     if (!['checked','delivery_disabled'].includes(batch.status)) throw new Error('Unexpected reminder result');
     sent += batch.sent; failed += batch.failed || 0; uncertain += batch.uncertain; skipped += batch.skipped;
+    for (const key of Object.keys(payoutNotifications)) payoutNotifications[key] += batch.payoutNotifications?.[key] || 0;
   } while (batch.more);
   const {lastRun} = await request('GET');
   if (!lastRun || lastRun.checked_at < batch.checkedAt) throw new Error('Could not verify the saved check');
-  process.stdout.write(JSON.stringify({status:batch.status,sent,failed,uncertain,skipped,verifiedAt:lastRun.checked_at})+'\n');
-  if (failed || uncertain) process.exitCode = 2;
+  process.stdout.write(JSON.stringify({status:batch.status,sent,failed,uncertain,skipped,payoutNotifications,verifiedAt:lastRun.checked_at})+'\n');
+  if (failed || uncertain || payoutNotifications.failed || payoutNotifications.uncertain) process.exitCode = 2;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

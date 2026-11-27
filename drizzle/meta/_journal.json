@@ -78,6 +78,13 @@
       "when": 1795757405283,
       "tag": "0010_smart_surge",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1795758513183,
+      "tag": "0011_secret_microchip",
+      "breakpoints": true
     }
   ]
 }

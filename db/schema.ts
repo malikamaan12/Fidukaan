@@ -77,6 +77,36 @@ export const partnerPayoutRequests = sqliteTable('partner_payout_requests', {
   index('partner_requests_status_date').on(t.status,t.requestedAt)
 ]);
 
+export const payoutNotifications = sqliteTable('payout_notifications', {
+  requestId: text('request_id').notNull(),
+  event: text('event').notNull(),
+  partnerId: text('partner_id').notNull(),
+  partnerName: text('partner_name').notNull(),
+  recipient: text('recipient').notNull(),
+  locale: text('locale').notNull(),
+  amountMinor: integer('amount_minor').notNull(),
+  availableMinor: integer('available_minor').notNull(),
+  reservedMinor: integer('reserved_minor').notNull(),
+  paidMinor: integer('paid_minor').notNull(),
+  reason: text('reason').notNull().default(''),
+  reference: text('reference').notNull().default(''),
+  createdAt: integer('created_at').notNull(),
+  readAt: integer('read_at'),
+  mailState: text('mail_state').notNull().default('pending'),
+  attempts: integer('attempts').notNull().default(0),
+  attemptedAt: integer('attempted_at'),
+  nextAttemptAt: integer('next_attempt_at').notNull().default(0),
+  gatewayScope: text('gateway_scope'),
+  mailPayload: text('mail_payload'),
+  providerId: text('provider_id'),
+  sentAt: integer('sent_at')
+}, t=>[
+  primaryKey({columns:[t.requestId,t.event]}),
+  index('payout_notice_partner_feed').on(t.partnerId,t.createdAt),
+  index('payout_notice_event_date').on(t.event,t.createdAt),
+  index('payout_notice_delivery').on(t.mailState,t.nextAttemptAt)
+]);
+
 export const partnerEntries = sqliteTable('partner_entries', {
   id: text('id').primaryKey(),
   partnerId: text('partner_id').notNull(),

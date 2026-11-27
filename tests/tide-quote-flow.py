@@ -37,6 +37,7 @@ def mailbox(port):
             self.attempts=Counter()
             self.lookups=Counter()
             self.deliveries=Counter()
+            self.delivered_keys=Counter()
             self.first_payload={}
             self.rejected=set()
             self.on_reminder=None
@@ -93,7 +94,7 @@ def mailbox(port):
                 if not messages.on_reminder(key):
                     self.send_error(502)
                     return
-            outcome=messages.outcome(key,attempt) if key.startswith('quote-reminder/') and messages.outcome else 'ok'
+            outcome=messages.outcome(key,attempt) if key.startswith(('quote-reminder/','payout/')) and messages.outcome else 'ok'
             with messages.lock:
                 if key in messages:
                     return self.reply(dict(status='accepted',message_id='fixture-'+key,idempotency_key=key))
@@ -103,7 +104,9 @@ def mailbox(port):
                     return self.reply(dict(status='not_accepted',idempotency_key=key),422)
                 messages.rejected.discard(key)
                 messages[key]=data
-                messages.deliveries[(data['to'],'reminder' if key.startswith('quote-reminder/') else 'quote')]+=1
+                kind='payout' if key.startswith('payout/') else 'reminder' if key.startswith('quote-reminder/') else 'quote'
+                messages.deliveries[(data['to'],kind)]+=1
+                messages.delivered_keys[key]+=1
             if outcome=='accept_receipt_lost': return self.reply(dict(status='unknown'),502)
             self.reply(dict(status='accepted',message_id='fixture-'+key,idempotency_key=key))
     with ThreadingHTTPServer(('127.0.0.1',port),Handler) as server:
@@ -117,7 +120,7 @@ def mailbox(port):
 
 
 @contextmanager
-def local_worker(gateway_port,*,include_state=False):
+def local_worker(gateway_port,*,include_state=False,mail_enabled=True,customer_access_ready=True):
     with tempfile.TemporaryDirectory(prefix='dukaan-tide-') as temp:
         folder=Path(temp)
         with socket.socket() as sock:
@@ -135,7 +138,8 @@ def local_worker(gateway_port,*,include_state=False):
         local_env={**os.environ,'WRANGLER_SEND_METRICS':'false','CI':'true','SITES_RUNTIME_ROOT':str(folder/'runtime'),
                    'WRANGLER_REGISTRY_PATH':str(folder/'runtime/dev-registry'),'MINIFLARE_REGISTRY_PATH':str(folder/'runtime/registry')}
         subprocess.run([*WRANGLER,'d1','migrations','apply','DB','--config',str(migration_config),*state],cwd=ROOT,check=True,stdout=subprocess.DEVNULL,env=local_env)
-        variables={'ADMIN_EMAIL':OWNER,'QUOTE_DELIVERY_ENABLED':'true','QUOTE_CUSTOMER_ACCESS_READY':'true',
+        variables={'ADMIN_EMAIL':OWNER,'QUOTE_DELIVERY_ENABLED':'true' if mail_enabled else 'false',
+            'QUOTE_CUSTOMER_ACCESS_READY':'true' if customer_access_ready else 'false',
             'QUOTE_DELIVERY_TEST_MODE':'true','QUOTE_EMAIL_GATEWAY_URL':f'http://127.0.0.1:{gateway_port}/test-mail',
             'QUOTE_REMINDER_RUN_KEY':REMINDER_RUN_KEY,'QUOTE_EMAIL_GATEWAY_KEY':FIXTURE_KEY,'QUOTE_FROM_EMAIL':'studio@example.invalid','QUOTE_CUSTOMER_BASE_URL':base}
         args=[a for key,value in variables.items() for a in ('--var',f'{key}:{value}')]
@@ -185,6 +189,7 @@ if __name__=='__main__':
     parser.add_argument('--quote-reminders',action='store_true',help='Verify the expiry reminder inbox and exclusions across all services in both languages.')
     parser.add_argument('--uv-workspace',action='store_true',help='Verify layered UV prints, editable projects, physical proofs and quote approval.')
     parser.add_argument('--catalogue-merchandising',action='store_true',help='Verify featured SKUs, photo galleries, editable exports and quote continuity on a disposable Worker.')
+    parser.add_argument('--payout-notices',action='store_true',help='Verify bilingual payout notifications, balances and duplicate-safe email using the test inbox.')
     parser.add_argument('--payout-requests',action='store_true',help='Verify partner payout requests, reserved balances and staff payment approval on an isolated Worker.')
     parser.add_argument('--partner-accounts',action='store_true',help='Verify bilingual partner onboarding, SKU offers, referral commissions, payouts and privacy.')
     parser.add_argument('--admin-catalogue',action='store_true',help='Verify bilingual SKU management, photo uploads, CSV imports, storefront checkout and historical quotes.')
@@ -195,7 +200,7 @@ if __name__=='__main__':
     parser.add_argument('--uv-shop',action='store_true',help='Verify bilingual UV artwork and mixed-product shop quote approvals.')
     parser.add_argument('--reminder-tracking',action='store_true',help='Verify bilingual dashboard tracking and duplicate-safe retries with a disposable inbox.')
     args=parser.parse_args()
-    isolated=any((args.payout_requests,args.partner_accounts,args.catalogue_merchandising,args.admin_catalogue,args.print_workbench,args.fresh_quotes,args.quote_reminders,args.reminder_tracking,args.quote_revisions,args.digital_services,args.website_services))
+    isolated=any((args.payout_notices,args.payout_requests,args.partner_accounts,args.catalogue_merchandising,args.admin_catalogue,args.print_workbench,args.fresh_quotes,args.quote_reminders,args.reminder_tracking,args.quote_revisions,args.digital_services,args.website_services))
     if isolated and args.existing_preview:
         parser.error('These checks use historical sample records in an isolated temporary database.')
     if args.artifacts: args.artifacts.mkdir(parents=True,exist_ok=True)
@@ -277,4 +282,7 @@ if __name__=='__main__':
                 if args.payout_requests:
                     from payout_request_checks import check_payout_requests
                     check_payout_requests(browser,base,messages,language,HEADERS,args.artifacts,state)
+                if args.payout_notices:
+                    from payout_notice_checks import check_payout_notices
+                    check_payout_notices(browser,base,messages,language,HEADERS,args.artifacts,state,REMINDER_RUN_KEY)
             finally: browser.close()

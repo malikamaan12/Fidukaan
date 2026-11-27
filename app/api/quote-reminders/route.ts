@@ -1,5 +1,6 @@
 import { env } from 'cloudflare:workers';
 import { quoteMailSettings, type QuoteMailEnvironment } from '../../../lib/quote-mail';
+import { processPayoutMail } from '../../../lib/payout-notice-delivery';
 import { lastReminderRun, processQuoteReminders, recordReminderRun } from '../../../lib/quote-reminders';
 
 const json = (data: unknown, status = 200) => Response.json(data, {status, headers: {'Cache-Control':'no-store'}});
@@ -28,5 +29,6 @@ export async function POST(request: Request) {
   const result = config ? await processQuoteReminders(env.DB, config, checked, settings.QUOTE_REMINDER_RUN_KEY!) :
     {sent:0, failed:0, uncertain:0, skipped:0, more:false};
   await recordReminderRun(env.DB, checked, status, result);
-  return json({status, checkedAt: checked, ...result});
+  const payoutNotifications=await processPayoutMail(env.DB,request);
+  return json({status, checkedAt: checked, ...result,payoutNotifications,more:result.more||payoutNotifications.more});
 }
