@@ -1,10 +1,10 @@
-import { accountById, accountDto, integer, object, pageNumber, pageSize, reject, stringField, uuid, type AccountRow, type Input } from './partner-data';
+import { accountById, accountDto, integer, object, pageNumber, pageSize, reject, uuid, type AccountRow, type Input } from './partner-data';
+import { accountPayoutStatements, payoutPage, reservedTotal } from './partner-payouts';
 import { partnerAmounts, partnerOffers, type ReferralLine } from './partner-pricing';
 
-type Entry={id:string;kind:'earning'|'payout';amount_minor:number;enquiry_id:string|null;quote_id:string|null;reference:string;reference_key:string|null;request_key:string|null;lines:string|null;created_at:number};
+type Entry={id:string;kind:'earning'|'payout';amount_minor:number;enquiry_id:string|null;quote_id:string|null;reference:string;reference_key:string|null;request_key:string|null;payout_request_id:string|null;lines:string|null;created_at:number};
 type Referral={id:string;created_at:number;status:string;partner_estimate_minor:number;partner_terms:string;
   quote_id:string|null;quote_items:string|null;earned_minor:number|null;delivery_status:string|null;expires_at:number|null};
-const sumBalance="COALESCE(SUM(CASE kind WHEN 'earning' THEN amount_minor WHEN 'payout' THEN -amount_minor ELSE 0 END),0)";
 const acceptedQuery=`SELECT q.id FROM quotes q JOIN quote_deliveries d ON d.quote_id=q.id
   WHERE q.enquiry_id=e.id AND q.status='accepted' AND d.status='accepted' ORDER BY q.created_at DESC,q.id LIMIT 1`;
 function subtotal(items:string){
@@ -33,13 +33,14 @@ function referralDto(row:Referral,staff:boolean) {
 }
 function entryDto(row:Entry) {
   return {id:row.id,kind:row.kind,amountMinor:row.amount_minor,reference:row.reference,enquiryId:row.enquiry_id,
-    quoteId:row.quote_id,createdAt:row.created_at,lines:row.lines?JSON.parse(row.lines):[]};
+    quoteId:row.quote_id,payoutRequestId:row.payout_request_id,createdAt:row.created_at,lines:row.lines?JSON.parse(row.lines):[]};
 }
 async function history(db:D1Database,id:string,url:URL,staff:boolean) {
-  const refPage=pageNumber(url,'refPage'),entryPage=pageNumber(url,'entryPage');
-  const [money,pipeline,referrals,entries]=await db.batch([
+  const refPage=pageNumber(url,'refPage'),entryPage=pageNumber(url,'entryPage'),requestPage=pageNumber(url,'payoutPage');
+  const [money,pipeline,referrals,entries,requestsTotal,requests]=await db.batch([
     db.prepare(`SELECT COUNT(*) AS count,COALESCE(SUM(CASE WHEN kind='earning' THEN amount_minor ELSE 0 END),0) AS earned,
-      COALESCE(SUM(CASE WHEN kind='payout' THEN amount_minor ELSE 0 END),0) AS paid FROM partner_entries WHERE partner_id=?`).bind(id),
+      COALESCE(SUM(CASE WHEN kind='payout' THEN amount_minor ELSE 0 END),0) AS paid, ${reservedTotal} AS reserved
+      FROM partner_entries WHERE partner_id=?`).bind(id,id),
     db.prepare(`SELECT COUNT(*) AS count,COALESCE(SUM(CASE WHEN l.id IS NULL AND EXISTS (${acceptedQuery}) THEN e.partner_estimate_minor ELSE 0 END),0) AS pending
       FROM enquiries e LEFT JOIN partner_entries l ON l.enquiry_id=e.id WHERE e.partner_id=?`).bind(id),
     db.prepare(`SELECT e.id,e.created_at,e.status,e.partner_estimate_minor,e.partner_terms,
@@ -48,12 +49,16 @@ async function history(db:D1Database,id:string,url:URL,staff:boolean) {
       LEFT JOIN quote_deliveries last ON last.id=(SELECT d.id FROM quotes q JOIN quote_deliveries d ON d.quote_id=q.id
         WHERE q.enquiry_id=e.id AND d.status IN ('sent','accepted','declined','changes_requested','expired') ORDER BY q.created_at DESC,q.id LIMIT 1)
       WHERE e.partner_id=? ORDER BY e.created_at DESC,e.id LIMIT ? OFFSET ?`).bind(id,pageSize,refPage*pageSize),
-    db.prepare('SELECT * FROM partner_entries WHERE partner_id=? ORDER BY created_at DESC,id LIMIT ? OFFSET ?').bind(id,pageSize,entryPage*pageSize)
+    db.prepare('SELECT * FROM partner_entries WHERE partner_id=? ORDER BY created_at DESC,id LIMIT ? OFFSET ?').bind(id,pageSize,entryPage*pageSize),
+    ...accountPayoutStatements(db,id,requestPage)
   ]);
-  const totals=money.results[0] as {count:number;earned:number;paid:number};
+  const totals=money.results[0] as {count:number;earned:number;paid:number;reserved:number};
   const flow=pipeline.results[0] as {count:number;pending:number};
   const earned=Number(totals.earned),paid=Number(totals.paid);
-  return {summary:{earnedMinor:earned,paidMinor:paid,balanceMinor:earned-paid,pendingMinor:Number(flow.pending),referralCount:Number(flow.count)},
+  const reserved=Number(totals.reserved),balance=earned-paid;
+  return {summary:{earnedMinor:earned,paidMinor:paid,balanceMinor:balance,reservedMinor:reserved,availableMinor:balance-reserved,
+      pendingMinor:Number(flow.pending),referralCount:Number(flow.count)},
+    payoutRequests:payoutPage(requestPage,requestsTotal,requests),
     referrals:{page:refPage,pageSize,total:Number(flow.count),items:(referrals.results as Referral[]).map(r=>referralDto(r,staff))},
     entries:{page:entryPage,pageSize,total:Number(totals.count),items:(entries.results as Entry[]).map(entryDto)}};
 }
@@ -99,24 +104,4 @@ export async function confirmSale(db:D1Database,id:string,input:Input) {
   const previous=await db.prepare('SELECT id,quote_id,lines FROM partner_entries WHERE partner_id=? AND enquiry_id=?').bind(id,enquiryId).first<Entry>();
   if(previous?.quote_id===quoteId && previous.lines===detail)return {id:previous.id,created:false};
   return reject(previous?'already_confirmed':'not_approved',409);
-}
-export async function recordPayout(db:D1Database,id:string,input:Input) {
-  const amount=integer(input.amountMinor,'amountMinor',Number.MAX_SAFE_INTEGER);
-  if(amount===0)return reject('invalid_field',400,'amountMinor');
-  const reference=stringField(input.reference,'reference',120);
-  const referenceKey=reference.normalize('NFKC').toLowerCase(),requestKey=uuid(input.requestKey,'requestKey');
-  const entryId=crypto.randomUUID();
-  const result=await db.prepare(`INSERT OR IGNORE INTO partner_entries (id,partner_id,kind,amount_minor,reference,reference_key,request_key,created_at)
-    SELECT ?,?,'payout',?,?,?,?,? WHERE EXISTS (SELECT 1 FROM partner_accounts WHERE id=?)
-    AND ?<=(SELECT ${sumBalance} FROM partner_entries WHERE partner_id=?)`)
-    .bind(entryId,id,amount,reference,referenceKey,requestKey,Date.now(),id,amount,id).run();
-  if(result.meta.changes)return {id:entryId,created:true};
-  const previous=await db.prepare('SELECT * FROM partner_entries WHERE partner_id=? AND (request_key=? OR reference_key=?) ORDER BY (request_key=?) DESC LIMIT 1')
-    .bind(id,requestKey,referenceKey,requestKey).first<Entry>();
-  if(previous){
-    if(previous.amount_minor===amount && previous.reference_key===referenceKey)return {id:previous.id,created:false};
-    return reject(previous.request_key===requestKey?'request_conflict':'duplicate_reference',409,'reference');
-  }
-  await accountById(db,id);
-  return reject('insufficient_balance',409,'amountMinor');
 }

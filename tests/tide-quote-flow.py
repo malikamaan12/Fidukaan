@@ -185,6 +185,7 @@ if __name__=='__main__':
     parser.add_argument('--quote-reminders',action='store_true',help='Verify the expiry reminder inbox and exclusions across all services in both languages.')
     parser.add_argument('--uv-workspace',action='store_true',help='Verify layered UV prints, editable projects, physical proofs and quote approval.')
     parser.add_argument('--catalogue-merchandising',action='store_true',help='Verify featured SKUs, photo galleries, editable exports and quote continuity on a disposable Worker.')
+    parser.add_argument('--payout-requests',action='store_true',help='Verify partner payout requests, reserved balances and staff payment approval on an isolated Worker.')
     parser.add_argument('--partner-accounts',action='store_true',help='Verify bilingual partner onboarding, SKU offers, referral commissions, payouts and privacy.')
     parser.add_argument('--admin-catalogue',action='store_true',help='Verify bilingual SKU management, photo uploads, CSV imports, storefront checkout and historical quotes.')
     parser.add_argument('--recipient-boxes',action='store_true',help='Personalise packaging, recipients and cards per box and approve one combined bilingual quote.')
@@ -194,7 +195,7 @@ if __name__=='__main__':
     parser.add_argument('--uv-shop',action='store_true',help='Verify bilingual UV artwork and mixed-product shop quote approvals.')
     parser.add_argument('--reminder-tracking',action='store_true',help='Verify bilingual dashboard tracking and duplicate-safe retries with a disposable inbox.')
     args=parser.parse_args()
-    isolated=any((args.partner_accounts,args.catalogue_merchandising,args.admin_catalogue,args.print_workbench,args.fresh_quotes,args.quote_reminders,args.reminder_tracking,args.quote_revisions,args.digital_services,args.website_services))
+    isolated=any((args.payout_requests,args.partner_accounts,args.catalogue_merchandising,args.admin_catalogue,args.print_workbench,args.fresh_quotes,args.quote_reminders,args.reminder_tracking,args.quote_revisions,args.digital_services,args.website_services))
     if isolated and args.existing_preview:
         parser.error('These checks use historical sample records in an isolated temporary database.')
     if args.artifacts: args.artifacts.mkdir(parents=True,exist_ok=True)
@@ -273,4 +274,7 @@ if __name__=='__main__':
                 if args.partner_accounts:
                     from partner_account_checks import check_partner_accounts
                     check_partner_accounts(browser,base,messages,language,HEADERS,args.artifacts,state)
+                if args.payout_requests:
+                    from payout_request_checks import check_payout_requests
+                    check_payout_requests(browser,base,messages,language,HEADERS,args.artifacts,state)
             finally: browser.close()

@@ -8,6 +8,8 @@ const dukaanStaffPartners = (() => {
   const stages = {open:['Open','مفتوحة'],quoted:['Quoted','أُرسل عرض السعر'],changes_requested:['Changes requested','تعديلات مطلوبة'],
     declined:['Declined','مرفوضة'],expired:['Expired','منتهية الصلاحية'],approved:['Customer approved','وافق العميل'],credited:['Earnings recorded','سُجّلت الأرباح']};
   const payoutMethods = {contact:['Arrange with partner','بالتنسيق مع الشريك'],bank_transfer:['Bank transfer','تحويل بنكي'],wallet:['Wallet','محفظة إلكترونية']};
+  const payoutStates = {requested:['Requested','مطلوب'],approved:['Approved for transfer','معتمد للتحويل'],paid:['Paid','مدفوع'],declined:['Declined','مرفوض']};
+  const queueFilters = {open:['Awaiting action','بانتظار إجراء'],...payoutStates,all:['All requests','كل الطلبات']};
   const rateKinds = {inherit:['Use account rate','استخدم نسبة الحساب'],percent:['Percentage of unit price','نسبة من سعر القطعة'],net:['Fixed partner price (QAR)','سعر ثابت للشريك (ر.ق.)']};
   const locale = () => lang === 'ar' ? 'ar-QA' : 'en-QA';
   const number = v => new Intl.NumberFormat(locale()).format(v);
@@ -28,6 +30,10 @@ const dukaanStaffPartners = (() => {
 
   function date(time) {
     return Number.isFinite(time) ? new Intl.DateTimeFormat(locale(),{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Qatar'}).format(time) : '';
+  }
+
+  function requestDate(time) {
+    return Number.isFinite(time) ? new Intl.DateTimeFormat(locale(),{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Qatar'}).format(time) : '';
   }
 
   function imageSrc(value) {
@@ -59,6 +65,7 @@ const dukaanStaffPartners = (() => {
       invalid_settlement:['Check each eligible quantity and paid unit price.','تحقّق من الكمية المؤهلة وسعر القطعة المدفوع لكل بند.'],
       exceeds_quote:['The eligible goods total exceeds the approved quote subtotal.','إجمالي المنتجات المؤهلة يتجاوز المجموع الفرعي لعرض السعر المعتمد.'],
       insufficient_balance:['The recorded payout must fit the available balance.','يجب ألا تتجاوز الدفعة المسجّلة الرصيد المتاح.'],
+      payout_state:['The request status has changed. Review its current status before taking another action.','تغيّرت حالة الطلب. راجع حالته الحالية قبل اتخاذ إجراء آخر.'],
       duplicate_reference:['This payout reference has already been recorded. Check the transaction history.','سُجّل مرجع الدفعة هذا بالفعل. راجع سجل المعاملات.'],
       request_conflict:['This transaction request is already associated with another record. Refresh the account and check its history.','طلب المعاملة مرتبط بسجل آخر. حدّث الحساب وراجع سجلّه.'],
       invalid_field:['Check the entered values and try again.','تحقّق من القيم المدخلة وحاول مجدداً.']
@@ -111,6 +118,12 @@ const dukaanStaffPartners = (() => {
         </div><div class="pa-form-actions"><button class="cat-button cat-primary" type="submit">${t('Save invitation','حفظ الدعوة')}</button>
           <button class="cat-button" type="button" data-pa-invite-close>${t('Close','إغلاق')}</button></div><p class="cat-message" data-pa-form-message role="status"></p></form>
       </section><p class="cat-message" data-pa-message role="status"></p>
+      <section class="cat-panel pa-queue" data-pa-payout-queue aria-labelledby="pa-queue-title">
+        <div class="pa-section-head"><h2 id="pa-queue-title">${t('Payout requests across all partners','طلبات الدفع لجميع الشركاء')}</h2>
+        <button type="button" class="cat-text-link" data-pa-queue-refresh>${t('Refresh requests','تحديث الطلبات')}</button></div>
+        <div class="pa-queue-tools"><label class="cat-field">${t('Request status','حالة الطلب')}<select data-pa-queue-status>${options(queueFilters,'open')}</select></label>
+          <span class="cat-count" data-pa-queue-count aria-live="polite"></span></div><p class="cat-message" data-pa-queue-message role="status"></p>
+        <div data-pa-queue-list><p class="cat-help" role="status">${t('Loading requests…','جارٍ تحميل الطلبات…')}</p></div></section>
       <div class="pa-columns"><section class="cat-panel pa-index" aria-labelledby="pa-list-heading"><h2 id="pa-list-heading">${t('Accounts','الحسابات')}</h2>
         <div class="cat-filters"><label class="cat-field cat-search">${t('Find a partner','ابحث عن شريك')}<input type="search" data-pa-search dir="auto" maxlength="200" placeholder="${t('Name, email or referral code','الاسم أو البريد أو رمز الإحالة')}"></label>
           <label class="cat-field">${t('Status','الحالة')}<select data-pa-status-filter>${options(statuses,'',['All statuses','كل الحالات'])}</select></label>
@@ -153,8 +166,9 @@ const dukaanStaffPartners = (() => {
         <button class="cat-text-link" type="button" data-pa-jump="payout">${t('Payouts','الدفعات')}</button>
         <button class="cat-text-link pa-back-list" type="button" data-pa-jump="accounts">${t('Accounts','الحسابات')}</button></nav>
       <div class="pa-metrics">${[[t('Approved quotes awaiting payment confirmation','عروض معتمدة بانتظار تأكيد الدفع'),summary.pendingMinor],[t('Recorded earnings','الأرباح المسجّلة'),summary.earnedMinor],
-        [t('Payouts recorded','الدفعات المسجّلة'),summary.paidMinor],[t('Available balance','الرصيد المتاح'),summary.balanceMinor]].map(([label,v])=>
-        `<div><span>${label}</span><strong>${cash(v)}</strong></div>`).join('')}</div>
+        [t('Payouts recorded','الدفعات المسجّلة'),summary.paidMinor],[t('Unpaid earnings','الأرباح غير المدفوعة'),summary.balanceMinor],
+        [t('Held for payout requests','المبلغ المحجوز للطلبات'),summary.reservedMinor,'data-pa-reserved'],[t('Available to withdraw','المبلغ المتاح للسحب'),summary.availableMinor,'data-pa-available']].map(([label,v,attr])=>
+        `<div><span>${label}</span><strong ${attr||''}>${Number.isSafeInteger(v)?cash(v):'—'}</strong></div>`).join('')}</div>
       <h3>${t('Partner profile','بيانات الشريك')}</h3>
       ${facts([[t('Account link','ربط الحساب'),a.claimed?t('Claimed by partner','ربطه الشريك'):t('Awaiting sign-in','بانتظار تسجيل الدخول')],
         [t('Referral code','رمز الإحالة'),a.code],[t('Language','اللغة'),a.locale==='ar'?'العربية':a.locale==='en'?'English':''],
@@ -239,8 +253,42 @@ const dukaanStaffPartners = (() => {
       ${rows||`<p class="cat-help">${t('No referrals recorded.','لا توجد إحالات مسجّلة.')}</p>`}${pager(data,'referrals')}</section>`;
   }
 
-  function payoutHistory(data, draft) {
-    const entries = data.entries, balance = data.summary.balanceMinor;
+  function requestCard(row, scope, saved) {
+    const inQueue=scope==='queue', state=row.status;
+    const draft=saved?.status===state?saved:{};
+    const open=state==='requested'||state==='approved';
+    const message='<p class="cat-message" data-pa-form-message role="status"></p>';
+    const approve=state==='requested' ? `<form data-pa-request-action="approvePayout" class="pa-approve">
+      <button class="cat-button cat-primary" type="submit" data-pa-payout-approve>${t('Approve request','اعتماد الطلب')}</button>${message}</form>` : '';
+    const pay=state==='approved' ? `<form data-pa-request-action="payPayout" data-pa-payout-pay class="pa-transfer" novalidate>
+      <h4>${t('Record the completed transfer','تسجيل التحويل المكتمل')}</h4>
+      <label class="cat-field">${t('External transfer reference','مرجع التحويل الخارجي')}<input name="reference" value="${escape(draft.reference||'')}" maxlength="120" dir="auto" required></label>
+      <button class="cat-button cat-primary" type="submit" ${draft.reference?.trim()?'':'disabled'}>${t('Mark as paid','تسجيل الطلب كمدفوع')}</button>${message}</form>` : '';
+    const decline=open ? `<form data-pa-request-action="declinePayout" data-pa-payout-decline class="pa-decline" novalidate>
+      <label class="cat-field">${t('Reason for declining (optional)','سبب الرفض (اختياري)')}<input name="reason" value="${escape(draft.reason||'')}" maxlength="280" dir="auto"></label>
+      <button class="cat-button" type="submit">${t('Decline and release funds','رفض الطلب وتحرير المبلغ')}</button>${message}</form>` : '';
+    return `<details class="pa-request" data-pa-request-row="${escape(row.id)}" ${inQueue?'data-pa-queue-request':'data-pa-payout-request'}="${escape(row.id)}" data-status="${escape(state)}" ${saved?.open?'open':''}>
+      <summary><span class="pa-request-primary">${inQueue?`<strong dir="auto">${escape(row.partnerName)}</strong>`:`<strong>${escape(date(row.requestedAt))}</strong>`}
+        ${inQueue?`<small>${escape(local(roles[row.role]))} · ${escape(date(row.requestedAt))}</small>`:''}</span>
+        <span class="pa-request-amount">${cash(row.amountMinor)}</span><span class="pa-request-state">${escape(local(payoutStates[state]))}</span></summary>
+      ${facts([[t('Request ID','رقم الطلب'),row.id],[t('Requested','تاريخ الطلب'),requestDate(row.requestedAt)],
+        [t('Approved','تاريخ الاعتماد'),requestDate(row.approvedAt)],[t('Paid','تاريخ الدفع'),requestDate(row.paidAt)],
+        [t('Declined','تاريخ الرفض'),requestDate(row.declinedAt)],[t('Reason for declining','سبب الرفض'),row.declineReason],
+        [t('Payout method at request','طريقة الدفع عند تقديم الطلب'),local(payoutMethods[row.payoutMethod])],
+        [t('Payout contact at request','جهة الاتصال عند تقديم الطلب'),row.payoutContact],
+        [t('External transfer reference','مرجع التحويل الخارجي'),row.reference],[t('Ledger entry','قيد الدفعة'),row.entryId]])}
+      ${inQueue?`<button type="button" class="cat-text-link" data-pa-queue-partner="${escape(row.partnerId)}">${t('View partner account','عرض حساب الشريك')}</button>`:''}
+      ${open?`<div class="pa-request-actions">${approve}${pay}${decline}</div>`:''}</details>`;
+  }
+
+  function requestRows(data,scope,drafts) {
+    if (!data?.items?.length) return `<p class="cat-help pa-empty">${scope==='queue'?t('No payout requests match this status.','لا توجد طلبات دفع تطابق هذه الحالة.'):t('No payout requests from this partner.','لا توجد طلبات دفع لهذا الشريك.')}</p>`;
+    return `<div class="pa-request-list">${data.items.map(r=>requestCard(r,scope,drafts[r.id])).join('')}</div>
+      ${pager(data,scope==='queue'?'payoutQueue':'payoutRequests')}`;
+  }
+
+  function payoutHistory(data, draft, requestDrafts) {
+    const entries = data.entries, balance = data.summary.availableMinor;
     const rows = entries.items.map(entry=>{
       const lines = Array.isArray(entry.lines) ? entry.lines : [];
       const caption = entry.kind==='payout' ? t('External payout','دفعة خارجية') : t('Confirmed earnings','أرباح مؤكدة');
@@ -252,12 +300,14 @@ const dukaanStaffPartners = (() => {
           ${Number.isSafeInteger(line.amountMinor)?` · ${t('Earnings','الأرباح')} ${cash(line.amountMinor)}`:''}</div>`).join('')}</details>`;
     }).join('');
     return `<section class="cat-panel" aria-labelledby="pa-payout-title"><h2 id="pa-payout-title" tabindex="-1">${t('Payouts and earnings history','سجل الدفعات والأرباح')}</h2>
-      <form class="pa-payout" data-pa-payout novalidate><h3>${t('Record a completed payout','تسجيل دفعة مكتملة')}</h3>
-        <p class="cat-help">${t('Enter the amount already paid to the partner outside Dukaan and its payment reference.','أدخل المبلغ المدفوع للشريك خارج دكان ومرجع عملية الدفع.')}</p>
+      <div class="pa-partner-requests"><h3>${t('Partner payout requests','طلبات دفع الشريك')}</h3>
+        <p class="cat-message" data-pa-request-message role="status"></p>${requestRows(data.payoutRequests,'account',requestDrafts)}</div>
+      <form class="pa-payout" data-pa-payout novalidate><h3>${t('Record a separate completed payout','تسجيل دفعة مستقلة مكتملة')}</h3>
+        <p class="cat-help">${t('Enter the amount already paid outside Dukaan and its reference. For a payout request, record the transfer on that request.', 'أدخل المبلغ المدفوع خارج دكان ومرجعه. للدفعات المرتبطة بطلب، سجّل التحويل داخل الطلب نفسه.')}</p>
         <div class="pa-fields"><label class="cat-field">${t('Amount paid (QAR)','المبلغ المدفوع (ر.ق.)')}<input name="amount" inputmode="decimal" dir="ltr" required value="${escape(draft?.amount||'')}"></label>
         <label class="cat-field">${t('Payment reference','مرجع الدفعة')}<input name="reference" dir="auto" maxlength="120" required value="${escape(draft?.reference||'')}"></label></div>
-        <button type="submit" class="cat-button" ${balance<=0?'disabled':''}>${t('Record completed payout','تسجيل الدفعة المكتملة')}</button>
-        <p class="cat-help">${t('Available balance','الرصيد المتاح')} · ${cash(balance)}</p><p class="cat-message" data-pa-form-message role="status"></p></form>
+        <button type="submit" class="cat-button" ${Number.isSafeInteger(balance)&&balance>0?'':'disabled'}>${t('Record completed payout','تسجيل الدفعة المكتملة')}</button>
+        <p class="cat-help">${t('Available to withdraw','المبلغ المتاح للسحب')} · ${Number.isSafeInteger(balance)?cash(balance):'—'}</p><p class="cat-message" data-pa-form-message role="status"></p></form>
       <h3>${t('Transactions','المعاملات')}</h3>${rows||`<p class="cat-help">${t('No transactions recorded.','لا توجد معاملات مسجّلة.')}</p>`}${pager(entries,'entries')}</section>`;
   }
 
@@ -290,7 +340,8 @@ const dukaanStaffPartners = (() => {
     const root = document.getElementById('admin-partners');
     if (!root) return;
     const active=()=>root.isConnected && !signal.aborted;
-    const state = resume || {search:'',status:'',role:'',page:0,id:'',refPage:0,entryPage:0,forms:{refs:{}}};
+    const state = resume || {search:'',status:'',role:'',page:0,id:'',refPage:0,entryPage:0,payoutPage:0,
+      queueStatus:'open',queuePage:0,queueDrafts:{},forms:{refs:{},requests:{}}};
     resume = null;
     const params = () => ({search:state.search,status:state.status,role:state.role,page:state.page});
     let list;
@@ -307,11 +358,20 @@ const dukaanStaffPartners = (() => {
     const pane = find('[data-pa-detail]'), listRoot = find('[data-pa-list]');
     const invite = find('[data-pa-invite]'), invitePanel = find('#pa-invitation');
     const message = find('[data-pa-message]'), search = find('[data-pa-search]');
+    const queueRoot=find('[data-pa-queue-list]'), queueMessage=find('[data-pa-queue-message]');
+    find('[data-pa-queue-status]').value=state.queueStatus;
     search.value = state.search;
     find('[data-pa-status-filter]').value = state.status;
     find('[data-pa-role-filter]').value = state.role;
-    let detail = null, listSeq = 0, detailSeq = 0, pending = false, timer;
-    signal.addEventListener('abort',()=>{clearTimeout(timer);listSeq++;detailSeq++;},{once:true});
+    let detail = null, queue = null, listSeq = 0, detailSeq = 0, queueSeq=0, pending = false, timer;
+    signal.addEventListener('abort',()=>{clearTimeout(timer);listSeq++;detailSeq++;queueSeq++;},{once:true});
+
+    function captureRequests(host,drafts) {
+      for(const item of host.querySelectorAll('[data-pa-request-row]')) {
+        const pay=item.querySelector('[data-pa-payout-pay]'), decline=item.querySelector('[data-pa-payout-decline]');
+        drafts[item.dataset.paRequestRow]={status:item.dataset.status,open:item.open,reference:pay?.elements.reference.value || '',reason:decline?.elements.reason.value || ''};
+      }
+    }
 
     function capture() {
       if (!detail || detail.account.id!==state.id || pane.dataset.account!==state.id) return;
@@ -322,6 +382,7 @@ const dukaanStaffPartners = (() => {
       forms.sku = find('[data-pa-sku]')?.value || '';
       rememberOffer();
       if (payout) forms.payout = {amount:payout.elements.amount.value,reference:payout.elements.reference.value};
+      captureRequests(pane,forms.requests);
       for (const item of pane.querySelectorAll('[data-pa-referral]')) {
         const form = item.querySelector('[data-pa-confirm]');
         forms.refs[item.dataset.paReferral] = {open:item.open,confirmed:!!form?.elements.paymentConfirmed.checked,
@@ -331,6 +392,7 @@ const dukaanStaffPartners = (() => {
 
     current = {root,snapshot:()=>{
       capture();
+      captureRequests(queueRoot,state.queueDrafts);
       state.inviteOpen = !invitePanel.hidden;
       state.invitation = Object.fromEntries(['email','name','role','defaultPercent'].map(k=>[k,invite.elements[k].value]));
       return state;
@@ -356,7 +418,7 @@ const dukaanStaffPartners = (() => {
     function drawDetail(focus) {
       const draft = state.forms;
       pane.dataset.account = detail.account.id;
-      pane.innerHTML = profile(detail,draft) + offers(draft) + referrals(detail.referrals,draft.refs) + payoutHistory(detail,draft.payout);
+      pane.innerHTML = profile(detail,draft) + offers(draft) + referrals(detail.referrals,draft.refs) + payoutHistory(detail,draft.payout,draft.requests);
       if (draft.terms) find('[data-pa-terms]').dataset.modified = 'true';
       drawOffers(draft.sku,true);
       for (const form of pane.querySelectorAll('[data-pa-confirm]')) {
@@ -370,10 +432,14 @@ const dukaanStaffPartners = (() => {
       const n = ++detailSeq;
       pane.setAttribute('aria-busy','true');
       try {
-        const response = await api({id,refPage:state.refPage,entryPage:state.entryPage},null,signal);
+        const response = await api({id,refPage:state.refPage,entryPage:state.entryPage,payoutPage:state.payoutPage},null,signal);
         if (!active() || n!==detailSeq || id!==state.id) return;
         detail = response;
-        state.refPage=detail.referrals.page; state.entryPage=detail.entries.page;
+        state.refPage=detail.referrals.page; state.entryPage=detail.entries.page; state.payoutPage=detail.payoutRequests?.page || 0;
+        if (detail.payoutRequests?.total && !detail.payoutRequests.items.length && state.payoutPage>0) {
+          state.payoutPage=Math.ceil(detail.payoutRequests.total/detail.payoutRequests.pageSize)-1;
+          return loadDetail(id,focus);
+        }
         drawDetail(focus);
       } catch (error) {
         if (!active() || n!==detailSeq) return;
@@ -385,7 +451,7 @@ const dukaanStaffPartners = (() => {
 
     function select(id,focus = true) {
       if (id!==state.id) {
-        state.refPage=0; state.entryPage=0; state.forms={refs:{}};
+        state.refPage=0; state.entryPage=0; state.payoutPage=0; state.forms={refs:{},requests:{}};
         detail = null;
         pane.dataset.account='';
         pane.innerHTML = `<div class="cat-panel" role="status">${t('Loading account…','جارٍ تحميل الحساب…')}</div>`;
@@ -409,6 +475,32 @@ const dukaanStaffPartners = (() => {
       } catch (error) {
         if (active() && n===listSeq) listRoot.innerHTML=`<p role="alert">${escape(errorMessage(error))}</p><button type="button" class="cat-button" data-pa-retry-list>${t('Reload accounts','إعادة تحميل الحسابات')}</button>`;
       } finally { if (active() && n===listSeq) listRoot.removeAttribute('aria-busy'); }
+    }
+
+    async function loadQueue() {
+      const n=++queueSeq;
+      queueRoot.setAttribute('aria-busy','true');
+      queueRoot.inert=true;
+      try {
+        const data=await api({view:'payouts',status:state.queueStatus,page:state.queuePage},null,signal);
+        if(!active() || n!==queueSeq)return;
+        if(!Array.isArray(data.items) || !Number.isInteger(data.total) || !(data.pageSize>0))throw new Error();
+        if(data.total && !data.items.length && data.page>0){
+          state.queuePage=Math.ceil(data.total/data.pageSize)-1;
+          return loadQueue();
+        }
+        state.queuePage=data.total?data.page:0;
+        queue=data;
+        queueRoot.innerHTML=requestRows(data,'queue',state.queueDrafts);
+        find('[data-pa-queue-count]').textContent=t('Matching requests','الطلبات المطابقة')+' · '+number(data.total);
+      } catch(error) {
+        if(!active() || n!==queueSeq)return;
+        queue=null;
+        find('[data-pa-queue-count]').textContent='';
+        queueRoot.innerHTML=`<p class="cat-message cat-error" role="alert">${escape(errorMessage(error))}</p>`;
+      } finally {
+        if(active() && n===queueSeq){queueRoot.removeAttribute('aria-busy');queueRoot.inert=false;}
+      }
     }
 
     function inviteOpen(open) {
@@ -485,8 +577,8 @@ const dukaanStaffPartners = (() => {
         return {action:'confirm',id,enquiryId:ref.id,quoteId:ref.quoteId,lines:result.lines};
       }
       if(form.hasAttribute('data-pa-payout')){
-        const amountMinor=amount(f.amount.value),reference=f.reference.value.trim();
-        if(amountMinor===null || amountMinor<1 || amountMinor>detail.summary.balanceMinor)return fail(form,'amount',t('Enter a positive amount within the available balance.','أدخل مبلغاً موجباً ضمن الرصيد المتاح.'));
+        const amountMinor=amount(f.amount.value),reference=f.reference.value.trim(),available=detail.summary.availableMinor;
+        if(amountMinor===null || amountMinor<1 || !Number.isSafeInteger(available) || amountMinor>available)return fail(form,'amount',t('Enter a positive amount within the balance available to withdraw.','أدخل مبلغاً موجباً ضمن الرصيد المتاح للسحب.'));
         if(!reference)return fail(form,'reference',t('Enter the reference for the completed payment.','أدخل مرجع الدفعة المكتملة.'));
         return {action:'payout',id,amountMinor,reference};
       }
@@ -519,7 +611,7 @@ const dukaanStaffPartners = (() => {
           offer:['Product terms saved.','تم حفظ شروط المنتج.'],confirm:['Referral earnings recorded.','تم تسجيل أرباح الإحالة.'],payout:['Completed payout recorded.','تم تسجيل الدفعة المكتملة.']};
         notice(message,local(messages[payload.action]));
         if(id && id!==state.id) {
-          state.id=id; state.refPage=0; state.entryPage=0; state.forms={refs:{}};
+          state.id=id; state.refPage=0; state.entryPage=0; state.payoutPage=0; state.forms={refs:{},requests:{}};
         }
         await Promise.all([loadList(),id?loadDetail(id,payload.action==='invite'):Promise.resolve()]);
         if (!active()) return;
@@ -532,6 +624,12 @@ const dukaanStaffPartners = (() => {
         }
       } catch(error) {
         if(!active())return;
+        if(payload.action==='payout' && error.message==='insufficient_balance'){
+          captureRequests(queueRoot,state.queueDrafts);
+          await Promise.all([loadDetail(payload.id),loadQueue()]);
+          if(active())notice(find('[data-pa-payout] [data-pa-form-message]') || message,errorMessage(error),true);
+          return;
+        }
         notice(status,errorMessage(error),true);
         if(error.message==='revision_conflict'){
           const button=document.createElement('button');button.type='button';button.className='cat-text-link';
@@ -540,14 +638,73 @@ const dukaanStaffPartners = (() => {
       } finally { if(active())markBusy(false); }
     }
 
+    async function reviewRequest(form) {
+      if(pending || !form.isConnected)return;
+      const card=form.closest('[data-pa-request-row]'),inQueue=card.hasAttribute('data-pa-queue-request');
+      const source=inQueue?queue:detail?.payoutRequests, row=source?.items.find(r=>r.id===card.dataset.paRequestRow);
+      const action=form.dataset.paRequestAction;
+      if(!row || row.status!==card.dataset.status || !['requested','approved'].includes(row.status))return;
+      const id=inQueue?row.partnerId:detail.account.id;
+      const payload={action,id,payoutRequestId:row.id};
+      if(action==='approvePayout') {
+        if(row.status!=='requested')return;
+      } else if(action==='payPayout') {
+        if(row.status!=='approved')return;
+        payload.reference=form.elements.reference.value.trim();
+        if(!payload.reference || payload.reference.length>120)return fail(form,'reference',t('Enter the completed transfer reference.','أدخل مرجع التحويل المكتمل.'));
+      } else if(action==='declinePayout') {
+        payload.expectedStatus=row.status;
+        payload.reason=form.elements.reason.value.trim();
+        if(payload.reason.length>280)return fail(form,'reason',t('Use up to 280 characters for the reason.','استخدم حتى ٢٨٠ حرفاً لسبب الرفض.'));
+      } else return;
+      const localMessage=form.querySelector('[data-pa-form-message]');
+      const resultMessage=()=>inQueue?queueMessage:find('[data-pa-request-message]') || message;
+      const refresh=()=>Promise.all([loadQueue(),state.id?loadDetail(state.id):Promise.resolve()]);
+      capture();
+      captureRequests(queueRoot,state.queueDrafts);
+      detailSeq++;queueSeq++;
+      pane.removeAttribute('aria-busy');queueRoot.removeAttribute('aria-busy');queueRoot.inert=false;
+      markBusy(true);
+      notice(localMessage,t('Saving…','جارٍ الحفظ…'));
+      try {
+        const result=await api(null,payload);
+        if(!active())return;
+        // The partner account remains selected even when a different request is handled in the global queue.
+        for(const drafts of [state.queueDrafts,state.forms.requests]){
+          if(drafts[row.id]) drafts[row.id]={open:drafts[row.id].open,status:result.status};
+        }
+        await refresh();
+        if(!active())return;
+        const text=action==='approvePayout'?t('Request approved for external transfer.','اعتُمِد الطلب للتحويل الخارجي.'):
+          action==='declinePayout'?t('Request declined. Funds released for withdrawal.','رُفض الطلب وأُتيح المبلغ للسحب.'):
+          t('External transfer recorded.','تم تسجيل التحويل الخارجي.');
+        notice(resultMessage(),text+' '+money(row.amountMinor));
+      } catch(error) {
+        if(!active())return;
+        if(['payout_state','request_conflict','insufficient_balance','not_found'].includes(error.message)){
+          await refresh();
+          if(active())notice(resultMessage(),errorMessage(error),true);
+        } else notice(localMessage.isConnected?localMessage:resultMessage(),errorMessage(error),true);
+      } finally { if(active())markBusy(false); }
+    }
+
     root.addEventListener('submit',event=>{
-      event.preventDefault();send(event.target);
+      event.preventDefault();
+      if(event.target.hasAttribute('data-pa-request-action'))reviewRequest(event.target);
+      else send(event.target);
     });
     root.addEventListener('click',event=>{
       const button=event.target.closest('button');
       if(!button || pending)return;
       if(button.hasAttribute('data-pa-invite-open'))inviteOpen(invitePanel.hidden);
       else if(button.hasAttribute('data-pa-invite-close')){inviteOpen(false);find('[data-pa-invite-open]').focus();}
+      else if(button.hasAttribute('data-pa-queue-refresh')){
+        captureRequests(queueRoot,state.queueDrafts);loadQueue();
+      } else if(button.hasAttribute('data-pa-queue-partner')){
+        const id=button.dataset.paQueuePartner;
+        if(id===state.id && detail)find('[data-pa-name]').focus();
+        else select(id);
+      }
       else if(button.hasAttribute('data-pa-jump')){
         const target=button.dataset.paJump;
         (target==='accounts'?search:find('#pa-'+target+'-title'))?.focus();
@@ -560,9 +717,11 @@ const dukaanStaffPartners = (() => {
       } else if(button.hasAttribute('data-pa-page')){
         const n=Number(button.dataset.value);
         if(button.dataset.paPage==='accounts'){state.page=n;loadList();}
+        else if(button.dataset.paPage==='payoutQueue'){captureRequests(queueRoot,state.queueDrafts);state.queuePage=n;loadQueue();}
         else {
           capture();
           if(button.dataset.paPage==='referrals')state.refPage=n;
+          else if(button.dataset.paPage==='payoutRequests')state.payoutPage=n;
           else state.entryPage=n;
           loadDetail(state.id);
         }
@@ -585,6 +744,10 @@ const dukaanStaffPartners = (() => {
       }
       if(!form)return;
       ctl.removeAttribute('aria-invalid');
+      if(form.hasAttribute('data-pa-payout-pay')){
+        form.querySelector('[type=submit]').disabled=!form.elements.reference.value.trim();
+        return;
+      }
       if(form.hasAttribute('data-pa-terms') || form.hasAttribute('data-pa-offer'))form.dataset.modified='true';
       if(form.hasAttribute('data-pa-confirm')){
         if(ctl.name!=='paymentConfirmed')form.elements.paymentConfirmed.checked=false;
@@ -594,7 +757,11 @@ const dukaanStaffPartners = (() => {
     });
     root.addEventListener('change',event=>{
       const ctl=event.target, form=ctl.form;
-      if(ctl.matches('[data-pa-role-filter],[data-pa-status-filter]'))filterList(false);
+      if(ctl.matches('[data-pa-queue-status]')){
+        captureRequests(queueRoot,state.queueDrafts);
+        state.queueStatus=ctl.value;state.queuePage=0;
+        notice(queueMessage,'');loadQueue();
+      } else if(ctl.matches('[data-pa-role-filter],[data-pa-status-filter]'))filterList(false);
       else if(ctl.matches('[data-pa-sku]')){
         delete state.forms.offer;drawOffers(ctl.value,false);
       } else if(form?.hasAttribute('data-pa-offer') && ctl.name==='kind'){
@@ -617,8 +784,12 @@ const dukaanStaffPartners = (() => {
     listRoot.innerHTML=listContent(list,state.id);
     if(state.invitation)for(const [k,v] of Object.entries(state.invitation))invite.elements[k].value=v;
     if(state.inviteOpen)inviteOpen(true);
-    if(state.id || list.accounts[0])await select(state.id || list.accounts[0].id,false);
-    else pane.innerHTML=`<div class="cat-panel"><p class="cat-help">${t('Select a partner to view their terms, referrals and payouts.','اختر شريكاً لعرض شروطه وإحالاته ودفعاته.')}</p></div>`;
+    const queueReady=loadQueue();
+    if(state.id || list.accounts[0])await Promise.all([queueReady,select(state.id || list.accounts[0].id,false)]);
+    else {
+      pane.innerHTML=`<div class="cat-panel"><p class="cat-help">${t('Select a partner to view their terms, referrals and payouts.','اختر شريكاً لعرض شروطه وإحالاته ودفعاته.')}</p></div>`;
+      await queueReady;
+    }
   }
 
   window.addEventListener('hashchange',()=>{if(current && !current.root.isConnected)current=null;});

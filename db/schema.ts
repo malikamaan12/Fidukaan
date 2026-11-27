@@ -59,6 +59,24 @@ export const partnerRates = sqliteTable('partner_rates', {
   value: integer('value').notNull()
 }, t=>[primaryKey({columns:[t.partnerId,t.skuKey]})]);
 
+export const partnerPayoutRequests = sqliteTable('partner_payout_requests', {
+  id: text('id').primaryKey(),
+  partnerId: text('partner_id').notNull(),
+  requestKey: text('request_key').notNull(),
+  amountMinor: integer('amount_minor').notNull(),
+  status: text('status').notNull(),
+  payoutMethod: text('payout_method').notNull(),
+  payoutContact: text('payout_contact').notNull(),
+  requestedAt: integer('requested_at').notNull(),
+  approvedAt: integer('approved_at'),
+  declinedAt: integer('declined_at'),
+  declineReason: text('decline_reason').notNull().default('')
+}, t=>[
+  uniqueIndex('partner_request_retry').on(t.partnerId,t.requestKey),
+  index('partner_requests_account_date').on(t.partnerId,t.requestedAt),
+  index('partner_requests_status_date').on(t.status,t.requestedAt)
+]);
+
 export const partnerEntries = sqliteTable('partner_entries', {
   id: text('id').primaryKey(),
   partnerId: text('partner_id').notNull(),
@@ -69,10 +87,12 @@ export const partnerEntries = sqliteTable('partner_entries', {
   reference: text('reference').notNull(),
   referenceKey: text('reference_key'),
   requestKey: text('request_key'),
+  payoutRequestId: text('payout_request_id'),
   lines: text('lines'),
   createdAt: integer('created_at').notNull()
 }, t=>[
   index('partner_entry_account_date').on(t.partnerId,t.createdAt),
+  uniqueIndex('partner_entry_payout_request').on(t.payoutRequestId),
   uniqueIndex('partner_payout_reference').on(t.partnerId,t.referenceKey),
   uniqueIndex('partner_payout_request').on(t.partnerId,t.requestKey)
 ]);

@@ -2,7 +2,8 @@ import {env} from 'cloudflare:workers';
 import {isStudioAdmin} from '../../../../lib/admin-access';
 import {accountById,createPartner,editTerms,listPartners,uuid} from '../../../../lib/partner-data';
 import {editOffer} from '../../../../lib/partner-pricing';
-import {confirmSale,partnerDashboard,recordPayout} from '../../../../lib/partner-ledger';
+import {confirmSale,partnerDashboard} from '../../../../lib/partner-ledger';
+import {payRequest,payoutQueue,recordPayout,reviewPayout} from '../../../../lib/partner-payouts';
 import {finishRejectedBody,partnerFailure,partnerInput,partnerJson} from '../../../../lib/partner-http';
 
 const denied=()=>partnerJson({error:'not_authorized'},403);
@@ -11,6 +12,7 @@ export async function GET(request:Request){
     if(!await isStudioAdmin())return denied();
     if(!env.DB)return partnerJson({error:'storage_unavailable'},503);
     const url=new URL(request.url),id=url.searchParams.get('id');
+    if(url.searchParams.get('view')==='payouts')return partnerJson(await payoutQueue(env.DB,url));
     if(id===null)return partnerJson(await listPartners(env.DB,url));
     const account=await accountById(env.DB,uuid(id,'id'));
     return partnerJson(await partnerDashboard(env.DB,account,url,true));
@@ -26,6 +28,11 @@ export async function POST(request:Request){
       return partnerJson({id:result.id},201);
     }
     const id=uuid(body.id,'id');
+    if(body.action==='approvePayout'||body.action==='declinePayout'||body.action==='payPayout'){
+      const result=body.action==='payPayout'?await payRequest(env.DB,id,body):
+        await reviewPayout(env.DB,id,body,body.action==='approvePayout'?'approved':'declined');
+      return partnerJson({id:result.id,status:result.status,...(result.entryId?{entryId:result.entryId}:{})},result.created?201:200);
+    }
     if(body.action==='terms')await editTerms(env.DB,id,body);
     else if(body.action==='offer')await editOffer(env.DB,id,body);
     else if(body.action==='confirm'||body.action==='payout'){

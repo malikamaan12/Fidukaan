@@ -2,6 +2,7 @@ import {env} from 'cloudflare:workers';
 import {chatGPTSignInPath,getChatGPTUser} from '../../chatgpt-auth';
 import {claimPartner,createPartner,editProfile,invitation,ownAccount} from '../../../lib/partner-data';
 import {partnerDashboard} from '../../../lib/partner-ledger';
+import {requestPayout} from '../../../lib/partner-payouts';
 import {finishRejectedBody,partnerFailure,partnerInput,partnerJson} from '../../../lib/partner-http';
 
 const signIn=()=>partnerJson({error:'sign_in',signInUrl:chatGPTSignInPath('/site/#/partners')},401);
@@ -24,6 +25,13 @@ export async function POST(request:Request){
     if(!user){await finishRejectedBody(request);return signIn();}
     const body=await partnerInput(request);
     if(!env.DB)return partnerJson({error:'storage_unavailable'},503);
+    if(body.action==='requestPayout'){
+      if(body.id!==undefined || body.partnerId!==undefined)return partnerJson({error:'invalid_field',field:'id'},400);
+      const account=await ownAccount(env.DB,user);
+      if(!account)return partnerJson({error:'not_found'},404);
+      const result=await requestPayout(env.DB,account.id,body);
+      return partnerJson({id:result.id,status:result.status},result.created?201:200);
+    }
     if(body.action==='apply'){
       const result=await createPartner(env.DB,body,user);
       return partnerJson({id:result.id},result.created?201:200);

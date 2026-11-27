@@ -25,6 +25,39 @@
 .pa-rule,.pa-payout { border-block-start: 1px solid var(--cat-rule); padding-block-start: 16px; }
 .pa-rule button,.pa-payout button { width: fit-content; }
 .pa-payout { margin-block: 15px 22px; }
+.pa-queue { margin-block-end: 20px; }
+.pa-queue-tools { display: flex; align-items: end; flex-wrap: wrap; gap: 8px 18px; margin-block: 12px; }
+.pa-queue-tools > label { min-width: min(210px,100%); }
+.pa-queue .pa-request-list { max-height: min(36rem,65vh); overflow-y: auto; scrollbar-gutter: stable; }
+.pa-request-list { border-block-start: 1px solid var(--cat-rule); }
+.pa-request { padding: 0 3px 0; border-block-end: 1px solid var(--cat-rule); min-width: 0; }
+.pa-request[open] { padding-block-end: 12px; }
+.pa-request > summary { min-height: 44px; padding: 10px 3px; cursor: pointer; font-size: .94rem; line-height: 1.45; overflow-wrap: anywhere; color: var(--cat-ink); }
+.pa-request > summary:hover { background: #f0f4fc; }
+.pa-request-primary { display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 3px 9px; }
+.pa-request-primary small { color: var(--cat-muted); font-size: .82rem; }
+.pa-request-amount { margin-inline: 8px; font-weight: 700; }
+.pa-request-state { display: inline-block; padding: 2px 7px; background: #eef1f6; color: #424e62; border-radius: 5px; font-size: .8rem; font-weight: 650; }
+.pa-request[data-status=requested] .pa-request-state { background: #fff2d2; color: #6a4613; }
+.pa-request[data-status=approved] .pa-request-state { background: #e8f0ff; color: #284f8d; }
+.pa-request[data-status=paid] .pa-request-state { background: #e5f5e9; color: #22583c; }
+.pa-request .pa-facts { margin-block: 4px 10px; }
+.pa-request-actions { display: flex; align-items: start; flex-wrap: wrap; gap: 15px 25px; padding: 10px; background: #f5f7fb; border-radius: 8px; }
+.pa-request-actions h4 { margin: 0 0 8px; color: var(--cat-ink); font-size: 1rem; }
+.pa-transfer .cat-button { margin-block-start: 7px; }
+.pa-request-actions form { min-width: 0; flex: 1 1 240px; }
+.pa-request-actions .pa-approve { flex: 0 1 auto; }
+.pa-request-actions .pa-decline { display: grid; gap: 7px; }
+.pa-request-actions .pa-decline button { width: fit-content; }
+.pa-queue .pa-empty,.pa-partner-requests .pa-empty { margin-block: 9px; }
+.pa-partner-requests { margin-block: 14px 20px; }
+@media(max-width: 540px) {
+  .pa-request-actions { flex-direction: column; }
+  .pa-request-actions form,.pa-request-actions .pa-approve { flex: none; width: 100%; }
+  .pa-request-primary { display: inline; }
+  .pa-request-primary small { display: block; }
+  .pa-request-amount { margin-inline-start: 0; }
+}
 .pa-offer-summary { display: flex; align-items: center; gap: 12px; min-width: 0; overflow-wrap: anywhere; }
 .pa-offer-summary img { width: 80px; height: 60px; object-fit: contain; border-radius: 7px; background: #edf0f5; }
 .pa-offer-summary bdi { display: block; font-size: .85rem; color: var(--cat-muted); }
