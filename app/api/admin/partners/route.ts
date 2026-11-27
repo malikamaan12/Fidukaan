@@ -6,6 +6,7 @@ import {confirmSale,partnerDashboard} from '../../../../lib/partner-ledger';
 import {payRequest,payoutQueue,recordPayout,reviewPayout} from '../../../../lib/partner-payouts';
 import {listPayoutNotices,readPayoutNotice} from '../../../../lib/payout-notices';
 import {notifyAfterPayout} from '../../../../lib/payout-notice-delivery';
+import {listPayoutEmails,retryPayoutEmail} from '../../../../lib/payout-email-admin';
 import {finishRejectedBody,partnerFailure,partnerInput,partnerJson} from '../../../../lib/partner-http';
 
 const denied=()=>partnerJson({error:'not_authorized'},403);
@@ -14,6 +15,7 @@ export async function GET(request:Request){
     if(!await isStudioAdmin())return denied();
     if(!env.DB)return partnerJson({error:'storage_unavailable'},503);
     const url=new URL(request.url),id=url.searchParams.get('id');
+    if(url.searchParams.get('view')==='payoutEmails')return partnerJson(await listPayoutEmails(env.DB,request));
     if(url.searchParams.get('view')==='notices')return partnerJson(await listPayoutNotices(env.DB,url,{admin:true}));
     if(url.searchParams.get('view')==='payouts')return partnerJson(await payoutQueue(env.DB,url));
     if(id===null)return partnerJson(await listPartners(env.DB,url));
@@ -27,6 +29,7 @@ export async function POST(request:Request){
     const body=await partnerInput(request);
     if(!env.DB)return partnerJson({error:'storage_unavailable'},503);
     if(body.action==='readPayoutNotice')return partnerJson(await readPayoutNotice(env.DB,body,{admin:true}));
+    if(body.action==='retryPayoutEmail')return partnerJson(await retryPayoutEmail(env.DB,request,body));
     if(body.action==='invite'){
       const result=await createPartner(env.DB,body,null);
       return partnerJson({id:result.id},201);

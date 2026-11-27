@@ -1,14 +1,16 @@
 import {deliverQuoteMail,lookupQuoteMail,MailNotAccepted,type Mail,type QuoteMailSettings} from './quote-mail';
 import {gatewayScope} from './quote-reminders';
+import {reject} from './partner-data';
+import type {PayoutStatus} from './partner-payouts';
 
-type Event = 'requested' | 'approved' | 'declined' | 'paid';
-type State = 'pending' | 'sending' | 'uncertain' | 'failed' | 'sent';
+type Event = PayoutStatus;
+export type PayoutMailState = 'pending' | 'sending' | 'uncertain' | 'failed' | 'sent';
 type Outcome = 'failed' | 'uncertain' | 'sent';
 type Notice = {
   request_id:string; event:Event; partner_name:string; recipient:string; locale:string;
   amount_minor:number; available_minor:number; reserved_minor:number; paid_minor:number;
   reason:string|null; reference:string|null; created_at:number;
-  mail_state:State; attempts:number; mail_payload:string|null; may_post:number;
+  mail_state:PayoutMailState; attempts:number; mail_payload:string|null; may_post:number;
 };
 type Envelope = Mail & {from:string; idempotency_key:string};
 type Counts = {sent:number; failed:number; uncertain:number; more:boolean};
@@ -71,16 +73,18 @@ function message(row:Notice,config:QuoteMailSettings):Envelope {
 
 // SQL parameters 1–3 are the current time, gateway/sender scope and (optional) current admin address.
 const maySend = "(n.event<>'requested' OR ?3 IS NULL OR lower(trim(n.recipient))=lower(?3))";
+export const awaitingApprovalEmail = `EXISTS (SELECT 1 FROM payout_notifications prior
+  WHERE prior.request_id=n.request_id AND lower(trim(prior.recipient))=lower(trim(n.recipient))
+    AND prior.mail_state<>'sent' AND prior.event='approved' AND n.event IN ('paid','declined'))`;
 const eligible = `
-  length(trim(COALESCE(n.recipient,'')))>0 AND n.next_attempt_at<=?1 AND (
+  length(trim(COALESCE(n.recipient,'')))>0 AND (
     (n.mail_state='pending' AND n.attempts=0 AND n.gateway_scope IS NULL AND n.mail_payload IS NULL AND ${maySend})
     OR (n.gateway_scope=?2 AND n.mail_payload IS NOT NULL AND (
       (n.mail_state='failed' AND ${maySend}) OR n.mail_state='uncertain'
       OR (n.mail_state='sending' AND n.attempted_at<=?1-${leaseMs})))
   )
-  AND NOT EXISTS (SELECT 1 FROM payout_notifications prior
-    WHERE prior.request_id=n.request_id AND lower(trim(prior.recipient))=lower(trim(n.recipient))
-      AND prior.mail_state<>'sent' AND prior.event='approved' AND n.event IN ('paid','declined'))`;
+  AND NOT ${awaitingApprovalEmail}`;
+const due = 'n.next_attempt_at<=?1 AND ' + eligible;
 
 function candidates(db:D1Database, now:number, scope:string, admin:string|null, requestId:string|undefined, limit:number, checkOnly:boolean) {
   const values:(string|number|null)[] = [now,scope,admin];
@@ -91,7 +95,7 @@ function candidates(db:D1Database, now:number, scope:string, admin:string|null, 
   const order = checkOnly ? '' : ` ORDER BY CASE WHEN n.mail_state='sending' THEN n.attempted_at+${leaseMs}
     WHEN n.next_attempt_at=0 THEN n.created_at ELSE n.next_attempt_at END, n.created_at,n.request_id,n.event`;
   const select = checkOnly ? '1 AS due' : 'n.*, '+maySend+' AS may_post';
-  return db.prepare(`SELECT ${select} FROM payout_notifications n WHERE ${eligible}${filter}${order} LIMIT ?${values.length}`).bind(...values);
+  return db.prepare(`SELECT ${select} FROM payout_notifications n WHERE ${due}${filter}${order} LIMIT ?${values.length}`).bind(...values);
 }
 
 async function finish(db:D1Database,row:Notice,attempt:number,status:Outcome,id:string|null=null):Promise<Outcome|null> {
@@ -112,14 +116,15 @@ function savedMessage(payload:string,row:Notice,config:QuoteMailSettings):Mail|n
   return null;
 }
 
-async function processRow(db:D1Database,config:QuoteMailSettings,scope:string,admin:string|null,row:Notice):Promise<Outcome|null> {
+async function processRow(db:D1Database,config:QuoteMailSettings,scope:string,admin:string|null,row:Notice,retryFailed=false):Promise<Outcome|null> {
   const now=Date.now(), attempt=row.attempts+1, key=mailKey(row);
   const payload=row.mail_payload ?? JSON.stringify(message(row,config));
   // Pin the original envelope and acquire the lease before making a gateway request. Include the
   // recipient in the comparison so reassigning an untouched staff notice invalidates an earlier read.
   const claim=await db.prepare(`UPDATE payout_notifications AS n SET mail_state='sending',attempts=attempts+1,
     attempted_at=?1,next_attempt_at=0,gateway_scope=COALESCE(gateway_scope,?2),mail_payload=COALESCE(mail_payload,?4)
-    WHERE ${eligible} AND n.request_id=?5 AND n.event=?6 AND n.mail_state=?7 AND n.attempts=?8 AND n.recipient=?9`)
+    WHERE ${retryFailed ? "n.mail_state='failed' AND "+eligible : due}
+      AND n.request_id=?5 AND n.event=?6 AND n.mail_state=?7 AND n.attempts=?8 AND n.recipient=?9`)
     .bind(now,scope,admin,payload,row.request_id,row.event,row.mail_state,row.attempts,row.recipient).run();
   if (!claim.meta.changes) return null;
   if (row.mail_state==='uncertain' || row.mail_state==='sending') {
@@ -138,6 +143,21 @@ async function processRow(db:D1Database,config:QuoteMailSettings,scope:string,ad
   }
   // A storage failure here leaves a leased row. The next worker checks the receipt before any replay.
   return finish(db,row,attempt,'sent',id);
+}
+
+export async function retryFailedPayoutNotification(db:D1Database,config:QuoteMailSettings,admin:string,requestId:string,event:Event,attempts:number) {
+  const row=await db.prepare('SELECT n.*, 1 AS may_post FROM payout_notifications n WHERE n.request_id=? AND n.event=?')
+    .bind(requestId,event).first<Notice>();
+  if (!row) return reject('not_found',404);
+  if (row.mail_state!=='failed' || row.attempts!==attempts) return {outcome:'changed'};
+
+  // The same atomic claim is used by the scheduled worker. Only this failed attempt may skip its backoff.
+  const outcome=await processRow(db,config,await gatewayScope(config),admin,row,true);
+  if (outcome) return {outcome};
+  const unchanged=await db.prepare("SELECT 1 FROM payout_notifications WHERE request_id=? AND event=? AND mail_state='failed' AND attempts=?")
+    .bind(requestId,event,attempts).first();
+  if (unchanged) return reject('retry_unavailable',409);
+  return {outcome:'changed'};
 }
 
 export async function dispatchPayoutNotifications(db:D1Database,config:QuoteMailSettings|null,requestId?:string,adminEmail?:string):Promise<Counts> {

@@ -3,12 +3,13 @@ import {studioMailSettings,type QuoteMailEnvironment} from './quote-mail';
 import {dispatchPayoutNotifications} from './payout-mail';
 
 const environment=env as QuoteMailEnvironment & {ADMIN_EMAIL?:string};
+export const payoutMailSettings=(request:Request)=>studioMailSettings(request,environment);
 export function payoutAdminEmail() {
   const email=environment.ADMIN_EMAIL?.trim()??'';
   return email.length<=254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(email)?email:'';
 }
 export async function processPayoutMail(db:D1Database,request:Request,requestId?:string) {
-  const config=studioMailSettings(request,environment);
+  const config=payoutMailSettings(request);
   if(!config)return {enabled:false,sent:0,failed:0,uncertain:0,more:false};
   const admin=payoutAdminEmail();
   if(admin){

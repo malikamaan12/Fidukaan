@@ -1,0 +1,88 @@
+.payout-email-dashboard .pnotice-count[data-alert=true] {
+  color:#7d3c15;
+  background:#fff0dc;
+  border-radius:20px;
+  padding:4px 10px;
+  font-weight:700;
+}
+.payout-email-dashboard .pemail-setup {
+  margin-block:12px 5px;
+  padding:9px 12px;
+  border-inline-start:3px solid #ae7131;
+  border-radius:5px;
+  background:#fff5e4;
+  color:#653d1e;
+  font-size:.88rem;
+  line-height:1.5;
+}
+.pemail-toolbar,.pemail-filters,.pemail-row-head,.pemail-pages {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+}
+.pemail-toolbar {justify-content:space-between;gap:5px 12px;margin-block:8px}
+.pemail-filters {gap:4px 5px;min-width:0}
+.payout-email-dashboard .pemail-filter,.payout-email-dashboard .pemail-retry {
+  min-height:36px;
+  padding:5px 10px;
+  border:1px solid #c4cfde;
+  border-radius:7px;
+  background:#fff;
+  color:#213c64;
+  font-size:.85rem;
+  line-height:1.35;
+  font-weight:600;
+  text-align:center;
+  cursor:pointer;
+}
+.payout-email-dashboard .pemail-filter:hover,.payout-email-dashboard .pemail-retry:hover:enabled {
+  border-color:#8296b6;
+  background:#f0f4fb;
+}
+.payout-email-dashboard .pemail-filter[aria-pressed=true] {background:#213f73;border-color:#213f73;color:#fff}
+.pemail-filter [data-count] {margin-inline-start:3px;font-variant-numeric:tabular-nums}
+.payout-email-dashboard .pemail-feedback,.payout-email-dashboard .pemail-empty,.payout-email-dashboard .pemail-hint,.payout-email-dashboard .pemail-meta {
+  margin:0;
+  color:#495971;
+  font-size:.85rem;
+  line-height:1.5;
+}
+.payout-email-dashboard .pemail-feedback:not(:empty) {margin-block:6px}
+.payout-email-dashboard .pemail-feedback[data-kind=error],.payout-email-dashboard .pemail-feedback[data-kind=read-error] {color:#8c371d}
+.pemail-list {min-width:0;max-height:min(61vh,540px);overflow:auto;overscroll-behavior:contain;scroll-padding:5px}
+.pemail-list ol {margin:0;padding:0;list-style:none}
+.payout-email-dashboard .pemail-empty {padding-block:12px}
+.pemail-row {padding:11px 3px;border-block-start:1px solid #d7dfe7;overflow-wrap:anywhere}
+.pemail-row-head {align-items:baseline;gap:3px 10px}
+.payout-email-dashboard .pemail-row h3 {margin:0;font:inherit;font-size:1rem;font-weight:700;line-height:1.45;color:#192e4f}
+.pemail-amount {font-size:.94rem;line-height:1.45;color:#253b5e;font-variant-numeric:tabular-nums}
+.pemail-state {display:inline-block;margin-inline-start:auto;padding:3px 8px;border-radius:6px;background:#eef1f6;color:#3a506a;font-size:.79rem;font-weight:650;line-height:1.4}
+.pemail-row[data-payout-email-status=sent] .pemail-state {background:#e5f3e9;color:#245334}
+.pemail-row[data-payout-email-status=failed] .pemail-state {background:#fae8e2;color:#873b26}
+.pemail-row[data-payout-email-state=uncertain] .pemail-state,.pemail-row[data-payout-email-state=sending] .pemail-state {background:#fff1d2;color:#705017}
+.payout-email-dashboard .pemail-meta {margin-block:3px 4px}
+.pemail-row-foot {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:5px 10px}
+.pemail-row-foot details {min-width:0}
+.pemail-row-foot summary {width:fit-content;max-width:100%;padding-block:7px;min-height:34px;color:#174783;font-size:.84rem;font-weight:650;cursor:pointer}
+.pemail-row-foot summary:hover {text-decoration:underline;text-underline-offset:3px}
+.pemail-row-foot dl {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:7px 14px;margin:0;padding:8px 10px;border-radius:6px;background:#f1f4f8}
+.pemail-row-foot dt {color:#495971;font-size:.77rem;line-height:1.4}
+.pemail-row-foot dd {margin:2px 0 0;color:#213755;font-size:.86rem;line-height:1.45;font-variant-numeric:tabular-nums}
+.payout-email-dashboard .pemail-retry {align-self:start;color:#174783}
+.pemail-retry:disabled {opacity:.6;cursor:default}
+.payout-email-dashboard .pemail-hint {margin-block-start:3px}
+.pemail-pages {justify-content:center}
+@media(max-width:590px) {
+  .pemail-toolbar {align-items:start}
+  .pemail-filters {flex:1 1 100%}
+  .pemail-filters .pemail-filter,.pemail-row-foot .pemail-retry,.pemail-row-foot summary {min-height:42px}
+  .pemail-row-foot summary {padding-block:10px}
+  .pemail-row-foot:has(details[open]) {grid-template-columns:minmax(0,1fr)}
+  .pemail-row-foot:has(details[open]) .pemail-retry {justify-self:start}
+}
+@media(max-width:410px) {
+  .pemail-filters {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pemail-row-head {gap:3px 7px}
+  .pemail-state {margin-inline-start:0}
+}
+
