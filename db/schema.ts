@@ -10,6 +10,7 @@ export const shopProductVersions = sqliteTable('shop_product_versions', {
   descriptionAr: text('description_ar').notNull(),
   unitMinor: integer('unit_minor').notNull(),
   salePriceMinor: integer('sale_price_minor'),
+  necklaceRatesMinor: text('necklace_rates_minor'),
   clearance: integer('clearance').notNull().default(0),
   setupMinor: integer('setup_minor').notNull(),
   active: integer('active').notNull(),

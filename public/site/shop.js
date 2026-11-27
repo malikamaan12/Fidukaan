@@ -3,7 +3,12 @@ let shopSending=false,shopConfirmation='',shopSearch='',shopSort='featured';
 let shopFeaturedOnly=false,shopSaleOnly=false,shopClearanceOnly=false,shopMaxPrice='';
 function shopDesignSummary(line){
   const Q=ServiceQuotes,brief=Q.shopLineBrief(line);if(!brief)return '';
-  const s=brief.scope,f=Q.fieldsFor(brief.service,s),options=k=>f[k]?.options?.[s[k]]?shopPair(f[k].options[s[k]]):'';
+  const s=brief.scope,f=Q.fieldsFor(brief.service,s);
+  const fees=s.item==='name-necklace'?Q.necklaceFees(s,line.product?.necklaceRatesMinor):[];
+  const options=k=>{
+    const name=f[k]?.options?.[s[k]],fee=fees.find(row=>row.group===k);
+    return name?shopPair(name)+(fee?' ('+necklaceFeePrice(fee.minor)+')':''):'';
+  };
   const size=s.decor?s.decor.size.map(shopNumber).join(' × ')+studioText(' mm',' مم'):s.printPlan?s.dimensions+studioText(' mm',' مم'):'';
   return [s.inscription||s.message||s.decor?.text||s.printPlan?.shape?.text,options('material'),options('finish'),options('metalColour'),options('latinFont'),options('arabicFont'),options('chainStyle'),options('chainLength'),options('pendantSize'),size,s.designFile].filter(Boolean).join(' · ');
 }
@@ -224,12 +229,19 @@ function mountShop(host,parts){
     };
   }
   const holder=$('[data-bag-body]');
+  let bagPricesChanged=()=>{};
+  function pricedLine(line) {
+    if(line.sku!=='name-necklace'||!line.spec||shopLineListingState(line)!=='changed')return line;
+    const current=shopListing(shopLineSku(line));
+    return {...line,product:shopListingSnapshot(current)};
+  }
+  const bagPrices=holder?watchNecklaceCatalogue(()=>bagPricesChanged(),()=>!!bag?.lines.some(l=>l.sku==='name-necklace'&&l.spec)):null;
   function drawBag(message=''){
     if(dead||!holder)return;
     if(!bag.lines.length){holder.innerHTML=`<section class="shop-empty"><div>${shopConfirmation?`<h2>${t('Quote requested','تم طلب عرض السعر')}</h2><p>${t('Your enquiry reference','الرقم المرجعي لطلبك')} <bdi>${esc(shopConfirmation)}</bdi></p>`:`<h2>${t('Your bag is empty','سلّتك فارغة')}</h2><p>${t('Choose products to collect them in one quote.','اختر منتجات واجمعها في عرض سعر واحد.')}</p>`}<a class="shop-btn" href="#/shop">${t('Explore products','تصفّح المنتجات')}</a></div><img src="shop-media/box-cobalt.webp" alt="" width="540" height="360"></section>`;return;}
     let total=0;
     const states=bag.lines.map(shopLineListingState),needsReview=states.some(s=>s!=='current');
-    const rows=bag.lines.map((l,i)=>{const p=shopLineProduct(l),rates=Q.shopLineRates(l),price=rates.unit,subtotal=(Math.round(price*100)*l.quantity+Math.round(rates.setup*100))/100;total+=subtotal;
+    const rows=bag.lines.map((original,i)=>{const l=pricedLine(original),p=shopLineProduct(l),rates=Q.shopLineRates(l),price=rates.unit,subtotal=(Math.round(price*100)*l.quantity+Math.round(rates.setup*100))/100;total+=subtotal;
       const available=states[i]!=='unavailable',editable=available&&states[i]!=='replaced',name=esc(shopPair(p.name)),href=shopDesignPath(p.sku,l.id);
       const offer=states[i]==='current'?shopListing(p.sku):null;
       const regular=l.product?.regularUnit??(shopOnSale(offer)?offer.regularUnit:null);
@@ -249,7 +261,7 @@ function mountShop(host,parts){
       const inputs=snapshot();let subtotal=0,valid=true;
       inputs.forEach((l,i)=>{const old=bag.lines.find(x=>x.id===l.id),el=rowsEls[i];if(!old)return;
         el.querySelector('[data-qty]').setCustomValidity(l.quantity?'':shopFailure(Error('quantity')));
-        const r=Q.shopLineRates(old),line=l.quantity==null?null:(l.quantity*Math.round(r.unit*100)+Math.round(r.setup*100))/100;
+        const r=Q.shopLineRates(pricedLine(old)),line=l.quantity==null?null:(l.quantity*Math.round(r.unit*100)+Math.round(r.setup*100))/100;
         el.querySelector('[data-line-total]').textContent=line==null?'—':shopMoney(line);if(line===null)valid=false;else subtotal+=line;
       });form.querySelector('[data-bag-total]').textContent=valid?shopMoney(subtotal):'—';
     }
@@ -271,6 +283,19 @@ function mountShop(host,parts){
           if(!row||row.stamp!==old.stamp)throw Error('stale');Object.assign(row,l,{stamp:crypto.randomUUID()});}},bag.revision);
       }).catch(err=>{problem=err;reportEditError(err);});return writes;
     }
+    const revisions=()=>bag.lines.filter(l=>l.sku==='name-necklace' && l.spec).map(l=>shopListing(shopLineSku(l))?.revision??'hidden').join('|');
+    const displayed=revisions();
+    bagPricesChanged=async()=>{
+      if(dead||shopSending||!form.isConnected||revisions()===displayed)return;
+      await writes;if(dead||problem||!form.isConnected)return;
+      const focused=document.activeElement,qty=focused?.matches('[data-qty]'),note=focused?.matches('[data-note]');
+      if(qty&&!shopCount(focused.value)){focused.addEventListener('blur',()=>bagPricesChanged(),{once:true});return;}
+      const id=focused?.closest('[data-line]')?.dataset.line,field=focused?.name;
+      drawBag();
+      if(!form.contains(focused))return;
+      const next=id?holder.querySelector(`[data-line="${CSS.escape(id)}"] ${qty?'[data-qty]':note?'[data-note]':'.shop-inline'}`):holder.querySelector('form').elements.namedItem(field||'');
+      next?.focus?.({preventScroll:true});
+    };
     for(const row of rowsEls){for(const input of row.querySelectorAll('input')){input.oninput=()=>{updateTotals();saveEdits();};}
       row.querySelector('[data-remove]').onclick=async()=>{try{await writes;const id=row.dataset.line,stamp=bag.lines.find(x=>x.id===id)?.stamp;
         bag=await changeShopBag(lines=>{const pos=lines.findIndex(x=>x.id===id);if(pos<0||lines[pos].stamp!==stamp)throw Error('stale');lines.splice(pos,1);},bag.revision);drawBag();}
@@ -308,6 +333,6 @@ function mountShop(host,parts){
       }
     };
   }
-  if(holder)getShopBag().then(v=>{bag=v;drawBag();}).catch(e=>{if(!dead)holder.textContent=shopFailure(e);});
-  return ()=>{dead=true;releasePhoto?.();releaseGallery?.();};
+  if(holder)getShopBag().then(v=>{bag=v;drawBag();bagPrices.refresh().catch(()=>{});}).catch(e=>{if(!dead)holder.textContent=shopFailure(e);});
+  return ()=>{dead=true;bagPrices?.dispose();releasePhoto?.();releaseGallery?.();};
 }

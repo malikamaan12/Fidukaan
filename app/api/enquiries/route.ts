@@ -1,4 +1,5 @@
-import { CatalogueError, resolveShopSubmission, type CatalogueGuard } from '../../../lib/catalogue-store';
+import { CatalogueError, newerCatalogueVersions, resolveShopSubmission, type CatalogueGuard } from '../../../lib/catalogue-store';
+import { catalogueSnapshot } from '../../../lib/shop-product';
 import { shopBagLimit } from '../../../lib/shop-bag';
 import { saveShopEnquiry, artworkHash, enquiryId } from '../../../lib/shop-intake';
 import { uvMatchesOriginals } from '../../../lib/uv-assets';
@@ -7,6 +8,8 @@ import { env } from 'cloudflare:workers';
 import { qatarDate } from '../../../lib/tide-catalogue';
 import { hasService, isProduction, intakeDesign, attachmentName } from '../../../lib/service-quotes';
 const fail=(error:string,status=400)=>Response.json({error},{status});
+const necklaceChanged=(language:string)=>Response.json({reason:'necklace_price_changed',
+  error:language==='ar'?'تغيّر سعر القلادة أو توفّرها. راجع التقدير المحدّث قبل إرسال الطلب.':'Necklace pricing or availability changed. Review the updated estimate before submitting.'},{status:409});
 export async function POST(request:Request){
  try {
   if(Number(request.headers.get('content-length')||0)>21_000_000)return fail('File too large',413);
@@ -42,6 +45,17 @@ export async function POST(request:Request){
   }
   const result=intakeDesign(service,selection,language,qatarDate(),fileName||'');
   if(!result.design)return Response.json({error:result.error,field:result.field,reason:result.reason},{status:400});
+  let necklaceGuard:CatalogueGuard|undefined;
+  const scope=result.design.quoteScope;
+  if(service==='gifts' && 'item' in scope && scope.item==='name-necklace') {
+    if(!env.DB)return fail('Storage is not available',503);
+    const revision=selection.necklaceRevision??0;
+    const line={sku:'name-necklace',product:{sku:'name-necklace',revision}};
+    try{necklaceGuard=await resolveShopSubmission(env.DB,[line]);}
+    catch(error){if(error instanceof CatalogueError)return necklaceChanged(language);throw error;}
+    if(necklaceGuard.stale.length)return necklaceChanged(language);
+    if(line.product)Object.assign(result.design,{necklaceProduct:catalogueSnapshot(line.product,'name-necklace')});
+  }
   design=JSON.stringify(result.design);
   if(!name||!email||!/^\S+@\S+\.\S+$/.test(email))return fail('Please complete the required fields.');
   if(!env.DB||!env.BUCKET)return fail('Storage is not available',503);
@@ -76,7 +90,13 @@ export async function POST(request:Request){
    fileKey=`enquiries/${crypto.randomUUID()}`;await env.BUCKET.put(fileKey,qrFile??await file.arrayBuffer(),{httpMetadata:{contentType:'application/octet-stream'}});
   }
   let inserted=false;
-  try {const saved=await env.DB.prepare('INSERT OR IGNORE INTO enquiries (id,name,email,service,details,language,design,file_key,file_name,status,notes,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)').bind(id,name,email,service,details,language==='ar'?'ar':'en',design,fileKey,fileName,'new','',Date.now()).run();inserted=!!saved.meta.changes;}
+  try {
+    const guard=necklaceGuard?' WHERE NOT EXISTS ('+newerCatalogueVersions+')':'';
+    const saved=await env.DB.prepare('INSERT OR IGNORE INTO enquiries (id,name,email,service,details,language,design,file_key,file_name,status,notes,created_at) SELECT ?,?,?,?,?,?,?,?,?,?,?,?'+guard)
+      .bind(id,name,email,service,details,language==='ar'?'ar':'en',design,fileKey,fileName,'new','',Date.now(),...(necklaceGuard?[JSON.stringify(necklaceGuard.references)]:[])).run();
+    inserted=!!saved.meta.changes;
+    if(!inserted && necklaceGuard)return necklaceChanged(language);
+  }
   finally{if(!inserted&&fileKey)await env.BUCKET.delete(fileKey);}
   return Response.json({id},{status:inserted?201:200});
  }catch {return fail('Unable to save the enquiry. Please try again.',500)}

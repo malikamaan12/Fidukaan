@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { baseProduct, catalogueSnapshot } from '../lib/shop-product.js';
+import { necklaceFees, normalizeNecklaceRates } from '../lib/necklace-pricing.js';
 import { intakeDesign, savedBrief, suggestedQuote, summaryRows, productionSeed, fieldsFor, validateScope, normalizeBag, shopLineRates } from '../lib/service-quotes.js';
 
 const quote=(service,fields,file='')=>{
@@ -7,6 +9,32 @@ const quote=(service,fields,file='')=>{
   assert.ok(design,error);
   return suggestedQuote(savedBrief(service,JSON.stringify(design),file));
 };
+test('new option fees apply per worn script and per necklace, with one setup and a frozen sale price',()=>{
+  const rates={latinFont:{greatvibes:475},arabicFont:{lateef:625},chainStyle:{figaro:1250}};
+  const product=catalogueSnapshot({...baseProduct('name-necklace'),unit:45,regularUnit:55,revision:1,necklaceRatesMinor:rates},'name-necklace');
+  const spec={item:'name-necklace',inscription:'Noor نُور',material:'steel',metalColour:'gold',finish:'polished',chainLength:'45',pendantSize:'32',quantity:2,latinFont:'greatvibes',arabicFont:'lateef',chainStyle:'figaro'};
+  const total=items=>items.reduce((sum,i)=>sum+Math.round(i.price*100)*i.quantity,0);
+  for(const [name,fee] of [['Zoë ١٢٣',1725],['نُور 42',1875],['Noor نُور',2350],['١٢٣',1250]]) {
+    assert.equal(necklaceFees({...spec,inscription:name},rates).reduce((sum,row)=>sum+row.minor,0),fee);
+  }
+  const bag=normalizeBag([{sku:'name-necklace',quantity:2,note:'',spec,product}]);
+  assert.deepEqual(shopLineRates(bag[0]),{setup:95,unit:78.5,review:false});
+  const design={kind:'jewellery',serviceCode:'gifts',quoteScope:spec,necklaceProduct:product};
+  const brief=savedBrief('gifts',JSON.stringify(design));
+  assert.equal(total(suggestedQuote(brief).items),25200);
+  assert.equal(total(suggestedQuote({service:'storefront',scope:{lines:bag}}).items),25200);
+  assert.equal(total(suggestedQuote(savedBrief('gifts',JSON.stringify({...design,necklaceProduct:undefined}))).items),22500);
+  const en=summaryRows(brief,'en'),ar=summaryRows(brief,'ar');
+  assert.ok(en.some(([k])=>k.includes('Great Vibes') && k.includes('per necklace')));
+  assert.ok(ar.some(([k])=>k.includes('لطيف') && k.includes('لكل قلادة')));
+  const submitted=intakeDesign('gifts',{...design,necklaceProduct:{...product,unit:0}},'en','');
+  assert.equal(submitted.design.necklaceProduct,undefined);
+});
+test('option price snapshots reject invalid, unknown and fractional minor units and omit zero rates',()=>{
+  for(const bad of [null,[],{other:{}},{chainStyle:{bogus:100}},{latinFont:{modern:-1}},{latinFont:{modern:1.5}},{latinFont:{modern:'25'}},{arabicFont:{kufi:100000001}}])
+    assert.equal(normalizeNecklaceRates(bad),null);
+  assert.deepEqual(normalizeNecklaceRates({chainStyle:{cable:0},latinFont:{allura:0,modern:25}}),{latinFont:{modern:25}});
+});
 test('necklace lettering and links survive bilingual quote and bag intake at the existing sample rate',()=>{
   const legacy={item:'name-necklace',inscription:'Noor نُور',material:'steel',metalColour:'gold',finish:'polished',chainLength:'45',pendantSize:'32',quantity:1};
   const styles={latinFont:'garamond',arabicFont:'kufi',chainStyle:'figaro'};

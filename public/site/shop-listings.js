@@ -61,6 +61,26 @@ async function ensureShopCatalogue(force = false) {
   finally { if (shopCatalogueRequest === request) shopCatalogueRequest = null; }
 }
 
+// Refresh active necklace estimates when another tab saves the catalogue or a shopper returns.
+function watchNecklaceCatalogue(changed,enabled=()=>true) {
+  let dead=false,pending;
+  function refresh() {
+    if(dead || !enabled())return Promise.resolve();
+    if(!pending)pending=ensureShopCatalogue(true).then(()=>{if(!dead && enabled())changed();})
+      .finally(()=>{pending=null;});
+    return pending;
+  }
+  const background=()=>{if(!document.hidden)refresh().catch(()=>{});};
+  const storage=event=>{if(event.key==='dukaan-catalogue-update')background();};
+  window.addEventListener('dukaan-catalogue-changed',background);
+  window.addEventListener('storage',storage);window.addEventListener('focus',background);
+  document.addEventListener('visibilitychange',background);
+  const timer=setInterval(background,60000);
+  return {refresh,dispose(){dead=true;clearInterval(timer);window.removeEventListener('dukaan-catalogue-changed',background);
+    window.removeEventListener('storage',storage);window.removeEventListener('focus',background);
+    document.removeEventListener('visibilitychange',background);}};
+}
+
 function shopListings() {
   return publicShopListings ? Array.from(publicShopListings.values()) : [];
 }

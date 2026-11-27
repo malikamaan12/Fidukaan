@@ -106,6 +106,7 @@ const dukaanCatalogueAdmin = (() => {
       unit: ['Regular unit price', 'سعر القطعة الأصلي'], setup: ['Setup fee', 'رسوم التجهيز'],
       unit_qar: ['Regular unit price', 'سعر القطعة الأصلي'], setup_qar: ['Setup fee', 'رسوم التجهيز'],
       salePrice:['Sale unit price','سعر القطعة بعد الخصم'], sale_price_qar:['Sale unit price','سعر القطعة بعد الخصم'],
+      necklaceRatesMinor:['Necklace option prices','أسعار خيارات القلادة'],
       salePercent:['Discount','نسبة الخصم'], clearance:['Clearance','تصفية'],
       active: ['Visibility', 'حالة العرض'], featured: ['Featured product','منتج مميّز'], revision: ['Revision', 'رقم الإصدار'],
       image: ['Product photo', 'صورة المنتج'], photo: ['Product photo', 'صورة المنتج'],
@@ -260,6 +261,22 @@ const dukaanCatalogueAdmin = (() => {
     downloadBlob(new Blob([csv], {type:'text/csv;charset=utf-8'}),'dukaan-product-template.csv');
   }
 
+  function necklacePrices(draft) {
+    if (draft.template!=='name-necklace') return '';
+    const q=ServiceQuotes;
+    const groups=Object.entries(q.necklaceChoices).map(([group,choices])=>{
+      const controls=Object.entries(choices).map(([code,label])=>{
+        const key=group+'-'+code;
+        const value=draft.feeInputs?.[key]??String((draft.necklaceRatesMinor?.[group]?.[code]??0)/100);
+        return `<label class="cat-field">${html(pair(label))}
+          <span class="cat-price-input"><input name="fee-${key}" data-necklace-rate="${group}" data-rate-code="${code}" inputmode="decimal" dir="ltr" value="${html(value)}" aria-describedby="cat-necklace-help"><span>${t('QAR','ر.ق.')}</span></span></label>`;
+      }).join('');
+      return `<fieldset class="cat-rate-group"><legend>${html(pair(q.necklaceChoiceLabels[group]))}</legend><div>${controls}</div></fieldset>`;
+    }).join('');
+    return `<fieldset class="cat-necklace-prices"><legend>${fieldTitle('necklaceRatesMinor')}</legend>
+      <p id="cat-necklace-help" class="cat-help">${t('Set the extra price per necklace. Enter 0 to include an option. Lettering is charged only for scripts in the name.','أدخل السعر الإضافي لكل قلادة، أو ٠ لتضمين الخيار في السعر الأساسي. تُحتسب رسوم الخطوط المستخدمة في الاسم فقط.')}</p>${groups}</fieldset>`;
+  }
+
   function editorMarkup(draft, templates) {
     const selected = templates.find(item => item.sku === draft.template);
     const existing = draft.revision !== null;
@@ -297,6 +314,7 @@ const dukaanCatalogueAdmin = (() => {
           <div class="cat-offer-actions"><label class="cat-publish cat-clearance"><input type="checkbox" name="clearance" ${draft.clearance?'checked':''} aria-describedby="cat-offer-help"><span>${t('Mark as clearance','عرض ضمن التصفية')}</span></label>
           <button type="button" class="cat-text-link" data-catalogue-remove-discount hidden>${t('Remove discount','إلغاء الخصم')}</button></div>
         </fieldset></div>
+        <div data-catalogue-necklace-prices>${necklacePrices(draft)}</div>
         <fieldset class="cat-gallery-controls" data-catalogue-gallery-controls>
           <legend>${t('Product photos','صور المنتج')}</legend>
           <p class="cat-help" id="cat-photo-help">${galleryHelp()} ${imageHelp()}</p>
@@ -353,7 +371,8 @@ const dukaanCatalogueAdmin = (() => {
     const checkImport = find('[data-catalogue-import-check]');
     const templateMap = new Map(templates.map(item => [item.sku, item]));
     const templateFor = () => templateMap.get(draft.template);
-    let draft = savedState?.draft || (products[0] ? draftFrom(products[0],templates) : emptyDraft(templates[0]));
+    const routeSku=location.hash.split('/')[3],initial=products.find(p=>p.sku.toLowerCase()===routeSku?.toLowerCase())||products[0];
+    let draft = savedState?.draft || (initial ? draftFrom(initial,templates) : emptyDraft(templates[0]));
     let dirty = savedState?.dirty || false;
     let listPage = savedState?.listPage || 0;
     let exportBatch = savedState?.exportBatch || 0, exportPending = false;
@@ -378,6 +397,7 @@ const dukaanCatalogueAdmin = (() => {
         description:[f.description_en.value,f.description_ar.value], unit:f.unit.value, setup:f.setup.value,
         salePrice:f.salePrice.value,salePercent:f.salePercent.value,active:f.active.checked, featured:f.featured.checked});
       if (!f.clearance.disabled) draft.clearance=f.clearance.checked;
+      for(const input of getForm().querySelectorAll('[data-necklace-rate]')) (draft.feeInputs??={})[input.name.slice(4)]=input.value;
     }
 
     previousMount = {root, snapshot:() => {
@@ -616,6 +636,9 @@ const dukaanCatalogueAdmin = (() => {
       for (const key of ['unit','setup']) {
         if (!Number.isFinite(decimal(draft[key]))) return invalid(key,fieldTitle(key) + ' — ' + priceHelp());
       }
+      for(const input of getForm().querySelectorAll('[data-necklace-rate]')) {
+        if(!Number.isFinite(decimal(input.value)))return invalid(input.name,priceHelp());
+      }
       const offer=draftOffer(draft);
       if (offer.error) return invalid(offer.field,offer.error);
       return true;
@@ -679,6 +702,7 @@ const dukaanCatalogueAdmin = (() => {
         f.template.innerHTML = options.map(item=>option(item.sku,pair(item.name),options[0].sku)).join('');
       }
       draft.template = f.template.value;
+      find('[data-catalogue-necklace-prices]').innerHTML=necklacePrices(draft);
       find('[data-catalogue-template-code]').textContent = draft.template;
       const next = templateFor();
       if (draft.revision === null) {
@@ -699,6 +723,13 @@ const dukaanCatalogueAdmin = (() => {
       const product = {sku:draft.sku, template:draft.template, name:draft.name.map(s=>s.trim()),
         description:draft.description.map(s=>s.trim()), unit:decimal(draft.unit), setup:decimal(draft.setup),
         salePrice:sale==null?null:sale/100,clearance:sale!=null&&draft.clearance===true,active:draft.active, featured:draft.featured};
+      if(draft.template==='name-necklace') {
+        product.necklaceRatesMinor={};
+        for(const input of getForm().querySelectorAll('[data-necklace-rate]')) {
+          const minor=Math.round(decimal(input.value)*100);
+          if(minor)(product.necklaceRatesMinor[input.dataset.necklaceRate]??={})[input.dataset.rateCode]=minor;
+        }
+      }
       const uploads = [];
       const gallery = draft.gallery.map(entry => {
         if (!(entry instanceof File)) return entry;

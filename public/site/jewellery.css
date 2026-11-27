@@ -58,6 +58,30 @@
 .necklace-finish .gift-option > span { flex-direction:row; padding:9px; }
 .necklace-fit-block { display:grid; gap:18px; }
 .necklace-editor { container-type:inline-size; }
+.necklace-price-bar { position:sticky; inset-block-start:8px; z-index:3; display:flex; gap:6px 20px;
+  justify-content:space-between; align-items:center; flex-wrap:wrap; background:#202944; color:#fff7e8;
+  padding:11px 16px; border-radius:14px; box-shadow:0 3px 14px #20294424; }
+.necklace-price-bar small,.necklace-price-bar strong { display:block; line-height:1.35; }
+.necklace-price-bar small { color:#e1ddea; font-size:.78rem; }
+.necklace-price-bar strong { color:#fff2d2; font-size:clamp(19px,4.5cqi,26px); }
+.necklace-price-bar > span { color:#e1ddea; font-size:.81rem; }
+.necklace-compact-total { display:none; }
+.necklace-design-choices .necklace-option-price { font-size:.74rem; color:#554a5e; line-height:1.4; }
+.necklace-editor .necklace-font-choices .gift-options { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.necklace-editor :is(input,select,button) { scroll-margin-block-start:90px; }
+@container (max-width:330px) {
+  .necklace-editor .necklace-font-choices .gift-options { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media (max-width:780px) {
+  .necklace-price-bar { position:static; }
+  .necklace-compact-total { display:grid; position:absolute; inset-block-start:54px; inset-inline-end:12px; z-index:3;
+    gap:1px; max-width:75%; border:1px solid #e2dcf43d; border-radius:8px; padding:4px 8px;
+    background:#1c243eea; color:#fff2d2; font-size:14px; font-weight:700; line-height:1.3; pointer-events:none; }
+  .necklace-compact-total small { color:#f1e9ec; font-size:10px; font-weight:500; }
+}
+.necklace-enquiry-estimate { margin-block:14px; padding:12px 16px; border-inline-start:3px solid #756384; background:#f3f0f5; color:#282436; }
+.necklace-enquiry-estimate strong { display:block; }
+.necklace-enquiry-estimate small { display:block; margin-block-start:4px; }
 .necklace-inscription .necklace-design-choices { margin:18px 0 0; }
 .necklace-design-choices .gift-options { grid-template-columns:repeat(4,minmax(0,1fr)); }
 .necklace-design-choices legend { margin-block-end:8px; font-weight:700; }

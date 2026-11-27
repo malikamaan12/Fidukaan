@@ -47,6 +47,11 @@ async function submitStudioEnquiry(event) {
   const submit = form.querySelector('button[type=submit]');
   const route=form.dataset.contactRoute, selected=form.elements.service.value;
   if (submit.disabled || pendingEnquirySends.has(route) || !form.reportValidity()) return;
+  const scope=readServiceScope(form),necklace=selected==='gifts'&&scope.item==='name-necklace';
+  if(necklace && form.necklaceRevision==null){
+    form.querySelector('#form-message').textContent=studioText('Review necklace pricing and availability before submitting.','راجع سعر القلادة وتوفّرها قبل إرسال الطلب.');
+    await form.refreshNecklacePrice?.();return;
+  }
   submit.disabled = true;
   pendingEnquirySends.add(route);
 
@@ -57,7 +62,8 @@ async function submitStudioEnquiry(event) {
   const design = matches ? {...sourceDesign} : {};
   if (!matches) design.kind='service';
   design.serviceCode=selected;
-  design.quoteScope=readServiceScope(form);
+  design.quoteScope=scope;
+  if(necklace)design.necklaceRevision=form.necklaceRevision;
   for(const key of Object.keys(design.quoteScope))data.delete(key);
   data.set('language',lang);
   if(matches&&selected==='uv-printing'&&design.quoteScope?.uvPlan){
@@ -78,6 +84,7 @@ async function submitStudioEnquiry(event) {
     const result = await response.json();
     if (!response.ok) {
       const active=currentForm();
+      if(result.reason==='necklace_price_changed')await active.refreshNecklacePrice?.();
       const fields=ServiceQuotes.hasService(selected)?ServiceQuotes.fieldsFor(selected,design.quoteScope):{};
       if (Object.hasOwn(fields,result.field)) {
         const message=serviceScopeError(fields[result.field],result.reason);

@@ -69,11 +69,11 @@ function mountShopDesigner(host,listingSku,id,destination='bag'){
         const r=Q.shopLineRates(shopListingLine(product,{quantity:qty,spec}));el.textContent=shopMoney((Math.round(r.setup*100)+Math.round(r.unit*100)*qty)/100);
       },
       issue(code){const el=host.querySelector('[data-shop-issue]');if(el)el.textContent=shopFailure(Error(code));},
-      async save(spec,raw,file){
+      async save(spec,raw,file,quotedProduct=product){
         if(pending||!alive)return;const qty=shopCount(raw);if(!qty){shop.issue('quantity');return;}
         pending=true;host.setAttribute('aria-busy','true');
         try{
-          await saveShopLine(shopListingLine(product,{quantity:qty,note:line?.note||'',spec,file}),id,line?.stamp,destination);if(destination==='bag')shopConfirmation='';
+          await saveShopLine(shopListingLine(quotedProduct,{quantity:qty,note:line?.note||'',spec,file}),id,line?.stamp,destination);if(destination==='bag')shopConfirmation='';
           if(state.artUrl)releaseLogo=state.artUrl;
           shopStudioSessions.delete(key);
           if(alive){if(destination==='box')boxReviewOnReturn=true;location.hash=backPath;}

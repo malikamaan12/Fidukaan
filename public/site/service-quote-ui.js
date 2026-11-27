@@ -104,8 +104,32 @@ function bindServiceQuoteFields(form,previous) {
   serviceFormStates.set(form,state);
   const page=form.closest('.product-enquiry'),touched=new Set();
   let active,schema={},signature='',releasePreview=()=>{};
+  const estimate=document.createElement('section');estimate.className='necklace-enquiry-estimate';estimate.hidden=true;estimate.setAttribute('aria-live','polite');host.after(estimate);
+  const isNecklace=()=>active==='gifts' && readServiceScope(form).item==='name-necklace';
+  const prices=watchNecklaceCatalogue(displayPrice,isNecklace);
+  let checkingStarted=false;
+  form.refreshNecklacePrice=()=>prices.refresh().catch(()=>{
+    if(!form.isConnected || !isNecklace())return;
+    estimate.hidden=false;estimate.textContent=studioText('Pricing could not be refreshed. ','تعذّر تحديث السعر. ');
+    const retry=document.createElement('button');retry.type='button';retry.className='textlink';
+    retry.textContent=studioText('Retry','أعد المحاولة');retry.onclick=form.refreshNecklacePrice;estimate.append(retry);
+    delete form.necklaceRevision;
+  });
+  function displayPrice() {
+    if(!isNecklace()){estimate.hidden=true;delete form.necklaceRevision;return;}
+    if(!checkingStarted){checkingStarted=true;queueMicrotask(()=>{if(form.isConnected)form.refreshNecklacePrice();});}
+    const product=shopListing('name-necklace'),spec=readServiceScope(form),quantity=necklaceQuantity(spec.quantity);
+    const amount=necklaceEstimate(spec,product,quantity);
+    estimate.hidden=false;
+    if(product)form.necklaceRevision=product.revision;else delete form.necklaceRevision;
+    if(amount) {
+      const feeText=ServiceQuotes.necklaceFees(spec,product.necklaceRatesMinor).map(fee=>fee.labels[lang]+' '+necklaceFeePrice(fee.minor)).join(' · ');
+      estimate.innerHTML=`<strong>${studioText('Estimated total','المجموع التقديري')} <bdi data-enquiry-estimate>${esc(shopMoney(amount.total))}</bdi></strong><small>${esc(necklaceEstimateDetail(amount,quantity))}</small>${feeText?`<small>${esc(feeText)}</small>`:''}`;
+    } else estimate.textContent=product?studioText('Choose the material, finish, sizes and quantity to see your estimate.','اختر الخامة والتشطيب والمقاسات والكمية لعرض التقدير.')
+      :shopCatalogueReady()?studioText('This necklace is currently unavailable.','هذه القلادة غير متوفرة حالياً.'):studioText('Loading necklace prices…','جارٍ تحميل أسعار القلادة…');
+  }
   const previousRelease=releaseProductStudio;
-  releaseProductStudio=()=>{releasePreview();previousRelease();};
+  releaseProductStudio=()=>{prices.dispose();releasePreview();previousRelease();};
   function validate(reveal) {
     if (!active || form.studioSpecification) return;
     if (reveal) touched.add(reveal);
@@ -148,7 +172,7 @@ function bindServiceQuoteFields(form,previous) {
     if (active) state.drafts.set(active,readServiceScope(form));
     releasePreview();releasePreview=()=>{};
     // Removing a focused input can dispatch its final change during the switch.
-    active=null;form.studioSpecification=null;host.replaceChildren();
+    active=null;form.studioSpecification=null;host.replaceChildren();estimate.hidden=true;delete form.necklaceRevision;
     active=ServiceQuotes.isProduction(selector.value)?selector.value:null;
     state.service=active;signature='';touched.clear();host.hidden=!active;
     const definition=active && ServiceQuotes.definitions[active],source=enquirySource(form);
@@ -168,19 +192,19 @@ function bindServiceQuoteFields(form,previous) {
     if (!active) return;
     const seed=ServiceQuotes.isProduction(active)?ServiceQuotes.productionSeed(active,source):source?.quoteScope||{};
     if (source && (['gift','jewellery'].includes(source.kind)||source.printPlan||source.uvPlan)) {
-      form.studioSpecification=seed;studioSummary();return;
+      form.studioSpecification=seed;studioSummary();displayPrice();return;
     }
     const previousSeed=state.seeds.get(active)||{};
     const values={...seed,...state.drafts.get(active)};
     for (const [key,value] of Object.entries(seed)) if (previousSeed[key]!==value) values[key]=value;
     state.seeds.set(active,seed);
     values.designFile=readServiceScope(form).designFile;
-    editable(values);validate();
+    editable(values);validate();displayPrice();
   }
   function changed(event) {
     if (!active) return;
-    if (form.studioSpecification) {studioSummary();return;}
-    editable(readServiceScope(form));validate(event.target.name);
+    if (form.studioSpecification) {studioSummary();displayPrice();return;}
+    editable(readServiceScope(form));validate(event.target.name);displayPrice();
   }
   host.addEventListener('input',changed);
   host.addEventListener('change',changed);

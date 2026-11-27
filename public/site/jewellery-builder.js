@@ -1,4 +1,4 @@
-const jewelleryStyleLabels = {latinFont:['English lettering','الخط الإنجليزي'],arabicFont:['Arabic lettering','الخط العربي'],chainStyle:['Chain style','نوع السلسلة']};
+const jewelleryStyleLabels=ServiceQuotes.necklaceChoiceLabels;
 const jewelleryOptions = {
   latinFont:ServiceQuotes.latinFonts, arabicFont:ServiceQuotes.arabicFonts, chainStyle:ServiceQuotes.chainStyles,
   product: { 'name-necklace': ['Name necklace','قلادة باسمك'] },
@@ -41,6 +41,22 @@ function studioBuilderLinks(active) {
   </nav>`;
 }
 
+function necklaceQuantity(raw,limit=100000) {
+  const text=String(raw??'').trim().replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632)).replace(/[۰-۹]/g,c=>String(c.charCodeAt(0)-1776));
+  const n=Number(text);
+  return /^\d+$/.test(text) && n>0 && n<=limit?n:null;
+}
+function necklaceEstimate(spec,product,quantity) {
+  if(!product || !quantity || !spec?.material || !spec.finish || !spec.chainLength || !spec.pendantSize)return null;
+  const {setup,unit}=ServiceQuotes.shopLineRates(shopListingLine(product,{spec,quantity}));
+  return {setup,unit,total:(Math.round(unit*100)*quantity+Math.round(setup*100))/100};
+}
+function necklaceFeePrice(minor) {
+  return new Intl.NumberFormat(lang==='ar'?'ar-QA-u-nu-arab':'en-QA',{style:'currency',currency:'QAR',signDisplay:'always',minimumFractionDigits:0,maximumFractionDigits:2}).format(minor/100);
+}
+function necklaceEstimateDetail(amount,quantity) {
+  return shopMoney(amount.unit)+' × '+jewelleryNumber(quantity)+' + '+shopMoney(amount.setup)+' '+studioText('setup','للتجهيز');
+}
 function jewelleryPage(shop) {
   const s=shop?.state||jewelleryState, tr=studioText;
   function choices(key,title) {
@@ -58,7 +74,7 @@ function jewelleryPage(shop) {
         ? `<img src="products/chains/${code}.webp" width="240" height="88" alt="" class="necklace-chain-sample">`
         : `<bdi class="necklace-font-sample" data-font-script="${key}" lang="${arabic?'ar':'en'}" dir="${arabic?'rtl':'ltr'}" aria-hidden="true" style="font-family:${ServiceQuotes.necklaceFontFamily(arabic?null:code,arabic?code:null)}">${arabic?'نور':'Noor'}</bdi>`;
       return `<label class="gift-option"><input type="radio" name="${key}" value="${code}" ${s[key]===code?'checked':''}>
-        <span>${sample}<strong>${label}</strong></span></label>`;
+        <span>${sample}<strong>${label}</strong><small class="necklace-option-price" data-style-price="${key}" data-price-code="${code}"></small></span></label>`;
     }).join('');
     return `<fieldset class="gift-choice necklace-choices necklace-design-choices ${chain?'necklace-chain-choices':'necklace-font-choices'}">
       <legend>${tr(...jewelleryStyleLabels[key])}</legend><div class="gift-options">${tiles}</div></fieldset>`;
@@ -89,6 +105,7 @@ function jewelleryPage(shop) {
           <button type="button" data-necklace-view="photo" aria-pressed="${s.view==='photo'}">${tr('Photo','صورة')}</button>
           <button type="button" data-necklace-view="camera" aria-pressed="${s.view==='camera'}">${tr('Camera','كاميرا')}</button></div>
           <span class="gift-finish-chip" data-necklace-chip></span></div>
+        <div class="necklace-compact-total" aria-hidden="true"><small>${tr('Estimate','السعر التقديري')}</small><bdi data-necklace-compact-price>—</bdi></div>
         ${necklacePhotoSurface(tr)}
         ${necklaceCameraSurface(tr)}
         <div class="gift-surface necklace-surface" data-necklace-surface role="group" tabindex="0" aria-label="${tr('Rotate your necklace','دوّر قلادتك')}" aria-describedby="necklace-gesture necklace-keys">
@@ -105,11 +122,15 @@ function jewelleryPage(shop) {
         <span class="gift-sr" id="necklace-keys">${tr('Use the arrow keys to rotate or tilt. Press Home for the front view.','استخدم مفاتيح الأسهم للتدوير والإمالة ومفتاح البداية لعرض الواجهة الأمامية.')}</span>
       </section>
       <form class="gift-editor necklace-editor" id="necklace-editor">
+        <div class="necklace-price-bar" aria-live="polite" aria-atomic="true">
+          <div><small>${tr('Estimated total','المجموع التقديري')}</small><strong data-necklace-total><bdi>—</bdi></strong></div>
+          <span data-necklace-calculation></span>
+        </div>
         <section class="gift-block necklace-inscription"><h2><label for="necklace-name">${tr('Name on the pendant','الاسم على التعليقة')}</label></h2>
           <input type="text" id="necklace-name" name="inscription" dir="auto" autocomplete="off" spellcheck="false" maxlength="60" required
             aria-describedby="necklace-name-hint" placeholder="${sample}" value="${esc(s.name)}">
           <p class="necklace-hint" id="necklace-name-hint">${tr('Write in English, Arabic, or both. Choose a lettering style for each language.','اكتب الاسم بالإنجليزية أو العربية أو باللغتين معاً، واختر خطاً لكل لغة.')}</p>
-          ${styleChoices('latinFont')}${styleChoices('arabicFont')}${previewLink}
+          ${styleChoices('latinFont')}${styleChoices('arabicFont')}<p class="necklace-hint">${tr('Lettering fees apply only to the scripts you use in the name.','تُحتسب رسوم الخطوط المستخدمة في الاسم فقط.')}</p>${previewLink}
         </section>
         <section class="gift-block necklace-fit-block" id="necklace-fit-options">
           ${styleChoices('chainStyle')}${previewLink}
@@ -137,8 +158,8 @@ function jewelleryPage(shop) {
         <section class="gift-block">${choices('finish',tr('Surface finish','تشطيب السطح'))}
           <p class="necklace-hint" data-sheen-note></p></section>
         <section class="gift-block gift-order" id="necklace-order"><label>${tr('Quantity','الكمية')}
-          <input id="necklace-qty" name="quantity" ${shop?'type="text" inputmode="numeric" maxlength="5"':'type="number" min="1" max="100000" step="1"'} required value="${esc(s.quantity)}"></label>
-          ${shop?shop.priceMarkup():''}<button class="gift-submit" type="submit">${shop?shop.action():tr('Request a quote','طلب عرض سعر')}</button>
+          <input id="necklace-qty" name="quantity" type="text" inputmode="numeric" maxlength="${shop?5:6}" required value="${esc(s.quantity)}"></label>
+          <div class="shop-editor-price"><small>${tr('Total including setup','المجموع شاملاً التجهيز')}</small><strong data-shop-price>—</strong></div><p class="shop-editor-status" data-shop-issue role="status"></p><button class="gift-submit" type="submit">${shop?shop.action():tr('Request a quote','طلب عرض سعر')}</button>
           <p>${tr('This is a design preview. We’ll confirm the material, dimensions and price for your necklace.','هذه معاينة للتصميم. سنؤكد معك خامة القلادة ومقاسها وسعرها.')}</p>
         </section>
       </form>
@@ -150,6 +171,32 @@ function bindJewelleryBuilder(shop) {
   const s=shop?.state||jewelleryState, tr=studioText, sample=tr('Noor','نور'), input=form.elements.inscription;
   const measurement=form.elements.neckCircumference;
   let alive=true, viewer, lastFit, photo, camera;
+  const sku=shop?.product.sku||'name-necklace';
+  let product=shopListing(sku);
+  const priceWatch=watchNecklaceCatalogue(()=>{
+    const current=shopListing(sku);
+    if(current?.revision===product?.revision && current?.template===product?.template)return;
+    product=current?.template==='name-necklace'?current:null;
+    updatePrice();
+    form.querySelector('[data-shop-issue]').textContent=product?tr('The studio updated this necklace. Review the new estimate.','حدّث الاستوديو هذه القلادة. راجع السعر التقديري الجديد.'):tr('This necklace is currently unavailable.','هذه القلادة غير متوفرة حالياً.');
+  });
+  function updatePrice() {
+    const qty=necklaceQuantity(s.quantity,shop?10000:100000),spec=shopNecklaceSpec(s);
+    const amount=necklaceEstimate(spec,product,qty),value=amount?shopMoney(amount.total):'—';
+    const total=form.querySelector('[data-necklace-total] bdi'),detail=form.querySelector('[data-necklace-calculation]');
+    if(total.textContent!==value)total.textContent=value;
+    const math=amount?necklaceEstimateDetail(amount,qty):product?'':tr('This necklace is currently unavailable.','هذه القلادة غير متوفرة حالياً.');
+    if(detail.textContent!==math)detail.textContent=math;
+    form.querySelector('[data-shop-price]').textContent=value;
+    host.querySelector('[data-necklace-compact-price]').textContent=value;
+    form.elements.quantity.setCustomValidity(qty?'':tr('Enter a valid quantity.','أدخل كمية صحيحة.'));
+    form.querySelector('button[type=submit]').disabled=!product;
+    for(const node of form.querySelectorAll('[data-style-price]')) {
+      const minor=product?.necklaceRatesMinor?.[node.dataset.stylePrice]?.[node.dataset.priceCode]??0;
+      const label=!product?'—':minor?necklaceFeePrice(minor):tr('Included','مشمول');
+      if(node.textContent!==label)node.textContent=label;
+    }
+  }
   const hasName=()=>/\p{Letter}/u.test(s.name);
   function describeFit() {
     const value=jewelleryNeckValue(s.neckEntry), personal=typeof value==='number';
@@ -201,7 +248,7 @@ function bindJewelleryBuilder(shop) {
     const route=['photo','camera'].includes(s.view)?'#/jewellery/'+s.view:'#/jewellery';
     if (location.hash!==route && ['#/jewellery','#/jewellery/photo','#/jewellery/camera'].includes(location.hash))
       history.replaceState(history.state,'',route);
-    if(shop)shop.price(shopNecklaceSpec(s),s.quantity);
+    updatePrice();
     photo?.sync(); camera?.sync();
     viewer?.update();
   }
@@ -211,8 +258,8 @@ function bindJewelleryBuilder(shop) {
       s.name=field.value;
       field.setCustomValidity(s.name.trim()?'':tr('Enter the name for your pendant.','أدخل الاسم المطلوب على التعليقة.'));
     }
-    else if (field.name==='material') { s.material=field.value; if(shop)shop.price(shopNecklaceSpec(s),s.quantity);return; }
-    else if (field.name==='quantity') { s.quantity=field.value;if(shop)shop.price(shopNecklaceSpec(s),s.quantity); return; }
+    else if (field.name==='material') { s.material=field.value; updatePrice();return; }
+    else if (field.name==='quantity') { s.quantity=field.value;updatePrice(); return; }
     else if (field===measurement) {
       s.neckEntry=field.value;
       const next=jewelleryNeckValue(s.neckEntry);
@@ -258,6 +305,7 @@ function bindJewelleryBuilder(shop) {
   photo=bindNecklacePhoto(host,form,s,tr,show);
   camera=bindNecklaceCamera(host,form,s,tr,photo.select,()=>viewer?.update());
   show();
+  priceWatch.refresh().catch(()=>{});
   import('./interactive/jewellery.js').then(module=>{
     if (alive) viewer=module.mountJewelleryStudio(host,s,sample,fit=>{ lastFit=fit; describeFit(); });
   }).catch(()=>{
@@ -274,8 +322,8 @@ function bindJewelleryBuilder(shop) {
   });
   form.onsubmit=async event=>{
     event.preventDefault();
-    if (!form.reportValidity()) return;
-    if(shop){if(!shopCount(s.quantity)){shop.issue('quantity');return;}await shop.save(shopNecklaceSpec(s),s.quantity,null);return;}
+    if (!form.reportValidity() || !product) return;
+    if(shop){if(!shopCount(s.quantity)){shop.issue('quantity');return;}await shop.save(shopNecklaceSpec(s),s.quantity,null,product);return;}
     draft={ kind:'jewellery', serviceCode:'gifts', materialCode:s.material, material:jewelleryLabel('material',s.material), product:jewelleryLabel('product','name-necklace'), productCode:'name-necklace',
       inscription:s.name.trim(), metal:jewelleryLabel('metal',s.metal), metalCode:s.metal,
       finish:jewelleryLabel('finish',s.finish), finishCode:s.finish,
@@ -290,5 +338,5 @@ function bindJewelleryBuilder(shop) {
     }
     pendingFile=null; location.hash='#/contact/gifts';
   };
-  return ()=>{alive=false; camera.dispose(); photo.dispose(); viewer?.dispose();};
+  return ()=>{alive=false; priceWatch.dispose();camera.dispose(); photo.dispose(); viewer?.dispose();};
 }

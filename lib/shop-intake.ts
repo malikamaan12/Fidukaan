@@ -1,6 +1,6 @@
 import { capturePartnerTerms, codeText, validPartnerCode } from './partner-pricing';
 import { PartnerError } from './partner-data';
-import { catalogueChanged, type CatalogueGuard } from './catalogue-store';
+import { catalogueChanged, newerCatalogueVersions, type CatalogueGuard } from './catalogue-store';
 import { uvMatchesOriginals } from './uv-assets';
 import {artworkPixels} from './uv-file';
 import {sourceStlVertices,scanQrFace} from './print-qr-proof';
@@ -94,10 +94,9 @@ export async function saveShopEnquiry(db:D1Database,bucket:R2Bucket,data:FormDat
   try{
     for(const {index,file} of originals){const path=prefix+'/'+index;await bucket.put(path,await file.arrayBuffer());written.push(path);}
     // Read current revisions in the same statement as the insert, including edits made during artwork validation.
-    const newer="SELECT DISTINCT v.sku FROM json_each(?) j JOIN shop_product_versions v ON v.sku_key=json_extract(j.value,'$.key') WHERE COALESCE(v.quote_revision,v.revision)>json_extract(j.value,'$.revision')";
     const guard=JSON.stringify(catalogue.references);
     const termsGuard=partner?" AND EXISTS (SELECT 1 FROM partner_accounts WHERE id=? AND revision=? AND status='active' AND user_id IS NOT NULL)":"";
-    const result=await db.prepare('INSERT OR IGNORE INTO enquiries (id,name,email,service,details,language,design,file_key,file_name,status,notes,created_at,partner_id,partner_code,partner_terms,partner_estimate_minor) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE NOT EXISTS ('+newer+')'+termsGuard)
+    const result=await db.prepare('INSERT OR IGNORE INTO enquiries (id,name,email,service,details,language,design,file_key,file_name,status,notes,created_at,partner_id,partner_code,partner_terms,partner_estimate_minor) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE NOT EXISTS ('+newerCatalogueVersions+')'+termsGuard)
       .bind(id,name,email,'storefront',details,language,design,written.length?prefix:null,null,'new','',Date.now(),
         partner?.id??null,partner?.code??null,partner?JSON.stringify(partner.terms):null,partner?.estimate??null,guard,
         ...(partner?[partner.id,partner.revision]:[])).run();
@@ -105,7 +104,7 @@ export async function saveShopEnquiry(db:D1Database,bucket:R2Bucket,data:FormDat
     if(keep)return Response.json({id},{status:201});
     const duplicate=await existingReceipt(db,id,code,language);
     if(duplicate)return duplicate;
-    const changed=await db.prepare(newer).bind(guard).all<{sku:string}>();
+    const changed=await db.prepare(newerCatalogueVersions).bind(guard).all<{sku:string}>();
     if(!changed.results.length && partner)return referralIssue('partner_changed',language);
     return catalogueChanged(changed.results.map(row=>row.sku),language);
   }finally{if(!keep&&written.length)await bucket.delete(written);}

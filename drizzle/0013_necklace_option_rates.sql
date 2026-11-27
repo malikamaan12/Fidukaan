@@ -1,0 +1,1 @@
+ALTER TABLE `shop_product_versions` ADD `necklace_rates_minor` text;
