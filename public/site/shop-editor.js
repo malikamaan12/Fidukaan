@@ -14,6 +14,7 @@ function shopGiftSpec(s){
 }
 function shopNecklaceSpec(s){
   return {item:'name-necklace',inscription:s.name.trim(),material:s.material,finish:s.finish,metalColour:s.metal,
+    latinFont:s.latinFont,arabicFont:s.arabicFont,chainStyle:s.chainStyle,
     chainLength:String(s.chainLength),pendantSize:String(s.pendantSize),...(s.neckCm!=null?{neckCircumference:s.neckCm}:{})};
 }
 function shopBuilderState(sku,line){
@@ -26,6 +27,7 @@ function shopBuilderState(sku,line){
   if(p.group==='jewellery'){
     const s={...jewelleryDefault(),quantity};
     if(line?.spec)Object.assign(s,{name:spec.inscription,material:spec.material,finish:spec.finish,metal:spec.metalColour,
+      latinFont:spec.latinFont??s.latinFont,arabicFont:spec.arabicFont??s.arabicFont,chainStyle:spec.chainStyle??s.chainStyle,
       chainLength:spec.chainLength,pendantSize:spec.pendantSize,neckCm:spec.neckCircumference??null,neckEntry:String(spec.neckCircumference??'')});
     return s;
   }

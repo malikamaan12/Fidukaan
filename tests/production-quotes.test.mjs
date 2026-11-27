@@ -1,12 +1,32 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { intakeDesign, savedBrief, suggestedQuote, summaryRows, productionSeed, fieldsFor, validateScope } from '../lib/service-quotes.js';
+import { intakeDesign, savedBrief, suggestedQuote, summaryRows, productionSeed, fieldsFor, validateScope, normalizeBag, shopLineRates } from '../lib/service-quotes.js';
 
 const quote=(service,fields,file='')=>{
   const {design,error}=intakeDesign(service,{serviceCode:service,kind:'service',quoteScope:fields},'en','',file);
   assert.ok(design,error);
   return suggestedQuote(savedBrief(service,JSON.stringify(design),file));
 };
+test('necklace lettering and links survive bilingual quote and bag intake at the existing sample rate',()=>{
+  const legacy={item:'name-necklace',inscription:'Noor نُور',material:'steel',metalColour:'gold',finish:'polished',chainLength:'45',pendantSize:'32',quantity:1};
+  const styles={latinFont:'garamond',arabicFont:'kufi',chainStyle:'figaro'};
+  const line=spec=>normalizeBag([{sku:'name-necklace',quantity:1,note:'',spec}])[0];
+  const configured=line({...legacy,...styles}),original=line(legacy);
+  assert.deepEqual(shopLineRates(configured),shopLineRates(original));
+  const seed=productionSeed('gifts',{kind:'jewellery',productCode:'name-necklace',latinFontCode:'garamond',arabicFontCode:'kufi',chainStyleCode:'figaro'});
+  for (const [key,value] of Object.entries(styles)) {
+    assert.equal(seed[key],value);assert.equal(configured.spec[key],value);
+    assert.equal(validateScope('gifts',{...legacy,[key]:'absent'}).errors[key],'select');
+  }
+  for (const [locale,index] of [['en',0],['ar',1]]) {
+    const {design}=intakeDesign('gifts',{serviceCode:'gifts',kind:'jewellery',quoteScope:{...legacy,...styles}},locale,'');
+    const brief=savedBrief('gifts',JSON.stringify(design)),rows=Object.fromEntries(summaryRows(brief,locale));
+    for (const [key,value] of Object.entries(styles)) {
+      const field=fieldsFor('gifts',brief.scope)[key];
+      assert.equal(rows[field.label[index]],field.options[value][index]);
+    }
+  }
+});
 test('production quotes charge one setup per design and materials and finishing per unit',()=>{
   const cases=[
     ['3d-printing',{item:'prototype',material:'petg',finish:'sanded',quantity:'٤'},[[1,85],[4,30],[4,8]]],

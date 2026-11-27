@@ -6,7 +6,7 @@ import { runInNewContext } from 'node:vm';
 import { FrontSide, MeshPhysicalMaterial, Raycaster, Vector3 } from 'three';
 import { traceName } from '../experience/name-outline.js';
 import { bustFront, makeDisplayBust, resizeDisplayBust, sizeNameProfile } from '../experience/necklace-fit.js';
-import { disposeNecklace, finishMetal, makeNecklace, nameBridges, necklaceEyelets, setNecklaceLength } from '../experience/necklace-model.js';
+import { disposeNecklace, finishMetal, makeNecklace, nameBridges, necklaceEyelets, setNecklaceLength, usePhotoChain } from '../experience/necklace-model.js';
 
 // A loop, counter, separate letter and dot exercise the same topology as a shaped name.
 function letterProfile() {
@@ -126,6 +126,29 @@ test('tone and surface finish are independent material properties',()=>{
   assert.equal(metal.color.getHex(),gold);
   assert.ok(metal.roughness>gloss);
   metal.dispose();
+});
+
+test('changing the chain replaces its links in the fitted and try-on views while retaining the pendant',()=>{
+  const metal=new MeshPhysicalMaterial(), model=makeNecklace(letterProfile(),metal,45,32,34);
+  const data=model.userData, pendant=model.getObjectByName('name pendant');
+  const signatures=new Set();
+  for (const style of Object.keys(ServiceQuotes.chainStyles)) {
+    setNecklaceLength(model,metal,45,false,34,style);
+    const geometry=data.chain.geometry, count=geometry.userData.centres.length/3;
+    signatures.add(count+'|'+geometry.index.count);
+    assert.equal(data.chainStyle,style);
+    assert.equal(model.getObjectByName('name pendant'),pendant);
+    assert.ok(Math.abs(data.fit.length-45)<.012);
+    usePhotoChain(model,true,.36);
+    assert.equal(data.frontChain.geometry.attributes.position,geometry.attributes.position);
+    assert.ok(data.frontChain.geometry.index.count>0 && data.frontChain.geometry.index.count<geometry.index.count);
+    assert.equal(data.frontChain.geometry.index.count%(geometry.index.count/count),0);
+    setNecklaceLength(model,metal,40,false,52);
+    assert.equal(data.chainStyle,style);
+    assert.ok(data.fit.gapCm>0);
+  }
+  assert.equal(signatures.size,4);
+  disposeNecklace(model);metal.dispose();
 });
 test('entered neck measurements survive both numeral systems and the blank sample stays optional',()=>{
   const context={lang:'en',Intl,ServiceQuotes};

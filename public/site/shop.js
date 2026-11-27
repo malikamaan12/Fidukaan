@@ -5,7 +5,7 @@ function shopDesignSummary(line){
   const Q=ServiceQuotes,brief=Q.shopLineBrief(line);if(!brief)return '';
   const s=brief.scope,f=Q.fieldsFor(brief.service,s),options=k=>f[k]?.options?.[s[k]]?shopPair(f[k].options[s[k]]):'';
   const size=s.decor?s.decor.size.map(shopNumber).join(' × ')+studioText(' mm',' مم'):s.printPlan?s.dimensions+studioText(' mm',' مم'):'';
-  return [s.inscription||s.message||s.decor?.text||s.printPlan?.shape?.text,options('material'),options('finish'),options('metalColour'),options('chainLength'),options('pendantSize'),size,s.designFile].filter(Boolean).join(' · ');
+  return [s.inscription||s.message||s.decor?.text||s.printPlan?.shape?.text,options('material'),options('finish'),options('metalColour'),options('latinFont'),options('arabicFont'),options('chainStyle'),options('chainLength'),options('pendantSize'),size,s.designFile].filter(Boolean).join(' · ');
 }
 function shopChoices(sku){
   const Q=ServiceQuotes,p=Q.shopItems[sku],service=Q.shopService(sku);

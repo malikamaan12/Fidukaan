@@ -20,7 +20,7 @@ const collectionEditions = {
   },
   jewellery: {
     image: 'products/name-necklace.webp',
-    description: ['Turn an English or Arabic name into a pendant. Try different metals, compare chain lengths and preview the fit.', 'حوّل اسماً عربياً أو إنجليزياً إلى تعليقة. جرّب ألوان المعادن وقارن أطوال السلاسل وعاين المقاس.'],
+    description: ['Design your name in English, Arabic or both. Compare lettering and chains in 3D, then try the necklace on.', 'صمّم اسمك بالعربية أو الإنجليزية أو باللغتين معاً. قارن الخطوط والسلاسل في المعاينة ثلاثية الأبعاد ثم جرّب القلادة.'],
     alt: ['Gold name pendant with its chain on midnight blue', 'تعليقة اسم ذهبية مع سلسلتها على خلفية زرقاء داكنة'],
     studio: '#/jewellery', link: ['Design a name necklace','صمّم قلادة باسمك']
   },

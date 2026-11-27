@@ -1,7 +1,8 @@
 import { Group, MeshPhysicalMaterial } from 'three';
 import { mountProductStage } from './product-stage.js';
 import { giftCanvasRenderer } from './gift-canvas.js';
-import { necklaceFont, shapeName } from './name-outline.js';
+import { necklaceDefaults, necklaceFontFamily } from '../lib/necklace-options.js';
+import { shapeName } from './name-outline.js';
 import { makeDisplayBust, neckWidthAtTape, referenceNeckCm, resizeDisplayBust } from './necklace-fit.js';
 import { finishMetal, makeNecklace, setNecklaceLength, usePhotoChain, disposeNecklace } from './necklace-model.js';
 
@@ -15,7 +16,7 @@ export function mountJewelleryStudio(host, state, sampleName, onFit) {
   const unit=.14;
   stage.group.add(turntable); turntable.scale.setScalar(unit);
   turntable.add(display); display.add(bust); bust.visible=false;
-  let model, profile, shownName, shownView, shownMetal, shownFinish, shownSize, shownLength;
+  let model, profile, shownKey, requestedKey, shownChain, shownView, shownMetal, shownFinish, shownSize, shownLength;
   let pending=0, motionFrame=0, move, dead=false;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const canMove=()=>!reduced.matches && !document.documentElement.classList.contains('motion-paused');
@@ -42,22 +43,36 @@ export function mountJewelleryStudio(host, state, sampleName, onFit) {
       pending=0;
       const name=/\p{Letter}/u.test(state.name) ? state.name.trim() : sampleName;
       const size=Number(state.pendantSize), length=Number(state.chainLength);
-      const neckCm=state.neckCm ?? referenceNeckCm, changedNeck=neckCm!==bustCm, changedName=name!==shownName;
+      const latinFont=state.latinFont??necklaceDefaults.latinFont, arabicFont=state.arabicFont??necklaceDefaults.arabicFont;
+      const chainStyle=state.chainStyle??necklaceDefaults.chainStyle;
+      const family=necklaceFontFamily(latinFont,arabicFont), key=family+'|'+name;
+      const neckCm=state.neckCm ?? referenceNeckCm, changedNeck=neckCm!==bustCm, changedName=key!==shownKey;
+      if (requestedKey!==key) {
+        requestedKey=key;
+        const font='160px '+family;
+        if (document.fonts && !document.fonts.check(font,name)) {
+          host.dataset.letteringReady='pending';
+          document.fonts.load(font,name).then(()=>{
+            if (!dead && requestedKey===key) { host.dataset.letteringReady='ready'; shownKey=undefined; update(); }
+          }).catch(()=>{if (!dead && requestedKey===key) host.dataset.letteringReady='fallback';});
+        } else host.dataset.letteringReady='ready';
+      }
       const changedSize=size!==shownSize;
       if (changedNeck) { resizeDisplayBust(bust,neckCm); bustCm=neckCm; }
       if (changedName) {
-        profile=shapeName(stencil,name);
+        profile=shapeName(stencil,name,family);
         if (!profile) return;
       }
       if (changedName || changedSize) {
         stopMovement();
-        const next=makeNecklace(profile,metal,length,size,neckCm);
+        const next=makeNecklace(profile,metal,length,size,neckCm,chainStyle);
         if (model) { display.remove(model); disposeNecklace(model); }
-        display.add(next); model=next; shownName=name; shownSize=size;
+        display.add(next); model=next; shownKey=key; shownSize=size;
+        host.dataset.latinFont=latinFont; host.dataset.arabicFont=arabicFont;
         host.dataset.modelName=name;
-      } else if (length!==shownLength || changedNeck) {
+      } else if (length!==shownLength || changedNeck || chainStyle!==shownChain) {
         stopMovement();
-        animateLength(setNecklaceLength(model,metal,length,!changedNeck && state.view!=='pendant' && canMove(),neckCm));
+        animateLength(setNecklaceLength(model,metal,length,!changedNeck && state.view!=='pendant' && canMove(),neckCm,chainStyle));
       } else if (state.view!==shownView) {
         stopMovement(true);
       }
@@ -96,16 +111,14 @@ export function mountJewelleryStudio(host, state, sampleName, onFit) {
         stage.frame(width*unit,height*unit);
       }
       if (changedName || changedNeck || length!==shownLength || changedSize) {
-        onFit?.({name,neckCm,length,size,open:fit.gapCm>0});
+        onFit?.({name,latinFont,arabicFont,neckCm,length,size,open:fit.gapCm>0});
       }
-      shownView=view; shownLength=length;
+      host.dataset.chainStyle=chainStyle;
+      shownView=view; shownLength=length; shownChain=chainStyle;
       stage.invalidate();
     });
   }
   update();
-  document.fonts?.load('160px '+necklaceFont,'Noor نُور').then(() => {
-    if (!dead) { shownName=undefined; update(); }
-  }).catch(() => {});
   return { update, showBack() { stage.lockFront(false); stage.turn('back'); }, dispose() {
     dead=true; cancelAnimationFrame(pending); stopMovement(); stage.dispose();
     if (model) disposeNecklace(model);

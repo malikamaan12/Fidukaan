@@ -19,8 +19,8 @@ const atelierQuestions = [
     'ما الملفات التي يمكنني استخدامها لشعار الهدية؟','اختر ملف PNG أو JPG أو WebP بحجم يصل إلى ١٠ ميغابايت في مصمّم الهدايا. تُظهر خلفية PNG الشفافة لون القطعة حول شعارك.'],
   ['How do I check the fit of a name necklace?','Enter your neck circumference in the designer, then compare chain lengths and pendant sizes. You can rotate the 3D model, use a photo or try it on with your front camera. The fit is an estimate.',
     'كيف أتحقق من مقاس قلادة الاسم؟','أدخل محيط رقبتك في المصمّم ثم قارن أطوال القلادة ومقاسات التعليقة. يمكنك تدوير النموذج ثلاثي الأبعاد أو استخدام صورة أو تجربة الكاميرا الأمامية. المقاس في المعاينة تقريبي.'],
-  ['Is my camera footage saved with the quote?','Camera images and try-on photos stay on your device. Your necklace enquiry includes the inscription, metal colour, finish, selected sizes and any neck measurement you enter.',
-    'هل تُحفظ صور الكاميرا مع طلب عرض السعر؟','تبقى صور الكاميرا وصور التجربة على جهازك. يتضمن طلب القلادة الاسم ولون المعدن والتشطيب والمقاسات المختارة ومحيط الرقبة إذا أدخلته.'],
+  ['Is my camera footage saved with the quote?','Camera images and try-on photos stay on your device. Your necklace enquiry includes your name, lettering, chain style, metal colour, finish, selected sizes and any neck measurement you enter.',
+    'هل تُحفظ صور الكاميرا مع طلب عرض السعر؟','تبقى صور الكاميرا وصور التجربة على جهازك. يتضمن طلب القلادة الاسم والخط ونوع السلسلة ولون المعدن والتشطيب والمقاسات المختارة ومحيط الرقبة إذا أدخلته.'],
   ['Can I request a group order or a different item?','Yes. Use the project brief for team gifts, event quantities or a piece outside the sample collection. Include the approximate quantity, occasion and any target date. We’ll confirm availability and timing with your quote.',
     'هل يمكنني طلب كمية لمجموعة أو قطعة مختلفة؟','نعم. استخدم نموذج تفاصيل الطلب لهدايا الفريق أو المناسبات أو لقطعة من خارج المجموعة التوضيحية. اذكر الكمية التقريبية والمناسبة وأي تاريخ مستهدف، وسنؤكد التوفر والموعد مع عرض السعر.']
 ];
@@ -79,7 +79,7 @@ function giftsServicePage() {
           <div class="atelier-neck-tools" data-view-controls hidden><button type="button" data-turn="left">${tr('Rotate left','تدوير لليسار')}</button><button type="button" data-turn="front">${tr('Front view','الواجهة الأمامية')}</button><button type="button" data-turn="right">${tr('Rotate right','تدوير لليمين')}</button></div>
         </div>
         <div class="atelier-neck-editor"><h2 id="gifts-neck-title" data-rise>${tr('Name necklaces','قلائد الأسماء')}</h2>
-          <p>${tr('See your name take shape in metal. Start here, then choose the chain and pendant size in the designer.','شاهد حروف اسمك تتشكّل بالمعدن. ابدأ هنا ثم اختر طول السلسلة ومقاس التعليقة في المصمّم.')}</p>
+          <p>${tr('See your name take shape in metal. Choose your lettering and chain style in the necklace designer.','شاهد حروف اسمك تتشكّل بالمعدن. اختر الخطّ ونوع السلسلة في مصمّم القلادة.')}</p>
           <label class="atelier-field" for="atelier-name">${tr('Name on the pendant','الاسم على التعليقة')}
             <input id="atelier-name" data-atelier-name dir="auto" type="text" maxlength="60" autocomplete="off" spellcheck="false" placeholder="${sample}" value="${esc(name)}"></label>
           <fieldset class="atelier-metals"><legend>${tr('Metal colour','لون المعدن')}</legend>
@@ -143,7 +143,9 @@ function bindGiftsService(root) {
   if (anchor && root.contains(anchor)) requestAnimationFrame(()=>{if (!disposed) anchor.scrollIntoView({behavior:'instant'});});
   function update() {
     stage.dataset.metal=proof.metal;
-    stage.querySelector('[data-atelier-lettering]').textContent=/\p{Letter}/u.test(proof.name)?proof.name.trim():sample;
+    const lettering=stage.querySelector('[data-atelier-lettering]');
+    lettering.style.fontFamily=ServiceQuotes.necklaceFontFamily(proof.latinFont,proof.arabicFont);
+    lettering.textContent=/\p{Letter}/u.test(proof.name)?proof.name.trim():sample;
     viewer?.update();
   }
   field.oninput=()=>{jewelleryState.name=proof.name=field.value;update();};

@@ -57,6 +57,28 @@
 .necklace-choices .gift-option > span { gap:7px; padding:10px 5px; justify-content:center; flex-direction:column; background:#fefcff; }
 .necklace-finish .gift-option > span { flex-direction:row; padding:9px; }
 .necklace-fit-block { display:grid; gap:18px; }
+.necklace-editor { container-type:inline-size; }
+.necklace-inscription .necklace-design-choices { margin:18px 0 0; }
+.necklace-design-choices .gift-options { grid-template-columns:repeat(4,minmax(0,1fr)); }
+.necklace-design-choices legend { margin-block-end:8px; font-weight:700; }
+.necklace-design-choices .gift-option > span { position:relative; gap:5px; padding:8px 5px; overflow:hidden; }
+.necklace-design-choices .gift-option strong { font-size:12px; line-height:1.35; }
+.necklace-font-sample { display:block; max-width:100%; padding-inline:3px; overflow:hidden; text-overflow:ellipsis;
+  white-space:nowrap; letter-spacing:normal; font-size:clamp(25px,6.5cqi,34px); font-weight:400; line-height:1.65; color:#342d43; }
+.necklace-font-choices .gift-option input:checked + span { background:#efebf4; }
+.necklace-chain-choices .gift-option > span { padding:0 0 8px; gap:8px; justify-content:flex-start; }
+.necklace-chain-sample { display:block; width:100%; height:auto; aspect-ratio:240/88; object-fit:cover;
+  background:radial-gradient(ellipse at 30% 10%,#47546c,#222940 80%); }
+.necklace-editor[data-chain-metal=silver] .necklace-chain-sample { filter:grayscale(1); }
+.necklace-editor[data-chain-metal=rose] .necklace-chain-sample { filter:sepia(.12) hue-rotate(-22deg) saturate(.88); }
+.necklace-preview-link { display:none; }
+@container (max-width:355px) {
+  .necklace-design-choices .gift-options { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media (max-width:780px) {
+  .necklace-preview-link { display:inline-block; margin-block-start:8px; min-height:36px; }
+  .necklace-fit-block .necklace-preview-link { margin-block:-10px; }
+}
 .necklace-measurement { padding:14px 16px; background:#eae8f1; border:1px solid #d6d1e1; border-radius:14px; }
 .necklace-editor .necklace-measurement label[for] { display:flex; align-items:baseline; gap:8px; font-size:18px; font-weight:700; }
 .necklace-measurement label small { font-size:13px; font-weight:500; color:#585163; }

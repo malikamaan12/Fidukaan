@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { fitDrape, referenceNeckCm, sizeNameProfile } from './necklace-fit.js';
 
 export const metals = { gold: '#efc378', silver: '#dce4ef', rose: '#e9ae9c' };
@@ -90,23 +91,54 @@ function wireRing(rx,ry,gauge,steps,sides) {
   return geometry;
 }
 
-function chainGeometry(fit) {
-  const curve=fit.curve, arc=curve.getLength(), missing=fit.gapCm/arc;
-  const count=Math.max(2,Math.round((arc-fit.gapCm)/.198));
+function chainPattern(style) {
+  if (style==='ball') {
+    const bead=new T.SphereGeometry(.09,12,8), pin=new T.CylinderGeometry(.023,.023,.225,8);
+    const link=mergeGeometries([bead,pin]); bead.dispose(); pin.dispose();
+    return [{link,pitch:.224,twist:0}];
+  }
+  if (style==='figaro') {
+    const small=wireRing(.083,.094,.025,16,6), long=wireRing(.082,.207,.025,16,6);
+    return [{link:small,pitch:.14,twist:.58},{link:small,pitch:.14,twist:-.55},
+      {link:small,pitch:.14,twist:.58},{link:long,pitch:.365,twist:-.55}];
+  }
+  if (style==='curb') {
+    // A flattened, twisted oval presents a broad face when neighbouring links lie together.
+    const link=wireRing(.108,.139,.035,16,6), pos=link.attributes.position;
+    for (let i=0;i<pos.count;i++) {
+      const x=pos.getX(i), y=pos.getY(i);
+      pos.setXYZ(i,x+.24*y,y,pos.getZ(i)*.72+3.2*x*y);
+    }
+    link.computeVertexNormals();
+    return [{link,pitch:.151,twist:.49},{link,pitch:.151,twist:-.61}];
+  }
   const link=wireRing(.075,.132,.022,12,5);
-  const src=link.attributes.position, ns=link.attributes.normal, index=link.index.array;
-  const positions=new Float32Array(count*src.count*3), normals=new Float32Array(positions.length);
+  return [{link,pitch:.198,twist:-.25},{link,pitch:.198,twist:1.06}];
+}
+
+export function makeChainGeometry(curve,style='cable',gapCm=0,gapStart=1) {
+  const arc=curve.getLength(), available=arc-gapCm, pattern=chainPattern(style);
+  const cyclePitch=pattern.reduce((sum,part)=>sum+part.pitch,0);
+  const cycles=Math.max(1,Math.round(available/cyclePitch)), count=cycles*pattern.length;
+  const totalPitch=cycles*cyclePitch, template=pattern[0].link;
+  // Every link within a style has equal topology, including the elongated Figaro link.
+  // This lets the photo renderer hide the nape without copying vertex buffers.
+  const positions=new Float32Array(count*template.attributes.position.count*3), normals=new Float32Array(positions.length);
   const centres=new Float32Array(count*3), frontLinks=[];
-  const indices=new Uint32Array(count*index.length);
+  const indices=new Uint32Array(count*template.index.count);
   const position=new T.Vector3(), dir=new T.Vector3(), up=new T.Vector3(0,1,0), v=new T.Vector3();
   const orient=new T.Quaternion(), twist=new T.Quaternion();
+  let cursor=0;
   for (let n=0;n<count;n++) {
-    let t=(n+.5)/count*(1-missing);
-    if (t>=fit.segments[0][1]) t+=missing;
+    const {link,pitch,twist:angle}=pattern[n%pattern.length];
+    const src=link.attributes.position, ns=link.attributes.normal, index=link.index.array;
+    let t=(cursor+pitch*.5)/totalPitch*(available/arc);
+    cursor+=pitch;
+    if (t>=gapStart) t+=gapCm/arc;
     curve.getPointAt(t,position); curve.getTangentAt(t,dir);
     position.toArray(centres,n*3);
     if (position.z>=0) frontLinks.push(n);
-    orient.setFromUnitVectors(up,dir).multiply(twist.setFromAxisAngle(up,n%2 ? 1.06 : -.25));
+    orient.setFromUnitVectors(up,dir).multiply(twist.setFromAxisAngle(up,angle));
     for (let i=0;i<src.count;i++) {
       const offset=(n*src.count+i)*3;
       v.fromBufferAttribute(src,i).applyQuaternion(orient).add(position).toArray(positions,offset);
@@ -114,7 +146,7 @@ function chainGeometry(fit) {
     }
     for (let i=0;i<index.length;i++) indices[n*index.length+i]=index[i]+n*src.count;
   }
-  link.dispose();
+  for (const link of new Set(pattern.map(part=>part.link))) link.dispose();
   const geometry=new T.BufferGeometry();
   geometry.setAttribute('position',new T.BufferAttribute(positions,3));
   geometry.setAttribute('normal',new T.BufferAttribute(normals,3));
@@ -179,9 +211,8 @@ export function necklaceEyelets(profile) {
   });
 }
 
-export function makeNecklace(outline, material, lengthCm=45, sizeMm=32, neckCm) {
-  const model=new T.Group(), pendant=new T.Group(), profile=sizeNameProfile(outline,sizeMm);
-  model.add(pendant);
+export function makeNamePendant(outline, material, sizeMm=32) {
+  const pendant=new T.Group(), profile=sizeNameProfile(outline,sizeMm);
   const add=(geometry) => { const mesh=new T.Mesh(geometry,material); pendant.add(mesh); return mesh; };
   const letters=add(extrude(profile)); letters.name='name pendant';
   function bridge(a,b,radius,z) {
@@ -203,8 +234,14 @@ export function makeNecklace(outline, material, lengthCm=45, sizeMm=32, neckCm) 
     return eye.clone().add(new T.Vector3(side*.021,.058,0));
   });
   const backPoints=profile.polygons.flatMap(([outer])=>outer.map(([x,y])=>new T.Vector3(x,y,depthAt(profile,x,y)-.05)));
-  model.userData={ pendant, anchors, backPoints };
-  setNecklaceLength(model,material,lengthCm,false,neckCm);
+  return {pendant,anchors,backPoints};
+}
+
+export function makeNecklace(outline,material,lengthCm=45,sizeMm=32,neckCm,chainStyle='cable') {
+  const model=new T.Group();
+  model.userData=makeNamePendant(outline,material,sizeMm);
+  model.add(model.userData.pendant);
+  setNecklaceLength(model,material,lengthCm,false,neckCm,chainStyle);
   return model;
 }
 
@@ -237,10 +274,10 @@ function moveLinks(previous, geometry, pendant, fit) {
   };
 }
 
-export function setNecklaceLength(model, material, lengthCm, animate=false, neckCm=model.userData.neckCm ?? referenceNeckCm) {
+export function setNecklaceLength(model, material, lengthCm, animate=false, neckCm=model.userData.neckCm ?? referenceNeckCm, chainStyle=model.userData.chainStyle) {
   const data=model.userData, fit=fitDrape(data.anchors,data.backPoints,lengthCm,neckCm);
-  const geometry=chainGeometry(fit);
-  const move=animate && data.chain && !data.fit.gapCm && !fit.gapCm ? moveLinks(data.chain.geometry,geometry,data.pendant,fit) : null;
+  const geometry=makeChainGeometry(fit.curve,chainStyle,fit.gapCm,fit.segments[0][1]);
+  const move=animate && chainStyle===data.chainStyle && data.chain && !data.fit.gapCm && !fit.gapCm ? moveLinks(data.chain.geometry,geometry,data.pendant,fit) : null;
   const wasOnPhoto=data.frontChain?.visible,previousYaw=(data.frontChain?.userData.band||0)*.12;
   if (data.frontChain) {
     model.remove(data.frontChain); data.frontChain.geometry.dispose(); data.frontChain=null;
@@ -252,7 +289,7 @@ export function setNecklaceLength(model, material, lengthCm, animate=false, neck
     data.chain=new T.Mesh(geometry,material);
     data.chain.name='linked chain'; model.add(data.chain);
   }
-  data.fit=fit; data.neckCm=neckCm;
+  data.fit=fit; data.neckCm=neckCm; data.chainStyle=chainStyle;
   if (wasOnPhoto) usePhotoChain(model,true,previousYaw);
   if (move) move(0);
   else { data.pendant.position.copy(fit.centre); data.pendant.rotation.x=fit.tilt; }

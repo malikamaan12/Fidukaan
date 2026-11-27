@@ -8,7 +8,8 @@ import { qrPanel, qrTriangle, sourceStlVertices } from '../lib/print-qr-proof.js
 import { designTriangles } from './print-geometry.js';
 import { giftSurfaces, makeGift, paperGrain } from './gift-models.js';
 import { letteringDirection, paintGiftArtwork, surfaceFinishes } from './gift-artwork.js';
-import { finishMetal, makeNecklace } from './necklace-model.js';
+import { necklaceFontFamily } from '../lib/necklace-options.js';
+import { finishMetal, makeNamePendant, makeChainGeometry } from './necklace-model.js';
 import { necklaceFont, shapeName } from './name-outline.js';
 
 const TAU=Math.PI*2;
@@ -78,8 +79,8 @@ async function attachment(line,loadFile,signal){
 function checkActive(signal){
   if(signal?.aborted)throw new DOMException('Aborted','AbortError');
 }
-async function nameFont(text){
-  try{await document.fonts?.load('96px '+necklaceFont,text);}catch{ /* The existing serif fallback supports the same outline path. */ }
+async function nameFont(text,family=necklaceFont){
+  try{await document.fonts?.load('96px '+family,text);}catch{ /* The existing serif fallback supports the same outline path. */ }
 }
 
 async function gift(line,{locale,loadFile,signal}){
@@ -241,33 +242,24 @@ async function printedPart(line,{locale,loadFile,signal}){
 
 async function necklace(line,{locale,signal}){
   const s=line.spec||{},name=s.inscription||(locale==='ar'?'نور':'Noor');
-  await nameFont(name);checkActive(signal);
-  const profile=shapeName(canvas(1,1),name),group=new T.Group();
+  const family=necklaceFontFamily(s.latinFont,s.arabicFont);
+  await nameFont(name,family);checkActive(signal);
+  const profile=shapeName(canvas(1,1),name,family),group=new T.Group();
   const gold=new T.MeshPhysicalMaterial();
   finishMetal(gold,s.metalColour||'gold',s.finish||'polished');
   // Keep the fitted pendant and drape its chain on a soft jewellery insert.
-  const body=makeNecklace(profile,gold,Number(s.chainLength)||45,Number(s.pendantSize)||32);
-  const {pendant,chain,anchors}=body.userData;
-  body.remove(pendant,chain);chain.geometry.dispose();
+  const {pendant,anchors}=makeNamePendant(profile,gold,Number(s.pendantSize)||32);
   const drop=(Number(s.chainLength)||45)/45;
   const base=material('#384454',.98);
   block(group,5.55,4.45,.18,.083,base);
   pendant.position.set(0,-.92*drop,.26);pendant.rotation.set(0,0,0);group.add(pendant);
   const left=anchors[0].clone().add(pendant.position),right=anchors[1].clone().add(pendant.position);
-  const high=1.83,w=2.05,length=Number(s.chainLength)||45;
+  const high=1.83,w=2.05;
   const curve=new T.CatmullRomCurve3([
     left,new T.Vector3(-w,.8,.17),new T.Vector3(-w*.72,high,.16),new T.Vector3(0,high+.09,.16),
     new T.Vector3(w*.72,high,.16),new T.Vector3(w,.8,.17),right
   ]);
-  const count=Math.round(length*2),link=new T.TorusGeometry(.064,.019,5,12);
-  link.scale(1.38,.77,1);
-  const linked=new T.InstancedMesh(link,gold,count),transform=new T.Object3D(),tangent=new T.Vector3();
-  for(let i=0;i<count;i++){
-    const t=i/(count-1);transform.position.copy(curve.getPointAt(t));curve.getTangentAt(t,tangent);
-    transform.rotation.set(0,0,Math.atan2(tangent.y,tangent.x));transform.rotateX(i%2?.93:-.2);
-    transform.updateMatrix();linked.setMatrixAt(i,transform.matrix);
-  }
-  group.add(linked);return group;
+  group.add(new T.Mesh(makeChainGeometry(curve,s.chainStyle),gold));return group;
 }
 
 function archedPanel(width,height){

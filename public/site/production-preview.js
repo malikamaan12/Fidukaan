@@ -66,12 +66,15 @@ function mountDesignPreview(host,s,locale,loadArtwork) {
   let dead=false,viewer,url;
   delete host.dataset.renderer;delete host.dataset.modelName;
   host.querySelector('[data-view-controls]').hidden=true;
-  host.querySelector('.proof-lettering').textContent=s.inscription||s.message||s.designFile||ServiceQuotes.fieldsFor('gifts',s).item.options[s.item][locale==='ar'?1:0];
+  const lettering=host.querySelector('.proof-lettering');
+  if (s.item==='name-necklace') lettering.style.fontFamily=ServiceQuotes.necklaceFontFamily(s.latinFont,s.arabicFont);
+  lettering.textContent=s.inscription||s.message||s.designFile||ServiceQuotes.fieldsFor('gifts',s).item.options[s.item][locale==='ar'?1:0];
   async function show() {
     if (s.item==='name-necklace') {
       const {mountJewelleryStudio}=await import('./interactive/jewellery.js');
       if (dead) return;
       viewer=mountJewelleryStudio(host,{name:s.inscription,view:'pendant',metal:s.metalColour,finish:s.finish,
+        latinFont:s.latinFont,arabicFont:s.arabicFont,chainStyle:s.chainStyle,
         chainLength:s.chainLength,pendantSize:s.pendantSize,neckCm:s.neckCircumference},s.inscription);
     } else {
       let artImage;

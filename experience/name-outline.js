@@ -45,11 +45,11 @@ export function traceName(alpha, width, height, baseline) {
   return { polygons, width:w*scale, height:h*scale, baseline:Number.isFinite(baseline) ? (cy-baseline)*scale : 0 };
 }
 
-export function shapeName(canvas, value) {
+export function shapeName(canvas, value, family=necklaceFont) {
   let ctx = canvas.getContext('2d', { willReadFrequently:true });
   const rtl = letteringDirection(value) === 'rtl';
   const prepare = (pixels) => {
-    ctx.font = pixels+'px '+necklaceFont; ctx.direction = rtl ? 'rtl' : 'ltr';
+    ctx.font = pixels+'px '+family; ctx.direction = rtl ? 'rtl' : 'ltr';
     ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
   };
   let px = 160;
