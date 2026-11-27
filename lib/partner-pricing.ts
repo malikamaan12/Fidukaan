@@ -1,5 +1,5 @@
 import { accountById, integer, reject, revisionOf, type Input, type AccountRow } from './partner-data';
-import { currentCatalogue } from './catalogue-store';
+import { currentCatalogue,sellingPrice } from './catalogue-store';
 import { baseProduct, validSku } from './shop-product';
 import type { normalizeBag } from './service-quotes';
 
@@ -16,7 +16,7 @@ export async function partnerOffers(db:D1Database,account:AccountRow,staff:boole
   return [...catalogue.entries()].filter(([,p])=>staff||p.active).map(([key,p])=>{
     const override=overrides.get(key);
     const rule:RateRule=override??{kind:'percent',value:account.default_bps};
-    const retailMinor=Math.round(p.unit*100);
+    const retailMinor=Math.round(sellingPrice(p)*100);
     return {sku:p.sku,name:p.name,group:p.group,image:p.image,retailMinor,setupMinor:Math.round(p.setup*100),...partnerAmounts(retailMinor,rule),
       rule,overridden:!!override,active:p.active};
   });
@@ -27,7 +27,7 @@ export async function editOffer(db:D1Database,id:string,d:Input) {
   if(kind!=='percent' && kind!=='net' && kind!=='inherit')return reject('invalid_field',400,'kind');
   const product=(await currentCatalogue(db)).get(key);
   if(!product)return reject('unavailable_sku',409,'sku');
-  const value=kind==='inherit'?0:integer(d.value,'value',kind==='percent'?10000:Math.round(product.unit*100));
+  const value=kind==='inherit'?0:integer(d.value,'value',kind==='percent'?10000:Math.round(sellingPrice(product)*100));
   const revision=revisionOf(d.expectedRevision);
   const results=await db.batch([
     db.prepare('UPDATE partner_accounts SET revision=revision+1,updated_at=? WHERE id=? AND revision=? AND COALESCE((SELECT MAX(revision) FROM shop_product_versions WHERE sku_key=?),0)=?')

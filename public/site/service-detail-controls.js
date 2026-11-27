@@ -84,7 +84,7 @@ function waitForCatalogue(ticket){
   releaseProductStudio();releaseProductStudio=()=>{};
   document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';
   app.innerHTML=nav()+'<main class="section wrap" role="status"><p>'+studioText('Loading products…','جارٍ تحميل المنتجات…')+'</p></main>';
-  document.getElementById('language').onclick=()=>{lang=lang==='ar'?'en':'ar';localStorage.setItem('studio-lang',lang);render();};
+  document.getElementById('language').onclick=toggleStudioLanguage;
   ensureShopCatalogue().then(()=>{
     if(ticket===catalogueRender)render();
   }).catch(()=>{

@@ -50,7 +50,8 @@ async function ensureShopCatalogue(force = false) {
           if (shopPhotoAllowed(product.template, photo) && !gallery.includes(photo)) gallery.push(photo);
         }
       }
-      next.set(key, {...saved, group: template.group, featured: product.featured === true, gallery});
+      next.set(key, {...saved, group: template.group, regularUnit:product.regularUnit??saved.unit,
+        salePrice:product.salePrice??null,clearance:product.clearance===true,featured:product.featured===true,gallery});
     }
     publicShopListings = next;
     loadedShopGeneration = generation;

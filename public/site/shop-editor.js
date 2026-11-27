@@ -92,9 +92,9 @@ function mountShopDesigner(host,listingSku,id,destination='bag'){
       host.innerHTML=shopDecorPage(shop);bindShopDecor(host,shop);
     }
     const language=host.querySelector('#language');
-    language.onclick=()=>{lang=lang==='ar'?'en':'ar';localStorage.setItem('studio-lang',lang);render();};
+    language.onclick=toggleStudioLanguage;
     refreshShopBadge();
   }
-  start().catch(err=>{if(!alive)return;host.innerHTML=`<main class="shop-shell">${studioNavigation(backPath,backLabel)}<div class="shop-wrap"><p role="status">${esc(shopFailure(err))}</p><a class="shop-btn" href="${backPath}">${backLabel}</a></div></main>`;const language=host.querySelector('#language');if(language)language.onclick=()=>{lang=lang==='ar'?'en':'ar';localStorage.setItem('studio-lang',lang);render();};});
+  start().catch(err=>{if(!alive)return;host.innerHTML=`<main class="shop-shell">${studioNavigation(backPath,backLabel)}<div class="shop-wrap"><p role="status">${esc(shopFailure(err))}</p><a class="shop-btn" href="${backPath}">${backLabel}</a></div></main>`;const language=host.querySelector('#language');if(language)language.onclick=toggleStudioLanguage;});
   return ()=>{alive=false;dispose();if(releaseLogo)URL.revokeObjectURL(releaseLogo);};
 }

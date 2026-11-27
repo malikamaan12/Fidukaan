@@ -10,7 +10,7 @@ const dukaanCatalogueAdmin = (() => {
   const exportLimit = 100;
   const maxImageBytes = 5 * 1024 * 1024;
   const skuPattern = /^[a-z\d](?:[a-z\d_-]{0,62}[a-z\d])?$/i;
-  const csvHeader = 'sku,template,name_en,name_ar,description_en,description_ar,unit_qar,setup_qar,active,featured,revision';
+  const csvHeader = 'sku,template,name_en,name_ar,description_en,description_ar,unit_qar,setup_qar,active,featured,sale_price_qar,clearance,revision';
   let previousMount;
   let resume;
 
@@ -38,6 +38,29 @@ const dukaanCatalogueAdmin = (() => {
     if (!/^\d+(?:\.\d{1,2})?$/.test(input)) return NaN;
     const amount = Number(input);
     return amount <= 1000000 ? amount : NaN;
+  }
+
+  const money = minor => new Intl.NumberFormat(lang === 'ar' ? 'ar-QA' : 'en-QA', {style:'currency',currency:'QAR'}).format(minor / 100);
+  const onSale = product => Number.isFinite(product.salePrice) && product.salePrice >= 0 && product.salePrice < product.unit;
+  const saleFromRate = (unitMinor,bps) => Math.round(unitMinor * (10000 - bps) / 10000);
+
+  // The discount is saved as one QAR price. Keep the input the operator last edited
+  // authoritative while its companion field and the savings preview update.
+  function draftOffer(draft) {
+    const fromRate = draft.saleBasis === 'percent';
+    const field = fromRate ? 'salePercent' : 'salePrice';
+    const raw = String(draft[field] ?? '').trim();
+    if (!raw) return {};
+    const unit = decimal(draft.unit), value = decimal(raw);
+    if (!Number.isFinite(unit)) return {field:'unit',error:priceHelp()};
+    if (!Number.isFinite(value) || (fromRate && (value <= 0 || value > 100))) {
+      return {field,error:fromRate ? percentHelp() : saleHelp()};
+    }
+    const regular = Math.round(unit * 100);
+    const sale = fromRate ? saleFromRate(regular,Math.round(value * 100)) : Math.round(value * 100);
+    if (sale >= regular) return {field,error:fromRate ?
+      t('Choose a percentage that reduces the unit price by at least QAR 0.01.','اختر نسبة تخفّض سعر القطعة بمقدار ٠٫٠١ ر.ق. على الأقل.') : saleHelp()};
+    return {regular,sale,saving:regular-sale};
   }
 
   function option(value, text, selected) {
@@ -80,8 +103,10 @@ const dukaanCatalogueAdmin = (() => {
       name_en: ['English name', 'الاسم بالإنجليزية'], name_ar: ['Arabic name', 'الاسم بالعربية'],
       description_en: ['English description', 'الوصف بالإنجليزية'], description_ar: ['Arabic description', 'الوصف بالعربية'],
       name: ['Product names', 'أسماء المنتج'], description: ['Descriptions', 'أوصاف المنتج'],
-      unit: ['Unit price', 'سعر القطعة'], setup: ['Setup fee', 'رسوم التجهيز'],
-      unit_qar: ['Unit price', 'سعر القطعة'], setup_qar: ['Setup fee', 'رسوم التجهيز'],
+      unit: ['Regular unit price', 'سعر القطعة الأصلي'], setup: ['Setup fee', 'رسوم التجهيز'],
+      unit_qar: ['Regular unit price', 'سعر القطعة الأصلي'], setup_qar: ['Setup fee', 'رسوم التجهيز'],
+      salePrice:['Sale unit price','سعر القطعة بعد الخصم'], sale_price_qar:['Sale unit price','سعر القطعة بعد الخصم'],
+      salePercent:['Discount','نسبة الخصم'], clearance:['Clearance','تصفية'],
       active: ['Visibility', 'حالة العرض'], featured: ['Featured product','منتج مميّز'], revision: ['Revision', 'رقم الإصدار'],
       image: ['Product photo', 'صورة المنتج'], photo: ['Product photo', 'صورة المنتج'],
       gallery: ['Product photos','صور المنتج'], skus: ['Selected SKUs','رموز المنتجات المختارة'], csv: ['CSV file', 'ملف CSV']
@@ -109,6 +134,8 @@ const dukaanCatalogueAdmin = (() => {
     else if (code === 'too_many_rows') reason = t('Upload up to 100 product rows at a time.', 'ارفع حتى ١٠٠ صف منتج في كل مرة.');
     else if (/csv|rows|encoding/.test(code)) reason = t('Check the CSV format and upload up to 100 product rows in UTF-8.', 'تحقّق من تنسيق CSV وارفع حتى ١٠٠ صف منتج بترميز UTF-8.');
     else if (['unit','unit_qar','setup','setup_qar'].includes(error.field)) reason = priceHelp();
+    else if (['salePrice','sale_price_qar'].includes(error.field) || code === 'invalid_sale_price') reason = saleHelp();
+    else if (error.field === 'clearance' || code === 'invalid_clearance') reason = t('Clearance must be true or false. A clearance item needs a sale price below its regular unit price.','استخدم true أو false للتصفية. يتطلب منتج التصفية سعر بيع أقل من سعر القطعة الأصلي.');
     else if (error.field === 'active') reason = t('Enter true for visible or false for hidden.', 'أدخل true للعرض أو false للإخفاء.');
     else if (error.field === 'featured') reason = t('Enter true to feature the product or false to remove it from featured products.', 'أدخل true لتمييز المنتج أو false لإزالته من المنتجات المميّزة.');
     else if (error.field === 'name') reason = t('Enter a name in each language, up to 120 characters each.', 'أدخل اسماً بكل لغة، وبحد أقصى ١٢٠ حرفاً لكل اسم.');
@@ -137,6 +164,16 @@ const dukaanCatalogueAdmin = (() => {
     return t('Enter a QAR amount from 0 to 1,000,000 with up to two decimal places.', 'أدخل مبلغاً بين ٠ ومليون ريال قطري، وبمنزلتين عشريتين كحد أقصى.');
   }
 
+  function saleHelp() {
+    return t('Enter a QAR amount below the regular unit price with up to two decimal places. A sale price of zero is allowed.',
+      'أدخل مبلغاً أقل من سعر القطعة الأصلي، وبمنزلتين عشريتين كحد أقصى. يمكن أن يكون سعر البيع صفراً.');
+  }
+
+  function percentHelp() {
+    return t('Enter a discount from 0.01% to 100%, with up to two decimal places.',
+      'أدخل نسبة خصم من ٠٫٠١٪ إلى ١٠٠٪، وبمنزلتين عشريتين كحد أقصى.');
+  }
+
   function page() {
     resume = previousMount?.root.isConnected ? previousMount.snapshot() : null;
     previousMount?.release();
@@ -157,6 +194,9 @@ const dukaanCatalogueAdmin = (() => {
     <section class="cat-panel cat-import-panel" id="cat-import-panel" hidden>
       <h2>${t('Import products','استيراد منتجات')}</h2>
       <p class="cat-help">${t('Use one row per product, up to 100 rows. For new SKUs leave the revision empty. For updates, use the revision shown in the product editor.', 'استخدم صفاً لكل منتج وبحد أقصى ١٠٠ صف. اترك الإصدار فارغاً للمنتجات الجديدة. للتحديث استخدم رقم الإصدار الظاهر في محرّر المنتج.')}</p>
+      <p class="cat-help">${t('Enter a lower unit price in','أدخل سعر القطعة المخفّض في')} <bdi dir="ltr">sale_price_qar</bdi>.
+        ${t('For clearance, set','للتصفية، اضبط')} <bdi dir="ltr">clearance</bdi> ${t('to','على')} <bdi dir="ltr">true</bdi>.
+        ${t('To remove a discount, leave the sale price empty and set clearance to','لإلغاء الخصم، اترك السعر المخفّض فارغاً واضبط التصفية على')} <bdi dir="ltr">false</bdi>.</p>
       <div class="cat-import-tools"><label class="cat-field">${t('CSV file (UTF-8)','ملف CSV بترميز UTF-8')}
         <span class="cat-file-picker"><span aria-hidden="true">${t('Choose a CSV file','اختر ملف CSV')}</span><input type="file" data-catalogue-csv accept=".csv,text/csv"></span>
       </label><button type="button" class="cat-text-link" data-catalogue-template>${t('Download CSV template','تنزيل قالب CSV')}</button></div>
@@ -174,6 +214,8 @@ const dukaanCatalogueAdmin = (() => {
             ${option('',t('All collections','كل المجموعات'),'')}${groups.map(key=>option(key,groupName(key),'')).join('')}</select></label>
           <label class="cat-field">${t('Visibility','حالة العرض')}<select data-catalogue-status>
             ${option('',t('All products','كل المنتجات'),'')}${option('visible',t('Visible','ظاهر'),'')}${option('hidden',t('Hidden','مخفي'),'')}</select></label>
+          <label class="cat-field cat-promotion-filter">${t('Promotion','العروض')}<select data-catalogue-promotion>
+            ${option('',t('All prices','كل الأسعار'),'')}${option('sale',t('On sale','عليها خصم'),'')}${option('clearance',t('Clearance','تصفية'),'')}${option('regular',t('Regular price only','بالسعر الأصلي فقط'),'')}</select></label>
         </div><div class="cat-export-tools">
           <label class="cat-field" data-catalogue-export-range hidden>${t('CSV batch','دفعة التصدير')}<select data-catalogue-export-batch></select></label>
           <button type="button" class="cat-page-button" data-catalogue-export>${t('Export filtered products (CSV)','تصدير نتائج التصفية (CSV)')}</button>
@@ -187,7 +229,8 @@ const dukaanCatalogueAdmin = (() => {
 
   function emptyDraft(template) {
     return {sku:'', template:template.sku, name:['',''], description:['',''], unit:String(template.unit),
-      setup:String(template.setup), active:false, featured:false, revision:null, gallery:['template']};
+      setup:String(template.setup), salePrice:'',salePercent:'',saleBasis:'price',clearance:false,
+      active:false, featured:false, revision:null, gallery:['template']};
   }
 
   function draftFrom(product, templates) {
@@ -195,7 +238,8 @@ const dukaanCatalogueAdmin = (() => {
     const paths = product.gallery?.length ? product.gallery : [product.image];
     const gallery = paths.map(path => !path || path === template.image ? 'template' : path);
     return {...product, name:[...product.name], description:[...product.description],
-      unit:String(product.unit), setup:String(product.setup), featured:!!product.featured, gallery};
+      unit:String(product.unit), setup:String(product.setup), salePrice:product.salePrice==null?'':String(product.salePrice),
+      salePercent:'',saleBasis:'price',clearance:!!product.clearance,featured:!!product.featured, gallery};
   }
 
   function downloadBlob(file, name) {
@@ -211,7 +255,7 @@ const dukaanCatalogueAdmin = (() => {
 
   function downloadTemplate(template) {
     const sample = ['DUK-SAMPLE-01',template.sku,'Sample product','منتج تجريبي',
-      'A customisable sample item.','قطعة تجريبية قابلة للتخصيص.',String(template.unit),String(template.setup),'false','false',''];
+      'A customisable sample item.','قطعة تجريبية قابلة للتخصيص.',String(template.unit),String(template.setup),'false','false','','false',''];
     const csv = '\uFEFF' + csvHeader + '\r\n' + sample.join(',') + '\r\n';
     downloadBlob(new Blob([csv], {type:'text/csv;charset=utf-8'}),'dukaan-product-template.csv');
   }
@@ -243,7 +287,16 @@ const dukaanCatalogueAdmin = (() => {
           <div class="cat-language-grid">${languages.map(languageFields).join('')}</div></div>
         <div class="cat-block"><h3>${t('Sample pricing','الأسعار التقديرية')}</h3><div class="cat-prices">
           ${['unit','setup'].map(key=>`<label class="cat-field">${fieldTitle(key)} <span class="cat-price-input"><input name="${key}" value="${html(draft[key])}" inputmode="decimal" dir="ltr" required><span>${t('QAR','ر.ق.')}</span></span></label>`).join('')}
-        </div></div>
+        </div>
+        <fieldset class="cat-offer"><legend>${t('Discount and clearance','الخصم والتصفية')}</legend>
+          <p class="cat-help" id="cat-offer-help">${t('Enter a sale price or percentage to discount the unit price and enable clearance. Setup is charged separately.',
+            'أدخل سعراً مخفّضاً أو نسبة خصم لتخفيض سعر القطعة وإتاحة خيار التصفية. تُحسب رسوم التجهيز على حدة.')}</p>
+          <div class="cat-prices">${['salePrice','salePercent'].map(key=>`<label class="cat-field">${fieldTitle(key)}
+            <span class="cat-price-input"><input name="${key}" value="${html(draft[key] ?? '')}" inputmode="decimal" dir="ltr" aria-describedby="cat-offer-help"><span>${key==='salePrice'?t('QAR','ر.ق.'):t('%','٪')}</span></span></label>`).join('')}</div>
+          <div class="cat-offer-summary" data-catalogue-offer-summary role="status" aria-live="polite" aria-atomic="true"></div>
+          <div class="cat-offer-actions"><label class="cat-publish cat-clearance"><input type="checkbox" name="clearance" ${draft.clearance?'checked':''} aria-describedby="cat-offer-help"><span>${t('Mark as clearance','عرض ضمن التصفية')}</span></label>
+          <button type="button" class="cat-text-link" data-catalogue-remove-discount hidden>${t('Remove discount','إلغاء الخصم')}</button></div>
+        </fieldset></div>
         <fieldset class="cat-gallery-controls" data-catalogue-gallery-controls>
           <legend>${t('Product photos','صور المنتج')}</legend>
           <p class="cat-help" id="cat-photo-help">${galleryHelp()} ${imageHelp()}</p>
@@ -293,6 +346,7 @@ const dukaanCatalogueAdmin = (() => {
     const search = find('[data-catalogue-search]');
     const collection = find('[data-catalogue-collection]');
     const status = find('[data-catalogue-status]');
+    const promotion = find('[data-catalogue-promotion]');
     const bulkPanel = find('#cat-import-panel');
     const bulkStatus = find('[data-catalogue-import-status]');
     const confirmImport = find('[data-catalogue-import-confirm]');
@@ -311,6 +365,7 @@ const dukaanCatalogueAdmin = (() => {
     search.value = savedState?.search || '';
     collection.value = savedState?.collection || '';
     status.value = savedState?.status || '';
+    promotion.value = savedState?.promotion || '';
 
     function releasePhoto() {
       for (const url of photoUrls.values()) URL.revokeObjectURL(url);
@@ -321,12 +376,13 @@ const dukaanCatalogueAdmin = (() => {
       const f = getForm().elements;
       Object.assign(draft, {sku:f.sku.value.trim(), name:[f.name_en.value,f.name_ar.value],
         description:[f.description_en.value,f.description_ar.value], unit:f.unit.value, setup:f.setup.value,
-        active:f.active.checked, featured:f.featured.checked});
+        salePrice:f.salePrice.value,salePercent:f.salePercent.value,active:f.active.checked, featured:f.featured.checked});
+      if (!f.clearance.disabled) draft.clearance=f.clearance.checked;
     }
 
     previousMount = {root, snapshot:() => {
       readFields();
-      return {draft, dirty, listPage, exportBatch, search:search.value, collection:collection.value, status:status.value,
+      return {draft, dirty, listPage, exportBatch, search:search.value, collection:collection.value, status:status.value,promotion:promotion.value,
         bulkOpen:!bulkPanel.hidden, csvFile};
     }, release:releasePhoto};
 
@@ -334,6 +390,7 @@ const dukaanCatalogueAdmin = (() => {
       const needle = shopSearchText(search.value);
       return products.filter(item => (!collection.value || collection.value === item.group)
         && (!status.value || item.active === (status.value === 'visible'))
+        && (!promotion.value || (promotion.value==='regular' ? !onSale(item) : onSale(item) && (promotion.value!=='clearance' || item.clearance)))
         && (!needle || [item.sku,...item.name].some(value=>shopSearchText(value).includes(needle))));
     }
 
@@ -361,11 +418,15 @@ const dukaanCatalogueAdmin = (() => {
       find('[data-catalogue-count]').textContent = t('Showing ','عرض ') + range + t(' of ',' من أصل ') + numberText(rows.length);
       find('[data-catalogue-list]').innerHTML = rows.length ? rows.slice(listPage*pageSize,(listPage+1)*pageSize).map(item => {
         const src = imageUrl(item.image);
+        const discounted=onSale(item);
         return `<button type="button" class="cat-item" data-catalogue-row="${html(item.sku)}"
           ${draft.revision !== null && draft.sku === item.sku?'aria-current="true"':''}>
           ${src?`<img src="${html(src)}" alt="" loading="lazy" width="54" height="54">`:'<span class="cat-item-no-image"></span>'}
-          <span class="cat-item-text"><strong dir="auto">${html(pair(item.name))}</strong><span><bdi>${html(item.sku)}</bdi></span></span>
+          <span class="cat-item-text"><strong dir="auto">${html(pair(item.name))}</strong><span><bdi>${html(item.sku)}</bdi></span>
+          ${discounted?`<span class="cat-item-prices"><span class="cat-sr-only">${fieldTitle('unit')}</span><del><bdi>${html(money(Math.round(item.unit*100)))}</bdi></del>
+          <span class="cat-sr-only">${fieldTitle('salePrice')}</span><bdi>${html(money(Math.round(item.salePrice*100)))}</bdi></span>`:''}</span>
           <span class="cat-item-states"><span class="cat-state ${item.active?'visible':''}">${item.active?t('Visible','ظاهر'):t('Hidden','مخفي')}</span>
+            ${discounted?`<span class="cat-promo-badge ${item.clearance?'is-clearance':''}">${item.clearance?t('Clearance','تصفية'):t('On sale','عليه خصم')}</span>`:''}
             ${item.featured?`<span class="cat-featured">${t('Featured','مميّز')}</span>`:''}</span>
         </button>`;
       }).join('') : `<p class="cat-empty">${t('No products match these filters.','لا توجد منتجات تطابق عوامل التصفية.')}</p>`;
@@ -467,8 +528,56 @@ const dukaanCatalogueAdmin = (() => {
       form.setAttribute('aria-busy',String(busy || photoPending));
     }
 
+    function drawOffer() {
+      const f=getForm().elements;
+      const offer=draftOffer(draft),valid=offer.sale!=null;
+      if (draft.saleBasis==='percent') {
+        draft.salePrice=f.salePrice.value=valid?String(offer.sale/100):'';
+      } else {
+        const bps=valid?Math.round(offer.saving*10000/offer.regular):0;
+        // Only fill the companion field when its two-decimal rate reproduces the exact QAR price.
+        const equivalent=valid&&bps>0&&saleFromRate(offer.regular,bps)===offer.sale;
+        draft.salePercent=f.salePercent.value=equivalent?String(bps/100):'';
+      }
+      f.clearance.disabled=!valid;
+      f.clearance.checked=valid&&!!draft.clearance;
+      find('[data-catalogue-remove-discount]').hidden=!(f.salePrice.value.trim()||f.salePercent.value.trim()||draft.clearance);
+      const summary=find('[data-catalogue-offer-summary]');
+      const signature=JSON.stringify([offer.regular,offer.sale,offer.error]);
+      if (summary.dataset.signature===signature) return;
+      summary.dataset.signature=signature;
+      summary.hidden=!valid&&!offer.error;
+      summary.classList.toggle('cat-offer-warning',!!offer.error);
+      if (!valid) {summary.textContent=offer.error||'';return;}
+      summary.innerHTML=`<dl><div><dt>${fieldTitle('unit')}</dt><dd><del><bdi>${html(money(offer.regular))}</bdi></del></dd></div>
+        <div><dt>${fieldTitle('salePrice')}</dt><dd><bdi>${html(money(offer.sale))}</bdi></dd></div>
+        <div><dt>${t('Saving per item','التوفير لكل قطعة')}</dt><dd><bdi>${html(money(offer.saving))}</bdi></dd></div></dl>`;
+    }
+
+    function editField(input) {
+      if (input.name==='salePrice'||input.name==='salePercent') draft.saleBasis=input.name==='salePercent'?'percent':'price';
+      input.removeAttribute('aria-invalid');
+      readFields();
+      if (['unit','salePrice','salePercent'].includes(input.name)) {
+        const f=getForm().elements;
+        f.salePrice.removeAttribute('aria-invalid');f.salePercent.removeAttribute('aria-invalid');
+        drawOffer();
+      }
+      dirty=true;
+    }
+
+    function removeDiscount() {
+      const f=getForm().elements;
+      f.salePrice.value=f.salePercent.value='';
+      f.clearance.checked=draft.clearance=false;
+      editField(f.salePrice);
+      notify(find('[data-catalogue-form-status]'),t('Save the product to apply its regular price.','احفظ المنتج لتطبيق سعره الأصلي.'));
+      f.salePrice.focus();
+    }
+
     function drawEditor(focus = false) {
       editor.innerHTML = editorMarkup(draft,templates);
+      drawOffer();
       drawPhoto();
       locks();
       if (focus) editor.querySelector('#cat-editor-title').focus();
@@ -507,6 +616,8 @@ const dukaanCatalogueAdmin = (() => {
       for (const key of ['unit','setup']) {
         if (!Number.isFinite(decimal(draft[key]))) return invalid(key,fieldTitle(key) + ' — ' + priceHelp());
       }
+      const offer=draftOffer(draft);
+      if (offer.error) return invalid(offer.field,offer.error);
       return true;
     }
 
@@ -576,6 +687,7 @@ const dukaanCatalogueAdmin = (() => {
         }
       }
       dirty = true;
+      drawOffer();
       drawPhoto();
     }
 
@@ -583,9 +695,10 @@ const dukaanCatalogueAdmin = (() => {
       if (busy || photoPending) return;
       readFields();
       if (!validDraft()) return;
+      const {sale}=draftOffer(draft);
       const product = {sku:draft.sku, template:draft.template, name:draft.name.map(s=>s.trim()),
         description:draft.description.map(s=>s.trim()), unit:decimal(draft.unit), setup:decimal(draft.setup),
-        active:draft.active, featured:draft.featured};
+        salePrice:sale==null?null:sale/100,clearance:sale!=null&&draft.clearance===true,active:draft.active, featured:draft.featured};
       const uploads = [];
       const gallery = draft.gallery.map(entry => {
         if (!(entry instanceof File)) return entry;
@@ -618,7 +731,7 @@ const dukaanCatalogueAdmin = (() => {
       } catch (error) {
         if (!root.isConnected) return;
         notify(find('[data-catalogue-form-status]'),errorText(error),true);
-        const field = ({unit_qar:'unit',setup_qar:'setup',photo:'image',gallery:'galleryPhotos'})[error.field] || error.field;
+        const field = ({unit_qar:'unit',setup_qar:'setup',sale_price_qar:'salePrice',photo:'image',gallery:'galleryPhotos'})[error.field] || error.field;
         const control = field && getForm().elements.namedItem(field);
         if (control) control.setAttribute('aria-invalid','true');
         find('[data-catalogue-latest]').hidden = error.status !== 409;
@@ -761,6 +874,7 @@ const dukaanCatalogueAdmin = (() => {
       else if (button.hasAttribute('data-catalogue-import-confirm')) runImport(false);
       else if (button.hasAttribute('data-catalogue-latest')) reloadSelected();
       else if (button.hasAttribute('data-catalogue-export')) exportProducts();
+      else if (button.hasAttribute('data-catalogue-remove-discount')) removeDiscount();
       else if (button.hasAttribute('data-catalogue-reset-photo')) useTemplateCover();
       else if (button.closest('[data-catalogue-gallery-item]')) changeGallery(button);
     });
@@ -769,14 +883,12 @@ const dukaanCatalogueAdmin = (() => {
       if (input === search) {
         filtersChanged();
       } else if (input.form === getForm() && input.type !== 'file') {
-        input.removeAttribute('aria-invalid');
-        readFields();
-        dirty = true;
+        editField(input);
       }
     });
     root.addEventListener('change', event => {
       const input = event.target;
-      if (input === collection || input === status) {
+      if (input === collection || input === status || input === promotion) {
         filtersChanged();
       } else if (input.matches('[data-catalogue-export-batch]')) {
         exportBatch = Number(input.value);
@@ -794,10 +906,7 @@ const dukaanCatalogueAdmin = (() => {
       } else if (input.form === getForm()) {
         if (input.name === 'image' || input.name === 'galleryPhotos') selectPhotos(input);
         else if (input.name === 'collection' || input.name === 'template') editTemplate(input);
-        else {
-          readFields();
-          dirty = true;
-        }
+        else editField(input);
       }
     });
     root.addEventListener('submit', event => {

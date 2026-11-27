@@ -85,6 +85,13 @@
       "when": 1795758513183,
       "tag": "0011_secret_microchip",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1795760666384,
+      "tag": "0012_product_clearance_pricing",
+      "breakpoints": true
     }
   ]
 }

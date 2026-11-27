@@ -4,11 +4,11 @@ import {baseProduct,cataloguePhotoPrefix,photoKey,validPair,validRate,validSku} 
 type Template = keyof typeof shopItems;
 export type Product = {
   sku:string; template:string; group:string; name:string[]; description:string[];
-  unit:number; setup:number; active:boolean; image:string; gallery:string[]; featured:boolean; revision:number; quoteRevision:number;
+  unit:number; salePrice:number|null; clearance:boolean; setup:number; active:boolean; image:string; gallery:string[]; featured:boolean; revision:number; quoteRevision:number;
 };
 type Row = {
   sku_key:string; revision:number; sku:string; template:Template; name_en:string; name_ar:string;
-  description_en:string; description_ar:string; unit_minor:number; setup_minor:number; active:number; image_key:string|null;
+  description_en:string; description_ar:string; unit_minor:number; sale_price_minor:number|null; clearance:number; setup_minor:number; active:number; image_key:string|null;
   featured:number; quote_revision:number|null; extra_images?:string;
 };
 export class CatalogueError extends Error {
@@ -27,12 +27,15 @@ const headRows = `
   JOIN (SELECT sku_key,MAX(revision) AS revision FROM shop_product_versions GROUP BY sku_key) h
   USING (sku_key,revision) ORDER BY sku_key`;
 export const templateProducts = () => Object.keys(shopItems).map(key=>baseProduct(key) as Product);
+export const sellingPrice = (p:Product) => p.salePrice ?? p.unit;
+export const customerProduct = (p:Product) => p.salePrice===null ? p : {...p,regularUnit:p.unit,unit:sellingPrice(p)};
 function storedProduct(row:Row):Product {
   const path=(key:string|null)=>key?cataloguePhotoPrefix+key:shopImage(row.template);
   const image=path(row.image_key), extra:(string|null)[]=JSON.parse(row.extra_images||'[]');
   return {sku:row.sku,template:row.template,group:shopItems[row.template].group,
     name:[row.name_en,row.name_ar],description:[row.description_en,row.description_ar],
-    unit:row.unit_minor/100,setup:row.setup_minor/100,active:!!row.active,
+    unit:row.unit_minor/100,salePrice:row.sale_price_minor==null?null:row.sale_price_minor/100,clearance:!!row.clearance,
+    setup:row.setup_minor/100,active:!!row.active,
     image,gallery:[image,...extra.map(path)],featured:!!row.featured,revision:row.revision,quoteRevision:row.quote_revision??row.revision};
 }
 export async function currentCatalogue(db:D1Database) {
@@ -40,6 +43,13 @@ export async function currentCatalogue(db:D1Database) {
   const {results} = await db.prepare(headRows).all<Row>();
   for (const row of results) list.set(row.sku_key,storedProduct(row));
   return list;
+}
+
+export async function activeProduct(db:D1Database,sku:string) {
+  const key=sku.toLowerCase();
+  const row=await db.prepare('SELECT * FROM shop_product_versions WHERE sku_key=? ORDER BY revision DESC LIMIT 1').bind(key).first<Row>();
+  const product=row ? storedProduct(row) : baseProduct(key) as Product|null;
+  return product?.active ? product : null;
 }
 
 const reserved = new Set(['bag','collection','build-a-box']);
@@ -66,6 +76,11 @@ export function prepareEdits(edits:Edit[],current:Map<string,Product>):Pending[]
     };
     const names=pair(name,120,'name'),descriptions=pair(description,1000,'description');
     if(typeof unit!=='number' || !validRate(unit))return fail('invalid_field','unit');
+    // Older forms and CSVs omit these fields when editing an existing listing.
+    const salePrice=data.salePrice===undefined ? prior?.salePrice??null : data.salePrice;
+    if(salePrice!==null && (typeof salePrice!=='number' || !validRate(salePrice) || Math.round(salePrice*100)>=Math.round(unit*100)))return fail('invalid_field','salePrice');
+    const clearance=data.clearance===undefined ? prior?.clearance??false : data.clearance;
+    if(typeof clearance!=='boolean' || (clearance && salePrice===null))return fail('invalid_field','clearance');
     if(typeof setup!=='number' || !validRate(setup))return fail('invalid_field','setup');
     if(typeof active!=='boolean')return fail('invalid_field','active');
     const featured=data.featured===undefined?(prior?.featured??false):data.featured;
@@ -73,7 +88,8 @@ export function prepareEdits(edits:Edit[],current:Map<string,Product>):Pending[]
     const fallback=shopImage(template);
     const gallery=prior?prior.gallery.map(src=>photoKey(src)?src:fallback):[fallback];
     const next:Product={sku:prior?.sku||sku,template,group:shopItems[template as Template].group,
-      name:names,description:descriptions,unit:Math.round(unit*100)/100,setup:Math.round(setup*100)/100,active,
+      name:names,description:descriptions,unit:Math.round(unit*100)/100,salePrice:salePrice===null?null:Math.round(salePrice*100)/100,
+      clearance,setup:Math.round(setup*100)/100,active,
       image:gallery[0],gallery,featured,revision:(prior?.revision||0)+1,quoteRevision:prior?.quoteRevision??0};
     return {product:next,prior,row};
   });
@@ -81,7 +97,7 @@ export function prepareEdits(edits:Edit[],current:Map<string,Product>):Pending[]
 
 // Only an edit to what the customer is buying requires a new basket review.
 function sameQuoteDetails(p:Product,prior:Product) {
-  return p.template===prior.template && p.active===prior.active && p.unit===prior.unit && p.setup===prior.setup &&
+  return p.template===prior.template && p.active===prior.active && p.unit===prior.unit && p.salePrice===prior.salePrice && p.setup===prior.setup &&
     p.image===prior.image && p.name.every((v,i)=>v===prior.name[i]) && p.description.every((v,i)=>v===prior.description[i]);
 }
 export async function photoPublication(db:D1Database,key:string) {
@@ -93,20 +109,20 @@ export async function photoPublication(db:D1Database,key:string) {
   return row?.published??null;
 }
 export async function writeEdits(db:D1Database,pending:Pending[]) {
-  const insert='INSERT INTO shop_product_versions (sku_key,revision,sku,template,name_en,name_ar,description_en,description_ar,unit_minor,setup_minor,active,image_key,updated_at,featured,quote_revision) VALUES ';
+  const insert='INSERT INTO shop_product_versions (sku_key,revision,sku,template,name_en,name_ar,description_en,description_ar,unit_minor,setup_minor,active,image_key,updated_at,featured,quote_revision,sale_price_minor,clearance) VALUES ';
   const now=Date.now(),galleryRows:{sku:string;revision:number;position:number;image:string|null}[]=[];
   const versions=pending.map(({product:p,prior})=>{
     p.quoteRevision=prior && sameQuoteDetails(p,prior)?prior.quoteRevision:p.revision;
     const key=p.sku.toLowerCase();
     p.gallery.slice(1).forEach((image,index)=>galleryRows.push({sku:key,revision:p.revision,position:index+1,image:photoKey(image)}));
     return [key,p.revision,p.sku,p.template,...p.name,...p.description,Math.round(p.unit*100),Math.round(p.setup*100),
-      Number(p.active),photoKey(p.image),now,Number(p.featured),p.quoteRevision];
+      Number(p.active),photoKey(p.image),now,Number(p.featured),p.quoteRevision,p.salePrice===null?null:Math.round(p.salePrice*100),Number(p.clearance)];
   });
   const writes:D1PreparedStatement[]=[];
-  // Six rows bind 90 values. Even a full CSV stays within the per-statement and per-request limits.
-  for(let start=0;start<versions.length;start+=6){
-    const group=versions.slice(start,start+6);
-    const values=group.map(()=>'(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').join(',');
+  // Five versions bind 85 values, below D1's per-statement limit.
+  for(let start=0;start<versions.length;start+=5){
+    const group=versions.slice(start,start+5);
+    const values=group.map(()=>'(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').join(',');
     writes.push(db.prepare(insert+values).bind(...group.flat()));
   }
   if(galleryRows.length)writes.push(db.prepare(`INSERT INTO shop_product_gallery (sku_key,revision,position,image_key)
@@ -159,7 +175,7 @@ export async function resolveShopSubmission(db:D1Database,lines:SubmittedLine[])
     if(!selected.active || !current?.active || current.quoteRevision!==selected.quoteRevision)stale.push(selected.sku);
     // Older shop clients can send the display revision. Canonicalise it to the same order and idempotency key.
     references[i].revision=selected.quoteRevision;
-    if(selected.quoteRevision>0)line.product={...selected,revision:selected.quoteRevision};
+    if(selected.quoteRevision>0)line.product={...customerProduct(selected),revision:selected.quoteRevision};
     else delete line.product; // Preserve legacy enquiry fingerprints for untouched templates.
   }
   return {references,stale};

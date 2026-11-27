@@ -120,7 +120,7 @@ const originalRender=render;render=function(){releaseProductStudio();releaseProd
     else if(section==='partners')app.innerHTML=adminPartnersPage();
     else if(section==='catalogue')app.innerHTML=adminCataloguePage();
     else app.innerHTML=adminPage();
-    document.getElementById('language').onclick=()=>{lang=lang==='en'?'ar':'en';localStorage.setItem('studio-lang',lang);render()};
+    document.getElementById('language').onclick=toggleStudioLanguage;
     if(page==='partners'||section==='partners'){
       const cleanup=page==='partners'?mountPartners():mountAdminPartners();
       if(typeof cleanup==='function')releaseProductStudio=cleanup;

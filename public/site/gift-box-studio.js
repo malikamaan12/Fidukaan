@@ -85,8 +85,8 @@ function giftBoxCard(sku){
   const path=shopDesignPath(sku,null,'box');
   return `<article class="box-item" data-box-sku="${sku}">
     <a class="box-item-image" href="${path}" aria-label="${esc(t('Personalise ','خصّص ')+name)}"><img src="${esc(shopListingImage(p))}" alt="" loading="lazy" width="400" height="280"></a>
-    <div class="box-item-info"><small>${shopPair(Q.shopGroups[p.group])}</small><h3>${esc(name)}</h3>
-    <p>${t('From','من')} <bdi>${shopMoney(p.unit)}</bdi> ${t('per piece','للقطعة')}</p>
+    <div class="box-item-info"><small>${shopPair(Q.shopGroups[p.group])} ${shopOfferLabel(p)}</small><h3>${esc(name)}</h3>
+    <p>${t('From','من')} ${shopListingPrices(p)} ${t('per piece','للقطعة')}</p>
     <div class="box-item-actions">${p.group==='jewellery'
       ?`<a class="box-add" href="${path}">${t('Add a name','أضف اسماً')} <span aria-hidden="true">+</span></a>`
       :`<button class="box-add" type="button" data-box-add="${sku}" aria-label="${esc(t('Add ','أضف ')+name)}"><span aria-hidden="true">+</span> ${t('Add','أضف')}</button>

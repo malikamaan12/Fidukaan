@@ -276,9 +276,98 @@
 .shop-tools {
   grid-template-columns: minmax(180px,1fr) minmax(160px,225px) minmax(160px,230px);
 }
-.shop-tools-featured {
-  grid-template-columns: minmax(180px,1fr) minmax(160px,205px) minmax(160px,215px) max-content;
+.shop-shell .shop-offer-filters {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
 }
+.shop-shell .shop-offer-label {
+  display: inline-block;
+  width: fit-content;
+  max-width: 100%;
+  justify-self: start;
+  padding: 3px 8px;
+  border-radius: 5px;
+  color: #293318;
+  background: #e8efb7;
+  font-size: .76rem;
+  font-weight: 700;
+  line-height: 1.45;
+  letter-spacing: normal;
+  text-transform: none;
+}
+.shop-shell .shop-offer-label[data-shop-offer=clearance] {
+  color: #692c4c;
+  background: #f4d9e4;
+}
+.shop-shell .shop-unit-prices {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 .48em;
+  max-width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.shop-shell .shop-price-was, .shop-card .shop-price-was {
+  color: #495773;
+  font-size: .87em;
+  font-weight: 500;
+}
+.shop-shell .shop-price-was del {text-decoration-thickness: 1px}
+.shop-shell .shop-offer-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.shop-shell .shop-price .shop-offer-label {margin-block-end: 4px}
+.shop-shell .bag-unit-price .shop-offer-label {margin-inline-end: 4px}
+.shop-shell .shop-product-share {
+  margin-block: 14px;
+  min-width: 0;
+}
+.shop-shell .shop-product-share summary {
+  width: fit-content;
+  padding: 9px 2px;
+  color: #173e9c;
+  font-size: .96rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.shop-shell .shop-share-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  padding-block: 4px;
+}
+.shop-shell .shop-share-options :is(button,a) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 7px 13px;
+  border: 1px solid #b8c3d0;
+  border-radius: 30px;
+  background: #fff;
+  color: #173e9c;
+  font: inherit;
+  font-size: .88rem;
+  font-weight: 650;
+  text-decoration: none;
+  cursor: pointer;
+}
+.shop-shell .shop-share-options :is(button,a):hover {background: #e9eff8}
+.shop-shell .shop-product-share :focus-visible {outline: 3px solid #285dc3;outline-offset: 2px}
+.shop-shell .shop-product-share [hidden] {display: none!important}
+.shop-shell .shop-product-share [data-shop-share-fallback] {margin-block-start: 7px}
+.shop-shell .shop-product-share [data-shop-share-fallback] input {min-width: 0;max-width: 100%;font-size: 16px}
+.shop-shell .shop-product-share [data-shop-share-status] {margin-block: 5px;font-size: .875rem;color: #304970}
+.shop-shell .shop-product-share [data-shop-share-status]:empty {display: none}
 .shop-price-filter {
   display: grid;
   gap: 6px;
