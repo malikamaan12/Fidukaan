@@ -80,7 +80,8 @@ function studioServiceHero(service) {
           <div class="specimen-category">${world[arabic ? 3 : 2]}</div>
           <h1>${title(service)}</h1>
           <p>${description(service)}</p>
-          <div class="specimen-actions"><a class="studio-action" href="#/contact/${service.id}">${t().navContact}</a>${tool}</div>
+          <div class="specimen-actions">${tool}<a class="service-quote-link" href="#/contact/${service.id}">${t().navContact} <span aria-hidden="true">↗</span></a></div>
+          ${workspaceNavigation([['detail-explorer','Explore','استكشف'],['service-brief','Brief','تفاصيل الطلب'],['service-pricing','Pricing','الأسعار'],['service-faq','FAQ','الأسئلة الشائعة']])}
         </div>
         <div class="specimen-display" style="${studioBackdrop(service.id)}">
           ${studioScene(service.id, `objects/${service.id}.webp`)}

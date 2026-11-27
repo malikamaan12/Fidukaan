@@ -13,18 +13,19 @@ function giftBoxPage(){
   const packages=Object.entries(Q.giftBoxPackaging).map(([key,pack])=>`
     <label class="box-option" data-pack-option="${key}">
       <input type="radio" name="packaging" value="${key}" ${key==='kraft'?'checked':''}>
-      <i aria-hidden="true"></i><span>${shopPair(pack.name)}</span><bdi>${shopMoney(pack.price)}</bdi>
+      <img class="box-swatch-photo" src="shop-media/box-${key}.webp" alt="" width="72" height="48"><span>${shopPair(pack.name)}</span><bdi>${shopMoney(pack.price)}</bdi>
     </label>`).join('');
   const sizes=Object.entries(Q.giftBoxSizes).map(([key,size])=>`<label class="box-size" data-size-option="${key}">
       <input type="radio" name="boxSize" value="${key}" ${key==='small'?'checked':''}><span>${shopPair(size.name)}</span>
       <small>${Q.giftBoxDimensionsLabel(key,lang)}</small></label>`).join('');
   const filters=[['',t('All','الكل')],...shopGroupOrder.map(group=>[group,shopPair(Q.shopGroups[group])])];
-  return `<main class="shop-shell box-shell" data-shop data-gift-box>
+  return `<main class="shop-shell box-shell" data-edition="box" data-shop data-gift-box>
     ${studioNavigation('#/shop/bag',t('Quote bag','سلّة عرض السعر'))}
     <div class="shop-wrap">
       <a class="shop-crumb" href="#/shop">${t('Back to the shop','العودة إلى المتجر')}</a>
       <div data-box-workspace aria-busy="true" inert>
-        <header class="box-opening">
+        ${workspaceNavigation([['box-selection','Packaging','التغليف'],['box-catalogue','Choose items','اختيار القطع'],['box-packing','3D preview','المعاينة ثلاثية الأبعاد'],['box-review','Review box','مراجعة الصندوق']])}
+        <header class="box-opening" id="box-selection">
           <div class="box-intro">
             <h1>${t('Build your','كوّن صندوق')} <em>${t('gift box.','هداياك.')}</em></h1>
             <p>${t('Choose your packaging, add personalised pieces and see how they fit before requesting one quote.','اختر التغليف وأضف هداياك المخصّصة، ثم تأكّد من ملاءمة المقاس قبل طلب عرض سعر واحد.')}</p>

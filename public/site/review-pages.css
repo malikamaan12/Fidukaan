@@ -1,0 +1,47 @@
+/* A quiet document layout for a shared product, a quote or a production update. */
+@font-face { font-family:'Dukaan Review'; font-style:normal; font-weight:100 900; font-display:swap; src:url(fonts/site/dm-sans-latin-100-900.woff2) format('woff2'); }
+@font-face { font-family:'Dukaan Review Arabic'; font-style:normal; font-weight:500; font-display:swap; src:url(fonts/print/IBMPlexSansArabic-Medium.ttf) format('truetype'); }
+html:has(.review-page),html:has(.shared-piece) { color-scheme:light; background:#f8f5eb; }
+.review-page,.shared-piece { margin:0; color:#191b2b; background:#f8f5eb; font:400 1rem/1.5 'Dukaan Review',Arial,sans-serif; }
+[dir=rtl] :is(.review-page,.shared-piece) { font-family:'Dukaan Review Arabic','Dukaan Review',Arial,sans-serif; }
+.review-page .shell { border:0; width:min(970px,calc(100% - 36px)); }
+.review-page .shell > header,.shared-brand { padding:clamp(15px,2.5vw,27px) 0; border-block-end:1px solid #c7c8c2; }
+.review-page .shell > header a,.shared-brand a { text-decoration:none; color:#1741bd; }
+.review-page .shell > header strong,.shared-brand strong { display:inline-flex; align-items:baseline; gap:.18em; direction:ltr; color:#1741bd; font-size:clamp(25px,3vw,37px); line-height:1.15; font-family:'Dukaan Review',Arial,sans-serif; letter-spacing:-.065em; font-weight:850; }
+.review-page .shell > header strong span,.shared-brand strong span { margin:0; font-family:'Dukaan Review Arabic',Arial,sans-serif; font-size:.68em; letter-spacing:0; }
+.review-page .shell > header button { border:1px solid #7c8191; background:transparent; color:#20283f; min-height:40px; padding:7px 15px; }
+.review-page .panel { margin:clamp(20px,4vw,46px) 0; padding:clamp(19px,4.2vw,52px); color:#f7f7ff; background:#1c2540; border:0; border-block-start:7px solid #325cdb; border-radius:12px; box-shadow:0 5px 0 #d9d8d5; }
+.review-page .panel > h1,.review-page .heading h1 { margin-block:.12em .35em; color:#fff8e8; font-weight:650; font-size:clamp(2.1rem,5.4vw,4.6rem); line-height:1.07; letter-spacing:-.06em; }
+[dir=rtl] .review-page :is(.heading h1,.panel>h1) { line-height:1.32; letter-spacing:0; }
+.review-page .muted,.review-page .q-cell-label { color:#c5cde2; }
+.review-page .table-wrap { margin-block:clamp(19px,3vw,33px); }
+.review-page .panel :is(th,td),.review-page .q-lines tbody tr { border-color:#53617f; }
+.review-page .panel .totals { padding:12px 18px; background:#303c5b; border-radius:10px; }
+.review-page .panel .total { color:#f1f793; border-color:#8490aa; }
+.review-page .panel .primary { background:#e7f52c; color:#192032; min-height:44px; }
+.review-page .panel .secondary { border-color:#a5aec3; color:white; min-height:44px; }
+.review-page .confirm { background:#25314c; border-color:#70809c; }
+.review-page :focus-visible,.shared-piece :focus-visible { outline:3px solid #698afb; outline-offset:3px; }
+.review-page .notice { color:#f4f6fd; background:#273952; border-color:#667a99; }
+.review-page #content > p { padding:25px 0; }
+.review-page #tracking .pj-progress { background:#edf2dc; color:#233831; border-radius:10px; padding:clamp(12px,2vw,21px); }
+.review-page #tracking .pj-progress :is(li,dt) { color:#425242; }
+.review-page #tracking .pj-progress li.done { color:#315439; border-color:#63815c; }
+.review-page #tracking .pj-progress dd { color:#21362b; }
+.review-page #tracking .pj-progress li[aria-current=step] { color:#243a2b; border-color:#407548; }
+.shared-piece { min-height:100svh; }
+.shared-piece main { width:min(870px,calc(100% - 32px)); margin:auto; }
+.shared-edition { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,.97fr); align-items:center; gap:clamp(20px,4vw,48px); margin-block:clamp(25px,5vw,70px); }
+.shared-edition img { display:block; width:100%; border-radius:12px; }
+.shared-piece h1 { color:#192c64; line-height:1.1; font-size:clamp(2.25rem,5vw,4rem); letter-spacing:-.045em; margin-block:.3em; overflow-wrap:anywhere; }
+[dir=rtl] .shared-piece h1 { letter-spacing:0; line-height:1.35; }
+.shared-piece p { line-height:1.6; }
+.shared-piece a[data-shared-product],.shared-unavailable > a { display:inline-flex; min-height:42px; align-items:center; background:#183eb7; color:white; padding:6px 17px; border-radius:999px; text-decoration:none; font-weight:650; }
+.shared-unavailable { margin-block:clamp(32px,7vw,85px); }
+@media (max-width:620px) { .shared-edition { grid-template-columns:1fr; } }
+@media print {
+  .review-page .shell > header button,.review-page .panel .actions { display:none; }
+  .review-page,.review-page .panel { color:black; background:white; box-shadow:none; border:0; }
+  .review-page .panel :is(.totals,.notice,.tide-quote-brief,.confirm,.pj-progress,.quote-change-note) { color:black; background:white; }
+  .review-page .panel :is(h1,h2,strong,.muted,.total,.q-cell-label) { color:black; }
+}

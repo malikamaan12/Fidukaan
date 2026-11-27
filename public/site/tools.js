@@ -35,8 +35,7 @@ servicePage=function(service){
   }
   if(service.id!=='3d-printing')return oldService(service);
   if(location.hash.split('/')[3]==='model')return printStudioPage();
-  const launch=`<section class="pm-launch"><div class="wrap"><h2>${pmText('Design your own 3D print','صمّم قطعتك للطباعة ثلاثية الأبعاد')}</h2><a href="#/service/3d-printing/model">${pmText('Open the print builder','افتح مصمّم الطباعة')}</a></div></section>`;
-  return oldService(service).replace('<!--3d-viewer-->',launch);
+  return oldService(service);
 };
 function adminPage(){let c=t(),l=L();return `${subHeader(l.admin,l.enquiries,'',' #4d4743')}<section class="section"><div class="wrap"><div id="admin-root" class="panel">${l.loading}</div></div></section>${footer()}`}
 const pendingEnquirySends = new Set();

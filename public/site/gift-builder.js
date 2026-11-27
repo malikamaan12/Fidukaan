@@ -83,11 +83,12 @@ function giftBuilderPage(shop) {
     return `<label>${title}<select id="${id}" name="${key}">${Object.entries(giftOptions[key]).map(([code, names]) =>
       `<option value="${code}" ${s[key] === code ? 'selected' : ''}>${names[i]}</option>`).join('')}</select></label>`;
   }
-  return `<main class="gift-studio" data-gift-builder>
+  return `<main class="gift-studio" data-gift-builder data-edition="gifts">
     ${shop?shop.navigation():studioNavigation()}
     <header class="gift-heading gift-shell"><div class="builder-heading-links"><a href="#/service/gifts" class="gift-back">${tr('Custom gifting', 'الهدايا المخصّصة')}</a>${shop?shop.back():studioBuilderLinks('gift')}</div>
       <h1>${tr('Gift studio', 'استوديو الهدايا')}<span aria-hidden="true">.</span></h1>
       <p>${tr('Personalise a gift and turn it in the light.', 'خصّص هديتك ودوّرها لترى كيف تبدو في الضوء.')}</p>
+      ${workspaceNavigation([['product-stage','Preview','المعاينة'],['gift-editor','Personalise','التخصيص'],['gift-order','Quantity and quote','الكمية والتسعير']])}
     </header>
     <div class="gift-workspace gift-shell">
       <section class="gift-preview-panel" aria-label="${tr('Product preview', 'معاينة المنتج')}" id="product-stage">
@@ -123,7 +124,7 @@ function giftBuilderPage(shop) {
           ${tiles('finish', tr('Print finish','تشطيب الطباعة'), (code, name) => `<i class="gift-finish-swatch" data-finish="${code}"></i>${name}`, 'gift-finishes')}
           <p class="gift-finish-note" data-finish-note>${giftFinishNotes[s.finish][i]}</p>
         </section>
-        <section class="gift-block gift-order"><label>${tr('Quantity','الكمية')}<input id="qty" name="quantity" ${shop?'type="text" inputmode="numeric" maxlength="5"':'type="number" min="1" max="100000" step="1"'} required value="${esc(s.quantity)}"></label>
+        <section class="gift-block gift-order" id="gift-order"><label>${tr('Quantity','الكمية')}<input id="qty" name="quantity" ${shop?'type="text" inputmode="numeric" maxlength="5"':'type="number" min="1" max="100000" step="1"'} required value="${esc(s.quantity)}"></label>
           ${shop?shop.priceMarkup():''}<button type="submit" id="gift-next" class="gift-submit">${shop?shop.action():tr('Request a quote','طلب عرض سعر')}</button>
           <p>${tr('These are sample products. We’ll confirm the artwork, finish and price before production.', 'هذه منتجات تجريبية. سنؤكد التصميم والتشطيب والسعر معك قبل الإنتاج.')}</p>
           <button type="button" class="gift-text-button" id="gift-reset">${tr('Start a new design','بدء تصميم جديد')}</button></section>

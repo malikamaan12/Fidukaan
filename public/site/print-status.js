@@ -5,6 +5,7 @@ function drawTracking(){
   const ar=locale==='ar',t=(en,arabic)=>ar?arabic:en,title=tracking?.job.order?t('Order production tracking','تتبّع إنتاج طلب المتجر'):t('Print production tracking','تتبّع إنتاج طلب الطباعة');
   document.documentElement.lang=locale;document.documentElement.dir=ar?'rtl':'ltr';document.title=title+' | '+(ar?'دكان':'Dukaan');
   document.getElementById('language').textContent=ar?'English':'العربية';
+  document.querySelector('[data-review-home]').href='/site/?lang='+locale+'#/';
   target.innerHTML=`<h1>${title}</h1>${tracking?`<p class="muted pj-ref"><span>${t('Quote reference','مرجع عرض السعر')}</span><bdi>${esc(tracking.reference)}</bdi></p>${printProgress(tracking.job,locale)}
     `:''}
     <p class="muted" id="track-message" role="status">${state==='loading'?t('Checking production status…','جارٍ التحقّق من حالة الإنتاج…'):state==='error'?t('The status could not be loaded. Try again.','تعذّر تحميل الحالة. أعد المحاولة.'):state==='missing'?t('Open the tracking link from your approved print quote.','افتح رابط التتبّع من عرض سعر الطباعة الذي وافقت عليه.'):''}</p>

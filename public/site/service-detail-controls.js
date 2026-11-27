@@ -83,7 +83,7 @@ window.addEventListener('storage',event=>{
 function waitForCatalogue(ticket){
   releaseProductStudio();releaseProductStudio=()=>{};
   document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';
-  app.innerHTML=nav()+'<main class="section wrap" role="status"><p>'+studioText('Loading products…','جارٍ تحميل المنتجات…')+'</p></main>';
+  app.innerHTML=`<div class="catalogue-wait">${studioNavigation('#/shop/bag',studioText('Quote bag','سلّة عرض السعر'))}<main role="status"><p>${studioText('Loading products…','جارٍ تحميل المنتجات…')}</p></main></div>`;
   document.getElementById('language').onclick=toggleStudioLanguage;
   ensureShopCatalogue().then(()=>{
     if(ticket===catalogueRender)render();
@@ -123,8 +123,11 @@ render=function() {
   const restore=(previous?.dataset.contactRoute===hash?previous:null) || returningFromService || (contact && previous?.dataset.giftEnquiry==='true' ? previous : fromEditor?.form);
   const brand=studioText('Dukaan Qatar','دكان قطر');
   const name=services.find(s=>s.id===id);
-  const titles={shop:studioText('Shop personalised products','متجر المنتجات المخصّصة'),builder:studioText('Design a gift','صمّم هديتك'),jewellery:studioText('Name necklace studio','استوديو قلادات الأسماء'),partners:studioText('Partner account','حساب الشريك'),contact:t().navContact,admin:L().admin};
+  const titles={shop:page==='shop'?shopPageTitle(id,slug):'',builder:studioText('Design a gift','صمّم هديتك'),jewellery:studioText('Name necklace studio','استوديو قلادات الأسماء'),partners:studioText('Partner account','حساب الشريك'),contact:t().navContact,admin:L().admin};
   document.title=(page==='admin'&&id==='partners'?studioText('Partner accounts','حسابات الشركاء'):page==='admin'&&id==='catalogue'?studioText('Product catalogue','كتالوج المنتجات'):page==='service'&&name?title(name):titles[page]||studioText('Personalised gifts, prints and decor','هدايا ومطبوعات وديكور حسب الطلب'))+' | '+brand;
+  if(page==='service' && (id==='3d-printing' && slug==='model' || id==='uv-printing' && slug==='studio')){
+    document.title=(id==='3d-printing'?studioText('3D print builder','مصمّم الطباعة ثلاثية الأبعاد'):studioText('UV print studio','استوديو طباعة UV'))+' | '+brand;
+  }
   const metadata=document.querySelector('meta[name=description]');
   if(metadata)metadata.content=studioText('Design personalised gifts, name jewellery, custom decor, UV prints and 3D-printed pieces in Qatar. Request one quote for your bag.','صمّم هدايا ومجوهرات بأسماء وقطع ديكور ومطبوعات UV وقطعاً مطبوعة ثلاثية الأبعاد في قطر. اطلب عرض سعر واحداً لكل ما في سلّتك.');
   priorDetailRender();

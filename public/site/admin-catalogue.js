@@ -179,7 +179,7 @@ const dukaanCatalogueAdmin = (() => {
     previousMount?.release();
     previousMount = null;
     return `<main class="cat-page">${studioNavigation('#/admin', t('Team workspace','مساحة الفريق'))}
-      <div class="cat-wrap"><header class="cat-heading">
+      <div class="cat-wrap">${teamNavigation('catalogue')}<header class="cat-heading">
         <h1>${t('Shop catalogue','كتالوج المتجر')}</h1>
         <a href="#/shop" class="cat-text-link">${t('View shop','عرض المتجر')} <span aria-hidden="true">↗</span></a>
       </header><div id="admin-catalogue"><p class="cat-message" role="status">${t('Loading products…','جارٍ تحميل المنتجات…')}</p></div></div>

@@ -101,7 +101,7 @@ const dukaanStaffPartners = (() => {
     resume = current?.root.isConnected ? current.snapshot() : null;
     current = null;
     return `<main class="cat-page pa-page">${studioNavigation('#/admin',t('Team workspace','مساحة الفريق'))}
-      <div class="cat-wrap"><header class="cat-heading"><h1>${t('Partner accounts','حسابات الشركاء')}</h1></header>
+      <div class="cat-wrap">${teamNavigation('partners')}<header class="cat-heading"><h1>${t('Partner accounts','حسابات الشركاء')}</h1></header>
       <div id="admin-partners"><p class="cat-message" role="status">${t('Loading accounts…','جارٍ تحميل الحسابات…')}</p></div></div>${footer()}</main>`;
   }
 

@@ -9,7 +9,8 @@ function quoteScopeMarkup(brief,locale) {
 }
 
 function serviceCard(id,source) {
-  let href='#/service/'+id,photo='objects/'+id+'.webp',label=studioText('Explore the service','استكشف الخدمة');
+  const group={'3d-printing':'print','uv-printing':'uv',decor:'decor',gifts:'gifts'}[id];
+  let href='#/service/'+id,photo=collectionEditions[group]?.image||'objects/'+id+'.webp',label=studioText('Explore the service','استكشف الخدمة');
   if (id==='3d-printing') {href+='/model';label=studioText('Open the 3D print studio','افتح استوديو الطباعة ثلاثية الأبعاد');}
   if (id==='uv-printing') {href=uvPath(source?.uvPlan?.sku||'acrylic-plaque');photo='shop-media/uv-collection.webp';label=studioText('Open the UV print studio','افتح استوديو طباعة UV');}
   if (id==='gifts') {href='#/builder';label=studioText('Open the gift studio','افتح استوديو الهدايا');}
@@ -30,7 +31,7 @@ function serviceEnquiryLayout(id,form,editorSummary) {
   const nav=studioNavigation('#/services',studioText('Studios','الاستوديوهات'));
   return `<main class="tide-enquiry product-enquiry" data-quote-world="${id}">${nav}
     <section class="studio-shell columns tide-layout"><div class="tide-reference"><h1 data-service-title>${studioPair(definition.title)}</h1>
-    <p data-service-intro>${studioPair(definition.intro)}</p><div data-service-art>${serviceCard(id)}</div>${editorSummary}</div>
+    <p data-service-intro>${studioPair(definition.intro)}</p><button class="enquiry-jump" type="button" data-work-jump="enquiry" aria-controls="enquiry">${studioText('Go to enquiry form','انتقل إلى نموذج الاستفسار')} <span aria-hidden="true">↓</span></button><div data-service-art>${serviceCard(id)}</div>${editorSummary}</div>
     <div class="panel tide-form-panel">${form}</div></section>${footer()}</main>`;
 }
 

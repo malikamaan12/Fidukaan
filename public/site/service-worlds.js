@@ -19,4 +19,15 @@ function productWorldCollection(id){
     <div class="product-example-grid">${entries.map(p=>`<a href="${shopDesignPath(p.sku)}"><img src="${esc(shopListingImage(p))}" loading="lazy" alt=""><h3>${esc(studioPair(p.name))}</h3></a>`).join('')}</div>
   </div></section>`;
 }
-servicePage=function(s){const w=worlds[s.id],ar=lang==='ar',index=services.findIndex(x=>x.id===s.id),related=[1,2,3].map(i=>services[(index+i)%services.length]);return `<div class="service-world world-${w[0]}">${studioServiceHero(s)}${s.id==='uv-printing'?uvSurfaceFeature():''}<section class="world-manifesto"><div class="wrap world-manifesto-grid"><span class="world-label">${w[ar?3:2]}</span><div><h2>${w[ar?7:6]}</h2><p>${description(s)}</p></div></div></section><section class="world-capabilities"><div class="wrap"><div class="world-section-title"><span class="world-label">${ar?'ما يمكننا استكشافه':'WHAT WE CAN EXPLORE'}</span><h2>${ar?'كل فكرة لها إمكانياتها.':'ROOM FOR EVERY IDEA.'}</h2></div><div class="world-card-grid">${w[ar?9:8].map((v,n)=>`<article class="world-card"><span class="world-card-number">0${n+1}</span><h3>${v}</h3><p>${worldDetails[s.id][ar?1:0][n]}</p></article>`).join('')}</div></div></section>${s.id==='3d-printing'?'<!--3d-viewer-->':''}<!--service-details-->${s.id==='uv-printing'?uvSampleProducts():productWorldCollection(s.id)}<section class="world-brief"><div class="wrap world-brief-grid"><div><span class="world-label">${ar?'ابدأ مشروعك':'START A PROJECT'}</span><h2>${ar?'أخبرنا بما<br>تتخيله.':'TELL US WHAT<br>YOU IMAGINE.'}</h2></div><div><p>${w[ar?11:10]}</p><a class="pill light" href="#/contact/${s.id}">${t().navContact}</a></div></div></section><section class="world-related"><div class="wrap"><span class="world-label">${ar?'استكشف المزيد':'EXPLORE MORE'}</span><div class="world-related-list">${related.map(x=>`<a href="#/service/${x.id}">${title(x)}<span>+</span></a>`).join('')}</div></div></section>${footer()}</div>`};
+servicePage=function(s){
+  const edition={'3d-printing':'print','uv-printing':'uv',decor:'decor'}[s.id];
+  const related=services.filter(service=>service.id!==s.id);
+  return `<main class="service-world world-${worlds[s.id][0]}" data-edition="${edition}">
+    ${studioServiceHero(s)}
+    ${s.id==='uv-printing'?uvSurfaceFeature():''}
+    ${s.id==='uv-printing'?uvSampleProducts():productWorldCollection(s.id)}
+    <!--service-details-->
+    <section class="world-related"><div class="wrap"><h2>${studioText('Other studios','استوديوهات أخرى')}</h2>
+      <div class="world-related-list">${related.map(x=>`<a href="#/service/${x.id}">${title(x)}<span aria-hidden="true">↗</span></a>`).join('')}</div>
+    </div></section>${footer()}</main>`;
+};

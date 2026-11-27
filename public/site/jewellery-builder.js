@@ -57,11 +57,12 @@ function jewelleryPage(shop) {
       <p class="necklace-hint" id="hint-${key}">${hint}</p></fieldset>`;
   }
   const sample=tr('Noor','نور'), neckValue=jewelleryNeckValue(s.neckEntry);
-  return `<main class="gift-studio jewellery-studio" data-jewellery-builder>
+  return `<main class="gift-studio jewellery-studio" data-jewellery-builder data-edition="jewellery">
     ${shop?shop.navigation():studioNavigation()}
     <header class="gift-heading gift-shell"><div class="builder-heading-links"><a href="#/service/gifts" class="jewellery-service-link">${tr('Custom gifts & jewellery','الهدايا والمجوهرات المخصّصة')}</a>${shop?shop.back():studioBuilderLinks('jewellery')}</div>
       <h1>${shop?esc(shopPair(shop.product.name)):tr('Name necklace','قلادة باسمك')}<span aria-hidden="true">.</span></h1>
       <p>${tr('Shape your name in metal. Try it on with your camera, use a photo, or rotate it in 3D.','صمّم تعليقة معدنية باسمك. جرّبها بالكاميرا أو على صورة، أو دوّرها في المعاينة ثلاثية الأبعاد.')}</p>
+      ${workspaceNavigation([['necklace-stage','Try on','التجربة'],['necklace-editor','Inscription','الاسم'],['necklace-fit-options','Chain and fit','الطول والمقاس'],['necklace-order','Quantity and quote','الكمية والتسعير']])}
     </header>
     <div class="gift-workspace gift-shell">
       <section class="gift-preview-panel necklace-stage" id="necklace-stage" aria-label="${tr('Necklace preview','معاينة القلادة')}">
@@ -94,7 +95,7 @@ function jewelleryPage(shop) {
           <p class="necklace-hint" id="necklace-name-hint">${tr('Write the name in English, Arabic, or both.','اكتب الاسم بالعربية أو الإنجليزية أو باللغتين.')}</p>
         </section>
         ${necklacePhotoPanel(tr)}
-        <section class="gift-block necklace-fit-block">
+        <section class="gift-block necklace-fit-block" id="necklace-fit-options">
           <div class="necklace-measurement">
             <label for="neck-circumference">${tr('Your neck circumference','محيط رقبتك')} <small>${tr('Optional','اختياري')}</small></label>
             <div class="necklace-measure-row"><div class="necklace-amount">
@@ -117,7 +118,7 @@ function jewelleryPage(shop) {
         <section class="gift-block"><label>${tr('Base metal','المعدن الأساسي')}<select name="material" id="necklace-material">${Object.entries(jewelleryOptions.material).map(([code,label])=>`<option value="${code}" ${code===s.material?'selected':''}>${tr(...label)}</option>`).join('')}</select></label>${choices('metal',tr('Metal colour','لون المعدن'))}</section>
         <section class="gift-block">${choices('finish',tr('Surface finish','تشطيب السطح'))}
           <p class="necklace-hint" data-sheen-note></p></section>
-        <section class="gift-block gift-order"><label>${tr('Quantity','الكمية')}
+        <section class="gift-block gift-order" id="necklace-order"><label>${tr('Quantity','الكمية')}
           <input id="necklace-qty" name="quantity" ${shop?'type="text" inputmode="numeric" maxlength="5"':'type="number" min="1" max="100000" step="1"'} required value="${esc(s.quantity)}"></label>
           ${shop?shop.priceMarkup():''}<button class="gift-submit" type="submit">${shop?shop.action():tr('Request a quote','طلب عرض سعر')}</button>
           <p>${tr('This is a design preview. We’ll confirm the material, dimensions and price for your necklace.','هذه معاينة للتصميم. سنؤكد معك خامة القلادة ومقاسها وسعرها.')}</p>

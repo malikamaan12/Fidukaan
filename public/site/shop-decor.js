@@ -3,14 +3,15 @@ function shopDecorPage(shop){
   const fields=Q.fieldsFor('decor',{item:p.code});
   const options=(key,keys)=>Object.fromEntries(keys.map(k=>[k,fields[key].options[k]]));
   const select=(key,title,entries,value)=>`<label>${title}<select name="${key}">${shopOption(entries,value)}</select></label>`;
-  return `<main class="shop-shell decor-studio">${shop.navigation()}<div class="shop-wrap">${shop.back()}<div class="decor-head"><h1>${esc(shopPair(shop.product.name))}</h1><p>${t('Set the dimensions, finish and display fitting for your piece.','حدّد أبعاد قطعتك وتشطيبها وطريقة عرضها.')}</p></div>
-    <div class="decor-work"><section class="decor-stage"><canvas width="800" height="620" data-decor-canvas role="img"></canvas><p data-decor-caption></p><img src="${esc(shopListingImage(shop.product))}" alt="${esc(shopPair(shop.product.name))}"></section>
-    <form data-decor-form class="decor-form"><fieldset><legend>${t('Dimensions','الأبعاد')}</legend><div class="decor-dimensions">${[[t('Width','العرض'),0],[t('Height','الارتفاع'),1],[t('Depth','العمق'),2]].map(([label,i])=>`<label>${label} (${t('mm','مم')})<input data-decor-mm="${i}" inputmode="numeric" dir="ltr" required value="${d.size[i]}"></label>`).join('')}</div></fieldset>
+  return `<main class="shop-shell decor-studio" data-edition="decor">${shop.navigation()}<div class="shop-wrap">${shop.back()}<div class="decor-head"><h1>${esc(shopPair(shop.product.name))}</h1><p>${t('Set the dimensions, finish and display fitting for your piece.','حدّد أبعاد قطعتك وتشطيبها وطريقة عرضها.')}</p></div>
+    ${workspaceNavigation([['decor-preview','Preview','المعاينة'],['decor-settings','Dimensions and finish','الأبعاد والتشطيب'],['decor-order','Price and quote','السعر وعرض السعر']])}
+    <div class="decor-work"><section class="decor-stage" id="decor-preview"><canvas width="800" height="620" data-decor-canvas role="img"></canvas><p data-decor-caption></p><img src="${esc(shopListingImage(shop.product))}" alt="${esc(shopPair(shop.product.name))}"></section>
+    <form data-decor-form class="decor-form" id="decor-settings"><fieldset><legend>${t('Dimensions','الأبعاد')}</legend><div class="decor-dimensions">${[[t('Width','العرض'),0],[t('Height','الارتفاع'),1],[t('Depth','العمق'),2]].map(([label,i])=>`<label>${label} (${t('mm','مم')})<input data-decor-mm="${i}" inputmode="numeric" dir="ltr" required value="${d.size[i]}"></label>`).join('')}</div></fieldset>
     <fieldset><legend>${t('Surface and display','السطح وطريقة العرض')}</legend><div class="decor-fields">${select('material',t('Material','الخامة'),options('material',['wood','acrylic','metal']),s.material)}${select('finish',t('Finish','التشطيب'),options('finish',['natural','painted','polished']),s.finish)}
     ${select('colour',t('Colour','اللون'),Q.decorColours,d.colour)}${select('display',t('Display fitting','طريقة العرض'),Q.decorFormats[shop.sku].options,d.display)}</div></fieldset>
     <label>${t('Inscription (optional)','كتابة على القطعة (اختياري)')}<input name="inscription" maxlength="80" dir="auto" value="${esc(d.text)}"></label>
     <label>${t('Design notes (optional)','ملاحظات التصميم (اختياري)')}<textarea name="designNote" dir="auto" maxlength="1200">${esc(s.designNote||'')}</textarea></label>
-    <label>${t('Quantity','الكمية')}<input name="quantity" inputmode="numeric" maxlength="5" required value="${esc(shop.state.quantity)}"></label>${shop.priceMarkup()}
+    <label id="decor-order">${t('Quantity','الكمية')}<input name="quantity" inputmode="numeric" maxlength="5" required value="${esc(shop.state.quantity)}"></label>${shop.priceMarkup()}
     <button type="submit" class="shop-btn">${shop.action()}</button></form></div></div>${footer()}</main>`;
 }
 function drawDecorPiece(canvas,sku,s,locale,product){

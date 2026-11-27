@@ -36,11 +36,13 @@ function setScrollDriver(enabled) {
 function bindMenu(root,signal) {
   const menu=root.querySelector('.studio-menu');
   if(!menu)return;
-  document.addEventListener('pointerdown',e=>{if(menu.open&&!menu.contains(e.target))menu.open=false;},{signal,passive:true});
-  root.addEventListener('keydown',e=>{
-    if(e.key==='Escape'&&menu.open){menu.open=false;menu.querySelector('summary').focus();}
-  },{signal});
   root.addEventListener('click',e=>{
+    const jump=e.target.closest('[data-work-jump]');
+    if(driver && jump){
+      const target=document.getElementById(jump.dataset.workJump);
+      if(target){e.preventDefault();target.tabIndex=-1;target.focus({preventScroll:true});driver.scrollTo(target,{duration:.6,force:true});}
+      return;
+    }
     const link=e.target.closest('a[href^="#/"]');
     if(!link||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button!==0)return;
     menu.open=false;
@@ -261,7 +263,10 @@ function mount(force=false) {
     for(const item of page.querySelectorAll('[data-rise],.detail-header h2,.world-portfolio-row h2')) {
       gsap.from(item,{y:30,duration:.55,ease:'power2.out',scrollTrigger:{trigger:item,start:'top 92%',once:true}});
     }
-    if(transitioning) {
+    if(transitioning && !home) {
+      const text=section.querySelector('.specimen-copy,.atelier-hero-copy');
+      if(text)gsap.from(text,{y:12,duration:.38,ease:'power2.out',clearProps:'transform'});
+    } else if(transitioning) {
       curtain=document.createElement('div');curtain.className='studio-curtain';curtain.setAttribute('aria-hidden','true');
       curtain.addEventListener('animationend',()=>curtain.remove(),{once:true,signal});
       document.body.append(curtain);

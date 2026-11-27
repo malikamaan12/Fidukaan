@@ -33,7 +33,7 @@ function giftsServicePage() {
     <h3>${giftLabel('product',code)}</h3><p>${tr(...product.description)}</p>
     <span class="atelier-link">${tr('Customise this gift','خصّص هذه الهدية')}</span></a>`;
   const sample=tr('Noor','نور'), name=jewelleryState.name;
-  return `<main class="atelier" data-gifts-service>
+  return `<main class="atelier" data-gifts-service data-edition="gifts">
     <header class="atelier-hero" data-service-stage>
       ${studioNavigation('#/service/gifts/brief',tr('Enquire','استفسر'))}
       <div class="atelier-shell atelier-hero-grid">
@@ -62,6 +62,7 @@ function giftsServicePage() {
         </div>
       </div>
     </header>
+    <div class="atelier-shell atelier-contents">${workspaceNavigation([['gifts-collection','Gift collection','مجموعة الهدايا'],['gifts-necklace','Name necklace','قلادة باسمك'],['gifts-brief','Bespoke enquiry','طلب خاص'],['gifts-faq','FAQ','الأسئلة الشائعة']])}</div>
     <section class="atelier-collection" id="gifts-collection" tabindex="-1" aria-labelledby="gifts-collection-title">
       <div class="atelier-shell">
         <div class="atelier-section-head"><h2 id="gifts-collection-title" data-rise>${tr('Gift collection','مجموعة الهدايا')}</h2>

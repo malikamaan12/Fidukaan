@@ -4,19 +4,20 @@ import {validSku} from '../../../lib/shop-product';
 
 const escape=(value:string)=>value.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]!);
 const headers={'Content-Type':'text/html; charset=utf-8','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'};
-const style='<style>body{margin:0;background:#faf9f6;color:#171b22;font:1rem/1.5 system-ui,sans-serif}main{max-width:32rem;margin:5vh auto;padding:1rem}img{display:block;width:100%;height:auto;border-radius:1rem}h1{line-height:1.15}a{color:#064da7;font-weight:650}del{color:#545b62}</style>';
+const style='<link rel="stylesheet" href="/site/review-pages.css">';
 
 export async function GET(request:Request,{params}:{params:Promise<{sku:string}>}) {
   const {sku}=await params, url=new URL(request.url);
   const ar=url.searchParams.get('lang')==='ar', lang=ar?'ar':'en', dir=ar?'rtl':'ltr', locale=ar?'ar_QA':'en_QA';
   const t=(en:string,arabic:string)=>ar?arabic:en;
   const shop='/site/?lang='+lang+'#/shop';
+  const brand='<header class="shared-brand"><a href="/site/?lang='+lang+'#/"><strong>Dukaan <span lang="ar">دكان</span></strong></a></header>';
   const page=(head:string,body:string,status=200)=>new Response(
-    '<!doctype html><html lang="'+lang+'" dir="'+dir+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'+head+style+'</head><body><main>'+body+'</main></body></html>',
+    '<!doctype html><html lang="'+lang+'" dir="'+dir+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'+head+style+'</head><body class="shared-piece"><main>'+brand+body+'</main></body></html>',
     {status,headers});
   const unavailable=(status:number)=>{
     const title=status===404?t('Product unavailable','المنتج غير متاح'):t('The shop is temporarily unavailable','المتجر غير متاح مؤقتاً');
-    return page('<title>'+title+'</title><meta name="robots" content="noindex">','<h1>'+title+'</h1><a href="'+shop+'">'+t('Browse the shop','تصفّح المتجر')+'</a>',status);
+    return page('<title>'+title+'</title><meta name="robots" content="noindex">','<section class="shared-unavailable"><h1>'+title+'</h1><a href="'+shop+'">'+t('Browse the shop','تصفّح المتجر')+'</a></section>',status);
   };
   if(!validSku(sku))return unavailable(404);
   if(!env.DB)return unavailable(503);
@@ -39,10 +40,10 @@ export async function GET(request:Request,{params}:{params:Promise<{sku:string}>
       meta('og:image',image)+meta('og:image:alt',name)+meta('product:price:amount',price.toFixed(2))+meta('product:price:currency','QAR')+
       meta('twitter:card','summary_large_image','name');
     const target=shop+'/'+encodeURIComponent(p.sku);
-    const body='<img src="'+escape(image)+'" alt="'+escape(name)+'"><h1>'+escape(name)+'</h1><p>'+escape(description)+'</p>'+
+    const body='<article class="shared-edition"><img src="'+escape(image)+'" alt="'+escape(name)+'"><div><h1>'+escape(name)+'</h1><p>'+escape(description)+'</p>'+
       '<p>'+escape(label?label+' · ':'')+'<strong><bdi>'+escape(priceText)+'</bdi></strong>'+
       (p.salePrice===null?'':' <del><bdi>'+escape(format.format(p.unit))+'</bdi></del>')+'</p>'+
-      '<a data-shared-product href="'+escape(target)+'">'+t('View product','عرض المنتج')+'</a><script src="/site/product-link.js" defer></script>';
+      '<a data-shared-product href="'+escape(target)+'">'+t('View product','عرض المنتج')+'</a></div></article><script src="/site/product-link.js" defer></script>';
     return page(head,body);
   }catch{return unavailable(503);}
 }
