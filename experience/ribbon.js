@@ -83,10 +83,13 @@ export function makeRibbon(section, paused, signal) {
   observer.observe(section);
   section.addEventListener('pointermove',e=>{
     if(paused || e.pointerType==='touch')return;
-    const b=section.getBoundingClientRect();
-    tipX=(e.clientX-b.left)/b.width;tipY=(e.clientY-b.top)/b.height;
+    const sectionBox=section.getBoundingClientRect();
+    aimX=(e.clientX-sectionBox.left)/sectionBox.width*2-1;aimY=(e.clientY-sectionBox.top)/sectionBox.height*2-1;
+    const box=canvas.getBoundingClientRect();
+    if(e.clientX<box.left || e.clientX>box.right || e.clientY<box.top || e.clientY>box.bottom)return;
+    tipX=(e.clientX-box.left)/box.width;tipY=(e.clientY-box.top)/box.height;
     if(!ink)for(const p of trail){p.x=tipX;p.y=tipY;}
-    lastStroke=performance.now();aimX=tipX*2-1;aimY=tipY*2-1;
+    lastStroke=performance.now();
   },{signal,passive:true});
   section.addEventListener('pointerleave',()=>{aimX=aimY=0;},{signal});
   document.addEventListener('visibilitychange',requestDraw,{signal});

@@ -245,118 +245,6 @@ html.motion-paused .studio-home *,html.motion-paused .service-stage * { animatio
 .world-flight { position:fixed; max-width:none; z-index:8; pointer-events:none; object-fit:contain; transform-origin:top left; will-change:transform,opacity; }
 
 /* The gift studio leads with shoppable pieces. Each marker sits on its pictured item. */
-.maker-opening {
-  color: #151d32;
-  background: #faf7ee;
-}
-.maker-opening .studio-nav { align-items: center; }
-.maker-hero {
-  display: grid;
-  grid-template-columns: minmax(0,.80fr) minmax(0,1.2fr);
-  align-items: center;
-  gap: clamp(34px,6.5vw,130px);
-  padding-block: clamp(30px,4.8vw,78px) clamp(22px,3vw,48px);
-}
-.maker-intro h1 {
-  max-width: none;
-  font-size: clamp(59px,6.45vw,126px);
-  font-weight: 680;
-  line-height: .94;
-  letter-spacing: -.075em;
-}
-.maker-intro h1 em {
-  display: block;
-  color: #1551cb;
-  font-family: "Instrument Serif", Georgia, serif;
-  font-weight: 500;
-  letter-spacing: -.065em;
-}
-.maker-intro p {
-  max-width: 34em;
-  margin-block: clamp(18px,2.2vw,35px);
-  font-size: clamp(16px,1.3vw,22px);
-  line-height: 1.55;
-}
-.maker-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 23px; }
-.maker-primary {
-  display: inline-flex;
-  align-items: center;
-  gap: 15px;
-  min-height: 47px;
-  padding: 10px 21px;
-  border-radius: 40px;
-  color: white;
-  background: #143eac;
-  font-weight: 650;
-}
-.maker-primary:is(:hover,:focus-visible) { background: #102b72; }
-.maker-secondary { font-weight: 650; text-decoration: underline; text-underline-offset: 5px; }
-.maker-feature { margin: 0; min-width: 0; }
-.maker-image {
-  position: relative;
-  isolation: isolate;
-  aspect-ratio: 4/3;
-  border-radius: clamp(15px,2.5vw,40px);
-  background: #102f71;
-  transform: perspective(1250px) rotateX(var(--maker-x,0deg)) rotateY(var(--maker-y,0deg));
-  transition: transform .35s ease-out;
-}
-.maker-image > img { display: block; width: 100%; height: 100%; border-radius: inherit; }
-.maker-feature figcaption { color: #4e5262; margin-top: 9px; font-size: .85rem; }
-.maker-pin {
-  position: absolute;
-  left: var(--pin-x);
-  top: var(--pin-y);
-  transform: translate(-50%,-50%);
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-}
-.maker-pin b {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  box-shadow: 0 0 0 5px #fff7,0 2px 12px #16254f38;
-  background: #fffaf0;
-  color: #122b68;
-  font: 600 20px/1 Arial,sans-serif;
-}
-.maker-pin span {
-  position: absolute;
-  pointer-events: none;
-  inset-block-end: 100%;
-  width: max-content;
-  padding: 6px 10px;
-  border-radius: 8px;
-  color: white;
-  background: #131e3d;
-  font-size: 14px;
-  font-weight: 650;
-  opacity: 0;
-}
-.maker-pin:is(:hover,:focus-visible) { z-index: 2; }
-.maker-pin:is(:hover,:focus-visible) b { background: #eff52b; }
-.maker-pin:is(:hover,:focus-visible) span { opacity: 1; }
-.maker-collections {
-  display: flex;
-  flex-wrap: wrap;
-  padding-block: 0 clamp(23px,3.6vw,58px);
-  gap: 8px 12px;
-}
-.maker-collections a {
-  display: inline-flex;
-  align-items: center;
-  gap: 11px;
-  border: 1px solid #c6c7bd;
-  border-radius: 40px;
-  padding: 9px 16px;
-  color: #192444;
-  font-weight: 600;
-}
-.maker-collections a:is(:hover,:focus-visible) { background: #eef426; border-color: #a3a700; }
 .maker-material .opening-title { inset-inline-start: var(--studio-gutter); width: 80%; }
 .product-examples h2 { font-size: clamp(32px,4.5vw,78px); line-height: 1.12; }
 .product-example-grid {
@@ -368,27 +256,7 @@ html.motion-paused .studio-home *,html.motion-paused .service-stage * { animatio
 .product-example-grid img { display: block; width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: 14px; }
 .product-example-grid h3 { margin-top: 10px; font-size: clamp(18px,2vw,34px); }
 .product-example-grid a:is(:hover,:focus-visible) h3 { text-decoration: underline; text-underline-offset: 4px; }
-html[dir=rtl] .maker-intro h1,html[dir=rtl] .maker-intro em {
-  max-width: none;
-  font-family: inherit;
-  font-style: normal;
-  font-weight: 700;
-  letter-spacing: 0;
-  line-height: 1.18;
-}
-html[dir=rtl] :is(.maker-primary,.maker-collections a) span { transform: scaleX(-1); }
-@media(max-width:780px) {
-  .maker-hero { grid-template-columns: 1fr; gap: 24px; }
-  .maker-intro h1 { max-width: none; font-size: clamp(43px,8.3vw,65px); }
-  .maker-intro h1 em { display: inline; }
-  .maker-intro p { margin-block: 12px 16px; }
-  .maker-collections { gap: 7px; }
-  .maker-collections a { font-size: 14px; padding: 8px 12px; }
-}
 @media(max-width:620px) {
-  .maker-opening .shop-nav-link { display: none; }
-  .maker-opening .studio-nav-actions { flex-shrink: 0; }
-  .maker-opening .studio-project { white-space: nowrap; }
   .product-example-grid { grid-template-columns: 1fr; }
 }
 .studio-project .bag-short-label,.studio-project [data-shop-badge]:empty { display: none; }
@@ -402,8 +270,4 @@ html[dir=rtl] :is(.maker-primary,.maker-collections a) span { transform: scaleX(
   .studio-project .bag-full-label { display: none; }
   .studio-nav .shop-nav-link { display: none; }
   .studio-nav .studio-project { text-align: center; padding-block: 6px; }
-}
-html.motion-paused .maker-image { transform: none; }
-@media(prefers-reduced-motion:reduce) {
-  .maker-image { transform: none; }
 }

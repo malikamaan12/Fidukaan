@@ -103,7 +103,13 @@ render=function() {
   }
   const hash=location.hash,[page,id,slug]=hash.replace(/^#\/?/,'').split('/');
   if(!['admin','partners','contact'].includes(page) && !shopCatalogueReady()){
-    waitForCatalogue(ticket);return;
+    if(!['','services','approach'].includes(page) || typeof refreshMakerProducts!=='function'){
+      waitForCatalogue(ticket);return;
+    }
+    ensureShopCatalogue().then(()=>{
+      const landing=app.querySelector('.studio-home');
+      if(ticket===catalogueRender && landing)refreshMakerProducts(landing);
+    }).catch(()=>{ /* The landing page's collection and gift-box links remain usable. */ });
   }
   const contact=hash==='#/contact/gifts';
   if (editingGiftEnquiry && !contact && !(page==='service' && id==='gifts' && editingGiftEnquiry.kind==='service') &&

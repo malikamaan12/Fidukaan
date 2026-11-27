@@ -3,6 +3,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import LocomotiveScroll from 'locomotive-scroll';
 import { makeRibbon } from './ribbon.js';
 import { bindExplorer, rememberWorld } from './explorer.js';
+import { bindHomeFeature } from './home-feature.js';
 
 gsap.registerPlugin(ScrollTrigger);
 ScrollTrigger.config({ignoreMobileResize:true});
@@ -141,6 +142,15 @@ function mount(force=false) {
   const ar=document.documentElement.dir==='rtl';
   const text=(en,arabic)=>ar?arabic:en;
   let scene=null,started=false,playhead=0,manualLayers=null;
+  const signature=home?section.querySelector('.opening-signature'):null;
+  function syncSignature(){
+    if(!signature)return;
+    section.classList.toggle('material-still',still);
+    const shown=still || playhead>.84;
+    signature.inert=!shown;
+    signature.setAttribute('aria-hidden',String(!shown));
+  }
+  syncSignature();
   const initialPose=!home && arrivingPose?.id===host.dataset.scene?arrivingPose:null;
   if(initialPose?.image)host.querySelector('.studio-poster').src=initialPose.image;
   if(!home)rememberWorld(host.dataset.scene);
@@ -160,7 +170,7 @@ function mount(force=false) {
   sync?.addEventListener('click',()=>{manualLayers=null;updateLayers();slider.focus({preventScroll:true});},{signal});
   updateLayers();
   const button=host.querySelector('[data-motion-toggle]');
-  const motionButtons=[button,page.querySelector('[data-gallery-pause]')].filter(Boolean);
+  const motionButtons=[button,page.querySelector('[data-gallery-pause]'),page.querySelector('[data-hero-motion]')].filter(Boolean);
   function labelMotionControl(){
     for(const control of motionButtons){
       control.hidden=reduce.matches;
@@ -171,19 +181,8 @@ function mount(force=false) {
   }
   labelMotionControl();
   bindMenu(page,signal);
-  const feature=page.querySelector('.maker-image');
-  if(feature&&fine.matches&&!still){
-    feature.addEventListener('pointermove',event=>{
-      const rect=feature.getBoundingClientRect();
-      const x=(event.clientX-rect.left)/rect.width-.5;
-      const y=(event.clientY-rect.top)/rect.height-.5;
-      feature.style.setProperty('--maker-x',(-y*3).toFixed(2)+'deg');
-      feature.style.setProperty('--maker-y',(x*4).toFixed(2)+'deg');
-    },{signal,passive:true});
-    const resetTilt=()=>{feature.style.removeProperty('--maker-x');feature.style.removeProperty('--maker-y');};
-    feature.addEventListener('pointerleave',resetTilt,{signal});
-    signal.addEventListener('abort',resetTilt,{once:true});
-  }
+  const opening=page.querySelector('[data-maker-opening]');
+  const feature=opening?bindHomeFeature(opening,{paused:still,signal}):null;
   const explorer=home?bindExplorer(page.querySelector('[data-world-gallery]'),{paused:still,signal}):null;
   bindWorldTransition(page,signal,explorer,()=>scene?.snapshot());
   const ribbon=home?makeRibbon(page.querySelector('#approach'),still,signal):null;
@@ -205,7 +204,7 @@ function mount(force=false) {
   const context=gsap.context(()=>{
     if(still)return;
     if(home) {
-      const pin=section.querySelector('.opening-pin'),signature=section.querySelector('.opening-signature');
+      const pin=section.querySelector('.opening-pin');
       // CSS holds the viewport in place. One reversible scroll timeline owns both DOM and geometry.
       const score={p:0};
       const hint=section.querySelector('[data-scene-hint]');
@@ -218,8 +217,7 @@ function mount(force=false) {
       })
         .to(score,{p:1,duration:1,onUpdate:()=>{
           playhead=score.p;scene?.setProgress(playhead);pin.classList.toggle('is-immersed',playhead>.28);
-          const showEntry=playhead>.84;
-          if(signature.inert===showEntry){signature.inert=!showEntry;signature.setAttribute('aria-hidden',String(!showEntry));}
+          if(signature.inert===(still || playhead>.84))syncSignature();
           if(assembled!==(playhead>.9)){
             assembled=playhead>.9;
             hint.textContent=assembled?text('Scroll back to scatter.','مرّر للأعلى لتفريق القطع.'):initialHint;
@@ -274,7 +272,7 @@ function mount(force=false) {
     userPaused=!userPaused;
     try { localStorage.setItem('dukaan-pause-motion',userPaused?'yes':'no'); } catch {}
     if(initiallyStill){
-      const anchor=event.currentTarget.closest('.gallery-card')||section, before=anchor.getBoundingClientRect().top;
+      const anchor=event.currentTarget.closest('.maker-feature,.gallery-card')||section, before=anchor.getBoundingClientRect().top;
       mount(true);
       const top=Math.round(window.scrollY+anchor.getBoundingClientRect().top-before);
       window.scrollTo({top,behavior:'instant'});driver?.scrollTo(top,{immediate:true,force:true});
@@ -282,13 +280,14 @@ function mount(force=false) {
     }
     still=paused();
     document.documentElement.classList.toggle('motion-paused',still);
-    labelMotionControl();scene?.setPaused(still);ribbon?.setPaused(still);explorer?.setPaused(still);
+    labelMotionControl();scene?.setPaused(still);ribbon?.setPaused(still);explorer?.setPaused(still);feature?.setPaused(still);
     if(sync)sync.textContent=still?text('Reset','إعادة ضبط'):text('Follow scroll','مزامنة مع التمرير');
     setScrollDriver(!still&&fine.matches);
     for(const trigger of triggers){
       if(still)trigger.disable(false);
       else trigger.enable(false,false);
     }
+    syncSignature();
     if(!still){ScrollTrigger.refresh();ScrollTrigger.update();}
   }
   for(const control of motionButtons)control.addEventListener('click',toggleMotion,{signal});
@@ -321,7 +320,7 @@ function mount(force=false) {
     ScrollTrigger.removeEventListener('refresh',queueEntry);context.revert();curtain?.remove();
     scene?.dispose();section.querySelector('.opening-pin')?.classList.remove('is-immersed');
     const entry=section.querySelector('.opening-signature');
-    if(entry){entry.inert=true;entry.setAttribute('aria-hidden','true');}
+    if(entry){entry.inert=true;entry.setAttribute('aria-hidden','true');section.classList.remove('material-still');}
   };
 }
 
