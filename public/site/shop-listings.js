@@ -4,6 +4,8 @@ let publicShopCategories = new Map();
 let shopCatalogueRequest = null;
 let shopCatalogueGeneration = 0;
 let loadedShopGeneration = -1;
+let shopBrowseVersion = '';
+let shopCatalogueReadAt = 0;
 
 function shopCatalogueReady() {
   return loadedShopGeneration === shopCatalogueGeneration;
@@ -34,10 +36,10 @@ function shopClassification(listing) {
   return subcategory ? [category, subcategory] : [category];
 }
 
-async function ensureShopCatalogue(force = false) {
+async function ensureShopCatalogue(force = false, {revalidate = false} = {}) {
   if (force) invalidateShopCatalogue();
   if (shopCatalogueRequest) return shopCatalogueRequest;
-  if (shopCatalogueReady()) return;
+  if (shopCatalogueReady() && !revalidate) return;
   const generation = shopCatalogueGeneration;
   const request = (async () => {
     let products, taxonomy;
@@ -80,11 +82,50 @@ async function ensureShopCatalogue(force = false) {
     }
     publicShopListings = next;
     publicShopCategories = categories;
+    shopBrowseVersion = JSON.stringify([taxonomy?.categories ?? [], products.filter(p => p.active !== false)
+      .map(p => [p.sku, p.revision, p.categoryId, p.subcategoryId])]);
+    shopCatalogueReadAt = Date.now();
     loadedShopGeneration = generation;
   })();
   shopCatalogueRequest = request;
   try { await request; }
   finally { if (shopCatalogueRequest === request) shopCatalogueRequest = null; }
+}
+
+// A foreground check keeps the last complete catalogue usable while the network responds.
+function watchShopBrowseCatalogue(changed) {
+  const controller = new AbortController();
+  const options = {signal: controller.signal};
+  let version = shopBrowseVersion, timer, attempt = 0, retry = true;
+  async function refresh(current) {
+    try {
+      await ensureShopCatalogue(false, {revalidate: true});
+    } catch {
+      if (!controller.signal.aborted && current === attempt && retry && navigator.onLine !== false) {
+        retry = false;
+        timer = setTimeout(() => refresh(current), 2500);
+      }
+      return;
+    }
+    if (controller.signal.aborted || current !== attempt || version === shopBrowseVersion) return;
+    version = shopBrowseVersion;
+    changed();
+  }
+  function schedule() {
+    clearTimeout(timer);
+    retry = true;
+    const current = ++attempt;
+    timer = setTimeout(() => refresh(current), 60);
+  }
+  const foreground = () => { if (!document.hidden) schedule(); };
+  window.addEventListener('dukaan-catalogue-changed', schedule, options);
+  window.addEventListener('storage', event => { if (event.key === 'dukaan-catalogue-update') schedule(); }, options);
+  window.addEventListener('focus', foreground, options);
+  window.addEventListener('online', foreground, options);
+  window.addEventListener('pageshow', event => { if (event.persisted) foreground(); }, options);
+  document.addEventListener('visibilitychange', foreground, options);
+  if (Date.now() - shopCatalogueReadAt > 15000) schedule();
+  return () => { controller.abort(); clearTimeout(timer); };
 }
 
 // Refresh active necklace estimates when another tab saves the catalogue or a shopper returns.

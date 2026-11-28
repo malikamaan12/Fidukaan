@@ -96,7 +96,7 @@ const dukaanCatalogueAdmin = (() => {
     const result = await response.json().catch(() => ({}));
     if (!response.ok) {
       const error = new Error(String(result.error || ''));
-      Object.assign(error, {status:response.status, field:result.field, row:result.row});
+      Object.assign(error, {status:response.status, field:result.field, row:result.row,skus:Array.isArray(result.skus)?result.skus.filter(sku=>typeof sku==='string'):[]});
       throw error;
     }
     return result;
@@ -221,6 +221,27 @@ const dukaanCatalogueAdmin = (() => {
       </fieldset><p data-catalogue-category-message class="cat-message" role="status"></p></form></section>`;
   }
 
+  function moveMarkup() {
+    return `<section class="cat-move" aria-labelledby="cat-move-heading"><h3 id="cat-move-heading">${t('Move products','نقل المنتجات')}</h3>
+      <div class="cat-move-scopes">
+        <label><input type="checkbox" data-catalogue-select-page>${t('Select this page','تحديد هذه الصفحة')}<span data-catalogue-page-size></span></label>
+        <label><input type="checkbox" data-catalogue-select-filtered>${t('Select all filtered results','تحديد كل النتائج المطابقة')}<span data-catalogue-filtered-size></span></label></div>
+      <div class="cat-move-summary"><p class="cat-count" id="cat-move-selection" data-catalogue-selection-count role="status" aria-atomic="true"></p>
+        <button type="button" class="cat-text-link" data-catalogue-clear-selection hidden>${t('Clear selection','مسح التحديد')}</button></div>
+      <fieldset class="cat-move-destination" data-catalogue-move-target hidden><legend>${t('Destination','الوجهة')}</legend>
+        <div class="cat-move-path"><label class="cat-field">${fieldTitle('categoryId')}<select data-catalogue-move-category required></select></label>
+          <label class="cat-field">${t('Subcategory (optional)','الفئة الفرعية (اختياري)')}<select data-catalogue-move-subcategory></select></label></div>
+        <p class="cat-help" data-catalogue-move-guard hidden></p>
+        <button type="button" class="cat-text-link" data-catalogue-move-exclude-editor hidden></button>
+        <button type="button" class="cat-text-link" data-catalogue-move-remove-missing hidden></button>
+        <button type="button" class="cat-button cat-primary" data-catalogue-move aria-describedby="cat-move-selection"></button></fieldset>
+      <p class="cat-message" data-catalogue-move-status role="status" tabindex="-1"></p>
+      <p class="cat-help" data-catalogue-move-stale role="status" hidden></p>
+      <details class="cat-move-conflicts" data-catalogue-move-conflicts hidden><summary></summary><p dir="ltr"></p></details>
+      <button type="button" class="cat-text-link" data-catalogue-move-refresh hidden>${t('Reload product details','تحميل أحدث بيانات المنتجات')}</button>
+    </section>`;
+  }
+
   function workspace() {
     return `<div class="cat-actions">
       <button type="button" class="cat-button cat-primary" data-catalogue-new>${t('Add product','أضف منتجاً')}</button>
@@ -260,7 +281,8 @@ const dukaanCatalogueAdmin = (() => {
         </div><div class="cat-export-tools">
           <label class="cat-field" data-catalogue-export-range hidden>${t('CSV batch','دفعة التصدير')}<select data-catalogue-export-batch></select></label>
           <button type="button" class="cat-page-button" data-catalogue-export>${t('Export filtered products (CSV)','تصدير نتائج التصفية (CSV)')}</button>
-        </div><p data-catalogue-export-status role="status" class="cat-message"></p><p class="cat-count" data-catalogue-count aria-live="polite"></p>
+        </div><p data-catalogue-export-status role="status" class="cat-message"></p>${moveMarkup()}
+        <p class="cat-count" data-catalogue-count aria-live="polite"></p>
         <div class="cat-list" data-catalogue-list></div>
         <div class="cat-pager" data-catalogue-pager></div>
       </section>
@@ -370,6 +392,8 @@ const dukaanCatalogueAdmin = (() => {
     return `<div class="cat-editor-head"><div><h2 id="cat-editor-title" tabindex="-1">${existing?t('Edit product','تعديل المنتج'):t('New product','منتج جديد')}</h2>
       ${existing?`<p class="cat-revision"><bdi>${html(draft.sku)}</bdi> · ${t('Revision ','الإصدار ')}${numberText(draft.revision)}</p>`:''}</div>
       <button type="button" class="cat-text-link cat-browse" data-catalogue-browse>${t('Product list','قائمة المنتجات')}</button></div>
+      <div class="cat-message" data-catalogue-stale-editor hidden>${t('The category move was saved. Reload this product’s details to continue editing.','تم حفظ نقل الفئة. حمّل أحدث بيانات هذا المنتج لمواصلة تعديله.')}
+        <button type="button" class="cat-text-link" data-catalogue-refresh-editor>${t('Reload product details','تحميل أحدث بيانات المنتج')}</button></div>
       <form data-catalogue-form novalidate><fieldset class="cat-form-controls">
         <div class="cat-identity">
           <label class="cat-field">${t('SKU','رمز المنتج (SKU)')}<input name="sku" value="${html(draft.sku)}" dir="ltr" maxlength="64" spellcheck="false" autocapitalize="off" autocomplete="off" ${existing?'readonly':'required'}></label>
@@ -451,6 +475,11 @@ const dukaanCatalogueAdmin = (() => {
     const managerParent=find('[data-catalogue-category-parent]'),managerTarget=find('[data-catalogue-category-target]');
     const managerNames=['en','ar'].map(code=>categoryForm.elements.namedItem('category_name_'+code));
     const managerMessage=find('[data-catalogue-category-message]');
+    const moveParent=find('[data-catalogue-move-category]'),moveChild=find('[data-catalogue-move-subcategory]');
+    const selectPage=find('[data-catalogue-select-page]'),selectFiltered=find('[data-catalogue-select-filtered]');
+    const move=savedState?.move||{selected:new Map(),categoryId:null,subcategoryId:null,notice:null,needsLatest:false,missing:[]};
+    const staleProducts=new Set();
+    let listedRows=[],selectedInFilter=0;
     const bulkPanel = find('#cat-import-panel');
     const bulkStatus = find('[data-catalogue-import-status]');
     const confirmImport = find('[data-catalogue-import-confirm]');
@@ -468,11 +497,187 @@ const dukaanCatalogueAdmin = (() => {
     let manager=savedState?.categoryManager||{parentId:null,id:null,names:['',''],revision:taxonomy.revision,dirty:false};
     const getForm = () => find('[data-catalogue-form]');
     const bySku = sku => products.find(row => row.sku.toLowerCase() === sku.toLowerCase());
+    if(savedState?.staleProducts?.has(draft.sku)&&!dirty&&draft.revision!==null){
+      const full=bySku(draft.sku);
+      if(full)draft=draftFrom(full,templates);
+    }
     search.value = savedState?.search || '';
     collection.value = savedState?.collection || '';
     status.value = savedState?.status || '';
     promotion.value = savedState?.promotion || '';
     const categoryById=id=>taxonomy.categories.find(category=>category.id===id);
+
+    function drawMoveDestination() {
+      const parent=categoryById(move.categoryId);
+      move.categoryId=parent?.id??null;
+      if(!parent?.subcategories.some(child=>child.id===move.subcategoryId))move.subcategoryId=null;
+      moveParent.innerHTML=option('',t('Choose a category','اختر فئة'),move.categoryId??'')+categoryOptions(taxonomy.categories,move.categoryId);
+      moveChild.innerHTML=option('',t('No subcategory','بلا فئة فرعية'),move.subcategoryId??'')+categoryOptions(parent?.subcategories??[],move.subcategoryId);
+      moveChild.disabled=!parent?.subcategories.length;
+    }
+
+    function drawMoveNotice() {
+      const notice=move.notice,skuList=notice?.skus??[];
+      let message='',error=false;
+      if(notice?.kind==='moving')message=t('Moving products…','جارٍ نقل المنتجات…');
+      else if(notice?.kind==='saved'){
+        const path=notice.names.map(pair).join(' / ');
+        message=t('Moved','تم نقل')+' '+numberText(notice.moved)+' · '+t('Already at destination','في الوجهة مسبقاً')+' '+numberText(notice.unchanged)+' · '+path;
+      }else if(notice?.kind==='conflict'){
+        error=true;
+        message=move.needsLatest?t('Some selected products changed. Reload their latest details before moving them.','تغيّرت بعض المنتجات المحدّدة. حمّل أحدث بياناتها قبل نقلها.'):
+          t('Some selected products changed. The list has been refreshed. Review the selection and choose Move again.','تغيّرت بعض المنتجات المحدّدة. حُدّثت القائمة. راجع التحديد ثم اضغط على نقل مجدداً.');
+      }else if(notice?.kind==='error'){
+        error=true;
+        message=notice.code==='invalid_category'||notice.code==='invalid_subcategory'?t('Choose a valid destination category and subcategory.','اختر فئة وجهة صالحة وفئة فرعية تابعة لها.'):
+          notice.status>=400&&notice.status<500?errorText({message:notice.code,status:notice.status}):
+          t('The move could not be confirmed. Your selection and destination have been kept.','تعذّر تأكيد النقل. احتُفظ بالتحديد والوجهة.');
+      }
+      notify(find('[data-catalogue-move-status]'),message,error);
+      const details=find('[data-catalogue-move-conflicts]');
+      details.hidden=!skuList.length;
+      if(skuList.length){
+        details.querySelector('summary').textContent=t('Changed SKUs','رموز المنتجات التي تغيّرت')+' · '+numberText(skuList.length);
+        details.querySelector('p').textContent=skuList.join(', ');
+      }else details.open=false;
+      const refreshNote=find('[data-catalogue-move-stale]');
+      const refreshMessage=move.refreshFailed&&staleProducts.size?t('The move was saved. The latest product details could not be loaded. Reload them to edit the affected SKUs.','تم حفظ النقل. تعذّر تحميل أحدث بيانات المنتجات. أعد تحميلها لتعديل الرموز المعنيّة.'):
+        move.refreshFailed&&move.needsLatest?t('The latest product details could not be loaded. Try reloading them again.','تعذّر تحميل أحدث بيانات المنتجات. أعد محاولة التحميل.'):'';
+      refreshNote.hidden=!refreshMessage;
+      if(refreshNote.textContent!==refreshMessage)refreshNote.textContent=refreshMessage;
+      find('[data-catalogue-move-refresh]').hidden=!move.needsLatest&&!staleProducts.size;
+    }
+
+    const pageRows=()=>listedRows.slice(listPage*pageSize,(listPage+1)*pageSize);
+    const dirtySelectedEditor=()=>draft.revision!==null&&move.selected.has(draft.sku)&&(dirty||photoPending||customEditor?.pending());
+
+    function drawMoveAction() {
+      const total=move.selected.size,blocked=!!dirtySelectedEditor();
+      const guard=find('[data-catalogue-move-guard]'),exclude=find('[data-catalogue-move-exclude-editor]');
+      const removeMissing=find('[data-catalogue-move-remove-missing]');
+      const staleSelected=staleProducts.size&&Array.from(staleProducts).some(sku=>move.selected.has(sku));
+      let advice='';
+      if(blocked)advice=t('Save your edits to ','احفظ تعديلاتك على ')+draft.sku+t(' before moving it.',' قبل نقله.');
+      else if(move.missing.length)advice=t('Some selected SKUs are no longer in the catalogue.','لم تعد بعض رموز المنتجات المحدّدة موجودة في الكتالوج.');
+      else if(staleSelected)advice=t('Reload the saved product details before moving these SKUs again.','حمّل أحدث بيانات المنتجات المحفوظة قبل نقل هذه الرموز مرة أخرى.');
+      if(guard.textContent!==advice)guard.textContent=advice;
+      guard.hidden=!advice;
+      exclude.hidden=!blocked;
+      if(blocked)exclude.textContent=t('Remove from selection','استبعاد من التحديد')+' · '+draft.sku;
+      removeMissing.hidden=!move.missing.length;
+      if(move.missing.length)removeMissing.textContent=t('Remove missing SKUs','استبعاد الرموز غير الموجودة')+' · '+numberText(move.missing.length);
+      const button=find('[data-catalogue-move]');
+      button.textContent=lang==='ar'?'نقل المنتجات المحدّدة ('+numberText(total)+')':'Move '+numberText(total)+(total===1?' product':' products');
+      button.disabled=busy||!total||!move.categoryId||blocked||!!move.missing.length||!!staleSelected||move.needsLatest;
+      const target=find('[data-catalogue-move-target]');
+      target.hidden=!total;target.disabled=busy;
+      find('[data-catalogue-move-refresh]').disabled=busy;
+    }
+
+    function selectionControls() {
+      const shown=pageRows(),pageCount=shown.filter(row=>move.selected.has(row.sku)).length;
+      for(const [box,count,all] of [[selectPage,pageCount,shown.length],[selectFiltered,selectedInFilter,listedRows.length]]){
+        box.checked=all>0&&count===all;box.indeterminate=count>0&&count<all;box.disabled=busy||!all;
+      }
+      for(const input of root.querySelectorAll('[data-catalogue-select-sku]')){
+        input.checked=move.selected.has(input.dataset.catalogueSelectSku);input.disabled=busy;
+      }
+      find('[data-catalogue-page-size]').textContent='('+numberText(shown.length)+')';
+      find('[data-catalogue-filtered-size]').textContent='('+numberText(listedRows.length)+')';
+      const total=move.selected.size,summary=find('[data-catalogue-selection-count]');
+      const label=t('Selected','المحدّد')+' '+numberText(total)+' · '+t('Outside these filters','خارج نتائج التصفية')+' '+numberText(total-selectedInFilter);
+      if(summary.textContent!==label)summary.textContent=label;
+      const clear=find('[data-catalogue-clear-selection]');clear.hidden=!total;clear.disabled=busy;
+      drawMoveAction();
+    }
+
+    function selectionChanged() {
+      if(!move.selected.size){move.needsLatest=false;move.missing=[];}
+      if(!move.needsLatest)move.notice=null;
+      drawMoveNotice();selectionControls();
+    }
+
+    function selectRows(rows,checked) {
+      for(const item of rows){
+        if(checked&&!move.selected.has(item.sku)){move.selected.set(item.sku,item.revision);selectedInFilter++;}
+        else if(!checked&&move.selected.delete(item.sku))selectedInFilter--;
+      }
+      selectionChanged();
+    }
+
+    function reconcileSelection(rebase) {
+      const absent=new Set(move.selected.keys());
+      if(absent.size)for(const item of products){
+        if(absent.delete(item.sku)&&rebase)move.selected.set(item.sku,item.revision);
+      }
+      move.missing=[...absent];
+      if(rebase)move.needsLatest=false;
+    }
+
+    async function refreshMoveProducts() {
+      let latest;
+      try{
+        latest=await request();
+        if(!Array.isArray(latest.products))throw new Error('invalid_catalogue');
+      }catch(error){
+        move.refreshFailed=true;throw error;
+      }
+      if(!root.isConnected)return;
+      move.refreshFailed=false;
+      products=latest.products;
+      const current=draft.revision!==null?bySku(draft.sku):null;
+      const refreshEditor=current&&!dirty&&!photoPending&&!customEditor?.pending()&&(staleProducts.has(current.sku)||current.revision!==draft.revision);
+      staleProducts.clear();reconcileSelection(move.needsLatest);
+      applyTaxonomy(latest.taxonomy);
+      if(refreshEditor)selectProduct(current,false);else drawList();
+      drawMoveNotice();
+    }
+
+    async function reloadMove() {
+      if(busy)return;
+      busy=true;locks();
+      try{await refreshMoveProducts();}
+      catch{if(root.isConnected)drawMoveNotice();}
+      finally{busy=false;if(root.isConnected)locks();}
+    }
+
+    async function moveProducts() {
+      drawMoveAction();
+      if(find('[data-catalogue-move]').disabled)return;
+      const parent=categoryById(move.categoryId),child=parent?.subcategories.find(row=>row.id===move.subcategoryId);
+      if(!parent||move.subcategoryId&&!child)return;
+      const items=Array.from(move.selected,([sku,expectedRevision])=>({sku,expectedRevision}));
+      busy=true;move.notice={kind:'moving'};locks();drawMoveNotice();
+      try{
+        const result=await request({action:'moveProducts',items,categoryId:parent.id,subcategoryId:child?.id??null});
+        if(!Array.isArray(result.products)||result.products.length!==items.length||!Number.isInteger(result.moved)||!Number.isInteger(result.unchanged))throw new Error('invalid_bulk_response');
+        window.dispatchEvent(new Event('dukaan-catalogue-changed'));
+        if(!root.isConnected)return;
+        // A replay can return a newer revision with just a category path. Only a full record may rebase an editor.
+        const patches=new Map(result.products.map(row=>[row.sku,row]));
+        for(const item of products){
+          const patch=patches.get(item.sku);
+          if(patch){item.categoryId=patch.categoryId;item.subcategoryId=patch.subcategoryId;staleProducts.add(item.sku);}
+        }
+        move.selected.clear();move.missing=[];move.needsLatest=false;
+        move.notice={kind:'saved',moved:result.moved,unchanged:result.unchanged,names:[parent.name,...(child?[child.name]:[])]};
+        drawList();drawMoveNotice();
+        try{await refreshMoveProducts();}
+        catch{if(root.isConnected)drawMoveNotice();}
+      }catch(error){
+        if(!root.isConnected)return;
+        if(error.message==='bulk_conflict'){
+          move.needsLatest=true;move.notice={kind:'conflict',skus:error.skus??[]};drawMoveNotice();
+          try{await refreshMoveProducts();}
+          catch{if(root.isConnected)drawMoveNotice();}
+        }else{
+          move.notice={kind:'error',code:error.message,status:error.status};drawMoveNotice();
+        }
+      }finally{
+        busy=false;
+        if(root.isConnected){locks();find('[data-catalogue-move-status]').focus({preventScroll:true});}
+      }
+    }
 
     function drawCategoryFilters(parentId=categoryFilter.value,childId=subcategoryFilter.value) {
       categoryFilter.innerHTML=option('',t('All categories','كل الفئات'),parentId)+option(noCategoryFilter,t('Uncategorised','بلا فئة'),parentId)+categoryOptions(taxonomy.categories,parentId);
@@ -544,6 +749,7 @@ const dukaanCatalogueAdmin = (() => {
       if(!Array.isArray(next?.categories)||!Number.isInteger(next.revision)||next.revision<taxonomy.revision)return;
       taxonomy=next;
       drawCategoryFilters();
+      drawMoveDestination();
       drawAssignment();
       drawCategoryManager();
       drawList();
@@ -627,6 +833,7 @@ const dukaanCatalogueAdmin = (() => {
       readFields();
       captureManagerNames();
       return {draft, dirty, listPage, exportBatch, search:search.value, collection:collection.value, status:status.value,promotion:promotion.value,
+        move,staleProducts,
         categoryFilter:categoryFilter.value,subcategoryFilter:subcategoryFilter.value,categoryManager:manager,categoryOpen:!categoryPanel.hidden,
         bulkOpen:!bulkPanel.hidden, csvFile};
     }, release:()=>{customEditor?.();releasePhoto();}};
@@ -656,6 +863,8 @@ const dukaanCatalogueAdmin = (() => {
 
     function drawList() {
       const rows = matchingProducts();
+      listedRows=rows;
+      selectedInFilter=move.selected.size?rows.reduce((sum,row)=>sum+Number(move.selected.has(row.sku)),0):0;
       find('[data-catalogue-clear-filters]').hidden=![search.value,collection.value,status.value,promotion.value,categoryFilter.value,subcategoryFilter.value].some(Boolean);
       exportControls(rows);
       const pages = Math.max(1,Math.ceil(rows.length / pageSize));
@@ -669,7 +878,9 @@ const dukaanCatalogueAdmin = (() => {
         const discounted=onSale(item);
         const category=categoryById(item.categoryId),child=category?.subcategories.find(record=>record.id===item.subcategoryId);
         const path=[category,child].filter(Boolean).map(record=>pair(record.name)).join(' / ');
-        return `<button type="button" class="cat-item" data-catalogue-row="${html(item.sku)}"
+        return `<div class="cat-selectable-row"><label class="cat-row-check">
+          <input type="checkbox" data-catalogue-select-sku="${html(item.sku)}" aria-label="${html(t('Select ','تحديد ')+pair(item.name)+' · '+item.sku)}"></label>
+          <button type="button" class="cat-item" data-catalogue-row="${html(item.sku)}"
           ${draft.revision !== null && draft.sku === item.sku?'aria-current="true"':''}>
           ${src?`<img src="${html(src)}" alt="" loading="lazy" width="54" height="54">`:'<span class="cat-item-no-image"></span>'}
           <span class="cat-item-text"><strong dir="auto">${html(pair(item.name))}</strong><span><bdi>${html(item.sku)}</bdi></span>
@@ -679,12 +890,13 @@ const dukaanCatalogueAdmin = (() => {
           <span class="cat-item-states"><span class="cat-state ${item.active?'visible':''}">${item.active?t('Visible','ظاهر'):t('Hidden','مخفي')}</span>
             ${discounted?`<span class="cat-promo-badge ${item.clearance?'is-clearance':''}">${item.clearance?t('Clearance','تصفية'):t('On sale','عليه خصم')}</span>`:''}
             ${item.featured?`<span class="cat-featured">${t('Featured','مميّز')}</span>`:''}</span>
-        </button>`;
+        </button></div>`;
       }).join('') : `<p class="cat-empty">${t('No products match these filters.','لا توجد منتجات تطابق عوامل التصفية.')}</p>`;
       find('[data-catalogue-pager]').innerHTML = pages > 1 ?
         `<button type="button" class="cat-page-button" data-catalogue-step="-1" ${listPage===0?'disabled':''}>${t('Previous','السابق')}</button>
         <span>${numberText(listPage+1)} / ${numberText(pages)}</span>
         <button type="button" class="cat-page-button" data-catalogue-step="1" ${listPage===pages-1?'disabled':''}>${t('Next','التالي')}</button>` : '';
+      selectionControls();
     }
 
     function photoSrc(entry) {
@@ -765,9 +977,12 @@ const dukaanCatalogueAdmin = (() => {
 
     function locks() {
       const form = getForm();
-      form.querySelector('.cat-form-controls').disabled = busy;
+      const staleEditor=draft.revision!==null&&staleProducts.has(draft.sku);
+      form.querySelector('.cat-form-controls').disabled = busy||staleEditor;
+      find('[data-catalogue-stale-editor]').hidden=!staleEditor;
+      find('[data-catalogue-refresh-editor]').disabled=busy;
       find('[data-catalogue-gallery-controls]').disabled = photoPending;
-      find('[data-catalogue-save]').disabled = busy || photoPending;
+      find('[data-catalogue-save]').disabled = busy || photoPending || staleEditor;
       find('[data-catalogue-new]').disabled = busy;
       find('[data-catalogue-import]').disabled = busy;
       find('[data-catalogue-categories]').disabled=busy;
@@ -777,7 +992,8 @@ const dukaanCatalogueAdmin = (() => {
       checkImport.disabled = busy;
       const language = root.closest('.cat-page')?.querySelector('#language');
       if (language) language.disabled = busy || photoPending || exportPending;
-      exportControls(matchingProducts());
+      exportControls(listedRows);
+      selectionControls();
       form.setAttribute('aria-busy',String(busy || photoPending));
     }
 
@@ -968,7 +1184,7 @@ const dukaanCatalogueAdmin = (() => {
     }
 
     async function saveProduct() {
-      if (busy || photoPending || (customEditor && !customEditor.beforeSave())) return;
+      if (busy || photoPending || draft.revision!==null&&staleProducts.has(draft.sku) || (customEditor && !customEditor.beforeSave())) return;
       readFields();
       if (!validDraft()) return;
       const {sale}=draftOffer(draft);
@@ -1026,6 +1242,7 @@ const dukaanCatalogueAdmin = (() => {
           listPage = 0;
         }
         else products[index] = saved;
+        if(move.selected.has(saved.sku))move.selected.set(saved.sku,saved.revision);
         selectProduct(saved,false);
         notify(find('[data-catalogue-form-status]'),t('Product saved.','تم حفظ المنتج.'));
       } catch (error) {
@@ -1050,9 +1267,11 @@ const dukaanCatalogueAdmin = (() => {
         const data = await request();
         if (!root.isConnected) return;
         products = data.products;
+        staleProducts.clear();reconcileSelection(move.needsLatest);drawMoveNotice();
         applyTaxonomy(data.taxonomy);
         const saved = bySku(sku);
         if (saved) {
+          if(move.selected.has(saved.sku))move.selected.set(saved.sku,saved.revision);
           selectProduct(saved);
           notify(find('[data-catalogue-form-status]'),t('Loaded the latest saved version.','تم تحميل أحدث إصدار محفوظ.'));
         } else {
@@ -1103,6 +1322,7 @@ const dukaanCatalogueAdmin = (() => {
             const data = await request();
             if (!root.isConnected) return;
             products = data.products;
+            staleProducts.clear();reconcileSelection(move.needsLatest);drawMoveNotice();
             applyTaxonomy(data.taxonomy);
             if (!dirty && !customEditor?.pending() && draft.revision !== null) selectProduct(bySku(draft.sku) || products[0],false);
             else drawList();
@@ -1170,6 +1390,22 @@ const dukaanCatalogueAdmin = (() => {
         drawList();
         find('[data-catalogue-row]')?.focus();
       } else if (button.hasAttribute('data-catalogue-browse')) search.focus();
+      else if(button.hasAttribute('data-catalogue-clear-selection')){
+        move.selected.clear();selectedInFilter=0;selectionChanged();
+        (selectPage.disabled?search:selectPage).focus();
+      }
+      else if(button.hasAttribute('data-catalogue-move-exclude-editor')){
+        if(move.selected.delete(draft.sku)&&listedRows.some(row=>row.sku===draft.sku))selectedInFilter--;
+        selectionChanged();
+        (move.selected.size?moveParent:search).focus();
+      }
+      else if(button.hasAttribute('data-catalogue-move-remove-missing')){
+        for(const sku of move.missing)move.selected.delete(sku);
+        move.missing=[];selectionChanged();
+        (move.selected.size?moveParent:search).focus();
+      }
+      else if(button.hasAttribute('data-catalogue-move'))moveProducts();
+      else if(button.hasAttribute('data-catalogue-move-refresh')||button.hasAttribute('data-catalogue-refresh-editor'))reloadMove();
       else if (button.hasAttribute('data-catalogue-categories')) {
         categoryPanel.hidden=!categoryPanel.hidden;
         button.setAttribute('aria-expanded',String(!categoryPanel.hidden));
@@ -1203,7 +1439,17 @@ const dukaanCatalogueAdmin = (() => {
     });
     root.addEventListener('change', event => {
       const input = event.target;
-      if(input===managerParent)pickManagerEntry(input.value,null);
+      if(input===selectPage||input===selectFiltered){
+        if(!busy)selectRows(input===selectPage?pageRows():listedRows,input.checked);
+      }else if(input.hasAttribute('data-catalogue-select-sku')){
+        const row=pageRows().find(item=>item.sku===input.dataset.catalogueSelectSku);
+        if(row&&!busy)selectRows([row],input.checked);
+      }else if(input===moveParent||input===moveChild){
+        if(busy)return;
+        if(input===moveParent){move.categoryId=input.value||null;move.subcategoryId=null;}
+        else move.subcategoryId=input.value||null;
+        drawMoveDestination();drawMoveAction();
+      }else if(input===managerParent)pickManagerEntry(input.value,null);
       else if(input===managerTarget)pickManagerEntry(manager.parentId,input.value);
       else if(input===categoryFilter){
         drawCategoryFilters(input.value,'');filtersChanged();
@@ -1233,7 +1479,14 @@ const dukaanCatalogueAdmin = (() => {
       if(event.target===categoryForm){event.preventDefault();saveCategory();}
       else if(event.target===getForm()){event.preventDefault();saveProduct();}
     });
+    // The necklace editor handles its own field events. Check its pending state after the edit has settled.
+    for(const event of ['input','change','click'])root.addEventListener(event,e=>{
+      if(move.selected.has(draft.sku)&&e.target.closest('[data-catalogue-form]')){
+        requestAnimationFrame(()=>{if(root.isConnected)drawMoveAction();});
+      }
+    },true);
     drawCategoryFilters(savedState?.categoryFilter||'',savedState?.subcategoryFilter||'');
+    move.refreshFailed=false;drawMoveDestination();reconcileSelection(move.needsLatest);drawMoveNotice();
     drawCategoryManager();
     categoryPanel.hidden=!savedState?.categoryOpen;
     find('[data-catalogue-categories]').setAttribute('aria-expanded',String(!categoryPanel.hidden));

@@ -204,8 +204,8 @@ export async function photoPublication(db:D1Database,key:string) {
   )`).bind(key,key).first<{published:number|null}>();
   return row?.published??null;
 }
+export const insertProductRevision='INSERT INTO shop_product_versions (sku_key,revision,sku,template,name_en,name_ar,description_en,description_ar,unit_minor,setup_minor,active,image_key,updated_at,featured,quote_revision,sale_price_minor,clearance,necklace_rates_minor,necklace_options,category_path)';
 export async function writeEdits(db:D1Database,pending:Pending[]) {
-  const insert='INSERT INTO shop_product_versions (sku_key,revision,sku,template,name_en,name_ar,description_en,description_ar,unit_minor,setup_minor,active,image_key,updated_at,featured,quote_revision,sale_price_minor,clearance,necklace_rates_minor,necklace_options,category_path) VALUES ';
   const now=Date.now(),galleryRows:{sku:string;revision:number;position:number;image:string|null}[]=[];
   const versions=pending.map(({product:p,prior})=>{
     p.quoteRevision=prior && sameQuoteDetails(p,prior)?prior.quoteRevision:p.revision;
@@ -219,7 +219,7 @@ export async function writeEdits(db:D1Database,pending:Pending[]) {
   for(let start=0;start<versions.length;start+=5){
     const group=versions.slice(start,start+5);
     const values=group.map(version=>'('+version.map(()=>'?').join(',')+')').join(',');
-    writes.push(db.prepare(insert+values).bind(...group.flat()));
+    writes.push(db.prepare(insertProductRevision+' VALUES '+values).bind(...group.flat()));
   }
   const publicFonts=new Set<string>();
   for(const {product} of pending)if(product.active && product.necklaceOptions)

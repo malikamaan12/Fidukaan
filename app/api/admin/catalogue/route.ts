@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:workers';
 import { notifyAfterChainStock } from '../../../../lib/chain-alert-mail';
 import { isStudioAdmin } from '../../../../lib/admin-access';
+import { moveCatalogueProducts,CatalogueMoveConflict } from '../../../../lib/catalogue-bulk-move';
 import { saveCategory } from '../../../../lib/catalogue-categories';
 import { CatalogueError,catalogueWithTaxonomy,currentCatalogue,currentChainCounts,photoPublication,prepareEdits,templateProducts,writeEdits } from '../../../../lib/catalogue-store';
 import { readCatalogueCsv,exportCatalogueCsv } from '../../../../lib/catalogue-import';
@@ -20,6 +21,7 @@ async function rejectWrite(request:Request) {
   return denied();
 }
 function failure(error:unknown) {
+  if(error instanceof CatalogueMoveConflict)return json({error:error.code,skus:error.skus},error.status);
   if(error instanceof CatalogueError)return json({error:error.code,field:error.field,row:error.row},error.status);
   return json({error:'storage_unavailable'},503);
 }
@@ -82,6 +84,10 @@ export async function POST(request:Request) {
   try {
     const {payload,photo,csv,files}=await readRequest(request);
     if(!payload || typeof payload!=='object')throw new CatalogueError('invalid_field',400,'payload');
+    if(payload.action==='moveProducts'){
+      if(photo||csv||files.length)throw new CatalogueError('invalid_field',400,'payload');
+      return json(await moveCatalogueProducts(env.DB,payload));
+    }
     if(payload.action==='saveCategory'){
       if(photo||csv||files.length)throw new CatalogueError('invalid_field',400,'payload');
       return json(await saveCategory(env.DB,payload),payload.id===undefined?201:200);
