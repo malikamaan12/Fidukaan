@@ -4,7 +4,7 @@ import type {ChainCombination} from './necklace-combinations';
 import type {NecklaceOptions} from './necklace-custom';
 
 type StockEdit={key:string;expected:number|null;quantity:number|null};
-type InventoryProduct={sku:string;template:string;active:boolean;necklaceOptions?:NecklaceOptions};
+type InventoryProduct={sku:string;template:string;active:boolean;revision:number;necklaceOptions?:NecklaceOptions};
 export type ChainRequirement={sku:string;key:string;quantity:number};
 export type ChainShortage={sku:string;key:string;requested:number;available:number};
 
@@ -93,10 +93,17 @@ export function thresholdWrite(db:D1Database,sku:string,edits:ThresholdEdit[]) {
     .bind(JSON.stringify(edits),sku);
 }
 
-export function stockWrites(db:D1Database,product:InventoryProduct,prior:InventoryProduct|undefined,edits:StockEdit[]) {
-  const offered=JSON.stringify(offeredRows(product));
-  if(!edits.length && offered===JSON.stringify(offeredRows(prior)))return [];
-  const sku=product.sku.toLowerCase(),writes=[];
+export function stockWrites(db:D1Database,product:InventoryProduct,prior:InventoryProduct|undefined,edits:StockEdit[],now:number) {
+  const offered=JSON.stringify(offeredRows(product)),offerChanged=offered!==JSON.stringify(offeredRows(prior));
+  if(!edits.length && !offerChanged)return [];
+  const sku=product.sku.toLowerCase(),source='catalogue/'+sku+'/'+product.revision,writes=[];
+  if(offerChanged && prior){
+    // Snapshot the previously tracked tuples before catalogue reconciliation retires or deletes them.
+    writes.push(db.prepare(`INSERT INTO shop_chain_movements (sku_key,combination_key,kind,source,balance,created_at,catalogue_revision)
+      SELECT sku_key,combination_key,'tracking_ended',?,NULL,?,? FROM shop_chain_stock
+      WHERE sku_key=? AND state>=0 AND quantity IS NOT NULL AND combination_key NOT IN
+        (SELECT key FROM json_each(?) WHERE value IN (0,1))`).bind(source,now,prior.revision,sku,offered));
+  }
   if(edits.length){
     // The range constraint rolls back the whole catalogue batch if an approval changes an edited count.
     writes.push(db.prepare(`INSERT INTO shop_chain_stock (sku_key,combination_key,quantity,state)
@@ -106,6 +113,13 @@ export function stockWrites(db:D1Database,product:InventoryProduct,prior:Invento
       ON CONFLICT(sku_key,combination_key) DO UPDATE SET quantity=excluded.quantity,
         low_threshold=CASE WHEN shop_chain_stock.state>=0 THEN shop_chain_stock.low_threshold END,state=excluded.state`)
       .bind(sku,JSON.stringify(edits),sku));
+    // The expected quantities above were compared in this transaction. A correction is the signed
+    // difference; starting or ending tracking is a boundary, not a physical receipt or withdrawal.
+    writes.push(db.prepare(`WITH edited AS (SELECT json_extract(value,'$.key') AS key,
+      json_extract(value,'$.expected') AS previous,json_extract(value,'$.quantity') AS next FROM json_each(?))
+      INSERT INTO shop_chain_movements (sku_key,combination_key,kind,source,change,balance,created_at,catalogue_revision)
+      SELECT ?,key,CASE WHEN next IS NULL THEN 'tracking_ended' WHEN previous IS NULL THEN 'opening' ELSE 'correction' END,
+        ?,next-previous,next,?,? FROM edited`).bind(JSON.stringify(edits),sku,source,now,product.revision));
   }
   // A withdrawn tracked option blocks outstanding approvals. Reintroducing it starts with the new stock policy.
   writes.push(db.prepare(`WITH offered AS (SELECT key,value FROM json_each(?)) DELETE FROM shop_chain_stock WHERE sku_key=? AND
@@ -133,6 +147,16 @@ export function firstStockShortage(db:D1Database,demand:string) {
 export function deductApprovedStock(db:D1Database,demand:string) {
   return db.prepare(`UPDATE shop_chain_stock AS s SET quantity=s.quantity-needed.requested FROM ${demandTable}
     WHERE changes()=1 AND s.sku_key=needed.sku_key AND s.combination_key=needed.combination_key AND s.state=1`).bind(demand);
+}
+
+// Immediately follows the guarded stock debit. Rejected decisions and untracked tuples have no movement.
+export function recordApprovedStock(db:D1Database,demand:string,quoteId:string,now:number) {
+  return db.prepare(`INSERT INTO shop_chain_movements (sku_key,combination_key,kind,source,change,balance,created_at,quote_id,catalogue_revision)
+    SELECT s.sku_key,s.combination_key,'quote_approved',?,-needed.requested,s.quantity,?,?,
+      (SELECT MAX(revision) FROM shop_product_versions WHERE sku_key=s.sku_key)
+    FROM ${demandTable} JOIN shop_chain_stock s USING(sku_key,combination_key)
+    WHERE changes()>0 AND s.state=1 AND s.quantity IS NOT NULL AND needed.requested>0`)
+    .bind('quote/'+quoteId,now,quoteId,demand);
 }
 
 // Run in the same batch as the stock change. Each source identifies one committed sale or correction.

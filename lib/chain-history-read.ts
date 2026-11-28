@@ -1,0 +1,107 @@
+import {InventoryError,validateTuple} from './chain-alerts';
+
+const pageSize=20;
+type Kind='opening'|'quote_approved'|'restock'|'correction'|'tracking_ended';
+type Stream='m'|'r'|'a';
+type Tuple={sku:string;key:string};
+type Position={stream:'m';id:string}|{stream:'r'|'a';id:string;time:number};
+type Row={stream:Stream;event_id:string;kind:Kind;change:number|null;balance:number|null;occurred_at:number;
+  quote_id:string|null;enquiry_id:string|null;requirements:string|null};
+type Evidence={stock:number;first_kind:Kind|null;historical:number};
+
+function encode(tuple:Tuple,position:Position) {
+  const values=[1,tuple.sku,tuple.key,position.stream,position.id,...(position.stream==='m'?[]:[position.time])];
+  return btoa(JSON.stringify(values)).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_');
+}
+
+function readCursor(tuple:Tuple,raw:string|null):Position|null {
+  if(raw===null)return null;
+  const invalid=()=>new InventoryError('invalid_field',400,'before');
+  if(!/^[a-zA-Z0-9_-]{1,512}$/.test(raw))throw invalid();
+  let values:unknown;
+  try {values=JSON.parse(atob(raw.replace(/-/g,'+').replace(/_/g,'/')));}catch{throw invalid();}
+  if(!Array.isArray(values)||values[0]!==1||values[1]!==tuple.sku||values[2]!==tuple.key)throw invalid();
+  const [, , ,stream,id,time]=values;
+  if(typeof id!=='string')throw invalid();
+  let position:Position;
+  if(stream==='m'&&values.length===5&&/^[1-9]\d{0,18}$/.test(id)&&(id.length<19||id<='9223372036854775807'))position={stream,id};
+  else if((stream==='a'||stream==='r')&&values.length===6&&/^[a-zA-Z0-9_-]{1,128}$/.test(id)&&Number.isSafeInteger(time)&&time>=0)position={stream,id,time};
+  else throw invalid();
+  if(encode(tuple,position)!==raw)throw invalid();
+  return position;
+}
+
+const historicalAlert="(a.source GLOB 'quote/?*' OR a.source GLOB 'catalogue/?*')";
+const receiptFilter=`r.sku_key=?1 AND r.combination_key=?2 AND NOT EXISTS (SELECT 1 FROM shop_chain_movements m
+  WHERE m.sku_key=r.sku_key AND m.combination_key=r.combination_key AND m.source='restock/'||r.request_id)`;
+const alertFilter=`a.sku_key=?1 AND a.combination_key=?2 AND ${historicalAlert} AND NOT EXISTS (SELECT 1 FROM shop_chain_movements m
+  WHERE m.sku_key=a.sku_key AND m.combination_key=a.combination_key AND m.source=a.source)`;
+const evidence=`SELECT EXISTS(SELECT 1 FROM shop_chain_stock WHERE sku_key=?1 AND combination_key=?2 AND quantity IS NOT NULL) AS stock,
+  (SELECT kind FROM shop_chain_movements WHERE sku_key=?1 AND combination_key=?2 ORDER BY id LIMIT 1) AS first_kind,
+  (EXISTS(SELECT 1 FROM shop_chain_restocks r WHERE ${receiptFilter}) OR EXISTS(SELECT 1 FROM shop_chain_alerts a WHERE ${alertFilter})) AS historical`;
+
+function olderCut(stream:'r'|'a',idColumn:string,before:Position|null) {
+  if(!before||before.stream==='m')return '';
+  if(before.stream===stream)return `AND (${stream}.created_at,${stream}.${idColumn}) < (?3,?4)`;
+  // At the same millisecond restock receipts precede alerts. Both streams use descending IDs within a tie.
+  return `AND ${stream}.created_at ${stream==='a'?'<=':'<'} ?3`;
+}
+
+function historyQuery(before:Position|null) {
+  const ledgerCut=before?(before.stream==='m'?'AND m.id<CAST(?3 AS INTEGER)':'AND 0'):'';
+  return `WITH recent AS (
+    SELECT 'm' AS stream,CAST(m.id AS TEXT) AS event_id,m.id AS seq,0 AS tie,m.kind,m.change,m.balance,m.created_at AS occurred_at,m.quote_id
+    FROM shop_chain_movements m WHERE m.sku_key=?1 AND m.combination_key=?2 ${ledgerCut} ORDER BY m.id DESC LIMIT ${pageSize+1}
+  ), room AS (SELECT ${pageSize+1}-COUNT(*) AS slots FROM recent), receipts AS (
+    SELECT 'r' AS stream,r.request_id AS event_id,0 AS seq,1 AS tie,'restock' AS kind,r.added AS change,r.result_quantity AS balance,r.created_at AS occurred_at,NULL AS quote_id
+    FROM shop_chain_restocks r WHERE ${receiptFilter} ${olderCut('r','request_id',before)}
+    ORDER BY r.created_at DESC,r.request_id DESC LIMIT (SELECT slots FROM room)
+  ), alerts AS (
+    SELECT 'a' AS stream,a.id AS event_id,0 AS seq,0 AS tie,
+      CASE WHEN a.source GLOB 'quote/?*' THEN 'quote_approved' ELSE 'correction' END AS kind,NULL AS change,a.quantity AS balance,a.created_at AS occurred_at,
+      CASE WHEN a.source GLOB 'quote/?*' THEN substr(a.source,7) END AS quote_id
+    FROM shop_chain_alerts a WHERE ${alertFilter} ${olderCut('a','id',before)}
+    ORDER BY a.created_at DESC,a.id DESC LIMIT (SELECT slots FROM room)
+  ), page AS (
+    SELECT * FROM recent UNION ALL SELECT * FROM receipts UNION ALL SELECT * FROM alerts
+    ORDER BY seq DESC,occurred_at DESC,tie DESC,event_id DESC LIMIT ${pageSize+1}
+  ) SELECT p.stream,p.event_id,p.kind,p.change,p.balance,p.occurred_at,p.quote_id,q.enquiry_id,
+    CASE WHEN p.stream='a' AND p.kind='quote_approved' THEN q.chain_requirements END AS requirements
+    FROM page p LEFT JOIN quotes q ON q.id=p.quote_id ORDER BY p.seq DESC,p.occurred_at DESC,p.tie DESC,p.event_id DESC`;
+}
+
+// An original alert establishes the remaining balance. Only the accepted quote's saved physical
+// requirements can establish the number sold; monetary rows and subsequent balances cannot.
+function historicalSale(raw:string|null,tuple:Tuple) {
+  if(!raw)return null;
+  let rows:unknown;
+  try{rows=JSON.parse(raw);}catch{return null;}
+  if(!Array.isArray(rows))return null;
+  let total=0;
+  for(const row of rows){
+    if(row?.sku!==tuple.sku||row.key!==tuple.key)continue;
+    if(!Number.isSafeInteger(row.quantity)||row.quantity<=0)return null;
+    total+=row.quantity;
+    if(!Number.isSafeInteger(total))return null;
+  }
+  return total?-total:null;
+}
+
+export async function chainHistoryPage(db:D1Database,params:URLSearchParams) {
+  const tuple=validateTuple(params.get('sku'),params.get('key'));
+  const before=readCursor(tuple,params.get('before'));
+  const cutoff=before?(before.stream==='m'?[before.id]:[before.time,before.id]):[];
+  const [meta,page]=await db.batch([
+    db.prepare(evidence).bind(tuple.sku,tuple.key),
+    db.prepare(historyQuery(before)).bind(tuple.sku,tuple.key,...cutoff)
+  ]);
+  const {stock,first_kind,historical}=meta.results[0] as Evidence;
+  if(!stock&&!first_kind&&!historical)throw new InventoryError('not_found',404);
+  const rows=page.results as Row[],shown=rows.slice(0,pageSize);
+  const entries=shown.map(r=>({id:r.stream+':'+r.event_id,kind:r.kind,
+    change:r.stream==='a'&&r.kind==='quote_approved'?historicalSale(r.requirements,tuple):r.change,balance:r.balance,
+    occurredAt:r.occurred_at,quoteId:r.quote_id,enquiryId:r.enquiry_id}));
+  const last=shown[shown.length-1];
+  const nextBefore=rows.length>pageSize?encode(tuple,last.stream==='m'?{stream:'m',id:last.event_id}:{stream:last.stream,id:last.event_id,time:last.occurred_at}):null;
+  return {...tuple,entries,nextBefore,legacyPartial:!!historical||first_kind!=='opening'};
+}

@@ -65,12 +65,22 @@ export const shopChainAlerts = sqliteTable('shop_chain_alerts', {
   sentAt:integer('sent_at'), providerId:text('provider_id'), gatewayScope:text('gateway_scope'), mailPayload:text('mail_payload')
 }, t=>[uniqueIndex('chain_alert_crossing').on(t.source,t.skuKey,t.combinationKey),
   index('chain_alert_history').on(t.createdAt,t.id),index('chain_alert_unread').on(t.readAt),
+  index('chain_alert_tuple_date').on(t.skuKey,t.combinationKey,t.createdAt,t.id),
   index('chain_alert_mail_due').on(t.mailState,t.nextAttemptAt,t.createdAt)]);
 
 export const shopChainRestocks = sqliteTable('shop_chain_restocks', {
   requestId:text('request_id').primaryKey(), skuKey:text('sku_key').notNull(), combinationKey:text('combination_key').notNull(),
   added:integer('added').notNull(), resultQuantity:integer('result_quantity').notNull(), createdAt:integer('created_at').notNull()
-});
+}, t=>[index('chain_restock_tuple_date').on(t.skuKey,t.combinationKey,t.createdAt,t.requestId)]);
+
+export const shopChainMovements = sqliteTable('shop_chain_movements', {
+  id:integer('id').primaryKey({autoIncrement:true}),
+  skuKey:text('sku_key').notNull(), combinationKey:text('combination_key').notNull(),
+  kind:text('kind').notNull(), source:text('source').notNull(), change:integer('change'), balance:integer('balance'),
+  createdAt:integer('created_at').notNull(), quoteId:text('quote_id'), catalogueRevision:integer('catalogue_revision').notNull()
+}, t=>[uniqueIndex('chain_movement_source').on(t.skuKey,t.combinationKey,t.source),
+  index('chain_movement_history').on(t.skuKey,t.combinationKey,t.id),
+  index('chain_movement_closed').on(t.skuKey,t.combinationKey).where(sql`${t.kind}='tracking_ended'`)]);
 
 export const partnerAccounts = sqliteTable('partner_accounts', {
   id: text('id').primaryKey(),

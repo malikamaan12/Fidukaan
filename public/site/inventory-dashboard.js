@@ -2,7 +2,8 @@ const staffChainInventory=(()=>{
   const endpoint='/api/admin/inventory',channel='dukaan-inventory-notices',journalKey='dukaan-inventory-restock-v1';
   const names={
     all:['All stock','كل المخزون'],attention:['Needs attention','بحاجة إلى متابعة'],low:['Low stock','مخزون منخفض'],
-    sold_out:['Sold out','نفد المخزون'],healthy:['In stock','مخزون كافٍ'],paused:['Paused','موقوف مؤقتاً']
+    sold_out:['Sold out','نفد المخزون'],healthy:['In stock','مخزون كافٍ'],paused:['Paused','موقوف مؤقتاً'],
+    archived:['Past combinations','التركيبات السابقة']
   };
   const errors={
     invalid_field:['Check the entered value and try again.','راجع القيمة المدخلة ثم حاول مجدداً.'],
@@ -40,6 +41,11 @@ const staffChainInventory=(()=>{
     pair(ServiceQuotes.metalColours[row.metal]),pair(ServiceQuotes.necklaceFinishes[row.finish])
   ].filter(Boolean).join(' · ');
   const view={state:'all',q:'',page:0,noticePage:0,sku:'',key:''};
+  const movementNames={
+    opening:['Opening balance','الرصيد الافتتاحي'],quote_approved:['Quote approved','تمت الموافقة على عرض السعر'],
+    restock:['Stock received','توريد مخزون'],correction:['Stock correction','تصحيح المخزون'],tracking_ended:['Tracking ended','انتهت متابعة المخزون']
+  };
+  let historySelection=null;
   const drafts=new Map(),pending=new Map(),working=new Set(),reading=new Set();
   // Use the last successful write even if one browser storage surface becomes unavailable.
   let journal=history.state?.[journalKey]||{version:0,items:[]};
@@ -142,6 +148,19 @@ const staffChainInventory=(()=>{
               ${Object.entries(names).map(([key,label])=>`<button class="cat-button" type="button" data-inventory-filter="${key}" aria-pressed="false">${esc(pair(label))} <span data-inventory-count="${key}"></span></button>`).join('')}</div>
             <div class="inv-selection" data-inventory-selection hidden><bdi data-inventory-selected-sku></bdi><button class="cat-text-link" type="button" data-inventory-reset>${tr('Show all stock','عرض كل المخزون')}</button></div>
             <section class="inv-retries" data-inventory-retries aria-labelledby="inventory-awaiting-title" hidden><h3 id="inventory-awaiting-title">${tr('Restocks awaiting confirmation','توريدات بانتظار التأكيد')}</h3><div data-inventory-retry-list></div></section>
+            <section class="inv-history" id="inventory-history" data-inventory-history aria-labelledby="inventory-history-heading" hidden>
+              <header><div><h3 id="inventory-history-heading" tabindex="-1">${tr('Stock history','سجلّ المخزون')}</h3>
+                <p class="inv-history-item"><bdi data-history-product dir="auto"></bdi> · <bdi data-history-chain dir="auto"></bdi> · <bdi data-history-sku dir="ltr"></bdi></p>
+                <p class="inv-history-spec" data-history-spec></p></div>
+                <button type="button" class="cat-button" data-inventory-history-close>${tr('Close history','إغلاق السجلّ')}</button></header>
+              <p class="inv-history-legacy" data-inventory-history-legacy hidden>${tr('Earlier stock records may be incomplete.','قد تكون سجلات المخزون السابقة غير مكتملة.')}</p>
+              <div class="inv-history-scroll" data-inventory-history-scroll role="region" aria-label="${tr('Stock movements, newest first','حركات المخزون، من الأحدث إلى الأقدم')}" tabindex="0" hidden>
+                <ol data-inventory-history-entries></ol></div>
+              <p class="inv-history-status" data-inventory-history-status role="status"></p><div class="inv-history-foot">
+                <small>${tr('Times are shown in Qatar time.','تُعرض الأوقات بتوقيت قطر.')}</small>
+                <button type="button" class="cat-button" data-inventory-history-retry hidden>${tr('Retry history','إعادة تحميل السجلّ')}</button>
+                <button type="button" class="cat-button" data-inventory-history-more hidden>${tr('Load older entries','تحميل الحركات الأقدم')}</button></div>
+            </section>
             <div class="inv-rows" data-inventory-rows></div><p class="inv-empty" data-inventory-empty hidden></p>${pager('stock')}
           </section>
           <section class="cat-panel inv-panel" id="inventory-notices" aria-labelledby="inventory-notice-title">
@@ -160,6 +179,7 @@ const staffChainInventory=(()=>{
       <dl class="inv-measures"><div><dt>${tr('Available','الكمية المتاحة')}</dt><dd data-inventory-quantity></dd></div>
         <div><dt>${tr('Low-stock threshold','حدّ انخفاض المخزون')}</dt><dd data-inventory-current-threshold></dd></div></dl>
       <span class="inv-state" data-inventory-state></span></div>
+      <div class="inv-row-actions"><button type="button" class="cat-text-link" data-inventory-history-toggle aria-expanded="false" aria-controls="inventory-history">${tr('Stock history','سجلّ المخزون')}</button>
       <details class="inv-controls"><summary data-inventory-manage>${tr('Manage stock','إدارة المخزون')}</summary>
         <div class="inv-forms"><form data-inventory-threshold-form><label>${tr('Alert when stock reaches','أرسل تنبيهاً عندما يبلغ المخزون')}
           <input type="text" inputmode="numeric" maxlength="9" data-inventory-threshold autocomplete="off"></label>
@@ -168,7 +188,7 @@ const staffChainInventory=(()=>{
         <form data-inventory-restock-form><label>${tr('Pieces to add','الكمية المراد إضافتها')}
           <input type="text" inputmode="numeric" maxlength="9" data-inventory-add autocomplete="off" required></label>
           <button class="cat-button cat-primary" type="submit" data-inventory-restock>${tr('Add stock','إضافة مخزون')}</button></form></div>
-      </details><p class="inv-feedback" data-inventory-row-status role="status" hidden></p>`;
+      </details></div><p class="inv-feedback" data-inventory-row-status role="status" hidden></p>`;
     return card;
   }
   function showText(node,value){if(node.textContent!==value)node.textContent=value;}
@@ -178,9 +198,13 @@ const staffChainInventory=(()=>{
     const el=sel=>node.querySelector(sel);
     showText(el('[data-inventory-product]'),pair(row.product));showText(el('[data-inventory-sku]'),row.sku);
     showText(el('[data-inventory-chain]'),pair(row.chain));showText(el('[data-inventory-spec]'),appearance(row));
-    showText(el('[data-inventory-quantity]'),num(row.quantity));el('[data-inventory-quantity]').dataset.value=row.quantity;
+    const archived=row.state==='archived';
+    el('[data-inventory-history-toggle]').setAttribute('aria-expanded',String(historySelection?.id===id));
+    el('.inv-measures').hidden=archived;el('details').hidden=archived;
+    showText(el('[data-inventory-quantity]'),archived?'':num(row.quantity));el('[data-inventory-quantity]').dataset.value=archived?'':row.quantity;
     showText(el('[data-inventory-current-threshold]'),row.threshold==null?tr('Off','معطّل'):num(row.threshold));
-    showText(el('[data-inventory-state]'),pair(names[row.state]));
+    showText(el('[data-inventory-state]'),archived?tr('Archived','مؤرشفة'):pair(names[row.state]));
+    if(archived){el('[data-inventory-row-status]').hidden=true;return;}
     if(!node.hasAttribute('data-initialized')){el('details').open=draft.open;node.dataset.initialized='';}
     else draft.open=el('details').open;
     const threshold=el('[data-inventory-threshold]'),add=el('[data-inventory-add]');
@@ -197,6 +221,134 @@ const staffChainInventory=(()=>{
     const feedback=el('[data-inventory-row-status]'),code=intent&&!restocking?'uncertain':draft.feedback;
     const message=pair(errors[code]);showText(feedback,message);feedback.hidden=!message;
     feedback.dataset.severity=code==='restocked'||code==='threshold_saved'?'success':'warning';
+  }
+  function movementMarkup(entry){
+    const delta=entry.change,balance=entry.balance,bookend=entry.kind==='opening'||entry.kind==='tracking_ended';
+    const deltaText=delta===null?(bookend?tr('Not applicable','لا ينطبق'):tr('Unknown','غير معروف')):
+      new Intl.NumberFormat(locale(),{signDisplay:'exceptZero'}).format(delta);
+    const balanceText=balance===null?(entry.kind==='tracking_ended'?tr('Untracked','غير متابَع'):tr('Unknown','غير معروف')):num(balance);
+    const quote=typeof entry.quoteId==='string'&&entry.quoteId;
+    const enquiry=typeof entry.enquiryId==='string'&&entry.enquiryId;
+    return `<div class="inv-movement-main"><strong>${esc(pair(movementNames[entry.kind]))}</strong>${timestamp(entry.occurredAt)}
+      ${quote||enquiry?`<div class="inv-movement-links">${quote?`<span>${tr('Quote','عرض السعر')} <bdi data-inventory-quote dir="ltr">${esc(quote)}</bdi></span>`:''}
+        ${enquiry?`<a class="cat-text-link" data-inventory-enquiry href="#/admin/enquiry/${encodeURIComponent(enquiry)}">${tr('View enquiry','عرض الاستفسار')}</a>`:''}</div>`:''}</div>
+      <dl><div><dt>${tr('Change in pieces','التغيّر في عدد القطع')}</dt><dd><bdi data-inventory-change data-value="${delta??''}" dir="${delta===null?'auto':'ltr'}">${esc(deltaText)}</bdi></dd></div>
+      <div><dt>${tr('Balance after','الرصيد بعدها')}</dt><dd><bdi data-inventory-balance data-value="${balance??''}" dir="${balance===null?'auto':'ltr'}">${esc(balanceText)}</bdi></dd></div></dl>`;
+  }
+  function mountHistory(root){
+    const panel=root.querySelector('[data-inventory-history]'),find=sel=>panel.querySelector(sel);
+    const list=find('[data-inventory-history-entries]'),scroll=find('[data-inventory-history-scroll]'),elements=new Map();
+    const retry=find('[data-inventory-history-retry]'),more=find('[data-inventory-history-more]'),status=find('[data-inventory-history-status]');
+    let controller,mode='',failure='',needsHead=false,alive=true;
+    function buttons(){
+      for(const control of root.querySelectorAll('[data-inventory-history-toggle]')){
+        const row=control.closest('[data-inventory-row]');
+        control.setAttribute('aria-expanded',String(historySelection?.id===identity(row.dataset.sku,row.dataset.key)));
+      }
+    }
+    function clear(){
+      controller?.abort();controller=null;needsHead=false;mode='';failure='';
+      list.replaceChildren();elements.clear();scroll.scrollTop=0;
+    }
+    function paint(){
+      const state=historySelection;panel.hidden=!state;
+      if(!state)return;
+      const row=state.row;
+      showText(find('[data-history-product]'),pair(row.product));showText(find('[data-history-chain]'),pair(row.chain));
+      showText(find('[data-history-sku]'),row.sku);showText(find('[data-history-spec]'),appearance(row));
+      find('[data-inventory-history-legacy]').hidden=!state.partial;
+      scroll.hidden=!state.entries.length;panel.setAttribute('aria-busy',String(!!mode));
+      let next=list.firstElementChild;
+      const present=new Set();
+      for(const entry of state.entries){
+        let item=elements.get(entry.id);
+        if(!item){
+          item=document.createElement('li');item.tabIndex=-1;item.dataset.inventoryHistoryEntry='';item.dataset.id=entry.id;item.dataset.kind=entry.kind;
+          item.innerHTML=movementMarkup(entry);elements.set(entry.id,item);
+        }
+        present.add(entry.id);if(item!==next)list.insertBefore(item,next);next=item.nextElementSibling;
+      }
+      for(const [id,item] of elements)if(!present.has(id)){item.remove();elements.delete(id);}
+      const text=failure==='denied'?pair(errors.not_authorized):failure?tr('Stock history could not be loaded.','تعذّر تحميل سجلّ المخزون.'):
+        mode==='older'?tr('Loading older entries…','جارٍ تحميل الحركات الأقدم…'):!state.loaded?tr('Loading stock history…','جارٍ تحميل سجلّ المخزون…'):
+        !state.entries.length?tr('No stock movements have been recorded.','لا توجد حركات مخزون مسجّلة.'):'';
+      showText(status,text);status.dataset.severity=failure?'warning':'';
+      retry.hidden=!failure;retry.disabled=!!mode;
+      more.hidden=!state.before||failure==='older';more.disabled=!!mode;
+    }
+    function validEntry(e){
+      return e&&typeof e.id==='string'&&Object.hasOwn(movementNames,e.kind)&&Number.isFinite(e.occurredAt)&&
+        (e.change===null||Number.isSafeInteger(e.change))&&(e.balance===null||Number.isSafeInteger(e.balance));
+    }
+    async function load(older=false){
+      const state=historySelection;
+      if(!alive||!state||older&&!state.before)return;
+      if(controller){if(!older)needsHead=true;return;}
+      const focused=document.activeElement,restore=focused===retry||focused===more;
+      let firstNew;
+      const request=new AbortController();controller=request;
+      mode=older?'older':'head';failure='';paint();
+      try{
+        const params={view:'history',sku:state.row.sku,key:state.row.key};
+        if(older)params.before=state.before;
+        const page=await api(params,null,request.signal);
+        if(!alive||historySelection!==state||request.signal.aborted)return;
+        if(identity(page.sku,page.key)!==state.id||!Array.isArray(page.entries)||!page.entries.every(validEntry)||
+          page.nextBefore!==null&&typeof page.nextBefore!=='string')throw Error('history');
+        const incoming=page.entries,previous=state.entries;
+        const incomingIDs=new Set(incoming.map(e=>e.id));
+        if(older){
+          const known=new Set(previous.map(e=>e.id));
+          const added=incoming.filter(e=>!known.has(e.id));firstNew=added[0]?.id;
+          state.entries=previous.concat(added);state.before=page.nextBefore;state.expanded=true;
+        }else if(state.expanded&&page.nextBefore&&previous.some(e=>incomingIDs.has(e.id))){
+          // The older cursor still points below the already loaded, immutable entries.
+          state.entries=incoming.concat(previous.filter(e=>!incomingIDs.has(e.id)));
+        }else{
+          // If entirely new pages appeared since the last refresh, restart at the new cursor
+          // so the next older page cannot skip unseen movements.
+          state.entries=incoming;state.before=page.nextBefore;state.expanded=false;
+        }
+        state.partial=page.legacyPartial===true;state.loaded=true;
+      }catch(e){
+        if(!alive||historySelection!==state||request.signal.aborted)return;
+        failure=denied(e)?'denied':older?'older':'head';
+        if(denied(e)){state.entries=[];state.before=null;state.partial=false;}
+      }finally{
+        if(controller===request){
+          controller=null;mode='';paint();
+          if(restore&&(document.activeElement===focused||document.activeElement===document.body)){
+            const nextFocus=failure?retry:elements.get(firstNew)||(!more.hidden?more:find('#inventory-history-heading'));
+            nextFocus.focus();
+          }
+          if(needsHead&&!failure){needsHead=false;load();}
+          else needsHead=false;
+        }
+      }
+    }
+    function close(returnFocus=true){
+      const id=historySelection?.id;historySelection=null;clear();paint();buttons();
+      if(returnFocus){
+        const row=[...root.querySelectorAll('[data-inventory-row]')].find(n=>identity(n.dataset.sku,n.dataset.key)===id);
+        (row?.querySelector('[data-inventory-history-toggle]')||root.querySelector('#inventory-stock-title')).focus();
+      }
+    }
+    function open(row){
+      const id=identity(row.sku,row.key);
+      if(historySelection?.id===id){close();return;}
+      clear();historySelection={id,row,entries:[],before:null,loaded:false,expanded:false,partial:false};
+      paint();buttons();find('#inventory-history-heading').focus();load();
+    }
+    panel.addEventListener('click',e=>{
+      if(e.target.closest('[data-inventory-history-close]'))close();
+      else if(e.target.closest('[data-inventory-history-more]'))load(true);
+      else if(e.target.closest('[data-inventory-history-retry]'))load(failure==='older');
+    });
+    panel.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();close();}});
+    return {open,close,refresh(rows){if(historySelection){
+      historySelection.row=rows.find(row=>identity(row.sku,row.key)===historySelection.id)||historySelection.row;
+      paint();load();
+    }},dispose(){alive=false;clear();}};
   }
   function noticeMarkup(item){
     const read=item.readAt!=null,notify=Object.hasOwn(names,item.kind)?pair(names[item.kind]):'';
@@ -215,6 +367,7 @@ const staffChainInventory=(()=>{
     const root=document.querySelector('[data-inventory-dashboard]'),find=sel=>root.querySelector(sel);
     const list=find('[data-inventory-rows]'),noticeList=find('[data-inventory-notices]'),work=find('[data-inventory-work]'),status=find('[data-inventory-status]');
     const search=find('[data-inventory-search]'),rowNodes=new Map(),rowsById=new Map();
+    const historyPanel=mountHistory(root);
     let alive=true,data=null,sequence=0,controller,searchTimer,noticeSignature='',retrySignature='',focusOn='',previousQuery='';
     current={refresh,paint,feedback,emailReady:()=>!!data?.emailReady};
     search.value=view.q;
@@ -247,8 +400,10 @@ const staffChainInventory=(()=>{
       badge(find('[data-inventory-badge]'),counts.unread);
       for(const button of root.querySelectorAll('[data-inventory-filter]')){
         const code=button.dataset.inventoryFilter;button.setAttribute('aria-pressed',String(view.state===code));
-        showText(button.querySelector('span'),num(counts[code]));
+        button.hidden=code==='archived'&&!counts.archived;
+        showText(button.querySelector('span'),num(counts[code]??0));
       }
+      showText(find('#inventory-stock-title'),view.state==='archived'?tr('Past combinations','التركيبات السابقة'):tr('Tracked combinations','تركيبات السلاسل المتابَعة'));
       const targeted=!!view.sku;
       find('[data-inventory-selection]').hidden=!targeted;
       showText(find('[data-inventory-selected-sku]'),view.sku);
@@ -287,8 +442,9 @@ const staffChainInventory=(()=>{
       showPager('notices',data.noticePage,pages(data.noticeTotal,data.noticePageSize));
       if(focusOn==='tuple'){
         const node=rowNodes.get(identity(view.sku,view.key));
-        if(node)node.querySelector('details').open=true;
-        (node?.querySelector('[data-inventory-manage]')||find('#inventory-stock-title')).focus();
+        const archived=node?.dataset.state==='archived';
+        if(node&&!archived)node.querySelector('details').open=true;
+        (node?.querySelector(archived?'[data-inventory-history-toggle]':'[data-inventory-manage]')||find('#inventory-stock-title')).focus();
       }else if(focusOn)find(focusOn).focus();
       focusOn='';
     }
@@ -304,6 +460,7 @@ const staffChainInventory=(()=>{
         const next=await api(params,null,controller.signal);
         if(!alive||ticket!==sequence)return;
         if(!next?.counts||!Array.isArray(next.rows)||!Array.isArray(next.notices)||!(next.pageSize>0)||!(next.noticePageSize>0))throw Error('storage_unavailable');
+        if(view.state==='archived'&&!next.counts.archived&&!view.sku){view.state='all';view.page=0;return refresh();}
         const last=Math.max(0,pages(next.total,next.pageSize)-1),lastNotice=Math.max(0,pages(next.noticeTotal,next.noticePageSize)-1);
         if(view.page>last||view.noticePage>lastNotice){view.page=Math.min(view.page,last);view.noticePage=Math.min(view.noticePage,lastNotice);return refresh();}
         if(!data||query!==previousQuery||status.dataset.loadError==='true'){feedback('');delete status.dataset.loadError;}
@@ -311,11 +468,12 @@ const staffChainInventory=(()=>{
           const draft=drafts.get(identity(row.sku,row.key));
           if(draft?.conflict&&draft.threshold){draft.threshold.expected=row.threshold;draft.conflict=false;}
         }
-        data=next;previousQuery=query;view.page=next.page;view.noticePage=next.noticePage;paint();
+        data=next;previousQuery=query;view.page=next.page;view.noticePage=next.noticePage;paint();historyPanel.refresh(next.rows);
       }catch(e){
         if(!alive||ticket!==sequence||e.name==='AbortError')return;
         feedback(textError(e),true);status.dataset.loadError='true';
         if(denied(e)){
+          historyPanel.close(false);
           data=null;work.hidden=true;find('[data-inventory-jump]').hidden=true;find('[data-inventory-access]').hidden=false;
           list.replaceChildren();noticeList.replaceChildren();rowNodes.clear();rowsById.clear();noticeSignature='';
           badge(find('[data-inventory-badge]'),null);
@@ -408,6 +566,7 @@ const staffChainInventory=(()=>{
       if(!info?.row)return;
       e.preventDefault();
       const {id,row,draft}=info;
+      if(row.state==='archived')return;
       if(form.matches('[data-inventory-restock-form]')){
         if(pending.has(id)){restock(pending.get(id));return;}
         const input=form.querySelector('[data-inventory-add]'),add=numberInput(input.value);
@@ -424,6 +583,7 @@ const staffChainInventory=(()=>{
       const b=e.target.closest('button');if(!b||b.disabled)return;
       if(b.hasAttribute('data-inventory-refresh')){refresh();return;}
       if(b.hasAttribute('data-inventory-jump')){find('#inventory-notice-title').focus();return;}
+      if(b.hasAttribute('data-inventory-history-toggle')){const info=rowFrom(b);if(info?.row)historyPanel.open(info.row);return;}
       const state=b.dataset.inventoryFilter;
       if(state){view.state=state;view.page=0;view.sku='';view.key='';refresh();return;}
       if(b.hasAttribute('data-inventory-reset')){
@@ -447,7 +607,7 @@ const staffChainInventory=(()=>{
     const cleanup=watch(root,refresh);refresh();
     return ()=>{
       for(const [id,node] of rowNodes)draftFor(id).open=node.querySelector('details').open;
-      alive=false;clearTimeout(searchTimer);controller?.abort();cleanup();
+      alive=false;clearTimeout(searchTimer);controller?.abort();historyPanel.dispose();cleanup();
       if(current?.refresh===refresh)current=null;
     };
   }

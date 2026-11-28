@@ -229,7 +229,7 @@ export async function writeEdits(db:D1Database,pending:Pending[]) {
   for(const {product,prior,stockEdits,thresholdEdits} of pending){
     if(product.template!=='name-necklace' && prior?.template!=='name-necklace')continue;
     const sku=product.sku.toLowerCase();
-    writes.push(...stockWrites(db,product,prior,stockEdits));
+    writes.push(...stockWrites(db,product,prior,stockEdits,now));
     if(thresholdEdits.length)writes.push(thresholdWrite(db,sku,thresholdEdits));
     const drops=stockEdits.flatMap(e=>e.expected!==null && e.quantity!==null && e.quantity<e.expected?
       [{sku,key:e.key,quantity:e.expected-e.quantity}]:[]);

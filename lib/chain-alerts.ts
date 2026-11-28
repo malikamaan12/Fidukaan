@@ -18,16 +18,29 @@ export function chainAlertLabels(sku:string,key:string,en:string|null,ar:string|
 }
 
 const perPage=24,noticesPerPage=12;
-const stateSql=`CASE WHEN s.state=0 THEN 'paused' WHEN s.quantity=0 THEN 'sold_out'
+const stateSql=`CASE WHEN s.state<0 THEN 'archived' WHEN s.state=0 THEN 'paused' WHEN s.quantity=0 THEN 'sold_out'
   WHEN s.quantity<=s.low_threshold THEN 'low' ELSE 'healthy' END`;
 const tracked='s.state>=0 AND s.quantity IS NOT NULL';
 const head=`FROM shop_chain_stock s JOIN shop_product_versions v ON v.sku_key=s.sku_key AND
   v.revision=(SELECT MAX(revision) FROM shop_product_versions WHERE sku_key=s.sku_key)`;
 const styleSql=(key:string)=>`substr(${key},1,instr(${key},'|')-1)`;
 const labelSql=(key:string)=>`json_extract(v.necklace_options,'$.chainStyle."'||${styleSql(key)}||'".label')`;
+// Older restock receipts and stock alerts can predate the movement ledger or outlive a removed tuple.
+const pastTuples=`SELECT k.sku_key,k.combination_key,NULL AS quantity,NULL AS low_threshold,-1 AS state FROM (
+    SELECT sku_key,combination_key FROM shop_chain_movements WHERE kind='tracking_ended' GROUP BY sku_key,combination_key
+    UNION SELECT sku_key,combination_key FROM shop_chain_stock WHERE state<0 AND quantity IS NOT NULL
+    UNION SELECT sku_key,combination_key FROM shop_chain_restocks GROUP BY sku_key,combination_key
+    UNION SELECT sku_key,combination_key FROM shop_chain_alerts GROUP BY sku_key,combination_key
+  ) k WHERE NOT EXISTS (SELECT 1 FROM shop_chain_stock s WHERE s.sku_key=k.sku_key AND s.combination_key=k.combination_key AND ${tracked})`;
+const pastHead=`FROM (${pastTuples}) s JOIN shop_product_versions v ON v.sku_key=s.sku_key AND v.revision=COALESCE(
+  (SELECT catalogue_revision FROM shop_chain_movements m WHERE m.sku_key=s.sku_key AND m.combination_key=s.combination_key ORDER BY m.id DESC LIMIT 1),
+  (SELECT catalogue_revision FROM shop_chain_alerts a WHERE a.sku_key=s.sku_key AND a.combination_key=s.combination_key ORDER BY a.created_at DESC,a.id DESC LIMIT 1),
+  (SELECT MAX(p.revision) FROM shop_product_versions p WHERE p.sku_key=s.sku_key AND
+    json_type(p.necklace_options,'$.chainStyle."'||${styleSql('s.combination_key')}||'".label')='array'),
+  (SELECT MAX(p.revision) FROM shop_product_versions p WHERE p.sku_key=s.sku_key))`;
 type LabelsRow={sku:string;combination_key:string;name_en:string|null;name_ar:string|null;chain_label:string|null};
 const display=(r:LabelsRow)=>chainAlertLabels(r.sku,r.combination_key,r.name_en,r.name_ar,r.chain_label);
-type StockRow=LabelsRow & {quantity:number;low_threshold:number|null;stock_state:string};
+type StockRow=LabelsRow & {quantity:number|null;low_threshold:number|null;stock_state:string};
 type NoticeRow=LabelsRow & {id:string;kind:string;quantity:number;low_threshold:number|null;created_at:number;read_at:number|null;mail_state:string};
 
 export function inventoryCounts(db:D1Database){
@@ -35,7 +48,7 @@ export function inventoryCounts(db:D1Database){
     COUNT(CASE WHEN s.state=1 AND s.quantity>0 AND s.quantity<=s.low_threshold THEN 1 END) AS low,
     COUNT(CASE WHEN s.state=1 AND s.quantity=0 THEN 1 END) AS sold_out,
     COUNT(CASE WHEN s.state=1 AND s.quantity>0 AND (s.low_threshold IS NULL OR s.quantity>s.low_threshold) THEN 1 END) AS healthy,
-    COUNT(CASE WHEN s.state=0 THEN 1 END) AS paused,(SELECT COUNT(*) FROM shop_chain_alerts WHERE read_at IS NULL) AS unread
+    COUNT(CASE WHEN s.state=0 THEN 1 END) AS paused,(SELECT COUNT(*) FROM (${pastTuples})) AS archived,(SELECT COUNT(*) FROM shop_chain_alerts WHERE read_at IS NULL) AS unread
     FROM shop_chain_stock s WHERE ${tracked}`).first();
 }
 function requestedPage(params:URLSearchParams,key:string) {
@@ -44,7 +57,7 @@ function requestedPage(params:URLSearchParams,key:string) {
   if(!/^\d{1,9}$/.test(raw))throw new InventoryError('invalid_field',400,key);
   return Number(raw);
 }
-function validateTuple(sku:unknown,key:unknown) {
+export function validateTuple(sku:unknown,key:unknown) {
   if(typeof sku!=='string' || !validSku(sku))throw new InventoryError('invalid_field',400,'sku');
   if(typeof key!=='string' || key.length>80)throw new InventoryError('invalid_field',400,'key');
   const [chainStyle,chainLength,metal,finish]=key.split('|');
@@ -57,15 +70,15 @@ function codesForSearch(options:Record<string,string[]>,term:string){
 export async function inventoryPage(db:D1Database,params:URLSearchParams){
   const filter=params.get('state')??'all',search=(params.get('q')??'').trim().toLowerCase();
   const pageIn=requestedPage(params,'page'),noticePageIn=requestedPage(params,'noticePage');
-  if(!['all','attention','low','sold_out','healthy','paused'].includes(filter))throw new InventoryError('invalid_field',400,'state');
+  if(!['all','attention','low','sold_out','healthy','paused','archived'].includes(filter))throw new InventoryError('invalid_field',400,'state');
   if(search.length>120)throw new InventoryError('invalid_field',400,'q');
-  const conditions=[tracked],args:string[]=[];
+  const tuple=params.has('sku') || params.has('key')?validateTuple(params.get('sku'),params.get('key')):null;
+  const archived=filter==='archived' || (filter==='all' && tuple!==null &&
+    !await db.prepare('SELECT 1 FROM shop_chain_stock s WHERE s.sku_key=? AND s.combination_key=? AND '+tracked).bind(tuple.sku,tuple.key).first());
+  const from=archived?pastHead:head,conditions=[archived?'s.state<0':tracked],args:string[]=[];
   if(filter==='attention')conditions.push("("+stateSql+") IN ('low','sold_out')");
-  else if(filter!=='all'){conditions.push('('+stateSql+')=?');args.push(filter);}
-  if(params.has('sku') || params.has('key')){
-    const tuple=validateTuple(params.get('sku'),params.get('key'));
-    conditions.push('s.sku_key=? AND s.combination_key=?');args.push(tuple.sku,tuple.key);
-  }
+  else if(filter!=='all' && filter!=='archived'){conditions.push('('+stateSql+')=?');args.push(filter);}
+  if(tuple){conditions.push('s.sku_key=? AND s.combination_key=?');args.push(tuple.sku,tuple.key);}
   if(search){
     const styles=codesForSearch(chainStyles,search),metal=codesForSearch(chainMetals,search),finish=codesForSearch(chainSurfaces,search);
     const ascii=search.replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632)).replace(/[۰-۹]/g,c=>String(c.charCodeAt(0)-1776)).replace(/٫/g,'.');
@@ -77,13 +90,13 @@ export async function inventoryPage(db:D1Database,params:URLSearchParams){
   }
   const where=' WHERE '+conditions.join(' AND ');
   const [counts,total,noticeTotal]=await Promise.all([inventoryCounts(db),
-    db.prepare('SELECT COUNT(*) '+head+where).bind(...args).first<number>('COUNT(*)'),
+    db.prepare('SELECT COUNT(*) '+from+where).bind(...args).first<number>('COUNT(*)'),
     db.prepare('SELECT COUNT(*) FROM shop_chain_alerts').first<number>('COUNT(*)')]);
   const page=Math.min(pageIn,Math.max(0,Math.ceil((total??0)/perPage)-1));
   const noticePage=Math.min(noticePageIn,Math.max(0,Math.ceil((noticeTotal??0)/noticesPerPage)-1));
   const [rows,notices]=await Promise.all([
     db.prepare(`SELECT v.sku,s.combination_key,s.quantity,s.low_threshold,v.name_en,v.name_ar,${labelSql('s.combination_key')} AS chain_label,
-      ${stateSql} AS stock_state ${head}${where} ORDER BY CASE WHEN s.state=0 THEN 3 WHEN s.quantity=0 THEN 0
+      ${stateSql} AS stock_state ${from}${where} ORDER BY CASE WHEN s.state=0 THEN 3 WHEN s.quantity=0 THEN 0
       WHEN s.quantity<=s.low_threshold THEN 1 ELSE 2 END,s.sku_key,s.combination_key LIMIT ? OFFSET ?`)
       .bind(...args,perPage,page*perPage).all<StockRow>(),
     db.prepare(`SELECT n.id,n.kind,n.quantity,n.low_threshold,n.created_at,n.read_at,n.mail_state,coalesce(v.sku,n.sku_key) AS sku,
@@ -126,14 +139,18 @@ export async function inventoryAction(db:D1Database,body:Record<string,unknown>)
     throw new InventoryError('invalid_field',400,'requestId');
   const id=requestId.toLowerCase();
   // Tie the increment to the first successful receipt, even across retries or intervening sales.
-  const [, ,receipts]=await db.batch<{sku_key:string;combination_key:string;added:number;result_quantity:number}>([
+  const results=await db.batch<{sku_key:string;combination_key:string;added:number;result_quantity:number}>([
     db.prepare(`INSERT INTO shop_chain_restocks (request_id,sku_key,combination_key,added,result_quantity,created_at)
       SELECT ?,sku_key,combination_key,?,quantity+?,? FROM shop_chain_stock WHERE ${tuple} AND quantity<=?
       ON CONFLICT(request_id) DO NOTHING`).bind(id,add,add,Date.now(),sku,key,chainStockLimit-add),
     db.prepare('UPDATE shop_chain_stock SET quantity=quantity+? WHERE '+tuple+' AND changes()=1').bind(add,sku,key),
+    db.prepare(`INSERT INTO shop_chain_movements (sku_key,combination_key,kind,source,change,balance,created_at,catalogue_revision)
+      SELECT r.sku_key,r.combination_key,'restock','restock/'||r.request_id,r.added,r.result_quantity,r.created_at,
+        (SELECT MAX(revision) FROM shop_product_versions WHERE sku_key=r.sku_key)
+      FROM shop_chain_restocks r WHERE changes()=1 AND r.request_id=?`).bind(id),
     db.prepare('SELECT sku_key,combination_key,added,result_quantity FROM shop_chain_restocks WHERE request_id=?').bind(id)
   ]);
-  const receipt=receipts.results[0];
+  const receipt=results[results.length-1].results[0];
   if(!receipt){
     if(!await exists())throw new InventoryError('not_found',404);
     throw new InventoryError('stock_limit',409,'add');

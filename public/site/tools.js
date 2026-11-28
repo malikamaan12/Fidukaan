@@ -142,7 +142,11 @@ const originalRender=render;render=function(){releaseProductStudio();releaseProd
     }
     else if(section==='catalogue')mountAdminCatalogue();
     else if(section==='inventory')releaseProductStudio=staffChainInventory.mount();
-    else loadAdmin();
+    else if(section==='enquiry' && /^#\/admin\/enquiry\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(location.hash)){
+      const id=location.hash.split('/')[3];
+      showEnquiry(id);
+      releaseProductStudio=()=>{if(adminState.id===id)adminState.id=null;};
+    }else loadAdmin();
     if(page==='admin'&&section!=='inventory'){
       const release=releaseProductStudio,stop=staffChainInventory.teamBadge();
       releaseProductStudio=()=>{stop();release();};
