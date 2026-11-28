@@ -1,6 +1,7 @@
 import {env} from 'cloudflare:workers';
 import {isStudioAdmin} from '../../../../lib/admin-access';
 import {InventoryError,inventoryAction,inventoryCounts,inventoryPage} from '../../../../lib/chain-alerts';
+import {chainHistoryCsv} from '../../../../lib/chain-history-csv';
 import {chainHistoryPage} from '../../../../lib/chain-history-read';
 import {chainAlertEmailReady} from '../../../../lib/chain-alert-mail';
 
@@ -13,7 +14,12 @@ export async function GET(request:Request){
   if(!env.DB)return json({error:'storage_unavailable'},503);
   try{
     const params=new URL(request.url).searchParams;
-    if(params.get('view')==='history')return json(await chainHistoryPage(env.DB,params));
+    if(params.get('view')==='history'){
+      const formats=params.getAll('format');
+      if(formats.length===1 && formats[0]==='csv')return await chainHistoryCsv(env.DB,params);
+      if(formats.length && (formats.length!==1 || formats[0]!=='json'))throw new InventoryError('invalid_field',400,'format');
+      return json(await chainHistoryPage(env.DB,params));
+    }
     if(params.get('view')==='summary')return json({counts:await inventoryCounts(env.DB)});
     return json({...await inventoryPage(env.DB,params),emailReady:chainAlertEmailReady(request)});
   }catch(error){return failure(error);}

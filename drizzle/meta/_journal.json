@@ -134,6 +134,13 @@
       "when": 1795849085263,
       "tag": "0018_chain_stock_history",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "6",
+      "when": 1795850147635,
+      "tag": "0019_chain_history_filters",
+      "breakpoints": true
     }
   ]
 }

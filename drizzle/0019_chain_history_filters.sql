@@ -1,0 +1,2 @@
+CREATE INDEX `chain_movement_date` ON `shop_chain_movements` (`sku_key`,`combination_key`,`created_at`);--> statement-breakpoint
+CREATE INDEX `chain_movement_kind` ON `shop_chain_movements` (`sku_key`,`combination_key`,`kind`,`id`);

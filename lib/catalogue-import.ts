@@ -72,7 +72,7 @@ function needsTextMarker(value:string,sku=false) {
 function unescapeCell(value:string,sku=false) {
   return value.startsWith("'") && needsTextMarker(value.slice(1),sku)?value.slice(1):value;
 }
-function csvCell(value:string,sku=false) {
+export function csvCell(value:string,sku=false) {
   const marked=needsTextMarker(value,sku)?"'"+value:value;
   return '"'+marked.replace(/"/g,'""')+'"';
 }

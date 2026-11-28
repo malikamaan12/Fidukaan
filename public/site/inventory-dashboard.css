@@ -49,9 +49,28 @@
 .inv-page .inv-history dl { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:0 }
 .inv-page .inv-history dd { margin:3px 0 0; font-weight:700; line-height:1.4; font-variant-numeric:tabular-nums }
 .inv-page .inv-history-foot { align-items:center }
+.inv-page .inv-hfilters { margin-block:14px 10px; padding-block:11px 9px; border-block:1px solid #cbd6e5 }
+.inv-page .inv-hfilters fieldset { margin:0; padding:0; min-inline-size:0; border:0 }
+.inv-page .inv-hfilters legend { margin-block-end:8px; padding:0; font-weight:700; font-size:.94rem; line-height:1.45 }
+.inv-page .inv-hfilter-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) minmax(0,1.35fr); gap:8px 12px }
+.inv-page .inv-hfilter-fields label,.inv-page .inv-hdownload label { display:grid; gap:3px; min-width:0; font-size:.82rem; font-weight:650; line-height:1.5 }
+.inv-page .inv-hfilter-fields :is(input,select),.inv-page .inv-hdownload select { box-sizing:border-box; min-width:0; width:100%; min-height:40px; padding:7px 9px; background:#fff; color:var(--cat-ink); border:1px solid #92a2b7; border-radius:7px; font:inherit; font-weight:500; font-size:1rem; line-height:1.4 }
+.inv-page .inv-hfilters input[aria-invalid=true] { border-color:#a53b38; box-shadow:0 0 0 1px #a53b38 }
+.inv-page .inv-hfilter-bottom,.inv-page .inv-hfilter-bottom>div,.inv-page .inv-hdownload { display:flex; flex-wrap:wrap; align-items:center; gap:5px 12px }
+.inv-page .inv-hfilter-bottom { justify-content:space-between; margin-block-start:7px }
+.inv-page .inv-hfilter-bottom small { color:var(--cat-muted); font-size:.8rem; line-height:1.5 }
+.inv-page .inv-hdownload { align-items:end; margin-block-start:12px; padding-block-start:12px; border-block-start:1px solid #cbd6e5 }
+.inv-page .inv-hdownload label { width:min(100%,265px) }
+.inv-page .inv-hdownload .inv-history-status { flex-basis:100%; margin:0 }
 @media(max-width:620px){
   .inv-page .inv-row-actions:has(details[open]) { grid-template-columns:1fr }
   .inv-page .inv-history li { grid-template-columns:1fr }
+  .inv-page .inv-hfilter-fields { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .inv-page .inv-hfilter-fields label:last-child { grid-column:1/-1 }
+}
+@media(max-width:420px){
+  .inv-page .inv-hfilter-fields { grid-template-columns:1fr }
+  .inv-page .inv-hdownload label { width:100% }
 }
 .inv-page .inv-controls summary { width:fit-content; padding:6px 0; color:#164eb4; font-size:.9rem; font-weight:650; text-decoration:underline; text-underline-offset:.18em; cursor:pointer }
 .inv-page .inv-forms { display:grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap:18px; margin-block-start:6px; max-width:850px; padding:15px 18px; border-radius:9px; background:#f3f6fa }

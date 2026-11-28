@@ -41,11 +41,21 @@ const staffChainInventory=(()=>{
     pair(ServiceQuotes.metalColours[row.metal]),pair(ServiceQuotes.necklaceFinishes[row.finish])
   ].filter(Boolean).join(' · ');
   const view={state:'all',q:'',page:0,noticePage:0,sku:'',key:''};
-  const movementNames={
-    opening:['Opening balance','الرصيد الافتتاحي'],quote_approved:['Quote approved','تمت الموافقة على عرض السعر'],
-    restock:['Stock received','توريد مخزون'],correction:['Stock correction','تصحيح المخزون'],tracking_ended:['Tracking ended','انتهت متابعة المخزون']
+  const movementNames=ServiceQuotes.chainMovementNames;
+  const csvMessages={
+    preparing:['Preparing CSV…','جارٍ تجهيز ملف CSV…'],started:['CSV download started.','بدأ تنزيل ملف CSV.'],
+    cancelled:['CSV download cancelled.','أُلغي تنزيل ملف CSV.'],denied:errors.not_authorized,
+    changed:['The catalogue changed during export. Download again to use its current details.','تغيّر الكتالوج أثناء التصدير. أعد التنزيل لاستخدام تفاصيله الحالية.'],
+    failed:['The CSV could not be downloaded. Please try again.','تعذّر تنزيل ملف CSV. حاول مجدداً.']
   };
   let historySelection=null;
+  let historyExportLanguage='auto';
+  const emptyHistoryFilters=()=>({from:'',to:'',kind:'all'});
+  const sameHistoryFilters=(a,b)=>a.from===b.from&&a.to===b.to&&a.kind===b.kind;
+  function historyParams(state){
+    const {from,to,kind}=state.applied;
+    return {view:'history',sku:state.row.sku,key:state.row.key,...(from?{from}:{}),...(to?{to}:{}),...(kind==='all'?{}:{kind})};
+  }
   const drafts=new Map(),pending=new Map(),working=new Set(),reading=new Set();
   // Use the last successful write even if one browser storage surface becomes unavailable.
   let journal=history.state?.[journalKey]||{version:0,items:[]};
@@ -153,6 +163,17 @@ const staffChainInventory=(()=>{
                 <p class="inv-history-item"><bdi data-history-product dir="auto"></bdi> · <bdi data-history-chain dir="auto"></bdi> · <bdi data-history-sku dir="ltr"></bdi></p>
                 <p class="inv-history-spec" data-history-spec></p></div>
                 <button type="button" class="cat-button" data-inventory-history-close>${tr('Close history','إغلاق السجلّ')}</button></header>
+              <form class="inv-hfilters" data-inventory-history-filters novalidate>
+                <fieldset><legend>${tr('Filter movements','تصفية حركات المخزون')}</legend><div class="inv-hfilter-fields">
+                  <label>${tr('From date','من تاريخ')}<input type="date" data-inventory-history-from min="0001-01-01" max="9999-12-31" aria-describedby="inventory-filter-hint inventory-filter-feedback"></label>
+                  <label>${tr('To date','إلى تاريخ')}<input type="date" data-inventory-history-to min="0001-01-01" max="9999-12-31" aria-describedby="inventory-filter-hint inventory-filter-feedback"></label>
+                  <label>${tr('Movement type','نوع الحركة')}<select data-inventory-history-kind><option value="all">${tr('All movements','كل الحركات')}</option>
+                    ${Object.entries(movementNames).map(([key,label])=>`<option value="${key}">${esc(pair(label))}</option>`).join('')}</select></label></div></fieldset>
+                <div class="inv-hfilter-bottom"><small id="inventory-filter-hint">${tr('Dates include the full day in Qatar.','تشمل التواريخ اليوم كاملاً بتوقيت قطر.')}</small>
+                  <div><button type="submit" class="cat-button" data-inventory-history-apply>${tr('Apply filters','تطبيق التصفية')}</button>
+                  <button type="button" class="cat-text-link" data-inventory-history-clear>${tr('Clear filters','مسح التصفية')}</button></div></div>
+                <p class="inv-history-status" id="inventory-filter-feedback" data-inventory-history-filter-status role="status"></p>
+              </form>
               <p class="inv-history-legacy" data-inventory-history-legacy hidden>${tr('Earlier stock records may be incomplete.','قد تكون سجلات المخزون السابقة غير مكتملة.')}</p>
               <div class="inv-history-scroll" data-inventory-history-scroll role="region" aria-label="${tr('Stock movements, newest first','حركات المخزون، من الأحدث إلى الأقدم')}" tabindex="0" hidden>
                 <ol data-inventory-history-entries></ol></div>
@@ -160,6 +181,12 @@ const staffChainInventory=(()=>{
                 <small>${tr('Times are shown in Qatar time.','تُعرض الأوقات بتوقيت قطر.')}</small>
                 <button type="button" class="cat-button" data-inventory-history-retry hidden>${tr('Retry history','إعادة تحميل السجلّ')}</button>
                 <button type="button" class="cat-button" data-inventory-history-more hidden>${tr('Load older entries','تحميل الحركات الأقدم')}</button></div>
+              <div class="inv-hdownload" data-inventory-export-controls><label>${tr('CSV language','لغة ملف CSV')}
+                <select data-inventory-export-language><option value="auto">${tr('Dashboard language (English)','لغة اللوحة (العربية)')}</option>
+                  <option value="en" lang="en">English</option><option value="ar" lang="ar">العربية</option></select></label>
+                <button type="button" class="cat-button" data-inventory-export>${tr('Download CSV','تنزيل ملف CSV')}</button>
+                <button type="button" class="cat-text-link" data-inventory-export-cancel hidden>${tr('Cancel download','إلغاء التنزيل')}</button>
+                <p class="inv-history-status" data-inventory-export-status role="status"></p></div>
             </section>
             <div class="inv-rows" data-inventory-rows></div><p class="inv-empty" data-inventory-empty hidden></p>${pager('stock')}
           </section>
@@ -239,6 +266,9 @@ const staffChainInventory=(()=>{
     const panel=root.querySelector('[data-inventory-history]'),find=sel=>panel.querySelector(sel);
     const list=find('[data-inventory-history-entries]'),scroll=find('[data-inventory-history-scroll]'),elements=new Map();
     const retry=find('[data-inventory-history-retry]'),more=find('[data-inventory-history-more]'),status=find('[data-inventory-history-status]');
+    const form=find('[data-inventory-history-filters]'),from=find('[data-inventory-history-from]'),to=find('[data-inventory-history-to]'),kind=find('[data-inventory-history-kind]');
+    const csvLanguage=find('[data-inventory-export-language]'),exportButton=find('[data-inventory-export]'),cancelButton=find('[data-inventory-export-cancel]');
+    let boundState,csvController;
     let controller,mode='',failure='',needsHead=false,alive=true;
     function buttons(){
       for(const control of root.querySelectorAll('[data-inventory-history-toggle]')){
@@ -246,18 +276,52 @@ const staffChainInventory=(()=>{
         control.setAttribute('aria-expanded',String(historySelection?.id===identity(row.dataset.sku,row.dataset.key)));
       }
     }
-    function clear(){
+    function stopList(){
       controller?.abort();controller=null;needsHead=false;mode='';failure='';
+    }
+    function stopCSV(message='cancelled'){
+      if(!csvController)return;
+      csvController.abort();csvController=null;
+      if(historySelection)historySelection.exportStatus=message;
+    }
+    function clear(){
+      stopList();stopCSV();boundState=null;
       list.replaceChildren();elements.clear();scroll.scrollTop=0;
+    }
+    function filterIssue(state){
+      if(state.badFrom||state.badTo)return 'date';
+      return state.draft.from&&state.draft.to&&state.draft.from>state.draft.to?'range':'';
+    }
+    function unapplied(state){return !!filterIssue(state)||!sameHistoryFilters(state.draft,state.applied);}
+    function paintControls(state){
+      if(boundState!==state){
+        from.value=state.draft.from;to.value=state.draft.to;kind.value=state.draft.kind;
+        csvLanguage.value=historyExportLanguage;boundState=state;
+      }
+      const issue=filterIssue(state),dirty=unapplied(state);
+      from.setAttribute('aria-invalid',String(!!state.badFrom));
+      to.setAttribute('aria-invalid',String(!!state.badTo||issue==='range'));
+      const guidance=issue==='range'?tr('Choose an end date on or after the start date.','اختر تاريخ انتهاء يوافق تاريخ البدء أو يليه.'):
+        issue==='date'?tr('Enter a complete date or clear the date field.','أدخل تاريخاً كاملاً أو امسح حقل التاريخ.'):
+        dirty?tr('Apply your filters to view or download matching movements.','طبّق التصفية لعرض الحركات المطابقة أو تنزيلها.'):'';
+      const feedback=find('[data-inventory-history-filter-status]');showText(feedback,guidance);feedback.dataset.severity=issue?'warning':'';
+      find('[data-inventory-history-apply]').disabled=!!issue||!dirty;
+      find('[data-inventory-history-clear]').disabled=!dirty&&sameHistoryFilters(state.applied,emptyHistoryFilters());
+      exportButton.disabled=!!csvController||dirty||!state.loaded||failure==='denied';
+      cancelButton.hidden=!csvController;
+      const csvFeedback=find('[data-inventory-export-status]');
+      showText(csvFeedback,pair(csvMessages[state.exportStatus]));csvFeedback.dataset.severity=['denied','changed','failed'].includes(state.exportStatus)?'warning':'';
     }
     function paint(){
       const state=historySelection;panel.hidden=!state;
       if(!state)return;
       const row=state.row;
+      paintControls(state);
+      const dirty=unapplied(state);
       showText(find('[data-history-product]'),pair(row.product));showText(find('[data-history-chain]'),pair(row.chain));
       showText(find('[data-history-sku]'),row.sku);showText(find('[data-history-spec]'),appearance(row));
-      find('[data-inventory-history-legacy]').hidden=!state.partial;
-      scroll.hidden=!state.entries.length;panel.setAttribute('aria-busy',String(!!mode));
+      find('[data-inventory-history-legacy]').hidden=dirty||!state.partial;
+      scroll.hidden=dirty||!state.entries.length;panel.setAttribute('aria-busy',String(!!mode));
       let next=list.firstElementChild;
       const present=new Set();
       for(const entry of state.entries){
@@ -269,12 +333,13 @@ const staffChainInventory=(()=>{
         present.add(entry.id);if(item!==next)list.insertBefore(item,next);next=item.nextElementSibling;
       }
       for(const [id,item] of elements)if(!present.has(id)){item.remove();elements.delete(id);}
-      const text=failure==='denied'?pair(errors.not_authorized):failure?tr('Stock history could not be loaded.','تعذّر تحميل سجلّ المخزون.'):
+      const text=dirty?'':failure==='denied'?pair(errors.not_authorized):failure?tr('Stock history could not be loaded.','تعذّر تحميل سجلّ المخزون.'):
         mode==='older'?tr('Loading older entries…','جارٍ تحميل الحركات الأقدم…'):!state.loaded?tr('Loading stock history…','جارٍ تحميل سجلّ المخزون…'):
-        !state.entries.length?tr('No stock movements have been recorded.','لا توجد حركات مخزون مسجّلة.'):'';
+        !state.entries.length?(sameHistoryFilters(state.applied,emptyHistoryFilters())?tr('No stock movements have been recorded.','لا توجد حركات مخزون مسجّلة.'):
+          tr('No movements match these filters.','لا توجد حركات تطابق هذه التصفية.')):'';
       showText(status,text);status.dataset.severity=failure?'warning':'';
-      retry.hidden=!failure;retry.disabled=!!mode;
-      more.hidden=!state.before||failure==='older';more.disabled=!!mode;
+      retry.hidden=dirty||!failure;retry.disabled=!!mode;
+      more.hidden=dirty||!state.before||failure==='older';more.disabled=!!mode;
     }
     function validEntry(e){
       return e&&typeof e.id==='string'&&Object.hasOwn(movementNames,e.kind)&&Number.isFinite(e.occurredAt)&&
@@ -282,14 +347,14 @@ const staffChainInventory=(()=>{
     }
     async function load(older=false){
       const state=historySelection;
-      if(!alive||!state||older&&!state.before)return;
+      if(!alive||!state||unapplied(state)||older&&!state.before)return;
       if(controller){if(!older)needsHead=true;return;}
       const focused=document.activeElement,restore=focused===retry||focused===more;
       let firstNew;
       const request=new AbortController();controller=request;
       mode=older?'older':'head';failure='';paint();
       try{
-        const params={view:'history',sku:state.row.sku,key:state.row.key};
+        const params=historyParams(state);
         if(older)params.before=state.before;
         const page=await api(params,null,request.signal);
         if(!alive||historySelection!==state||request.signal.aborted)return;
@@ -336,15 +401,102 @@ const staffChainInventory=(()=>{
     function open(row){
       const id=identity(row.sku,row.key);
       if(historySelection?.id===id){close();return;}
-      clear();historySelection={id,row,entries:[],before:null,loaded:false,expanded:false,partial:false};
+      clear();historySelection={id,row,entries:[],before:null,loaded:false,expanded:false,partial:false,
+        applied:emptyHistoryFilters(),draft:emptyHistoryFilters(),badFrom:false,badTo:false,exportStatus:''};
       paint();buttons();find('#inventory-history-heading').focus();load();
     }
+    function captureDraft(){
+      const state=historySelection;if(!state)return;
+      const selection={from:from.value,to:to.value,kind:kind.value};
+      const invalid=field=>field.validity.badInput||field.validity.rangeUnderflow||field.validity.rangeOverflow;
+      const badFrom=invalid(from),badTo=invalid(to);
+      if(sameHistoryFilters(state.draft,selection)&&state.badFrom===badFrom&&state.badTo===badTo)return;
+      stopList();stopCSV();
+      state.draft=selection;state.badFrom=badFrom;state.badTo=badTo;
+      if(state.exportStatus!=='cancelled')state.exportStatus='';
+      paint();
+      if(!unapplied(state))load();
+    }
+    function applyFilters(reset=false){
+      const state=historySelection;if(!state)return;
+      if(!reset){
+        captureDraft();
+        if(filterIssue(state)){(state.badFrom?from:to).focus();return;}
+      }
+      clear();
+      state.draft=reset?emptyHistoryFilters():{...state.draft};
+      state.applied={...state.draft};state.badFrom=false;state.badTo=false;state.exportStatus='';
+      state.entries=[];state.before=null;state.expanded=false;state.partial=false;state.loaded=false;
+      paint();load();
+    }
+    function csvFilename(response){
+      const match=/(?:^|;)\s*filename\s*=\s*(?:"([^"]+)"|([^;]+))/i.exec(response.headers.get('Content-Disposition')||'');
+      const name=(match?.[1]||match?.[2]||'').trim();
+      if(!/^[\x20-\x7e]+$/.test(name)||/[/\\:*?"<>|]/.test(name)||!(/\.csv$/i.test(name)))throw Error('filename');
+      return name;
+    }
+    async function exportCSV(){
+      const state=historySelection;
+      if(csvController||!state||unapplied(state)||!state.loaded||failure==='denied')return;
+      const request=new AbortController();csvController=request;
+      const valid=()=>alive&&csvController===request&&historySelection===state&&!request.signal.aborted;
+      const selectedLanguage=historyExportLanguage==='auto'?lang:historyExportLanguage;
+      const params={...historyParams(state),format:'csv',part:'1',lang:selectedLanguage};
+      const chunks=[],seen=new Set();let filename,revision,cursor;
+      state.exportStatus='preparing';paintControls(state);
+      try{
+        do{
+          const query=new URLSearchParams(params);
+          if(cursor){query.set('before',cursor);query.set('revision',revision);}
+          const response=await fetch(endpoint+'?'+query,{credentials:'same-origin',cache:'no-store',signal:request.signal,redirect:'error'});
+          if(!valid())return;
+          if(!response.ok)throw Object.assign(Error('export'),{status:response.status});
+          if(!/^text\/csv(?:\s*;|$)/i.test(response.headers.get('Content-Type')||''))throw Error('csv');
+          const currentRevision=response.headers.get('X-History-Revision');
+          if(!chunks.length){
+            filename=csvFilename(response);
+            if(!/^\d+$/.test(currentRevision||''))throw Error('revision');
+            revision=currentRevision;
+          }else if(currentRevision!==null&&currentRevision!==revision)throw Object.assign(Error('revision'),{status:409});
+          const bytes=await response.blob();
+          if(!valid())return;
+          chunks.push(bytes);
+          cursor=response.headers.get('X-History-Next');
+          if(cursor){if(seen.has(cursor))throw Error('cursor');seen.add(cursor);}
+        }while(cursor);
+        // Preserve the server's BOM, header and bytes. Expose a download only after the last part.
+        const file=new Blob(chunks,{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(file);
+        const link=document.createElement('a');link.href=url;link.download=filename;
+        try{document.body.append(link);link.click();}
+        finally{link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
+        state.exportStatus='started';
+      }catch(err){
+        if(!valid())return;
+        state.exportStatus=denied(err)?'denied':err.status===409?'changed':'failed';
+        if(denied(err))current?.refresh();
+      }finally{
+        if(csvController===request){csvController=null;if(alive&&historySelection===state)paintControls(state);}
+      }
+    }
+    form.addEventListener('input',captureDraft);
+    form.addEventListener('change',captureDraft);
+    form.addEventListener('submit',e=>{e.preventDefault();applyFilters();});
+    csvLanguage.addEventListener('change',()=>{
+      stopCSV();historyExportLanguage=csvLanguage.value;
+      if(historySelection){if(historySelection.exportStatus!=='cancelled')historySelection.exportStatus='';paintControls(historySelection);}
+    });
     panel.addEventListener('click',e=>{
       if(e.target.closest('[data-inventory-history-close]'))close();
+      else if(e.target.closest('[data-inventory-history-clear]'))applyFilters(true);
+      else if(e.target.closest('[data-inventory-export]')&&(e.detail<=1||historySelection?.exportStatus!=='started'))exportCSV();
+      else if(e.target.closest('[data-inventory-export-cancel]')){stopCSV();if(historySelection)paintControls(historySelection);}
       else if(e.target.closest('[data-inventory-history-more]'))load(true);
       else if(e.target.closest('[data-inventory-history-retry]'))load(failure==='older');
     });
-    panel.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();close();}});
+    panel.addEventListener('keydown',e=>{
+      if(e.repeat&&e.target===exportButton&&['Enter',' '].includes(e.key))e.preventDefault();
+      if(e.key==='Escape'){e.preventDefault();close();}
+    });
     return {open,close,refresh(rows){if(historySelection){
       historySelection.row=rows.find(row=>identity(row.sku,row.key)===historySelection.id)||historySelection.row;
       paint();load();

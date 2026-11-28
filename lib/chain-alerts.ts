@@ -32,16 +32,30 @@ const pastTuples=`SELECT k.sku_key,k.combination_key,NULL AS quantity,NULL AS lo
     UNION SELECT sku_key,combination_key FROM shop_chain_restocks GROUP BY sku_key,combination_key
     UNION SELECT sku_key,combination_key FROM shop_chain_alerts GROUP BY sku_key,combination_key
   ) k WHERE NOT EXISTS (SELECT 1 FROM shop_chain_stock s WHERE s.sku_key=k.sku_key AND s.combination_key=k.combination_key AND ${tracked})`;
-const pastHead=`FROM (${pastTuples}) s JOIN shop_product_versions v ON v.sku_key=s.sku_key AND v.revision=COALESCE(
+const pastRevision=`COALESCE(
   (SELECT catalogue_revision FROM shop_chain_movements m WHERE m.sku_key=s.sku_key AND m.combination_key=s.combination_key ORDER BY m.id DESC LIMIT 1),
   (SELECT catalogue_revision FROM shop_chain_alerts a WHERE a.sku_key=s.sku_key AND a.combination_key=s.combination_key ORDER BY a.created_at DESC,a.id DESC LIMIT 1),
   (SELECT MAX(p.revision) FROM shop_product_versions p WHERE p.sku_key=s.sku_key AND
     json_type(p.necklace_options,'$.chainStyle."'||${styleSql('s.combination_key')}||'".label')='array'),
   (SELECT MAX(p.revision) FROM shop_product_versions p WHERE p.sku_key=s.sku_key))`;
+const pastHead=`FROM (${pastTuples}) s JOIN shop_product_versions v ON v.sku_key=s.sku_key AND v.revision=${pastRevision}`;
 type LabelsRow={sku:string;combination_key:string;name_en:string|null;name_ar:string|null;chain_label:string|null};
 const display=(r:LabelsRow)=>chainAlertLabels(r.sku,r.combination_key,r.name_en,r.name_ar,r.chain_label);
 type StockRow=LabelsRow & {quantity:number|null;low_threshold:number|null;stock_state:string};
 type NoticeRow=LabelsRow & {id:string;kind:string;quantity:number;low_threshold:number|null;created_at:number;read_at:number|null;mail_state:string};
+
+// An export pins its labels to a catalogue version so a rename midway through the download cannot split a report.
+export async function chainHistoryLabels(db:D1Database,sku:string,key:string,revision:number|null){
+  const selectRevision=revision!==null?'?3':`CASE WHEN EXISTS (SELECT 1 FROM shop_chain_stock live
+      WHERE live.sku_key=s.sku_key AND live.combination_key=s.combination_key AND live.state>=0 AND live.quantity IS NOT NULL)
+    THEN (SELECT MAX(v.revision) FROM shop_product_versions v WHERE v.sku_key=s.sku_key) ELSE ${pastRevision} END`;
+  const row=await db.prepare(`WITH s(sku_key,combination_key) AS (VALUES (?1,?2))
+    SELECT v.sku,v.revision,s.combination_key,v.name_en,v.name_ar,${labelSql('s.combination_key')} AS chain_label
+    FROM s JOIN shop_product_versions v ON v.sku_key=s.sku_key AND v.revision=${selectRevision}`)
+    .bind(sku,key,...(revision===null?[]:[revision])).first<LabelsRow & {revision:number}>();
+  if(!row && revision!==null && revision!==0)throw new InventoryError('invalid_field',400,'revision');
+  return {...(row?display(row):chainAlertLabels(sku,key,null,null,null)),revision:row?.revision??0};
+}
 
 export function inventoryCounts(db:D1Database){
   return db.prepare(`SELECT COUNT(*) AS "all",COUNT(CASE WHEN s.state=1 AND (s.quantity=0 OR s.quantity<=s.low_threshold) THEN 1 END) AS attention,

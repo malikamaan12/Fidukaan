@@ -80,6 +80,8 @@ export const shopChainMovements = sqliteTable('shop_chain_movements', {
   createdAt:integer('created_at').notNull(), quoteId:text('quote_id'), catalogueRevision:integer('catalogue_revision').notNull()
 }, t=>[uniqueIndex('chain_movement_source').on(t.skuKey,t.combinationKey,t.source),
   index('chain_movement_history').on(t.skuKey,t.combinationKey,t.id),
+  index('chain_movement_date').on(t.skuKey,t.combinationKey,t.createdAt),
+  index('chain_movement_kind').on(t.skuKey,t.combinationKey,t.kind,t.id),
   index('chain_movement_closed').on(t.skuKey,t.combinationKey).where(sql`${t.kind}='tracking_ended'`)]);
 
 export const partnerAccounts = sqliteTable('partner_accounts', {
