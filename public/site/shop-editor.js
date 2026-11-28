@@ -48,7 +48,8 @@ function mountShopDesigner(host,listingSku,id,destination='bag'){
   const backPath=shopDestinationPath(destination),backLabel=shopDestinationLabel(destination);
   let alive=true,dispose=()=>{},pending=false,releaseLogo=null;
   async function start(){
-    const line=id?(await getShopBag(destination)).lines.find(l=>l.id===id&&l.sku===sku&&shopLineSku(l)===product.sku):null;
+    const stored=id||sku==='name-necklace'?await getShopBag(destination):null;
+    const line=id?stored.lines.find(l=>l.id===id&&l.sku===sku&&shopLineSku(l)===product.sku):null;
     if(!alive)return;
     if(id&&!line)throw Error('stale');
     let session=shopStudioSessions.get(key);
@@ -58,7 +59,9 @@ function mountShopDesigner(host,listingSku,id,destination='bag'){
       session={state:shopBuilderState(sku,line),template:sku,stamp:line?.stamp};shopStudioSessions.set(key,session);
     }
     const state=session.state;
-    const shop={sku,product,state,editing:Boolean(id),
+    const otherChains=lines=>lines.filter(l=>l.sku==='name-necklace'&&l.id!==id);
+    const shop={sku,product,state,editing:Boolean(id),otherChainLines:otherChains(stored?.lines||[]),
+      async refreshChainLines(){const latest=await getShopBag(destination);if(alive)shop.otherChainLines=otherChains(latest.lines);},
       navigation:()=>studioNavigation(backPath,backLabel),
       back:()=>`<a class="shop-studio-back" href="${destination==='box'?boxPath:'#/shop/'+encodeURIComponent(product.sku)}">${destination==='box'?backLabel:esc(shopPair(product.name))} <span aria-hidden="true">↗</span></a>`,
       action:()=>shopSaveLabel(destination,id),
@@ -68,7 +71,7 @@ function mountShopDesigner(host,listingSku,id,destination='bag'){
         const qty=shopCount(raw);if(!qty){el.textContent='—';return;}
         const r=Q.shopLineRates(shopListingLine(product,{quantity:qty,spec}));el.textContent=shopMoney((Math.round(r.setup*100)+Math.round(r.unit*100)*qty)/100);
       },
-      issue(code){const el=host.querySelector('[data-shop-issue]');if(el)el.textContent=shopFailure(Error(code));},
+      issue(error){const el=host.querySelector('[data-shop-issue]');if(el)el.textContent=shopFailure(typeof error==='string'?Error(error):error);},
       async save(spec,raw,file,quotedProduct=product){
         if(pending||!alive)return;const qty=shopCount(raw);if(!qty){shop.issue('quantity');return;}
         pending=true;host.setAttribute('aria-busy','true');
@@ -77,7 +80,7 @@ function mountShopDesigner(host,listingSku,id,destination='bag'){
           if(state.artUrl)releaseLogo=state.artUrl;
           shopStudioSessions.delete(key);
           if(alive){if(destination==='box')boxReviewOnReturn=true;location.hash=backPath;}
-        }catch(err){if(alive)shop.issue(err.message);}
+        }catch(err){if(alive)shop.issue(err);}
         finally{pending=false;if(alive)host.removeAttribute('aria-busy');}
       }
     };

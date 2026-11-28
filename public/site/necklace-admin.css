@@ -58,6 +58,7 @@
 .neck-admin-stock {min-width:0;margin:0;padding:9px clamp(9px,1.4vw,14px) 12px;border:1px solid #c6d3e4;border-radius:10px;background:#fff}
 .neck-admin-stock > legend {font-size:.97rem}
 .neck-admin-stock > .cat-help {margin:8px 0 0}
+.neck-admin-stock .neck-admin-stock-guidance {margin:5px 0 0}
 .neck-admin-stock-count,.neck-admin-stock-error {margin:8px 0;color:#455774;font-size:.85rem;line-height:1.5}
 .neck-admin-stock-count[data-empty=true] {padding:6px 9px;border-inline-start:3px solid #a76b29;background:#fff5e4;color:#684623}
 .neck-admin-stock-error {padding:6px 9px;border-inline-start:3px solid #af4750;background:#fdf0ef;color:#7d2937}
@@ -71,7 +72,9 @@
 [dir=rtl] .neck-admin-stock-fields .cat-price-input input {padding-right:10px;padding-left:47px}
 .neck-admin-stock-actions,.neck-admin-stock-pages {display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap}
 .neck-admin-stock-actions .cat-publish {min-height:37px;margin:0;font-size:.84rem}
-.neck-admin-stock-actions .cat-text-link {font-size:.83rem;color:#883347}
+.neck-admin-stock-actions {justify-content:start}
+.neck-admin-stock-actions .cat-text-link {margin-inline-start:auto;font-size:.83rem;color:#883347}
+.neck-admin-sold-out {padding:2px 7px;border-radius:5px;background:#fae8dc;color:#74411b;font-size:.78rem;font-weight:650}
 .neck-admin-stock-pages {justify-content:center;font-size:.86rem;font-variant-numeric:tabular-nums}
 [data-neck-admin-combo-add] {margin-block-start:5px}
 .neck-admin-actions {padding-block-start:10px;border-block-start:1px solid #d4ddea}

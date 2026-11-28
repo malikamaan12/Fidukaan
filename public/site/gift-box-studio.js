@@ -67,6 +67,7 @@ function giftBoxPage(){
             </div>
             <div class="box-fit-review" data-box-fit-review><strong data-box-fit-summary></strong><p data-box-fit-advice hidden></p><button type="button" data-box-upgrade hidden></button> <button type="button" data-box-split hidden></button> <button class="box-fit-link" type="button" data-box-view-fit>${t('See the fit in 3D','تحقّق من المقاس في المعاينة ثلاثية الأبعاد')}</button></div>
             <dl class="box-totals" data-box-totals></dl>
+            <p class="chain-inventory" data-box-stock-issue role="status" hidden></p>
             <p data-box-catalogue-notice hidden></p><button type="button" class="shop-btn light" data-box-catalogue-review hidden>${t('Update item details and prices','حدّث تفاصيل القطع وأسعارها')}</button>
             <form class="box-quote" data-box-quote>
               <label>${L().name}<input name="name" required maxlength="150" dir="auto" autocomplete="name" value="${esc(giftBoxContact.name)}"></label>
@@ -102,6 +103,7 @@ function giftBoxLine(line){
     <div><strong>${esc(name)}</strong>${detail?`<small dir="auto">${esc(detail)}</small>`:''}
     ${state==='unavailable'?'':state==='replaced'?`<a href="${shopDesignPath(p.sku,null,'box')}">${t('Customise the updated product','خصّص المنتج المحدّث')}</a>`:`<a href="${shopDesignPath(p.sku,line.id,'box')}">${t('Edit design','عدّل التصميم')}</a>`}
     ${state==='current'?'':`<small>${shopCatalogueNotice(state)}</small>`}
+    ${line.sku==='name-necklace'?'<small class="chain-inventory" data-box-chain-stock role="status" hidden></small>':''}
     <div class="box-line-controls">
       <div class="box-stepper" role="group" aria-label="${esc(t('Quantity for ','كمية ')+name)}">
         <button type="button" data-box-step="-1" aria-label="${t('Decrease quantity','تقليل الكمية')}" ${line.quantity===1?'disabled':''}>−</button>
@@ -117,6 +119,17 @@ function mountGiftBox(host){
   const form=$('[data-box-quote]'),message=$('#box-message');
   const recipient=$('#box-recipient');
   let box,alive=true,stale=false,noticeTimer,currentFit,reviewKey='',mergeIndex=0,parcelErrors=0;
+  function showBoxStock(){
+    const lines=box?.lines||[],stocks=shopChainStockRows(lines);
+    for(const row of host.querySelectorAll('[data-box-line]')){
+      const stock=stocks.get(row.dataset.boxLine),line=lines.find(l=>l.id===row.dataset.boxLine);
+      showShopChainStock(row.querySelector('[data-box-chain-stock]'),stock);
+      row.querySelector('[data-box-step="1"]').disabled=!line||line.quantity>=10000||!!stock&&stock.requested>=stock.available;
+    }
+    const shortage=[...stocks.values()].find(shopChainStockExceeded);
+    showShopChainStock($('[data-box-stock-issue]'),shortage);
+    form.querySelector('[type=submit]').disabled=currentFit?.mode!=='fits'||!lines.length||giftBoxSending||stale||lines.some(l=>shopLineListingState(l)!=='current')||!!shortage;
+  }
   function showFit(info){
     currentFit=info;
     const {mode,name,heading,advice,action,offer,costs,size,packaging,split,boxCount}=info;
@@ -161,7 +174,7 @@ function mountGiftBox(host){
     const needsReview=box?.lines.some(l=>shopLineListingState(l)!=='current');
     const noticeCatalog=$('[data-box-catalogue-notice]');noticeCatalog.hidden=!needsReview;noticeCatalog.textContent=needsReview?shopFailure(Error('catalogue_changed')):'';
     $('[data-box-catalogue-review]').hidden=!box?.lines.some(l=>shopLineListingState(l)==='changed');
-    const submit=form.querySelector('[type=submit]');submit.disabled=mode!=='fits'||giftBoxSending||stale||needsReview;
+    const submit=form.querySelector('[type=submit]');showBoxStock();
     submit.textContent=split?t('Request one quote for all boxes','اطلب عرض سعر واحداً لكل الصناديق'):t('Request one box quote','اطلب عرض سعر للصندوق');
   }
   function chooseSize(size){
@@ -280,6 +293,7 @@ function mountGiftBox(host){
     const focusedLine=selected?.closest('[data-box-line]');
     const focusKey=focusedLine?.dataset.boxLine,delta=selected?.dataset.boxStep;
     $('[data-box-lines]').innerHTML=box.lines.length?box.lines.map(giftBoxLine).join(''):`<p class="box-empty">${t('Choose a piece from the collections to start filling your box.','أضف قطعة من المجموعات لتبدأ بتجهيز صندوقك.')}</p>`;
+    showBoxStock();
     if(focusKey){
       const row=host.querySelector('[data-box-line="'+CSS.escape(focusKey)+'"]');
       const next=delta?row?.querySelector('[data-box-step="'+delta+'"]:enabled'):row?.querySelector('[data-box-remove]');
@@ -387,6 +401,10 @@ function mountGiftBox(host){
       const quantity=lines[pos].quantity+delta;
       if(quantity<1||quantity>10000)throw Error('quantity');
       Object.assign(lines[pos],{quantity,stamp:crypto.randomUUID()});
+      if(delta>0&&lines[pos].sku==='name-necklace'){
+        const stock=shopChainStockRows(lines).get(lines[pos].id);
+        if(shopChainStockExceeded(stock))throw Object.assign(Error('chain_stock'),stock);
+      }
     },box.revision,'box'),()=>{drawSelection();showStatus(remove?t('Item removed.','تم حذف القطعة.'):t('Quantity updated.','تم تحديث الكمية.'),true);});
   });
   for(const input of host.querySelectorAll('[name=boxSize]'))input.onchange=()=>chooseSize(input.value);
@@ -402,13 +420,14 @@ function mountGiftBox(host){
   for(const key of ['name','email'])form.elements[key].oninput=e=>{giftBoxContact[key]=e.target.value;};
   form.onsubmit=async event=>{
     event.preventDefault();
-    if(!box||!box.lines.length||currentFit?.mode!=='fits'||giftBoxSending||stale||box.lines.some(l=>shopLineListingState(l)!=='current'))return;
+    if(!box||!box.lines.length||currentFit?.mode!=='fits'||giftBoxSending||stale||box.lines.some(l=>shopLineListingState(l)!=='current')||shopChainStockBlocked(box.lines))return;
     giftBoxSending=true;workspace.inert=true;workspace.setAttribute('aria-busy','true');showStatus(t('Requesting your quote…','جارٍ إرسال طلب عرض السعر…'));
     const locale=lang,contact={name:form.elements.name.value,email:form.elements.email.value,partnerCode:form.elements.partnerCode.value};
     let reference='';const previousErrors=parcelErrors;
     try{
       await giftBoxWrites;
       if(previousErrors!==parcelErrors||!box.lines.length||currentFit.mode!=='fits')throw Error('design');
+      if(shopChainStockBlocked(box.lines))throw Error('chain_stock');
       const order=box,current=await getShopBag('box');
       if(stale||current.revision!==order.revision)throw Error('stale');
       reference=await postShopOrder(order,contact,locale);
@@ -424,19 +443,23 @@ function mountGiftBox(host){
     }catch(err){
       if(alive){
         if(err.message==='catalogue_changed'){drawFilter();drawSelection();report(err);}
+        else if(err.message==='chain_stock'){
+          showBoxStock();
+          if(shopChainStockBlocked(box.lines))showStatus('');else report(err);
+        }
         else if(['stale','catalogue','partner_code','partner_changed','partner_locked'].includes(err.message))report(err);
         else showStatus(reference?t('Quote received. Reference ','تم استلام الطلب. الرقم المرجعي ')+reference:t('Your box is saved. Please try sending the quote request again.','صندوقك محفوظ. حاول إرسال طلب عرض السعر مجدداً.'));
       }
     }finally{
       giftBoxSending=false;
-      if(alive){workspace.inert=workspace.hidden;workspace.setAttribute('aria-busy','false');form.querySelector('[type=submit]').disabled=currentFit?.mode!=='fits'||!box?.lines.length||stale||box.lines.some(l=>shopLineListingState(l)!=='current');}
+      if(alive){workspace.inert=workspace.hidden;workspace.setAttribute('aria-busy','false');showBoxStock();}
       window.dispatchEvent(new CustomEvent('dukaan-box-settled',{detail:host}));
     }
   };
   function loadBox(){
     giftBoxWrites.then(()=>getShopBag('box')).then(saved=>{
       if(!alive)return;
-      box=saved;draw();
+      box=saved;draw();necklaceVersions=versions();boxPrices.refresh().catch(()=>{});
       if(boxReviewOnReturn){boxReviewOnReturn=false;if(!box.receipt)jump('box-review');}
     }).catch(report);
   }
@@ -444,10 +467,12 @@ function mountGiftBox(host){
   const versions=()=>box?.lines.filter(l=>l.sku==='name-necklace').map(l=>shopListing(shopLineSku(l))?.revision??'hidden').join('|');
   const boxPrices=watchNecklaceCatalogue(()=>{
     const next=versions();
-    if(!alive || !box || giftBoxSending || next===necklaceVersions)return;
+    if(!alive || !box || giftBoxSending)return;
+    if(next===necklaceVersions){showBoxStock();return;}
     necklaceVersions=next;
     updatePacking();
     $('[data-box-lines]').innerHTML=box.lines.map(giftBoxLine).join('');
+    showBoxStock();
   },()=>!!box?.lines.some(l=>l.sku==='name-necklace'));
   const settled=event=>{if(event.detail!==host)loadBox();};
   drawFilter();loadBox();window.addEventListener('dukaan-box-settled',settled);

@@ -1,6 +1,7 @@
 import {isShopItem,shopImage,shopItems} from './shop-catalogue';
 import {normalizeNecklaceOptions, type NecklaceOptions} from './necklace-custom';
 import {chainStyles} from './necklace-options';
+import {catalogueChainCounts,parseStockEdits,stockWrites} from './chain-inventory';
 import {normalizeNecklaceRates} from './necklace-pricing';
 import {baseProduct,cataloguePhotoPrefix,photoKey,validPair,validRate,validSku} from './shop-product';
 
@@ -14,7 +15,7 @@ export type Product = {
 type Row = {
   sku_key:string; revision:number; sku:string; template:Template; name_en:string; name_ar:string;
   description_en:string; description_ar:string; unit_minor:number; sale_price_minor:number|null; clearance:number; setup_minor:number; active:number; image_key:string|null;
-  necklace_options?:string|null; necklace_rates_minor?:string|null; featured:number; quote_revision:number|null; extra_images?:string;
+  chain_counts?:string|null; necklace_options?:string|null; necklace_rates_minor?:string|null; featured:number; quote_revision:number|null; extra_images?:string;
 };
 export class CatalogueError extends Error {
   constructor(readonly code:string, readonly status=400, readonly field?:string, readonly row?:number) {
@@ -22,9 +23,10 @@ export class CatalogueError extends Error {
   }
 }
 export type Edit = {product:unknown; expectedRevision:unknown; row?:number};
-type Pending = {product:Product; prior:Product|undefined; row?:number};
+type Pending = {product:Product; prior:Product|undefined; row?:number; stockEdits:NonNullable<ReturnType<typeof parseStockEdits>['edits']>};
 const headRows = `
-  SELECT v.*, (SELECT json_group_array(image_key) FROM (
+  SELECT v.*, (SELECT json_group_object(s.combination_key,s.quantity) FROM shop_chain_stock s WHERE s.sku_key=v.sku_key AND s.state>=0) AS chain_counts,
+  (SELECT json_group_array(image_key) FROM (
     SELECT g.image_key FROM shop_product_gallery g
     WHERE g.sku_key=v.sku_key AND g.revision=v.revision ORDER BY g.position
   )) AS extra_images
@@ -51,7 +53,7 @@ function storedProduct(row:Row):Product {
     name:[row.name_en,row.name_ar],description:[row.description_en,row.description_ar],
     unit:row.unit_minor/100,salePrice:row.sale_price_minor==null?null:row.sale_price_minor/100,clearance:!!row.clearance,
     setup:row.setup_minor/100,active:!!row.active,
-    ...(row.necklace_options?{necklaceOptions:JSON.parse(row.necklace_options)}:{}),
+    ...(row.necklace_options?{necklaceOptions:catalogueChainCounts(JSON.parse(row.necklace_options),JSON.parse(row.chain_counts||'{}'))}:{}),
     ...(row.necklace_rates_minor?{necklaceRatesMinor:JSON.parse(row.necklace_rates_minor)}:{}),
     image,gallery:[image,...extra.map(path)],featured:!!row.featured,revision:row.revision,quoteRevision:row.quote_revision??row.revision};
 }
@@ -67,6 +69,14 @@ export async function activeProduct(db:D1Database,sku:string) {
   const row=await db.prepare('SELECT * FROM shop_product_versions WHERE sku_key=? ORDER BY revision DESC LIMIT 1').bind(key).first<Row>();
   const product=row ? storedProduct(row) : baseProduct(key) as Product|null;
   return product?.active ? product : null;
+}
+
+export async function currentChainCounts(db:D1Database,product:Product){
+  if(!product.necklaceOptions?.chainStyle)return product;
+  const {results}=await db.prepare('SELECT combination_key,quantity FROM shop_chain_stock WHERE sku_key=? AND state>=0')
+    .bind(product.sku.toLowerCase()).all<{combination_key:string;quantity:number}>();
+  const counts=Object.fromEntries(results.map(row=>[row.combination_key,row.quantity]));
+  return {...product,necklaceOptions:catalogueChainCounts(product.necklaceOptions,counts)};
 }
 
 const reserved = new Set(['bag','collection','build-a-box']);
@@ -126,6 +136,8 @@ export function prepareEdits(edits:Edit[],current:Map<string,Product>):Pending[]
         }
       }
     }
+    const inventory=parseStockEdits(data,options,prior?.necklaceOptions);
+    if(inventory.error)return fail(inventory.error,'necklaceOptions',inventory.error==='stock_conflict'?409:400);
     const priorRates=template===prior?.template?prior?.necklaceRatesMinor:undefined;
     let rates=rawRates===undefined?priorRates:normalizeNecklaceRates(rawRates,options);
     if(rates && options && priorRates && rawRates!==undefined && rawOptions===undefined) {
@@ -145,18 +157,18 @@ export function prepareEdits(edits:Edit[],current:Map<string,Product>):Pending[]
     const gallery=prior?prior.gallery.map(src=>photoKey(src)?src:fallback):[fallback];
     const next:Product={sku:prior?.sku||sku,template,group:shopItems[template as Template].group,
       name:names,description:descriptions,unit:Math.round(unit*100)/100,salePrice:salePrice===null?null:Math.round(salePrice*100)/100,
-      ...(options&&Object.keys(options).length?{necklaceOptions:options}:{}),
+      ...(options&&Object.keys(options).length?{necklaceOptions:catalogueChainCounts(options)}:{}),
       ...(rates&&Object.keys(rates).length?{necklaceRatesMinor:rates}:{}),
       clearance,setup:Math.round(setup*100)/100,active,
       image:gallery[0],gallery,featured,revision:(prior?.revision||0)+1,quoteRevision:prior?.quoteRevision??0};
-    return {product:next,prior,row};
+    return {product:next,prior,row,stockEdits:inventory.edits};
   });
 }
 
 // Only an edit to what the customer is buying requires a new basket review.
 function sameQuoteDetails(p:Product,prior:Product) {
   return p.template===prior.template && p.active===prior.active && p.unit===prior.unit && p.salePrice===prior.salePrice && p.setup===prior.setup &&
-    JSON.stringify(publicNecklaceOptions(p.necklaceOptions)??{})===JSON.stringify(publicNecklaceOptions(prior.necklaceOptions)??{}) &&
+    JSON.stringify(publicNecklaceOptions(p.necklaceOptions)??{})===JSON.stringify(publicNecklaceOptions(catalogueChainCounts(prior.necklaceOptions))??{}) &&
     JSON.stringify(p.necklaceRatesMinor??{})===JSON.stringify(prior.necklaceRatesMinor??{}) && p.image===prior.image && p.name.every((v,i)=>v===prior.name[i]) && p.description.every((v,i)=>v===prior.description[i]);
 }
 export async function necklaceChainAssetPublished(db:D1Database,kind:string,id:string) {
@@ -206,10 +218,14 @@ export async function writeEdits(db:D1Database,pending:Pending[]) {
   if(galleryRows.length)writes.push(db.prepare(`INSERT INTO shop_product_gallery (sku_key,revision,position,image_key)
     SELECT json_extract(value,'$.sku'), json_extract(value,'$.revision'), json_extract(value,'$.position'), json_extract(value,'$.image')
     FROM json_each(?)`).bind(JSON.stringify(galleryRows)));
+  for(const {product,prior,stockEdits} of pending){
+    if(product.template==='name-necklace' || prior?.template==='name-necklace')writes.push(...stockWrites(db,product,prior,stockEdits));
+  }
   try {
     // Gallery membership, covers and listing revisions commit together, including a bulk import.
     await db.batch(writes);
   } catch(error) {
+    if(String(error).includes('chain_stock_count_range'))throw new CatalogueError('stock_conflict',409,'necklaceOptions');
     const current=await currentCatalogue(db);
     for(const {product,prior,row} of pending) {
       if(current.get(product.sku.toLowerCase())?.revision!==prior?.revision) {

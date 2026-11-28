@@ -66,7 +66,7 @@ function watchNecklaceCatalogue(changed,enabled=()=>true) {
   let dead=false,pending;
   function refresh() {
     if(dead || !enabled())return Promise.resolve();
-    if(!pending)pending=ensureShopCatalogue(true).then(()=>{if(!dead && enabled())changed();})
+    if(!pending)pending=ensureShopCatalogue(true).then(()=>{if(!dead && enabled())return changed();})
       .finally(()=>{pending=null;});
     return pending;
   }
@@ -132,6 +132,47 @@ function necklaceSelectionIssue(spec,options) {
   return '';
 }
 const necklaceHasMissingChoice=(spec,options)=>Boolean(necklaceSelectionIssue(spec,options));
+
+// Count different inscriptions together only when they draw on the same listing and chain.
+function shopChainStockRows(lines) {
+  const groups=new Map(),rows=new Map();
+  for(const line of lines){
+    if(line.sku!=='name-necklace'||!line.spec)continue;
+    const product=shopListing(shopLineSku(line));
+    if(product?.template!=='name-necklace')continue;
+    const available=ServiceQuotes.chainStockFor(line.spec,product.necklaceOptions);
+    const tuple=ServiceQuotes.chainStockKey(line.spec);
+    if(available==null||!tuple)continue;
+    const key=product.sku.toLowerCase()+'/'+tuple;
+    const group=groups.get(key)||{available,requested:0,designs:0};
+    group.requested+=line.quantity||0;group.designs++;
+    groups.set(key,group);rows.set(line.id,group);
+  }
+  return rows;
+}
+function shopChainStockCount(available) {
+  const n=shopNumber(available);
+  return available===0?studioText('Sold out · '+n+' available','نفد المخزون · المتاح '+n):studioText(n+' available','المتاح '+n);
+}
+function shopChainStockMessage(stock) {
+  if(!stock)return '';
+  const {available,requested,designs}=stock,n=shopNumber(available),q=shopNumber(requested);
+  let text=shopChainStockCount(available);
+  if(designs>1)text+=studioText(' · '+q+' selected across these designs',' · إجمالي الكمية المحدّدة لهذه التصاميم '+q);
+  if(!available)return text+studioText('. Choose another chain or remove this item.','. اختر سلسلة أخرى أو احذف هذه القطعة.');
+  if(requested>available)text+=designs>1?studioText('. Reduce the combined quantity to '+n+' or choose another chain.','. خفّض إجمالي الكمية إلى '+n+' أو اختر سلسلة أخرى.'):
+    studioText('. Reduce the quantity to '+n+' or choose another chain.','. خفّض الكمية إلى '+n+' أو اختر سلسلة أخرى.');
+  return text;
+}
+function shopChainStockExceeded(stock) {return !!stock&&stock.requested>stock.available;}
+function shopChainStockBlocked(lines) {return [...shopChainStockRows(lines).values()].some(shopChainStockExceeded);}
+function showShopChainStock(node,stock,text=shopChainStockMessage(stock)) {
+  if(!node)return;
+  node.hidden=!stock;
+  if(stock){node.dataset.available=String(stock.available);node.dataset.over=String(shopChainStockExceeded(stock));}
+  else{delete node.dataset.available;delete node.dataset.over;}
+  if(node.textContent!==text)node.textContent=text;
+}
 
 function shopLineListingState(line) {
   const current = shopListing(shopLineSku(line));

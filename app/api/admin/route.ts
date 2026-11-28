@@ -8,6 +8,7 @@ import { actOnReminder, lastReminderRun, openQuote, reminderWindow, reminderLeas
 import { deliveryState, isFreshOffer } from '../../../lib/quote-validity';
 import { savedTideBrief, catalogueQuoteTemplate } from '../../../lib/tide-catalogue';
 import { definitions, savedBrief, suggestedQuote } from '../../../lib/service-quotes';
+import { chainQuoteBinding, chainQuoteDesigns, chainQuoteTemplateRefs, prepareChainQuote } from '../../../lib/chain-quote-demand';
 import { isStudioAdmin as allowed } from '../../../lib/admin-access';
 const err=(message:string,status=400)=>Response.json({error:message},{status,headers:{'Cache-Control':'no-store'}});
 const json=(data:unknown,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
@@ -61,20 +62,23 @@ export async function GET(request:Request){
      r.sent_at AS reminder_sent_at,r.attempts AS reminder_attempts,r.attempted_at AS reminder_attempted_at,
      MAX(d.sent_at,d.expires_at-${reminderWindow}) AS reminder_due_at
    FROM quotes q JOIN enquiries e ON e.id=q.enquiry_id LEFT JOIN quote_deliveries d ON d.quote_id=q.id LEFT JOIN quote_reminders r ON r.quote_id=q.id WHERE q.enquiry_id=? ORDER BY q.created_at DESC`)
-   .bind(now-reminderLease,now,id).all<{id:string,status:string,revision_of:string|null,delivery_status:string|null,expires_at:number|null}>();
+   .bind(now-reminderLease,now,id).all<{id:string,status:string,revision_of:string|null,delivery_status:string|null,expires_at:number|null,items:string}>();
+ const brief=savedBrief(enquiry.service,enquiry.design,String(enquiry.file_name||''));
+ const serviceQuote=suggestedQuote(brief),chainDesigns=chainQuoteDesigns(brief);
  const versions=new Map(history.results.map(q=>[q.id,q]));
  const quotes=history.results.map(q=>{
    const state=deliveryState(q.delivery_status,q.expires_at,now),parent=q.revision_of?versions.get(q.revision_of):null;
    return {...q,status:state==='expired'?'expired':q.status,delivery_status:state,
+     ...(chainDesigns.length?{chainBinding:chainQuoteBinding(brief,q.items)}:{}),
      fresh:isFreshOffer(parent?.status,parent?.delivery_status,parent?.expires_at,now)};
  });
- return json({enquiry,quotes,serviceQuote:suggestedQuote(savedBrief(enquiry.service,enquiry.design,String(enquiry.file_name||''))),
+ return json({enquiry,quotes,serviceQuote,...(chainDesigns.length&&serviceQuote?{chainDesigns,chainTemplateRefs:chainQuoteTemplateRefs(brief,serviceQuote.items)}:{}),
    catalogueQuote:catalogueQuoteTemplate(savedTideBrief(enquiry.service,enquiry.design))});
 }
 export async function POST(request:Request){
  if(!await allowed())return err('Not authorized',403);if(!env.DB)return err('Storage unavailable',503);
  const origin=request.headers.get('origin');if(origin&&origin!==new URL(request.url).origin)return err('Invalid origin',403);
- try{const d=await request.json() as {action:string,id:string,status?:string,notes?:string,items?:{description:string,quantity:number,price:number}[],terms?:string,language?:string,validUntil?:string,deliveryMinor?:number,revisionOf?:string,quoteId?:string,attempt?:number,stage?:string,readyDate?:string,revision?:number};
+ try{const d=await request.json() as {action:string,id:string,status?:string,notes?:string,items?:{description:string,quantity:number,price:number,necklaceRef?:string}[],necklaceQuantities?:unknown,terms?:string,language?:string,validUntil?:string,deliveryMinor?:number,revisionOf?:string,quoteId?:string,attempt?:number,stage?:string,readyDate?:string,revision?:number};
  if (d.action==='print-job') {
    if(typeof d.id!=='string'||typeof d.quoteId!=='string'||typeof d.stage!=='string'||!Object.hasOwn(printStages,d.stage)||
       typeof d.readyDate!=='string'||!validDate(d.readyDate)||!Number.isSafeInteger(d.revision)||(d.revision??-1)<0) return err('Invalid print update');
@@ -88,7 +92,7 @@ export async function POST(request:Request){
    const outcome=await actOnReminder(env.DB,config,settings.QUOTE_REMINDER_RUN_KEY||'',d.action,d.id,d.quoteId,d.attempt!);
    return Response.json({outcome:outcome.outcome},{status:outcome.http,headers:{'Cache-Control':'no-store'}});
  }
- const exists=await env.DB.prepare('SELECT id FROM enquiries WHERE id=?').bind(d.id).first();if(!exists)return err('Enquiry not found',404);
+ const enquiry=await env.DB.prepare('SELECT id,service,design,file_name FROM enquiries WHERE id=?').bind(d.id).first<{id:string,service:string,design:string,file_name:string|null}>();if(!enquiry)return err('Enquiry not found',404);
  if(d.action==='update' && d.status==='expired') {
    // Expiry follows the delivery deadline. Saving internal notes must not fix that status in place.
    await env.DB.prepare('UPDATE enquiries SET notes=? WHERE id=?').bind(String(d.notes||'').slice(0,5000),d.id).run();
@@ -98,12 +102,15 @@ export async function POST(request:Request){
  if(d.action==='quote-status'){if(!['draft','issued','accepted','declined'].includes(d.status||''))return err('Invalid quote status');const result=await env.DB.prepare('UPDATE quotes SET status=? WHERE id=? AND enquiry_id=? AND NOT EXISTS (SELECT 1 FROM quote_deliveries WHERE quote_id=quotes.id)').bind(d.status,d.quoteId||'',d.id).run();if(!result.meta.changes)return err('Quote status is locked after delivery begins.',409);return json({ok:true});}
  if(d.action==='quote'){
   if(!Array.isArray(d.items)||!d.items.length||d.items.length>50)return err('Add at least one quote item');
-  const items=d.items.map(x=>({description:String(x.description||'').trim().slice(0,300),quantity:Number(x.quantity),price:Number(x.price)}));
+  const items=d.items.map(x=>({description:String(x.description||'').trim().slice(0,300),quantity:Number(x.quantity),price:Number(x.price),necklaceRef:x.necklaceRef}));
   if(items.some(x=>!x.description||!Number.isFinite(x.quantity)||x.quantity<=0||x.quantity>100000||!Number.isFinite(x.price)||x.price<0||x.price>10000000||Math.abs(x.price*100-Math.round(x.price*100))>0.00001))return err('Invalid quote item');
   const delivery=Number(d.deliveryMinor??0),validUntil=String(d.validUntil||'');if(!Number.isSafeInteger(delivery)||delivery<0||delivery>1000000000||!validDate(validUntil))return err('Invalid quote details');
   const language=d.language==='ar'?'ar':'en';let revisionOf:string|null=null;
+  const brief=savedBrief(enquiry.service,enquiry.design,enquiry.file_name||'');
+  const prepared=prepareChainQuote(brief,items,d.necklaceQuantities);
+  if(!prepared)return json({error:language==='ar'?'حدّد عدد القلائد لكل تصميم في العرض.':'Confirm the number of necklaces offered for each design.',reason:'necklace_quantities'},400);
   if(d.revisionOf){const original=await env.DB.prepare('SELECT id FROM quotes WHERE id=? AND enquiry_id=?').bind(d.revisionOf,d.id).first();if(!original)return err('Original quote not found',404);revisionOf=d.revisionOf;}
-  const id=crypto.randomUUID();await env.DB.prepare('INSERT INTO quotes (id,enquiry_id,currency,items,terms,status,created_at,language,valid_until,delivery_minor,revision_of) VALUES (?,?,?,?,?,?,?,?,?,?,?)').bind(id,d.id,'QAR',JSON.stringify(items),String(d.terms||'').slice(0,5000),'draft',Date.now(),language,validUntil,delivery,revisionOf).run();return json({id},201);
+  const id=crypto.randomUUID();await env.DB.prepare('INSERT INTO quotes (id,enquiry_id,currency,items,terms,status,created_at,language,valid_until,delivery_minor,revision_of,chain_requirements) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)').bind(id,d.id,'QAR',JSON.stringify(prepared.items),String(d.terms||'').slice(0,5000),'draft',Date.now(),language,validUntil,delivery,revisionOf,prepared.requirements===null?null:JSON.stringify(prepared.requirements)).run();return json({id},201);
  }
  return err('Invalid action');}catch{return err('Unable to save',500)}
 }

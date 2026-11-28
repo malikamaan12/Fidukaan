@@ -12,6 +12,10 @@ async function quoteRequest(action,note,line) {
     const error=new Error('Quote unavailable');
     error.status=response.status;
     if (response.status===410) error.quoteLanguage=(await response.json()).language;
+    if(response.status===409){
+      const detail=await response.json().catch(()=>null);
+      if(['chain_stock','chain_units_review'].includes(detail?.code))error.stockIssue=detail;
+    }
     throw error;
   }
   return response;
@@ -43,6 +47,17 @@ function useQuote(result) {
 document.addEventListener('visibilitychange',()=>{if (!document.hidden) checkDeadline();});
 window.addEventListener('pageshow',checkDeadline);
 
+function quoteStockNotice(issue,number){
+  if(!issue)return '';
+  const ar=language==='ar';
+  if(issue.code==='chain_units_review')return ar?'اطلب تعديلاً ليؤكد الفريق عدد القلائد قبل الموافقة.':'Request a change so the team can confirm the necklace quantity before approval.';
+  const design=quote.necklaceUnits?.find(d=>d.sku===issue.sku && d.key===issue.key);
+  const chain=design?.labels?.[ar?1:0];
+  const message=ar?'الكمية المطلوبة '+number.format(issue.requested)+' والمتاحة '+number.format(issue.available)+'. يمكنك طلب تعديل العرض أو التحقق من التوافر مجدداً.':
+    'This quote needs '+number.format(issue.requested)+'. The available quantity is '+number.format(issue.available)+'. Request a change or check availability again.';
+  return (chain?chain+' · ':'')+message;
+}
+
 let releaseDesignPreview=()=>{};
 function draw(){
   const wasOpen=Boolean(content.querySelector('.customer-design')?.open);
@@ -73,18 +88,21 @@ function draw(){
     <td role="cell"><span class="q-cell-label" aria-hidden="true">${a.line}</span><bdi>${money(itemMinor(item))}</bdi></td></tr>`).join('');
   const decision={accepted:a.approved,declined:a.declined,changes_requested:a.requestSent,superseded:a.superseded}[quote.status];
   const note=quote.changeRequest||quote.previousChangeRequest;
+  const ar=language==='ar',issue=quote.stockIssue;
+  const necklaces=(quote.necklaceUnits||[]).map(d=>`<li><span><strong dir="auto">${esc(d.name)}</strong> <small>${esc(d.labels[ar?1:0])}</small></span><bdi>× ${number.format(d.quantity)}</bdi></li>`).join('');
   content.innerHTML=`<article class="panel"><div class="heading"><div><h1>${title}</h1><p class="muted">${a.hello} <strong>${esc(quote.name)}</strong><br>
     ${a.created} · ${date(quote.createdAt)}<br>${a.valid} · ${quote.validUntil?date(quote.validUntil):a.notSet}<br>${a.expires} · ${expiry}</p>
     <p class="ref muted">${a.ref} · <bdi>${esc(quote.reference)}</bdi>${quote.revisionOf?`<br>${a.previous} · <bdi>${esc(quote.revisionOf)}</bdi>`:''}</p></div></div>
     ${quote.serviceBrief||quote.catalogue?`<div class="tide-quote-brief"><strong>${tideCopy[language].sample}</strong>${quoteScopeMarkup(quote.serviceBrief||quote.catalogue,language)}${previewableDesign(quote.serviceBrief)?`<details class="customer-design"${wasOpen?' open':''}><summary>${language==='ar'?'معاينة التصميم':'Preview your design'}</summary>${designPreview(quote.serviceBrief,language)}</details>`:''}${quote.hasDesignFile?`<button type="button" id="download-design" class="secondary">${language==='ar'?'تنزيل ملف التصميم':'Download design file'}</button><span id="design-download-status" role="status"></span>`:''}</div>`:''}
+    ${necklaces?`<section class="quote-chain-units" data-quoted-necklaces><h2>${ar?'عدد القلائد في العرض':'Necklaces in this quote'}</h2><ul>${necklaces}</ul></section>`:''}
     <div class="table-wrap"><table class="q-lines" role="table"><thead role="rowgroup"><tr role="row"><th scope="col">${a.description}</th><th scope="col">${a.quantity}</th><th scope="col">${a.price}</th><th scope="col">${a.line}</th></tr></thead><tbody role="rowgroup">${rows}</tbody></table></div>
     <div class="totals"><div><span>${a.subtotal}</span><bdi>${money(subtotal)}</bdi></div><div><span>${a.delivery}</span><bdi>${money(delivery)}</bdi></div>
     <div class="total"><span>${a.total}</span><bdi>${money(subtotal+delivery)}</bdi></div></div>
     ${quote.terms?`<h2>${a.terms}</h2><p class="terms muted" dir="auto">${esc(quote.terms)}</p>`:''}<p class="muted">${a.business}</p>
     ${note?`<section class="quote-change-note"><h2>${a.requestHeading}</h2><p dir="auto">${esc(note)}</p></section>`:''}
     ${quote.production?`<section class="pj-card"><h2>${quote.production.order?(language==='ar'?'إنتاج طلب المتجر':'Order production'):(language==='ar'?'إنتاج طلب الطباعة':'Print production')}</h2>${printProgress(quote.production,language)}<a id="print-tracking-link" href="print-status.html?lang=${language}#${esc(quote.reference)}/${esc(quote.production.key)}">${language==='ar'?'فتح رابط تتبّع الإنتاج':'Open production tracking'}</a><p>${language==='ar'?'احتفظ برابط التتبّع لمراجعة الحالة بعد انتهاء صلاحية رابط عرض السعر.':'Save the tracking link to check progress after the quote link expires.'}</p></section>`:''}
-    <div class="notice" role="status">${decision||a.review}</div>${decision?'':`<div class="actions"><button class="primary" id="approve">${a.approve}</button>
-    <button class="secondary" id="request-changes">${a.requestChanges}</button><button class="secondary" id="decline">${a.decline}</button></div><div id="confirm"></div>`}</article>`;
+    <div class="notice" role="status" ${issue?'data-quote-stock-issue':''}>${esc(decision||quoteStockNotice(issue,number)||a.review)}</div>${decision?'':`<div class="actions"><button class="primary" id="approve" ${issue?'disabled':''}>${a.approve}</button>
+    <button class="secondary" id="request-changes">${a.requestChanges}</button><button class="secondary" id="decline">${a.decline}</button>${issue?`<button class="secondary" type="button" id="refresh-stock">${ar?'تحقّق من التوافر':'Check availability'}</button>`:''}</div><div id="confirm"></div>`}</article>`;
   const preview=content.querySelector('.customer-design');
   if (preview) {
     let showing=false;
@@ -118,13 +136,22 @@ function draw(){
   document.getElementById('approve').onclick=()=>confirmChoice('approve');
   document.getElementById('decline').onclick=()=>confirmChoice('decline');
   document.getElementById('request-changes').onclick=()=>confirmChoice('request-changes');
+  const refresh=document.getElementById('refresh-stock');
+  if(refresh)refresh.onclick=async()=>{
+    const current=token;refresh.disabled=true;
+    try{
+      const latest=await quoteAction('view');
+      if(token===current){useQuote(latest);pending=null;draw();}
+    }catch(error){if(token===current){if(error.status===410)closeExpiredQuote();else refresh.disabled=false;}}
+  };
   if (pending) confirmChoice(pending,false);
 }
 
 function confirmChoice(action,focus=true){
   const a=dict[language],box=document.getElementById('confirm'),requesting=action==='request-changes';
+  if(action==='approve' && quote.stockIssue)return;
   pending=action;
-  for (const id of ['approve','decline','request-changes']) document.getElementById(id).disabled=responding;
+  for (const id of ['approve','decline','request-changes']) document.getElementById(id).disabled=responding||(id==='approve'&&!!quote.stockIssue);
   const buttonText=requesting?a.sendRequest:action==='approve'?a.confirmApprove:a.confirmDecline;
   box.innerHTML=`<form class="confirm" novalidate>${requesting?`<label for="change-note">${a.requestLabel}</label>
     <textarea id="change-note" dir="auto" required maxlength="2000" aria-describedby="response-error" ${responding?'disabled':''}></textarea>`:`<p>${a.confirmText}</p>`}
@@ -152,13 +179,18 @@ function confirmChoice(action,focus=true){
       const result=await quoteAction(action,requesting?changeNote.trim():undefined);
       if (token!==current) return;
       useQuote(result);pending=null;changeNote='';
+      if(action==='approve' && result.necklaceUnits?.length){
+        try{localStorage.setItem('dukaan-catalogue-update',crypto.randomUUID());}catch{}
+        window.dispatchEvent(new Event('dukaan-catalogue-changed'));
+      }
     } catch (error) {
       if (token!==current) return;
       if (error.status===410) {closeExpiredQuote();return;}
+      if(error.stockIssue){quote.stockIssue=error.stockIssue;pending=null;}
       // Another tab may already have recorded a response to this version.
       try {
         const latest=await quoteAction('view');
-        if (token===current && latest.status!=='sent') {useQuote(latest);pending=null;changeNote='';}
+        if(token===current && (latest.status!=='sent'||latest.stockIssue||error.stockIssue)){useQuote(latest);pending=null;if(latest.status!=='sent')changeNote='';}
       } catch (error) {if (token===current && error.status===410) closeExpiredQuote();}
     } finally {
       if (token===current) {

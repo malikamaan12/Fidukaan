@@ -48,6 +48,10 @@ async function submitStudioEnquiry(event) {
   const route=form.dataset.contactRoute, selected=form.elements.service.value;
   if (submit.disabled || pendingEnquirySends.has(route) || !form.reportValidity()) return;
   const scope=readServiceScope(form),necklace=selected==='gifts'&&scope.item==='name-necklace';
+  if(necklace && form.necklaceStockIssue){
+    form.querySelector('#form-message').textContent=form.necklaceStockIssue;
+    await form.refreshNecklacePrice?.();return;
+  }
   if(necklace && form.necklaceRevision==null){
     form.querySelector('#form-message').textContent=studioText('Review necklace pricing and availability before submitting.','راجع سعر القلادة وتوفّرها قبل إرسال الطلب.');
     await form.refreshNecklacePrice?.();return;
@@ -84,6 +88,10 @@ async function submitStudioEnquiry(event) {
     const result = await response.json();
     if (!response.ok) {
       const active=currentForm();
+      if(result.reason==='chain_stock'){
+        await active.refreshNecklacePrice?.();
+        throw new Error(active.necklaceStockIssue||result.error);
+      }
       if(result.reason==='necklace_price_changed')await active.refreshNecklacePrice?.();
       const fields=ServiceQuotes.hasService(selected)?ServiceQuotes.fieldsFor(selected,design.quoteScope,necklace?shopListing('name-necklace')?.necklaceOptions:undefined):{};
       if (Object.hasOwn(fields,result.field)) {
@@ -110,10 +118,10 @@ async function submitStudioEnquiry(event) {
     currentForm().querySelector('#form-message').textContent = L().error+' '+(error.message || '');
   } finally {
     pendingEnquirySends.delete(route);
-    submit.disabled=false;form.elements.service.disabled=false;
+    submit.disabled=Boolean(form.necklaceStockIssue);form.elements.service.disabled=false;
     const active=document.getElementById('enquiry');
     if(active?.dataset.contactRoute===route) {
-      active.querySelector('button[type=submit]').disabled=false;
+      active.querySelector('button[type=submit]').disabled=Boolean(active.necklaceStockIssue);
       active.elements.service.disabled=false;
     }
   }

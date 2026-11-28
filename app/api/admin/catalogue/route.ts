@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:workers';
 import { isStudioAdmin } from '../../../../lib/admin-access';
-import { CatalogueError,currentCatalogue,photoPublication,prepareEdits,templateProducts,writeEdits } from '../../../../lib/catalogue-store';
+import { CatalogueError,currentCatalogue,currentChainCounts,photoPublication,prepareEdits,templateProducts,writeEdits } from '../../../../lib/catalogue-store';
 import { readCatalogueCsv,exportCatalogueCsv } from '../../../../lib/catalogue-import';
 import { verifyNecklaceFonts } from '../../../../lib/necklace-font-storage';
 import { changedNecklaceAssets } from '../../../../lib/necklace-custom.js';
@@ -58,7 +58,7 @@ async function readRequest(request:Request) {
     await discardUpload(request);
     throw new CatalogueError('invalid_field',400,'payload');
   }
-  const catalogueLimit=512*1024;
+  const catalogueLimit=1024*1024;
   const body=await boundedBody(request,(multipart?4*photoLimit:0)+catalogueLimit);
   try {
     if(!multipart)return {payload:await body.json(),photo:null,csv:null,files:[] as File[]};
@@ -121,6 +121,6 @@ export async function POST(request:Request) {
       if(unused.length)await env.BUCKET.delete(unused);
       throw error;
     }
-    return json({product},prior?200:201);
+    return json({product:await currentChainCounts(env.DB,product)},prior?200:201);
   } catch(error){return failure(error);}
 }

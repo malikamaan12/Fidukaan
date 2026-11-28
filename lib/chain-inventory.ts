@@ -1,0 +1,113 @@
+import {chainMetals,chainSurfaces,standardChainLengths,validChainStock} from './necklace-combinations';
+import {chainStyles} from './necklace-options';
+import type {ChainCombination} from './necklace-combinations';
+import type {NecklaceOptions} from './necklace-custom';
+
+type StockEdit={key:string;expected:number|null;quantity:number|null};
+type InventoryProduct={sku:string;template:string;active:boolean;necklaceOptions?:NecklaceOptions};
+export type ChainRequirement={sku:string;key:string;quantity:number};
+export type ChainShortage={sku:string;key:string;requested:number;available:number};
+
+function stockRows(options:NecklaceOptions|undefined) {
+  const rows=new Map<string,ChainCombination>();
+  for(const [style,entry] of Object.entries(options?.chainStyle??{}))
+    for(const row of entry.combinations??[])rows.set([style,row.length,row.metal,row.finish].join('|'),row);
+  return rows;
+}
+
+// Catalogue versions describe the product. Current stock belongs to the inventory table.
+export function catalogueChainCounts(options:NecklaceOptions|undefined,counts:Record<string,number>={}) {
+  if(!options?.chainStyle)return options;
+  const styles={...options.chainStyle};
+  let changed=false;
+  for(const [style,entry] of Object.entries(styles)){
+    if(!entry.combinations)continue;
+    const rows=entry.combinations.map(row=>{
+      const stock=counts[[style,row.length,row.metal,row.finish].join('|')];
+      if(stock===row.stock)return row;
+      const {stock:previous,...definition}=row;
+      return stock===undefined?definition:{...definition,stock};
+    });
+    if(rows.some((r,i)=>r!==entry.combinations![i])){styles[style]={...entry,combinations:rows};changed=true;}
+  }
+  return changed?{...options,chainStyle:styles}:options;
+}
+
+export function parseStockEdits(data:Record<string,unknown>,options:NecklaceOptions|undefined,prior:NecklaceOptions|undefined):
+    {edits:StockEdit[],error?:undefined}|{error:'invalid_field'|'stock_conflict',edits?:undefined} {
+  const input=data.chainStockEdits;
+  if(input===undefined)return {edits:[]};
+  const current=stockRows(prior),next=stockRows(options);
+  if(data.chainStockVersion!==1 || !Array.isArray(input) || input.length>next.size)return {error:'invalid_field'};
+  const seen=new Set<string>(),edits:StockEdit[]=[];
+  for(const item of input){
+    if(!item || typeof item!=='object' || !next.has(item.key) || seen.has(item.key) ||
+      (item.quantity!==null && !validChainStock(item.quantity)) || (item.expected!==null && !validChainStock(item.expected)))return {error:'invalid_field'};
+    seen.add(item.key);
+    if(item.expected===item.quantity)continue;
+    if((current.get(item.key)?.stock??null)!==item.expected)return {error:'stock_conflict'};
+    edits.push({key:item.key,quantity:item.quantity,expected:item.expected});
+  }
+  return {edits};
+}
+
+function offeredRows(product:InventoryProduct|undefined){
+  if(product?.template!=='name-necklace')return {};
+  const options=product.necklaceOptions?.chainStyle??{};
+  const states:Record<string,number>=Object.fromEntries([...stockRows(product.necklaceOptions)].map(([key,row])=>[key,Number(product.active && row.available)]));
+  // A style returned to standard pricing offers its standard lengths without quantity tracking.
+  for(const style of new Set([...Object.keys(chainStyles),...Object.keys(options)])){
+    if(options[style]?.combinations)continue;
+    for(const length of standardChainLengths)for(const metal of Object.keys(chainMetals))for(const finish of Object.keys(chainSurfaces))
+      states[[style,length,metal,finish].join('|')]=product.active?2:0;
+  }
+  return states;
+}
+
+export function stockWrites(db:D1Database,product:InventoryProduct,prior:InventoryProduct|undefined,edits:StockEdit[]) {
+  const offered=JSON.stringify(offeredRows(product));
+  if(!edits.length && offered===JSON.stringify(offeredRows(prior)))return [];
+  const sku=product.sku.toLowerCase(),writes=[];
+  if(edits.length){
+    // The range constraint rolls back the whole catalogue batch if an approval changes an edited count.
+    writes.push(db.prepare(`INSERT INTO shop_chain_stock (sku_key,combination_key,quantity,state)
+      SELECT ?,json_extract(e.value,'$.key'),CASE WHEN (CASE WHEN s.state>=0 THEN s.quantity END) IS json_extract(e.value,'$.expected')
+        THEN json_extract(e.value,'$.quantity') ELSE -1 END,1
+      FROM json_each(?) e LEFT JOIN shop_chain_stock s ON s.sku_key=? AND s.combination_key=json_extract(e.value,'$.key') WHERE 1
+      ON CONFLICT(sku_key,combination_key) DO UPDATE SET quantity=excluded.quantity,state=excluded.state`)
+      .bind(sku,JSON.stringify(edits),sku));
+  }
+  // A withdrawn tracked option blocks outstanding approvals. Reintroducing it starts with the new stock policy.
+  writes.push(db.prepare(`WITH offered AS (SELECT key,value FROM json_each(?)) DELETE FROM shop_chain_stock WHERE sku_key=? AND
+      (quantity IS NULL OR combination_key IN (SELECT key FROM offered WHERE value=2)
+       OR (state=-1 AND combination_key IN (SELECT key FROM offered)))`).bind(offered,sku));
+  writes.push(db.prepare(`WITH offered AS (SELECT key,value FROM json_each(?))
+    UPDATE shop_chain_stock SET state=CASE WHEN combination_key IN (SELECT key FROM offered WHERE value=1) THEN 1
+      WHEN combination_key IN (SELECT key FROM offered) THEN 0 ELSE -1 END WHERE sku_key=?`).bind(offered,sku));
+  return writes;
+}
+
+const demandTable=`(SELECT json_extract(value,'$.sku') AS sku_key,json_extract(value,'$.key') AS combination_key,
+  SUM(json_extract(value,'$.quantity')) AS requested FROM json_each(?) GROUP BY 1,2) AS needed`;
+export const trackedChainQuery=`SELECT 1 FROM ${demandTable} JOIN shop_chain_stock USING(sku_key,combination_key)`;
+export const stockShortageQuery=`SELECT s.sku_key AS sku,s.combination_key AS key,needed.requested,
+  CASE WHEN s.state=1 THEN s.quantity ELSE 0 END AS available
+  FROM ${demandTable} JOIN shop_chain_stock s USING(sku_key,combination_key)
+  WHERE s.state<>1 OR s.quantity<needed.requested`;
+
+export function firstStockShortage(db:D1Database,demand:string) {
+  return db.prepare(stockShortageQuery+' ORDER BY sku,key LIMIT 1').bind(demand).first<ChainShortage>();
+}
+
+// In the approval batch, the enquiry update immediately preceding this statement must have succeeded.
+export function deductApprovedStock(db:D1Database,demand:string) {
+  return db.prepare(`UPDATE shop_chain_stock AS s SET quantity=s.quantity-needed.requested FROM ${demandTable}
+    WHERE changes()=1 AND s.sku_key=needed.sku_key AND s.combination_key=needed.combination_key AND s.state=1`).bind(demand);
+}
+
+export function stockShortageResponse(row:ChainShortage,locale:string) {
+  const ar=locale==='ar',n=new Intl.NumberFormat(ar?'ar-QA-u-nu-arab':'en-GB');
+  const error=ar?'الكمية المتاحة من السلسلة المختارة '+n.format(row.available)+'، والكمية المطلوبة '+n.format(row.requested)+'.':
+    'You requested '+n.format(row.requested)+' of this chain combination. The available quantity is '+n.format(row.available)+'.';
+  return Response.json({code:'chain_stock',reason:'chain_stock',...row,error},{status:409,headers:{'Cache-Control':'no-store'}});
+}

@@ -1,4 +1,5 @@
-import { sqliteTable, text, integer, index, primaryKey, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import {sql} from 'drizzle-orm';
+import { sqliteTable, text, integer, index, primaryKey, uniqueIndex, check } from 'drizzle-orm/sqlite-core';
 export const shopProductVersions = sqliteTable('shop_product_versions', {
   skuKey: text('sku_key').notNull(),
   revision: integer('revision').notNull(),
@@ -44,6 +45,15 @@ export const shopNecklaceChainAssets = sqliteTable('shop_necklace_chain_assets',
   kind:text('kind').notNull(),
   assetKey:text('asset_key').notNull()
 },table=>[primaryKey({columns:[table.kind,table.assetKey]})]);
+
+export const shopChainStock = sqliteTable('shop_chain_stock', {
+  skuKey:text('sku_key').notNull(),
+  combinationKey:text('combination_key').notNull(),
+  quantity:integer('quantity'),
+  state:integer('state').notNull()
+}, t=>[primaryKey({columns:[t.skuKey,t.combinationKey]}),
+  check('chain_stock_count_range',sql`${t.quantity} IS NULL OR (typeof(${t.quantity})='integer' AND ${t.quantity} BETWEEN 0 AND 1000000)`),
+  check('chain_stock_state',sql`${t.state} IN (-1,0,1)`)]);
 
 export const partnerAccounts = sqliteTable('partner_accounts', {
   id: text('id').primaryKey(),
@@ -147,6 +157,7 @@ export const enquiries = sqliteTable('enquiries', {
 }, t=>[index('enquiries_partner_date').on(t.partnerId,t.createdAt)]);
 export const quotes = sqliteTable('quotes', {
  id: text('id').primaryKey(), enquiryId: text('enquiry_id').notNull(), currency: text('currency').notNull().default('QAR'), items: text('items').notNull(), terms: text('terms').notNull().default(''), status: text('status').notNull().default('draft'), createdAt: integer('created_at').notNull(), language: text('language').notNull().default('en'), validUntil: text('valid_until').notNull().default(''), deliveryMinor: integer('delivery_minor').notNull().default(0), revisionOf: text('revision_of'),
+ chainRequirements:text('chain_requirements'),
  printStage: text('print_stage').notNull().default('queued'), printReadyDate: text('print_ready_date').notNull().default(''),
  printUpdatedAt: integer('print_updated_at').notNull().default(0), printRevision: integer('print_revision').notNull().default(0)
 });

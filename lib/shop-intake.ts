@@ -1,5 +1,7 @@
 import { capturePartnerTerms, codeText, validPartnerCode } from './partner-pricing';
 import { PartnerError } from './partner-data';
+import {chainQuoteDesigns} from './chain-quote-demand';
+import {stockShortageQuery,stockShortageResponse,firstStockShortage} from './chain-inventory';
 import { catalogueChanged, newerCatalogueVersions, type CatalogueGuard } from './catalogue-store';
 import { uvMatchesOriginals } from './uv-assets';
 import {artworkPixels} from './uv-file';
@@ -77,6 +79,8 @@ export async function saveShopEnquiry(db:D1Database,bucket:R2Bucket,data:FormDat
   const receipt=await existingReceipt(db,id,code,language);
   if(receipt)return receipt;
   if(catalogue.stale.length)return catalogueChanged(catalogue.stale,language);
+  const requirements=chainQuoteDesigns({service:'storefront',scope:{lines}}).map(({sku,key,quantity})=>({sku,key,quantity}));
+  const stock=requirements.length?JSON.stringify(requirements):null;
   if(giftBox){
     const plan=giftPackingPlan(lines,giftBox.message,giftBox.layout);
     const fits=giftBox.split?giftSplitFits(lines,plan,giftBox.split):fitGiftBox(lines,plan,giftBox.size||'small').outside?.length===0;
@@ -96,14 +100,17 @@ export async function saveShopEnquiry(db:D1Database,bucket:R2Bucket,data:FormDat
     // Read current revisions in the same statement as the insert, including edits made during artwork validation.
     const guard=JSON.stringify(catalogue.references);
     const termsGuard=partner?" AND EXISTS (SELECT 1 FROM partner_accounts WHERE id=? AND revision=? AND status='active' AND user_id IS NOT NULL)":"";
-    const result=await db.prepare('INSERT OR IGNORE INTO enquiries (id,name,email,service,details,language,design,file_key,file_name,status,notes,created_at,partner_id,partner_code,partner_terms,partner_estimate_minor) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE NOT EXISTS ('+newerCatalogueVersions+')'+termsGuard)
+    const stockGuard=stock?' AND NOT EXISTS ('+stockShortageQuery+')':'';
+    const result=await db.prepare('INSERT OR IGNORE INTO enquiries (id,name,email,service,details,language,design,file_key,file_name,status,notes,created_at,partner_id,partner_code,partner_terms,partner_estimate_minor) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE NOT EXISTS ('+newerCatalogueVersions+')'+termsGuard+stockGuard)
       .bind(id,name,email,'storefront',details,language,design,written.length?prefix:null,null,'new','',Date.now(),
         partner?.id??null,partner?.code??null,partner?JSON.stringify(partner.terms):null,partner?.estimate??null,guard,
-        ...(partner?[partner.id,partner.revision]:[])).run();
+        ...(partner?[partner.id,partner.revision]:[]),...(stock?[stock]:[])).run();
     keep=!!result.meta.changes;
     if(keep)return Response.json({id},{status:201});
     const duplicate=await existingReceipt(db,id,code,language);
     if(duplicate)return duplicate;
+    const shortage=stock?await firstStockShortage(db,stock):null;
+    if(shortage)return stockShortageResponse(shortage,language);
     const changed=await db.prepare(newerCatalogueVersions).bind(guard).all<{sku:string}>();
     if(!changed.results.length && partner)return referralIssue('partner_changed',language);
     return catalogueChanged(changed.results.map(row=>row.sku),language);

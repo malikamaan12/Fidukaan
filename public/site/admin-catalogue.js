@@ -107,6 +107,7 @@ const dukaanCatalogueAdmin = (() => {
       unit_qar: ['Regular unit price', 'سعر القطعة الأصلي'], setup_qar: ['Setup fee', 'رسوم التجهيز'],
       salePrice:['Sale unit price','سعر القطعة بعد الخصم'], sale_price_qar:['Sale unit price','سعر القطعة بعد الخصم'],
       necklaceRatesMinor:['Necklace option prices','أسعار خيارات القلادة'], necklaceOptions:['Custom necklace options','خيارات القلادة المخصّصة'],
+      chainStockEdits:['Combination stock','مخزون التركيبات'],stock:['Stock quantity','كمية المخزون'],
       salePercent:['Discount','نسبة الخصم'], clearance:['Clearance','تصفية'],
       active: ['Visibility', 'حالة العرض'], featured: ['Featured product','منتج مميّز'], revision: ['Revision', 'رقم الإصدار'],
       image: ['Product photo', 'صورة المنتج'], photo: ['Product photo', 'صورة المنتج'],
@@ -123,6 +124,8 @@ const dukaanCatalogueAdmin = (() => {
     else if (code === 'duplicate_sku') reason = t('This SKU already exists. Select it to edit the product, or choose a different SKU.', 'هذا الرمز موجود بالفعل. اختره لتعديل المنتج، أو استخدم رمزاً آخر.');
     else if (code === 'reserved_sku') reason = t('The shop uses this code for navigation. Choose a different SKU.', 'هذا الرمز مستخدم للتنقّل في المتجر. اختر رمزاً آخر.');
     else if (code === 'invalid_sku') reason = skuHelp();
+    else if (code === 'stock_conflict') reason=t('A stock count changed while this product was open. Load the latest saved version, check the current quantity and reapply your edits.',
+      'تغيّرت إحدى كميات المخزون أثناء تعديل المنتج. حمّل أحدث إصدار محفوظ، وراجع الكمية الحالية ثم أعد تطبيق تعديلاتك.');
     else if (code === 'revision_conflict' || error.status === 409) reason = t('The saved revision has changed. Review the latest version before applying your changes.', 'تغيّر الإصدار المحفوظ. راجع أحدث إصدار قبل تطبيق تعديلاتك.');
     else if (code === 'invalid_header') reason = t('Use the column names and order in the CSV template.', 'استخدم أسماء الأعمدة وترتيبها كما في قالب CSV.');
     else if (code === 'file_too_large') reason = t('Upload a CSV file of 1 MB or less.', 'ارفع ملف CSV بحجم ١ ميغابايت أو أقل.');
@@ -230,10 +233,32 @@ const dukaanCatalogueAdmin = (() => {
     </div>`;
   }
 
+  function chainStockLevels(options) {
+    const levels=new Map();
+    for(const [chainStyle,option] of Object.entries(options?.chainStyle??{})){
+      for(const row of option.combinations??[]){
+        const key=ServiceQuotes.chainStockKey({chainStyle,chainLength:row.length,metalColour:row.metal,finish:row.finish});
+        if(key)levels.set(key,row.stock??null);
+      }
+    }
+    return levels;
+  }
+
+  function chainStockEdits(draft) {
+    const edits=[];
+    // Compare only surviving identities to the counts read when this draft opened.
+    // Removed identities are retired by the server together with the changed design.
+    for(const [key,quantity] of chainStockLevels(draft.necklaceOptions)){
+      const expected=draft.chainStockAtRead.get(key)??null;
+      if(quantity!==expected)edits.push({key,expected,quantity});
+    }
+    return edits;
+  }
+
   function emptyDraft(template) {
     return {sku:'', template:template.sku, name:['',''], description:['',''], unit:String(template.unit),
       setup:String(template.setup), salePrice:'',salePercent:'',saleBasis:'price',clearance:false,
-      active:false, featured:false, revision:null, gallery:['template']};
+      active:false, featured:false, revision:null, gallery:['template'],chainStockAtRead:new Map()};
   }
 
   function draftFrom(product, templates) {
@@ -242,7 +267,8 @@ const dukaanCatalogueAdmin = (() => {
     const gallery = paths.map(path => !path || path === template.image ? 'template' : path);
     return {...product, name:[...product.name], description:[...product.description],
       unit:String(product.unit), setup:String(product.setup), salePrice:product.salePrice==null?'':String(product.salePrice),
-      salePercent:'',saleBasis:'price',clearance:!!product.clearance,featured:!!product.featured, gallery};
+      salePercent:'',saleBasis:'price',clearance:!!product.clearance,featured:!!product.featured, gallery,
+      chainStockAtRead:chainStockLevels(product.necklaceOptions)};
   }
 
   function downloadBlob(file, name) {
@@ -742,6 +768,8 @@ const dukaanCatalogueAdmin = (() => {
       if(draft.template==='name-necklace') {
         product.chainMediaVersion=1;
         product.chainCombinationVersion=1;
+        product.chainStockVersion=1;
+        product.chainStockEdits=chainStockEdits(draft);
         product.necklaceOptions=draft.necklaceOptions??{};
         product.necklaceRatesMinor={};
         for(const input of getForm().querySelectorAll('[data-necklace-rate]')) {
@@ -792,7 +820,7 @@ const dukaanCatalogueAdmin = (() => {
         const field = ({unit_qar:'unit',setup_qar:'setup',sale_price_qar:'salePrice',photo:'image',gallery:'galleryPhotos'})[error.field] || error.field;
         const control = field && getForm().elements.namedItem(field);
         if (control) control.setAttribute('aria-invalid','true');
-        find('[data-catalogue-latest]').hidden = error.status !== 409;
+        find('[data-catalogue-latest]').hidden = error.status !== 409 && error.message !== 'stock_conflict';
       } finally {
         busy = false;
         if (root.isConnected) locks();

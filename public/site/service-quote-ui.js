@@ -107,6 +107,23 @@ function bindServiceQuoteFields(form,previous) {
   const estimate=document.createElement('section');estimate.className='necklace-enquiry-estimate';estimate.hidden=true;estimate.setAttribute('aria-live','polite');host.after(estimate);
   const isNecklace=()=>active==='gifts' && readServiceScope(form).item==='name-necklace';
   const necklaceProduct=()=>active==='gifts'?shopListing('name-necklace'):null;
+  function scopeStock(spec){
+    if(active!=='gifts'||spec.item!=='name-necklace')return null;
+    const available=ServiceQuotes.chainStockFor(spec,necklaceProduct()?.necklaceOptions);
+    return available==null?null:{available,requested:necklaceQuantity(spec.quantity)||0,designs:1};
+  }
+  function enquiryStockError(stock){
+    if(!stock)return '';
+    if(stock.available===0)return shopChainStockCount(0)+studioText('. Choose another chain length or finish.','. اختر طولاً أو تشطيباً آخر للسلسلة.');
+    return shopChainStockExceeded(stock)?shopChainStockMessage(stock):'';
+  }
+  function setStockIssue(message){
+    const previousIssue=form.necklaceStockIssue,feedback=form.querySelector('#form-message');
+    if(previousIssue&&previousIssue!==message&&feedback&&(feedback.textContent===previousIssue||feedback.textContent===L().error+' '+previousIssue))feedback.textContent='';
+    form.necklaceStockIssue=message;
+    const button=form.querySelector('button[type=submit]');
+    if(button)button.disabled=!!message||pendingEnquirySends.has(form.dataset.contactRoute);
+  }
   const replacements=new Set();
   const prices=watchNecklaceCatalogue(()=>{
     const product=necklaceProduct(),scope=readServiceScope(form);
@@ -129,7 +146,7 @@ function bindServiceQuoteFields(form,previous) {
     delete form.necklaceRevision;
   });
   function displayPrice() {
-    if(!isNecklace()){estimate.hidden=true;delete form.necklaceRevision;return;}
+    if(!isNecklace()){estimate.hidden=true;form.querySelector('[data-enquiry-chain-stock]')?.remove();setStockIssue('');delete form.necklaceRevision;return;}
     if(!checkingStarted){checkingStarted=true;queueMicrotask(()=>{if(form.isConnected)form.refreshNecklacePrice();});}
     const product=necklaceProduct(),spec=readServiceScope(form),quantity=necklaceQuantity(spec.quantity);
     const amount=necklaceEstimate(spec,product,quantity);
@@ -143,19 +160,36 @@ function bindServiceQuoteFields(form,previous) {
       estimate.innerHTML=`<strong>${studioText('Estimated total','المجموع التقديري')} <bdi data-enquiry-estimate>${esc(shopMoney(amount.total))}</bdi></strong><small>${esc(necklaceEstimateDetail(amount,quantity))}</small>${feeText?`<small>${esc(feeText)}</small>`:''}`;
     } else estimate.textContent=product?studioText('Choose the material, finish, sizes and quantity to see your estimate.','اختر الخامة والتشطيب والمقاسات والكمية لعرض التقدير.')
       :shopCatalogueReady()?studioText('This necklace is currently unavailable.','هذه القلادة غير متوفرة حالياً.'):studioText('Loading necklace prices…','جارٍ تحميل أسعار القلادة…');
+    const stock=scopeStock(spec),message=enquiryStockError(stock);
+    setStockIssue(message);
+    const quantityGroup=host.querySelector('[data-scope-key="quantity"]'),target=quantityGroup||estimate;
+    let stockNote=target.querySelector('[data-enquiry-chain-stock]');
+    if(!stockNote){
+      stockNote=document.createElement('p');stockNote.className='chain-inventory';stockNote.id='enquiry-chain-stock';
+      stockNote.setAttribute('data-enquiry-chain-stock','');stockNote.setAttribute('role','status');target.append(stockNote);
+    }
+    const input=quantityGroup?.querySelector('input');
+    if(input&&!input.getAttribute('aria-describedby')?.split(' ').includes(stockNote.id))input.setAttribute('aria-describedby',((input.getAttribute('aria-describedby')||'')+' '+stockNote.id).trim());
+    showShopChainStock(stockNote,stock,message||shopChainStockMessage(stock));
+    if(message&&form.studioSpecification){
+      const edit=document.createElement('a');edit.className='textlink';edit.href='#/jewellery';edit.textContent=studioText('Edit your necklace','عدّل قلادتك');
+      estimate.append(edit);
+    }
   }
   const previousRelease=releaseProductStudio;
   releaseProductStudio=()=>{prices.dispose();releasePreview();previousRelease();};
   function validate(reveal) {
     if (!active || form.studioSpecification) return;
     if (reveal) touched.add(reveal);
-    const {errors}=ServiceQuotes.validateScope(active,readServiceScope(form),ServiceQuotes.qatarDate(),necklaceProduct()?.necklaceOptions);
+    const scope=readServiceScope(form),{errors}=ServiceQuotes.validateScope(active,scope,ServiceQuotes.qatarDate(),necklaceProduct()?.necklaceOptions);
+    const stockError=enquiryStockError(scopeStock(scope));
     for (const group of host.querySelectorAll('[data-scope-key]')) {
       const key=group.dataset.scopeKey,control=group.querySelector('input,select,textarea');
-      const message=replacements.has(key)?shopCatalogueNotice('option_removed'):errors[key]?serviceScopeError(schema[key],errors[key]):'';
+      const message=replacements.has(key)?shopCatalogueNotice('option_removed'):errors[key]?serviceScopeError(schema[key],errors[key]):key==='quantity'?stockError:'';
       control.setCustomValidity(message);
       control.setAttribute('aria-invalid',String(Boolean(message && touched.has(key))));
-      group.querySelector('[data-scope-error]').textContent=touched.has(key)?message:'';
+      const stockExplained=key==='quantity'&&stockError&&message===stockError;
+      group.querySelector('[data-scope-error]').textContent=touched.has(key)&&!stockExplained?message:'';
     }
   }
   function editable(values) {
@@ -196,7 +230,7 @@ function bindServiceQuoteFields(form,previous) {
     if (active) state.drafts.set(active,readServiceScope(form));
     releasePreview();releasePreview=()=>{};
     // Removing a focused input can dispatch its final change during the switch.
-    active=null;form.studioSpecification=null;host.replaceChildren();estimate.hidden=true;delete form.necklaceRevision;
+    active=null;form.studioSpecification=null;host.replaceChildren();estimate.hidden=true;setStockIssue('');delete form.necklaceRevision;
     active=ServiceQuotes.isProduction(selector.value)?selector.value:null;
     state.service=active;signature='';touched.clear();replacements.clear();host.hidden=!active;
     const definition=active && ServiceQuotes.definitions[active],source=enquirySource(form);

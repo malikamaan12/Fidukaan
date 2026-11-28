@@ -1,5 +1,7 @@
 import { CatalogueError, newerCatalogueVersions, resolveShopSubmission, type CatalogueGuard } from '../../../lib/catalogue-store';
 import { selectedNecklaceProduct } from '../../../lib/necklace-custom';
+import {chainQuoteDesigns} from '../../../lib/chain-quote-demand';
+import {stockShortageQuery,stockShortageResponse,firstStockShortage} from '../../../lib/chain-inventory';
 import { catalogueSnapshot } from '../../../lib/shop-product';
 import { shopBagLimit } from '../../../lib/shop-bag';
 import { saveShopEnquiry, artworkHash, enquiryId } from '../../../lib/shop-intake';
@@ -92,11 +94,16 @@ export async function POST(request:Request){
   }
   let inserted=false;
   try {
-    const guard=necklaceGuard?' WHERE NOT EXISTS ('+newerCatalogueVersions+')':'';
+    const requirements=necklaceGuard?chainQuoteDesigns({service,scope:result.design.quoteScope,necklaceProduct}).map(({sku,key,quantity})=>({sku,key,quantity})):[];
+    const stock=requirements.length?JSON.stringify(requirements):null;
+    const guard=(necklaceGuard?' WHERE NOT EXISTS ('+newerCatalogueVersions+')':'')+(stock?' AND NOT EXISTS ('+stockShortageQuery+')':'');
     const saved=await env.DB.prepare('INSERT OR IGNORE INTO enquiries (id,name,email,service,details,language,design,file_key,file_name,status,notes,created_at) SELECT ?,?,?,?,?,?,?,?,?,?,?,?'+guard)
-      .bind(id,name,email,service,details,language==='ar'?'ar':'en',design,fileKey,fileName,'new','',Date.now(),...(necklaceGuard?[JSON.stringify(necklaceGuard.references)]:[])).run();
+      .bind(id,name,email,service,details,language==='ar'?'ar':'en',design,fileKey,fileName,'new','',Date.now(),...(necklaceGuard?[JSON.stringify(necklaceGuard.references)]:[]),...(stock?[stock]:[])).run();
     inserted=!!saved.meta.changes;
-    if(!inserted && necklaceGuard)return necklaceChanged(language);
+    if(!inserted && necklaceGuard){
+      const shortage=stock?await firstStockShortage(env.DB,stock):null;
+      return shortage?stockShortageResponse(shortage,language):necklaceChanged(language);
+    }
   }
   finally{if(!inserted&&fileKey)await env.BUCKET.delete(fileKey);}
   return Response.json({id},{status:inserted?201:200});

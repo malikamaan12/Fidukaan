@@ -82,6 +82,19 @@
 .necklace-enquiry-estimate { margin-block:14px; padding:12px 16px; border-inline-start:3px solid #756384; background:#f3f0f5; color:#282436; }
 .necklace-enquiry-estimate strong { display:block; }
 .necklace-enquiry-estimate small { display:block; margin-block-start:4px; }
+.necklace-choices .chain-inventory,
+.necklace-editor .gift-order .chain-inventory,
+.bag-line .chain-inventory,
+.bag-checkout .chain-inventory,
+.box-review .chain-inventory,
+.product-enquiry .chain-inventory {
+  display:block; margin-block:4px 0; line-height:1.5; font-size:.87rem; font-weight:600;
+  text-transform:none; letter-spacing:normal; overflow-wrap:anywhere; color:var(--chain-count-colour,#385248);
+}
+.necklace-choices .chain-inventory { font-size:.78rem; text-align:center; }
+.chain-inventory:is([data-available="0"],[data-over="true"]) { --chain-count-colour:#873923; }
+.chain-inventory[hidden] { display:none!important; }
+.necklace-editor .gift-submit:disabled { opacity:.55; cursor:default; }
 .necklace-inscription .necklace-design-choices { margin:18px 0 0; }
 .necklace-design-choices .gift-options { grid-template-columns:repeat(4,minmax(0,1fr)); }
 .necklace-design-choices legend { margin-block-end:8px; font-weight:700; }

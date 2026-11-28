@@ -19,3 +19,11 @@ header strong{color:#e6f20a;font-size:22px}header strong span{font-size:18px;mar
 .confirm textarea:focus-visible { outline:2px solid #e6f20a; outline-offset:2px; }
 .confirm .actions { margin-top:16px; }
 .confirm .error:empty { display:none; }
+
+.quote-chain-units {margin-block:1.25rem;padding-block:.25rem;border-block:1px solid #cbd3de}
+.quote-chain-units h2 {font-size:1.1rem}
+.quote-chain-units ul {list-style:none;padding:0}
+.quote-chain-units li {display:flex;justify-content:space-between;align-items:baseline;gap:1rem;margin-block:.6rem}
+.quote-chain-units small {display:block;overflow-wrap:anywhere}
+.quote-chain-units bdi {white-space:nowrap;font-variant-numeric:tabular-nums}
+.notice[data-quote-stock-issue] {border-inline-start:4px solid #95600e}
