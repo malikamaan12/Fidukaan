@@ -1,7 +1,8 @@
 import { env } from 'cloudflare:workers';
 import { notifyAfterChainStock } from '../../../../lib/chain-alert-mail';
 import { isStudioAdmin } from '../../../../lib/admin-access';
-import { CatalogueError,currentCatalogue,currentChainCounts,photoPublication,prepareEdits,templateProducts,writeEdits } from '../../../../lib/catalogue-store';
+import { saveCategory } from '../../../../lib/catalogue-categories';
+import { CatalogueError,catalogueWithTaxonomy,currentCatalogue,currentChainCounts,photoPublication,prepareEdits,templateProducts,writeEdits } from '../../../../lib/catalogue-store';
 import { readCatalogueCsv,exportCatalogueCsv } from '../../../../lib/catalogue-import';
 import { verifyNecklaceFonts } from '../../../../lib/necklace-font-storage';
 import { changedNecklaceAssets } from '../../../../lib/necklace-custom.js';
@@ -26,7 +27,8 @@ export async function GET() {
   if(!await isStudioAdmin())return denied();
   if(!env.DB)return json({error:'storage_unavailable'},503);
   try {
-    return json({products:Array.from((await currentCatalogue(env.DB,true)).values()),templates:templateProducts()});
+    const {products,taxonomy}=await catalogueWithTaxonomy(env.DB,true);
+    return json({products:Array.from(products.values()),templates:templateProducts(),taxonomy});
   } catch(error){return failure(error);}
 }
 const csvLimit=1024*1024;
@@ -74,12 +76,17 @@ async function readRequest(request:Request) {
 
 export async function POST(request:Request) {
   if(!await isStudioAdmin())return rejectWrite(request);
-  if(!env.DB || !env.BUCKET)return json({error:'storage_unavailable'},503);
+  if(!env.DB)return json({error:'storage_unavailable'},503);
   const origin=request.headers.get('origin');
   if(origin && origin!==new URL(request.url).origin)return rejectWrite(request);
   try {
     const {payload,photo,csv,files}=await readRequest(request);
     if(!payload || typeof payload!=='object')throw new CatalogueError('invalid_field',400,'payload');
+    if(payload.action==='saveCategory'){
+      if(photo||csv||files.length)throw new CatalogueError('invalid_field',400,'payload');
+      return json(await saveCategory(env.DB,payload),payload.id===undefined?201:200);
+    }
+    if(!env.BUCKET)return json({error:'storage_unavailable'},503);
     if(payload.action==='export'){
       if(photo||csv||files.length)throw new CatalogueError('invalid_field',400,'payload');
       const csvText=exportCatalogueCsv(payload.skus,await currentCatalogue(env.DB));
@@ -91,13 +98,15 @@ export async function POST(request:Request) {
       if(csv.size>csvLimit)throw new CatalogueError('file_too_large',413,'csv');
       let content:string;
       try{content=new TextDecoder('utf-8',{fatal:true}).decode(await csv.arrayBuffer());}catch{throw new CatalogueError('invalid_csv',400,'csv');}
-      const rows=readCatalogueCsv(content),pending=prepareEdits(rows,await currentCatalogue(env.DB));
+      const rows=readCatalogueCsv(content),{products,taxonomy}=await catalogueWithTaxonomy(env.DB);
+      const pending=prepareEdits(rows,products,taxonomy);
       if(!payload.preview)await writeEdits(env.DB,pending);
       const updated=pending.filter(record=>record.prior).length;
       return json({count:pending.length,updated,created:pending.length-updated});
     }
     if(payload.action!=='save' || csv || (payload.removePhoto!==undefined && typeof payload.removePhoto!=='boolean'))throw new CatalogueError('invalid_field',400,'payload');
-    const pending=prepareEdits([{product:payload.product,expectedRevision:payload.expectedRevision}],await currentCatalogue(env.DB,true));
+    const {products,taxonomy}=await catalogueWithTaxonomy(env.DB,true);
+    const pending=prepareEdits([{product:payload.product,expectedRevision:payload.expectedRevision}],products,taxonomy);
     const {product,prior}=pending[0];
     if(product.necklaceOptions && JSON.stringify(product.necklaceOptions)!==JSON.stringify(prior?.necklaceOptions)){
       const added=changedNecklaceAssets(product.necklaceOptions,prior?.necklaceOptions);

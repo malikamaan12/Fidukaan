@@ -3,7 +3,8 @@ import { CatalogueError, type Product, type Edit } from './catalogue-store';
 
 const legacyColumns=['sku','template','name_en','name_ar','description_en','description_ar','unit_qar','setup_qar','active','revision'];
 const featuredColumns=[...legacyColumns.slice(0,-1),'featured','revision'];
-const columns=[...featuredColumns.slice(0,-1),'sale_price_qar','clearance','revision'];
+const offerColumns=[...featuredColumns.slice(0,-1),'sale_price_qar','clearance','revision'];
+const columns=[...offerColumns.slice(0,-1),'category_id','subcategory_id','revision'];
 type RecordLine={fields:string[];row:number};
 
 function csvRecords(input:string) {
@@ -42,7 +43,7 @@ function csvRecords(input:string) {
 }
 export function readCatalogueCsv(text:string):Edit[] {
   const [header,...records]=csvRecords(text);
-  const format=header && [columns,featuredColumns,legacyColumns].find(keys=>keys.length===header.fields.length && keys.every((key,i)=>key===header.fields[i].trim()));
+  const format=header && [columns,offerColumns,featuredColumns,legacyColumns].find(keys=>keys.length===header.fields.length && keys.every((key,i)=>key===header.fields[i].trim()));
   if(!format)throw new CatalogueError('invalid_header',400,'csv',header?.row||1);
   if(!records.length)throw new CatalogueError('invalid_csv',400,'csv');
   return records.map(({fields,row})=>{
@@ -60,7 +61,8 @@ export function readCatalogueCsv(text:string):Edit[] {
     return {row,expectedRevision:revision===''?null:/^\d+$/.test(revision)?Number(revision):NaN,
       product:{sku:extended?unescapeCell(sku,true):sku,template,name:[copy(en),copy(ar)],description:[copy(descEn),copy(descAr)],
         unit:rate(unit),setup:rate(setup),active:toggle(active,'active'),...(extended?{featured:toggle(values[9],'featured')}:{}),
-        ...(format===columns?{salePrice:values[10]===''?null:rate(values[10]),clearance:toggle(values[11],'clearance')}:{})}};
+        ...(format===columns||format===offerColumns?{salePrice:values[10]===''?null:rate(values[10]),clearance:toggle(values[11],'clearance')}:{}),
+        ...(format===columns?{categoryId:values[12]||null,subcategoryId:values[13]||null}:{})}};
   });
 }
 
@@ -86,7 +88,8 @@ export function exportCatalogueCsv(selection:unknown,products:Map<string,Product
     if(!p||seen.has(key))throw new CatalogueError('invalid_field',400,'skus');
     seen.add(key);
     return [csvCell(p.sku,true),csvCell(p.template),...p.name.map(v=>csvCell(v)),...p.description.map(v=>csvCell(v)),
-      p.unit.toFixed(2),p.setup.toFixed(2),String(p.active),String(p.featured),p.salePrice?.toFixed(2)??'',String(p.clearance),String(p.revision)].join(',');
+      p.unit.toFixed(2),p.setup.toFixed(2),String(p.active),String(p.featured),p.salePrice?.toFixed(2)??'',String(p.clearance),
+      csvCell(p.categoryId??''),csvCell(p.subcategoryId??''),String(p.revision)].join(',');
   });
   return '\uFEFF'+[columns.join(','),...rows].join('\r\n')+'\r\n';
 }

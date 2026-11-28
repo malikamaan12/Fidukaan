@@ -13,6 +13,7 @@ export const shopProductVersions = sqliteTable('shop_product_versions', {
   salePriceMinor: integer('sale_price_minor'),
   necklaceRatesMinor: text('necklace_rates_minor'),
   necklaceOptions: text('necklace_options'),
+  categoryPath: text('category_path'),
   clearance: integer('clearance').notNull().default(0),
   setupMinor: integer('setup_minor').notNull(),
   active: integer('active').notNull(),
@@ -24,6 +25,12 @@ export const shopProductVersions = sqliteTable('shop_product_versions', {
   primaryKey({columns: [table.skuKey, table.revision]}),
   index('shop_product_photo').on(table.imageKey, table.active)
 ]);
+
+export const shopCatalogueTaxonomy = sqliteTable('shop_catalogue_taxonomy', {
+  id: integer('id').primaryKey(),
+  revision: integer('revision').notNull(),
+  categories: text('categories').notNull()
+});
 
 // The cover stays on the version. Each extra position is a photo or the underlying template image.
 export const shopProductGallery = sqliteTable('shop_product_gallery', {

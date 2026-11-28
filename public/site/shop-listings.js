@@ -1,5 +1,6 @@
 // A listing has its own SKU. Its template selects the physical designer and packing geometry.
 let publicShopListings = null;
+let publicShopCategories = new Map();
 let shopCatalogueRequest = null;
 let shopCatalogueGeneration = 0;
 let loadedShopGeneration = -1;
@@ -13,23 +14,44 @@ function invalidateShopCatalogue() {
   shopCatalogueRequest = null;
 }
 
+function shopTaxonomyMap(nodes, includeChildren = false) {
+  const result = new Map();
+  for (const node of Array.isArray(nodes) ? nodes : []) {
+    if (typeof node?.id !== 'string' || !node.id || result.has(node.id)) continue;
+    if (!Array.isArray(node.name) || node.name.length !== 2 ||
+        !node.name.every(label => typeof label === 'string' && label.trim())) continue;
+    const item = {id: node.id, name: node.name.map(label => label.trim())};
+    if (includeChildren) item.subcategories = shopTaxonomyMap(node.subcategories);
+    result.set(item.id, item);
+  }
+  return result;
+}
+
+function shopClassification(listing) {
+  const category = publicShopCategories.get(listing.categoryId);
+  if (!category) return [];
+  const subcategory = category.subcategories.get(listing.subcategoryId);
+  return subcategory ? [category, subcategory] : [category];
+}
+
 async function ensureShopCatalogue(force = false) {
   if (force) invalidateShopCatalogue();
   if (shopCatalogueRequest) return shopCatalogueRequest;
   if (shopCatalogueReady()) return;
   const generation = shopCatalogueGeneration;
   const request = (async () => {
-    let products;
+    let products, taxonomy;
     try {
       const response = await fetch('/api/catalogue', {cache: 'no-store'});
       if (!response.ok) throw Error('catalogue');
-      ({products} = await response.json());
+      ({products, taxonomy} = await response.json());
     } catch (error) {
       if (generation !== shopCatalogueGeneration) return ensureShopCatalogue();
       throw error;
     }
     if (generation !== shopCatalogueGeneration) return ensureShopCatalogue();
     if (!Array.isArray(products)) throw Error('catalogue');
+    const categories = shopTaxonomyMap(taxonomy?.categories, true);
     const next = new Map();
     for (const product of products) {
       if (product.active === false) continue;
@@ -50,10 +72,14 @@ async function ensureShopCatalogue(force = false) {
           if (shopPhotoAllowed(product.template, photo) && !gallery.includes(photo)) gallery.push(photo);
         }
       }
-      next.set(key, {...saved, group: template.group, regularUnit:product.regularUnit??saved.unit,
+      const category = categories.get(product.categoryId);
+      const subcategory = category?.subcategories.get(product.subcategoryId);
+      next.set(key, {...saved, group: template.group, categoryId:category?.id??null, subcategoryId:subcategory?.id??null,
+        regularUnit:product.regularUnit??saved.unit,
         salePrice:product.salePrice??null,clearance:product.clearance===true,featured:product.featured===true,gallery});
     }
     publicShopListings = next;
+    publicShopCategories = categories;
     loadedShopGeneration = generation;
   })();
   shopCatalogueRequest = request;

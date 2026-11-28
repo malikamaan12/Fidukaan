@@ -276,6 +276,28 @@
 .shop-tools {
   grid-template-columns: minmax(180px,1fr) minmax(160px,225px) minmax(160px,230px);
 }
+.storefront-pages .shop-category-filters {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  gap: 12px;
+}
+.storefront-pages .shop-category-filters label {min-width: 0}
+.storefront-pages .shop-category-filters select {text-overflow: ellipsis}
+.storefront-pages .shop-category-filters select:disabled {
+  color: #545b65;
+  background: #f2f2ec;
+  opacity: 1;
+}
+.storefront-pages .shop-classification {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 26px;
+  margin-block: 15px;
+  overflow-wrap: anywhere;
+}
+.storefront-pages .shop-classification dt {color: #49536a; font-size: .82rem}
+.storefront-pages .shop-classification dd {margin: 2px 0 0; font-weight: 650}
 .shop-shell .shop-offer-filters {
   grid-column: 1 / -1;
   display: flex;
@@ -638,6 +660,9 @@ html:has(.shop-gallery-dialog[open]) {
     height: min(86vh,730px);
     height: min(86dvh,730px);
   }
+}
+@media(max-width:480px) {
+  .storefront-pages .shop-category-filters {grid-template-columns: minmax(0,1fr)}
 }
 @media(max-width:370px) {
   .shop-tools,.shop-tools.shop-tools-featured {

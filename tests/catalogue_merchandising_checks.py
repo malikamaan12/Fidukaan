@@ -14,7 +14,7 @@ from uv_shop_checks import art
 
 
 EXPORT_COLUMNS = ('sku', 'template', 'name_en', 'name_ar', 'description_en', 'description_ar',
-                  'unit_qar', 'setup_qar', 'active', 'featured', 'sale_price_qar', 'clearance', 'revision')
+                  'unit_qar', 'setup_qar', 'active', 'featured', 'sale_price_qar', 'clearance', 'category_id', 'subcategory_id', 'revision')
 
 
 def select_product(page, sku):

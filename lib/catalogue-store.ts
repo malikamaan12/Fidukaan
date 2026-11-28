@@ -1,3 +1,6 @@
+import {CatalogueError} from './catalogue-error';
+import {assignedPath,defaultCategoryPath,readTaxonomy,storedCategoryPath,taxonomyQuery,type CategoryPath,type Taxonomy,type TaxonomyRow} from './catalogue-categories';
+export {CatalogueError} from './catalogue-error';
 import {isShopItem,shopImage,shopItems} from './shop-catalogue';
 import {normalizeNecklaceOptions, type NecklaceOptions} from './necklace-custom';
 import {chainStyles} from './necklace-options';
@@ -6,7 +9,7 @@ import {normalizeNecklaceRates} from './necklace-pricing';
 import {baseProduct,cataloguePhotoPrefix,photoKey,validPair,validRate,validSku} from './shop-product';
 
 type Template = keyof typeof shopItems;
-export type Product = {
+export type Product = CategoryPath & {
   sku:string; template:string; group:string; name:string[]; description:string[];
   necklaceOptions?:NecklaceOptions;
   chainAlertThresholds?:Record<string,number>;
@@ -16,13 +19,9 @@ export type Product = {
 type Row = {
   sku_key:string; revision:number; sku:string; template:Template; name_en:string; name_ar:string;
   description_en:string; description_ar:string; unit_minor:number; sale_price_minor:number|null; clearance:number; setup_minor:number; active:number; image_key:string|null;
+  category_path?:string|null;
   chain_thresholds?:string|null; chain_counts?:string|null; necklace_options?:string|null; necklace_rates_minor?:string|null; featured:number; quote_revision:number|null; extra_images?:string;
 };
-export class CatalogueError extends Error {
-  constructor(readonly code:string, readonly status=400, readonly field?:string, readonly row?:number) {
-    super(code);
-  }
-}
 export type Edit = {product:unknown; expectedRevision:unknown; row?:number};
 type Pending = {product:Product; prior:Product|undefined; row?:number; stockEdits:NonNullable<ReturnType<typeof parseStockEdits>['edits']>;thresholdEdits:ThresholdEdit[]};
 const headRows = (admin:boolean) => `
@@ -35,7 +34,11 @@ const headRows = (admin:boolean) => `
   FROM shop_product_versions v
   JOIN (SELECT sku_key,MAX(revision) AS revision FROM shop_product_versions GROUP BY sku_key) h
   USING (sku_key,revision) ORDER BY sku_key`;
-export const templateProducts = () => Object.keys(shopItems).map(key=>baseProduct(key) as Product);
+function templateProduct(key:string):Product|null {
+  const product=baseProduct(key);
+  return product?{...product,...defaultCategoryPath(key)} as Product:null;
+}
+export const templateProducts = () => Object.keys(shopItems).map(key=>templateProduct(key)!);
 export const sellingPrice = (p:Product) => p.salePrice ?? p.unit;
 function publicNecklaceOptions(options:NecklaceOptions|undefined) {
   const styles=options?.chainStyle;
@@ -52,7 +55,7 @@ export const customerProduct = (p:Product) => {
 function storedProduct(row:Row):Product {
   const path=(key:string|null)=>key?cataloguePhotoPrefix+key:shopImage(row.template);
   const image=path(row.image_key), extra:(string|null)[]=JSON.parse(row.extra_images||'[]');
-  return {sku:row.sku,template:row.template,group:shopItems[row.template].group,
+  return {sku:row.sku,template:row.template,group:shopItems[row.template].group,...storedCategoryPath(row.template,row.category_path),
     name:[row.name_en,row.name_ar],description:[row.description_en,row.description_ar],
     unit:row.unit_minor/100,salePrice:row.sale_price_minor==null?null:row.sale_price_minor/100,clearance:!!row.clearance,
     setup:row.setup_minor/100,active:!!row.active,
@@ -61,17 +64,24 @@ function storedProduct(row:Row):Product {
     ...(row.necklace_rates_minor?{necklaceRatesMinor:JSON.parse(row.necklace_rates_minor)}:{}),
     image,gallery:[image,...extra.map(path)],featured:!!row.featured,revision:row.revision,quoteRevision:row.quote_revision??row.revision};
 }
-export async function currentCatalogue(db:D1Database,admin=false) {
+function productMap(rows:Row[]) {
   const list = new Map(templateProducts().map(p=>[p.sku,p]));
-  const {results} = await db.prepare(headRows(admin)).all<Row>();
-  for (const row of results) list.set(row.sku_key,storedProduct(row));
+  for (const row of rows) list.set(row.sku_key,storedProduct(row));
   return list;
+}
+export async function currentCatalogue(db:D1Database,admin=false) {
+  const {results}=await db.prepare(headRows(admin)).all<Row>();
+  return productMap(results);
+}
+export async function catalogueWithTaxonomy(db:D1Database,admin=false) {
+  const [heads,tree]=await db.batch([db.prepare(headRows(admin)),db.prepare(taxonomyQuery)]);
+  return {products:productMap(heads.results as Row[]),taxonomy:readTaxonomy(tree.results[0] as TaxonomyRow|undefined)};
 }
 
 export async function activeProduct(db:D1Database,sku:string) {
   const key=sku.toLowerCase();
   const row=await db.prepare('SELECT * FROM shop_product_versions WHERE sku_key=? ORDER BY revision DESC LIMIT 1').bind(key).first<Row>();
-  const product=row ? storedProduct(row) : baseProduct(key) as Product|null;
+  const product=row ? storedProduct(row) : templateProduct(key);
   return product?.active ? product : null;
 }
 
@@ -85,7 +95,7 @@ export async function currentChainCounts(db:D1Database,product:Product){
 }
 
 const reserved = new Set(['bag','collection','build-a-box']);
-export function prepareEdits(edits:Edit[],current:Map<string,Product>):Pending[] {
+export function prepareEdits(edits:Edit[],current:Map<string,Product>,taxonomy:Taxonomy):Pending[] {
   const seen = new Set<string>();
   return edits.map(({product,expectedRevision,row})=>{
     const fail=(code:string,field:string,status=400):never=>{throw new CatalogueError(code,status,field,row);};
@@ -162,7 +172,8 @@ export function prepareEdits(edits:Edit[],current:Map<string,Product>):Pending[]
     if(rates===null)return fail('invalid_field','necklaceRatesMinor');
     const fallback=shopImage(template);
     const gallery=prior?prior.gallery.map(src=>photoKey(src)?src:fallback):[fallback];
-    const next:Product={sku:prior?.sku||sku,template,group:shopItems[template as Template].group,
+    const path=assignedPath(data,prior??defaultCategoryPath(template),taxonomy,row);
+    const next:Product={sku:prior?.sku||sku,template,group:shopItems[template as Template].group,categoryId:path.categoryId,subcategoryId:path.subcategoryId,
       name:names,description:descriptions,unit:Math.round(unit*100)/100,salePrice:salePrice===null?null:Math.round(salePrice*100)/100,
       ...(options&&Object.keys(options).length?{necklaceOptions:catalogueChainCounts(options)}:{}),
       ...(rates&&Object.keys(rates).length?{necklaceRatesMinor:rates}:{}),
@@ -194,20 +205,20 @@ export async function photoPublication(db:D1Database,key:string) {
   return row?.published??null;
 }
 export async function writeEdits(db:D1Database,pending:Pending[]) {
-  const insert='INSERT INTO shop_product_versions (sku_key,revision,sku,template,name_en,name_ar,description_en,description_ar,unit_minor,setup_minor,active,image_key,updated_at,featured,quote_revision,sale_price_minor,clearance,necklace_rates_minor,necklace_options) VALUES ';
+  const insert='INSERT INTO shop_product_versions (sku_key,revision,sku,template,name_en,name_ar,description_en,description_ar,unit_minor,setup_minor,active,image_key,updated_at,featured,quote_revision,sale_price_minor,clearance,necklace_rates_minor,necklace_options,category_path) VALUES ';
   const now=Date.now(),galleryRows:{sku:string;revision:number;position:number;image:string|null}[]=[];
   const versions=pending.map(({product:p,prior})=>{
     p.quoteRevision=prior && sameQuoteDetails(p,prior)?prior.quoteRevision:p.revision;
     const key=p.sku.toLowerCase();
     p.gallery.slice(1).forEach((image,index)=>galleryRows.push({sku:key,revision:p.revision,position:index+1,image:photoKey(image)}));
     return [key,p.revision,p.sku,p.template,...p.name,...p.description,Math.round(p.unit*100),Math.round(p.setup*100),
-      Number(p.active),photoKey(p.image),now,Number(p.featured),p.quoteRevision,p.salePrice===null?null:Math.round(p.salePrice*100),Number(p.clearance),p.necklaceRatesMinor?JSON.stringify(p.necklaceRatesMinor):null,p.necklaceOptions?JSON.stringify(p.necklaceOptions):null];
+      Number(p.active),photoKey(p.image),now,Number(p.featured),p.quoteRevision,p.salePrice===null?null:Math.round(p.salePrice*100),Number(p.clearance),p.necklaceRatesMinor?JSON.stringify(p.necklaceRatesMinor):null,p.necklaceOptions?JSON.stringify(p.necklaceOptions):null,JSON.stringify([p.categoryId,p.subcategoryId])];
   });
   const writes:D1PreparedStatement[]=[];
-  // Five versions bind 95 values, below D1's per-statement limit.
+  // Twenty values per version fit five versions within D1's 100-parameter limit.
   for(let start=0;start<versions.length;start+=5){
     const group=versions.slice(start,start+5);
-    const values=group.map(()=>'(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').join(',');
+    const values=group.map(version=>'('+version.map(()=>'?').join(',')+')').join(',');
     writes.push(db.prepare(insert+values).bind(...group.flat()));
   }
   const publicFonts=new Set<string>();
@@ -284,7 +295,7 @@ export async function resolveShopSubmission(db:D1Database,lines:SubmittedLine[])
   }
   const stale:string[]=[];
   for(const [i,{key,revision}] of references.entries()){
-    const line=lines[i],original=baseProduct(key) as Product|null;
+    const line=lines[i],original=templateProduct(key);
     const selected=revision===0?original:history.get(key+':'+revision);
     const current=heads.get(key)||original;
     if(!selected || selected.template!==line.sku)throw new CatalogueError('invalid_field',400,'lines');

@@ -10,7 +10,8 @@ const dukaanCatalogueAdmin = (() => {
   const exportLimit = 100;
   const maxImageBytes = 5 * 1024 * 1024;
   const skuPattern = /^[a-z\d](?:[a-z\d_-]{0,62}[a-z\d])?$/i;
-  const csvHeader = 'sku,template,name_en,name_ar,description_en,description_ar,unit_qar,setup_qar,active,featured,sale_price_qar,clearance,revision';
+  const csvHeader = 'sku,template,name_en,name_ar,description_en,description_ar,unit_qar,setup_qar,active,featured,sale_price_qar,clearance,category_id,subcategory_id,revision';
+  const noCategoryFilter=',none';
   let previousMount;
   let resume;
 
@@ -67,6 +68,10 @@ const dukaanCatalogueAdmin = (() => {
     return `<option value="${html(value)}"${value === selected ? ' selected' : ''}>${html(text)}</option>`;
   }
 
+  function categoryOptions(records,selected) {
+    return records.map(record=>option(record.id,pair(record.name),selected)).join('');
+  }
+
   function notify(element, message, error = false) {
     element.textContent = message;
     element.classList.toggle('cat-error', error);
@@ -100,6 +105,8 @@ const dukaanCatalogueAdmin = (() => {
   function fieldTitle(key) {
     const labels = {
       sku: ['SKU', 'رمز المنتج'], template: ['Design template', 'قالب التخصيص'],
+      categoryId:['Category','الفئة'],subcategoryId:['Subcategory','الفئة الفرعية'],
+      category_id:['Category ID','معرّف الفئة'],subcategory_id:['Subcategory ID','معرّف الفئة الفرعية'],
       name_en: ['English name', 'الاسم بالإنجليزية'], name_ar: ['Arabic name', 'الاسم بالعربية'],
       description_en: ['English description', 'الوصف بالإنجليزية'], description_ar: ['Arabic description', 'الوصف بالعربية'],
       name: ['Product names', 'أسماء المنتج'], description: ['Descriptions', 'أوصاف المنتج'],
@@ -125,6 +132,10 @@ const dukaanCatalogueAdmin = (() => {
     else if (code === 'duplicate_sku') reason = t('This SKU already exists. Select it to edit the product, or choose a different SKU.', 'هذا الرمز موجود بالفعل. اختره لتعديل المنتج، أو استخدم رمزاً آخر.');
     else if (code === 'reserved_sku') reason = t('The shop uses this code for navigation. Choose a different SKU.', 'هذا الرمز مستخدم للتنقّل في المتجر. اختر رمزاً آخر.');
     else if (code === 'invalid_sku') reason = skuHelp();
+    else if (code === 'duplicate_category') reason=t('A name at this level is already in use. Check both names and choose a different name.','أحد الاسمين مستخدم بالفعل في هذا المستوى. راجع الاسمين واختر اسماً مختلفاً.');
+    else if (code === 'invalid_category') reason=t('Choose an existing category or leave the category unassigned.','اختر فئة موجودة أو اترك المنتج بلا فئة.');
+    else if (code === 'invalid_subcategory') reason=t('Choose a subcategory belonging to the selected category.','اختر فئة فرعية تندرج ضمن الفئة المحددة.');
+    else if (code === 'taxonomy_conflict') reason=t('The categories changed while you were editing. Review the latest list before saving your names.','تغيّرت الفئات أثناء التعديل. راجع القائمة المحدّثة قبل حفظ الاسمين.');
     else if (code === 'stock_conflict') reason=t('A stock count changed while this product was open. Load the latest saved version, check the current quantity and reapply your edits.',
       'تغيّرت إحدى كميات المخزون أثناء تعديل المنتج. حمّل أحدث إصدار محفوظ، وراجع الكمية الحالية ثم أعد تطبيق تعديلاتك.');
     else if (code === 'threshold_conflict') reason=t('A stock alert threshold changed while this product was open. Load the latest saved version, review the current threshold and reapply your edits.',
@@ -195,17 +206,36 @@ const dukaanCatalogueAdmin = (() => {
       ${footer()}</main>`;
   }
 
+  function categoryManagerMarkup() {
+    const languages=lang==='ar'?['ar','en']:['en','ar'];
+    return `<section class="cat-panel cat-category-panel" id="cat-category-panel" aria-labelledby="cat-category-title" hidden>
+      <h2 id="cat-category-title">${t('Manage categories','إدارة الفئات')}</h2>
+      <form data-catalogue-category-form novalidate><fieldset class="cat-category-controls">
+        <div class="cat-category-fields"><label class="cat-field">${t('Parent category','الفئة الرئيسية')}
+          <select data-catalogue-category-parent></select></label>
+          <label class="cat-field"><span data-catalogue-category-target-label></span><select data-catalogue-category-target></select></label></div>
+        <div class="cat-category-fields">${languages.map(code=>`<label class="cat-field">${fieldTitle('name_'+code)}
+          <input name="category_name_${code}" lang="${code}" dir="${code==='ar'?'rtl':'ltr'}" maxlength="80" required></label>`).join('')}</div>
+        <div class="cat-category-ids" data-catalogue-category-ids></div>
+        <button type="submit" class="cat-button cat-primary" data-catalogue-category-save></button>
+      </fieldset><p data-catalogue-category-message class="cat-message" role="status"></p></form></section>`;
+  }
+
   function workspace() {
     return `<div class="cat-actions">
       <button type="button" class="cat-button cat-primary" data-catalogue-new>${t('Add product','أضف منتجاً')}</button>
+      <button type="button" class="cat-button" data-catalogue-categories aria-expanded="false" aria-controls="cat-category-panel">${t('Manage categories','إدارة الفئات')}</button>
       <button type="button" class="cat-button" data-catalogue-import aria-expanded="false" aria-controls="cat-import-panel">${t('Import CSV','استيراد CSV')}</button>
     </div>
+    ${categoryManagerMarkup()}
     <section class="cat-panel cat-import-panel" id="cat-import-panel" hidden>
       <h2>${t('Import products','استيراد منتجات')}</h2>
       <p class="cat-help">${t('Use one row per product, up to 100 rows. For new SKUs leave the revision empty. For updates, use the revision shown in the product editor.', 'استخدم صفاً لكل منتج وبحد أقصى ١٠٠ صف. اترك الإصدار فارغاً للمنتجات الجديدة. للتحديث استخدم رقم الإصدار الظاهر في محرّر المنتج.')}</p>
       <p class="cat-help">${t('Enter a lower unit price in','أدخل سعر القطعة المخفّض في')} <bdi dir="ltr">sale_price_qar</bdi>.
         ${t('For clearance, set','للتصفية، اضبط')} <bdi dir="ltr">clearance</bdi> ${t('to','على')} <bdi dir="ltr">true</bdi>.
         ${t('To remove a discount, leave the sale price empty and set clearance to','لإلغاء الخصم، اترك السعر المخفّض فارغاً واضبط التصفية على')} <bdi dir="ltr">false</bdi>.</p>
+      <p class="cat-help">${t('Copy IDs from Manage categories. Leave both ID cells empty to clear a product’s category. Older files without these columns keep saved assignments.',
+        'انسخ المعرّفات من إدارة الفئات. اترك خليّتَي المعرّف فارغتين لإلغاء تصنيف المنتج. تحتفظ الملفات القديمة التي لا تتضمّن هذين العمودين بالتصنيفات المحفوظة.')}</p>
       <div class="cat-import-tools"><label class="cat-field">${t('CSV file (UTF-8)','ملف CSV بترميز UTF-8')}
         <span class="cat-file-picker"><span aria-hidden="true">${t('Choose a CSV file','اختر ملف CSV')}</span><input type="file" data-catalogue-csv accept=".csv,text/csv"></span>
       </label><button type="button" class="cat-text-link" data-catalogue-template>${t('Download CSV template','تنزيل قالب CSV')}</button></div>
@@ -216,13 +246,15 @@ const dukaanCatalogueAdmin = (() => {
     <p data-catalogue-status-message class="cat-message" role="status"></p>
     <div class="cat-columns">
       <section class="cat-panel cat-index" aria-labelledby="cat-products-title">
-        <div class="cat-index-head"><h2 id="cat-products-title">${t('Products','المنتجات')}</h2></div>
+        <div class="cat-index-head"><h2 id="cat-products-title">${t('Products','المنتجات')}</h2><button type="button" class="cat-text-link" data-catalogue-clear-filters hidden>${t('Clear filters','مسح عوامل التصفية')}</button></div>
         <div class="cat-filters"><label class="cat-field cat-search">${t('Search products','البحث في المنتجات')}
           <input type="search" dir="auto" data-catalogue-search placeholder="${t('SKU or product name','رمز المنتج أو اسمه')}"></label>
           <label class="cat-field">${t('Collection','المجموعة')}<select data-catalogue-collection>
             ${option('',t('All collections','كل المجموعات'),'')}${groups.map(key=>option(key,groupName(key),'')).join('')}</select></label>
           <label class="cat-field">${t('Visibility','حالة العرض')}<select data-catalogue-status>
             ${option('',t('All products','كل المنتجات'),'')}${option('visible',t('Visible','ظاهر'),'')}${option('hidden',t('Hidden','مخفي'),'')}</select></label>
+          <label class="cat-field">${fieldTitle('categoryId')}<select data-catalogue-category-filter></select></label>
+          <label class="cat-field">${fieldTitle('subcategoryId')}<select data-catalogue-subcategory-filter></select></label>
           <label class="cat-field cat-promotion-filter">${t('Promotion','العروض')}<select data-catalogue-promotion>
             ${option('',t('All prices','كل الأسعار'),'')}${option('sale',t('On sale','عليها خصم'),'')}${option('clearance',t('Clearance','تصفية'),'')}${option('regular',t('Regular price only','بالسعر الأصلي فقط'),'')}</select></label>
         </div><div class="cat-export-tools">
@@ -271,6 +303,7 @@ const dukaanCatalogueAdmin = (() => {
 
   function emptyDraft(template) {
     return {sku:'', template:template.sku, name:['',''], description:['',''], unit:String(template.unit),
+      categoryId:template.categoryId??null,subcategoryId:template.categoryId?template.subcategoryId??null:null,categoryFromTemplate:true,
       setup:String(template.setup), salePrice:'',salePercent:'',saleBasis:'price',clearance:false,
       active:false, featured:false, revision:null, gallery:['template'],chainStockAtRead:new Map(),
       chainAlertThresholds:{},chainThresholdsAtRead:new Map()};
@@ -281,6 +314,7 @@ const dukaanCatalogueAdmin = (() => {
     const paths = product.gallery?.length ? product.gallery : [product.image];
     const gallery = paths.map(path => !path || path === template.image ? 'template' : path);
     return {...product, name:[...product.name], description:[...product.description],
+      categoryId:product.categoryId??null,subcategoryId:product.categoryId?product.subcategoryId??null:null,categoryFromTemplate:false,
       unit:String(product.unit), setup:String(product.setup), salePrice:product.salePrice==null?'':String(product.salePrice),
       salePercent:'',saleBasis:'price',clearance:!!product.clearance,featured:!!product.featured, gallery,
       chainStockAtRead:chainStockLevels(product.necklaceOptions),chainAlertThresholds:{...product.chainAlertThresholds},
@@ -300,7 +334,8 @@ const dukaanCatalogueAdmin = (() => {
 
   function downloadTemplate(template) {
     const sample = ['DUK-SAMPLE-01',template.sku,'Sample product','منتج تجريبي',
-      'A customisable sample item.','قطعة تجريبية قابلة للتخصيص.',String(template.unit),String(template.setup),'false','false','','false',''];
+      'A customisable sample item.','قطعة تجريبية قابلة للتخصيص.',String(template.unit),String(template.setup),'false','false','','false',
+      template.categoryId??'',template.categoryId?template.subcategoryId??'':'',''];
     const csv = '\uFEFF' + csvHeader + '\r\n' + sample.join(',') + '\r\n';
     downloadBlob(new Blob([csv], {type:'text/csv;charset=utf-8'}),'dukaan-product-template.csv');
   }
@@ -345,6 +380,8 @@ const dukaanCatalogueAdmin = (() => {
             <bdi class="cat-template-code" data-catalogue-template-code>${html(draft.template)}</bdi></label>
         </div>
         <div class="cat-block"><h3>${t('Product details','تفاصيل المنتج')}</h3>
+          <div class="cat-category-fields"><label class="cat-field">${fieldTitle('categoryId')}<select name="categoryId"></select></label>
+            <label class="cat-field">${fieldTitle('subcategoryId')}<select name="subcategoryId"></select></label></div>
           <div class="cat-language-grid">${languages.map(languageFields).join('')}</div></div>
         <div class="cat-block"><h3>${t('Sample pricing','الأسعار التقديرية')}</h3><div class="cat-prices">
           ${['unit','setup'].map(key=>`<label class="cat-field">${fieldTitle(key)} <span class="cat-price-input"><input name="${key}" value="${html(draft[key])}" inputmode="decimal" dir="ltr" required><span>${t('QAR','ر.ق.')}</span></span></label>`).join('')}
@@ -385,10 +422,10 @@ const dukaanCatalogueAdmin = (() => {
     if (!root) return;
     const savedState = resume;
     resume = null;
-    let products, templates;
+    let products, templates, taxonomy;
     try {
-      ({products, templates} = await request());
-      if (!Array.isArray(products) || !Array.isArray(templates) || !templates.length) throw new Error();
+      ({products,templates,taxonomy={revision:0,categories:[]}}=await request());
+      if (!Array.isArray(products) || !Array.isArray(templates) || !templates.length || !Array.isArray(taxonomy?.categories)) throw new Error();
     } catch (error) {
       if (!root.isConnected) return;
       const denied = error.status === 401 || error.status === 403;
@@ -409,6 +446,11 @@ const dukaanCatalogueAdmin = (() => {
     const collection = find('[data-catalogue-collection]');
     const status = find('[data-catalogue-status]');
     const promotion = find('[data-catalogue-promotion]');
+    const categoryFilter=find('[data-catalogue-category-filter]'),subcategoryFilter=find('[data-catalogue-subcategory-filter]');
+    const categoryPanel=find('#cat-category-panel'),categoryForm=find('[data-catalogue-category-form]');
+    const managerParent=find('[data-catalogue-category-parent]'),managerTarget=find('[data-catalogue-category-target]');
+    const managerNames=['en','ar'].map(code=>categoryForm.elements.namedItem('category_name_'+code));
+    const managerMessage=find('[data-catalogue-category-message]');
     const bulkPanel = find('#cat-import-panel');
     const bulkStatus = find('[data-catalogue-import-status]');
     const confirmImport = find('[data-catalogue-import-confirm]');
@@ -423,12 +465,143 @@ const dukaanCatalogueAdmin = (() => {
     const photoUrls = new Map();
     let photoCheck = 0, photoPending = false, busy = false;
     let csvFile = null, csvCheck = 0, csvReady = false;
+    let manager=savedState?.categoryManager||{parentId:null,id:null,names:['',''],revision:taxonomy.revision,dirty:false};
     const getForm = () => find('[data-catalogue-form]');
     const bySku = sku => products.find(row => row.sku.toLowerCase() === sku.toLowerCase());
     search.value = savedState?.search || '';
     collection.value = savedState?.collection || '';
     status.value = savedState?.status || '';
     promotion.value = savedState?.promotion || '';
+    const categoryById=id=>taxonomy.categories.find(category=>category.id===id);
+
+    function drawCategoryFilters(parentId=categoryFilter.value,childId=subcategoryFilter.value) {
+      categoryFilter.innerHTML=option('',t('All categories','كل الفئات'),parentId)+option(noCategoryFilter,t('Uncategorised','بلا فئة'),parentId)+categoryOptions(taxonomy.categories,parentId);
+      const parent=categoryById(categoryFilter.value);
+      subcategoryFilter.innerHTML=option('',t('All subcategories','كل الفئات الفرعية'),childId)+(parent?
+        option(noCategoryFilter,t('No subcategory','بلا فئة فرعية'),childId)+categoryOptions(parent.subcategories,childId):'');
+      subcategoryFilter.disabled=!parent;
+    }
+
+    function drawAssignment() {
+      const form=getForm();
+      if(!form)return;
+      const parent=categoryById(draft.categoryId);
+      draft.categoryId=parent?.id??null;
+      if(!parent?.subcategories.some(child=>child.id===draft.subcategoryId))draft.subcategoryId=null;
+      const parentInput=form.elements.categoryId,childInput=form.elements.subcategoryId;
+      parentInput.innerHTML=option('',t('Uncategorised','بلا فئة'),draft.categoryId??'')+categoryOptions(taxonomy.categories,draft.categoryId);
+      childInput.innerHTML=option('',t('No subcategory','بلا فئة فرعية'),draft.subcategoryId??'')+categoryOptions(parent?.subcategories??[],draft.subcategoryId);
+      childInput.disabled=!parent?.subcategories.length;
+    }
+
+    function selectAssignment(input) {
+      draft.categoryFromTemplate=false;
+      if(input.name==='categoryId'){
+        if(draft.categoryId!==(input.value||null))draft.subcategoryId=null;
+        draft.categoryId=input.value||null;
+      }else draft.subcategoryId=input.value||null;
+      input.removeAttribute('aria-invalid');
+      drawAssignment();
+      dirty=true;
+    }
+
+    function drawCategoryManager() {
+      const parent=categoryById(manager.parentId),siblings=manager.parentId?parent?.subcategories??[]:taxonomy.categories;
+      const selected=siblings.find(entry=>entry.id===manager.id);
+      const child=!!manager.parentId;
+      const newLabel=child?t('New subcategory','فئة فرعية جديدة'):t('New category','فئة جديدة');
+      managerParent.innerHTML=option('',t('None (top-level category)','بلا فئة رئيسية (فئة مستقلة)'),manager.parentId??'')+categoryOptions(taxonomy.categories,manager.parentId);
+      find('[data-catalogue-category-target-label]').textContent=fieldTitle(child?'subcategoryId':'categoryId');
+      managerTarget.innerHTML=option('',newLabel,manager.id??'')+categoryOptions(siblings,manager.id);
+      if(!manager.dirty){
+        manager.names=[...(selected?.name??['',''])];
+        manager.revision=taxonomy.revision;
+      }
+      managerNames.forEach((input,i)=>{input.value=manager.names[i];input.removeAttribute('aria-invalid');});
+      find('[data-catalogue-category-save]').textContent=manager.id?t('Save names','حفظ الاسمين'):
+        child?t('Create subcategory','إنشاء فئة فرعية'):t('Create category','إنشاء فئة');
+      const ids={category_id:parent?.id??(!child?selected?.id:null),subcategory_id:child?selected?.id:null};
+      find('[data-catalogue-category-ids]').innerHTML=Object.entries(ids).filter(([,id])=>id).map(([key,id])=>`<div>
+        <label class="cat-field">${fieldTitle(key)}<input readonly dir="ltr" data-catalogue-category-id="${key}" value="${html(id)}"></label>
+        <button type="button" class="cat-text-link" data-catalogue-category-copy="${key}" aria-label="${html(t('Copy ','نسخ ')+fieldTitle(key))}">${t('Copy','نسخ')}</button></div>`).join('');
+    }
+
+    function pickManagerEntry(parentId,id) {
+      manager={parentId:parentId||null,id:id||null,names:['',''],revision:taxonomy.revision,dirty:false};
+      drawCategoryManager();
+      notify(managerMessage,'');
+    }
+
+    function captureManagerNames() {
+      const names=managerNames.map(input=>input.value);
+      if(names.some((value,i)=>value!==manager.names[i])){
+        manager.names=names;
+        manager.dirty=true;
+      }
+    }
+
+    function applyTaxonomy(next) {
+      if(!Array.isArray(next?.categories)||!Number.isInteger(next.revision)||next.revision<taxonomy.revision)return;
+      taxonomy=next;
+      drawCategoryFilters();
+      drawAssignment();
+      drawCategoryManager();
+      drawList();
+    }
+
+    async function saveCategory() {
+      if(busy)return;
+      captureManagerNames();
+      const names=manager.names.map(name=>name.trim());
+      const invalid=names.findIndex(name=>!name||name.length>80);
+      if(invalid!==-1){
+        managerNames[invalid].setAttribute('aria-invalid','true');managerNames[invalid].focus();
+        notify(managerMessage,t('Enter both names, up to 80 characters each.','أدخل الاسمين، بحدّ أقصى ٨٠ حرفاً لكل اسم.'),true);return;
+      }
+      busy=true;locks();
+      notify(managerMessage,t('Saving names…','جارٍ حفظ الاسمين…'));
+      try{
+        const result=await request({action:'saveCategory',...(manager.id?{id:manager.id}:{}),parentId:manager.parentId,name:names,expectedRevision:manager.revision});
+        window.dispatchEvent(new Event('dukaan-catalogue-changed'));
+        if(!root.isConnected)return;
+        manager={...manager,id:result.id,dirty:false};
+        applyTaxonomy(result.taxonomy);
+        notify(managerMessage,t('Names saved.','تم حفظ الاسمين.'));
+      }catch(error){
+        if(!root.isConnected)return;
+        if(error.message==='taxonomy_conflict'){
+          try{
+            const latest=await request();
+            if(!root.isConnected)return;
+            applyTaxonomy(latest.taxonomy);
+            manager.revision=taxonomy.revision;
+          }catch{
+            if(root.isConnected)notify(managerMessage,t('Your names are kept. The category list could not be refreshed. Try saving again.','احتفظنا بالاسمين. تعذّر تحديث قائمة الفئات. حاول الحفظ مرة أخرى.'),true);
+            return;
+          }
+        }
+        const message=error.message==='invalid_field'&&error.field==='name'?t('Enter both names, up to 80 characters each.','أدخل الاسمين، بحدّ أقصى ٨٠ حرفاً لكل اسم.'):
+          errorText({message:error.message,status:error.status});
+        notify(managerMessage,message,true);
+      }finally{
+        busy=false;
+        if(root.isConnected)locks();
+      }
+    }
+
+    async function copyCategoryId(key) {
+      if(!['category_id','subcategory_id'].includes(key))return;
+      const input=find('[data-catalogue-category-id="'+key+'"]');
+      if(!input)return;
+      try{
+        await navigator.clipboard.writeText(input.value);
+        if(input.isConnected)notify(managerMessage,t('ID copied.','تم نسخ المعرّف.'));
+      }catch{
+        if(!input.isConnected)return;
+        input.focus();input.select();
+        notify(managerMessage,t('ID selected. Use your device’s Copy command.','المعرّف محدّد. استخدم أمر النسخ في جهازك.'));
+      }
+    }
 
     function releasePhoto() {
       for (const url of photoUrls.values()) URL.revokeObjectURL(url);
@@ -437,6 +610,12 @@ const dukaanCatalogueAdmin = (() => {
 
     function readFields() {
       const f = getForm().elements;
+      const categoryId=f.categoryId.value||null;
+      const child=f.subcategoryId.value;
+      const subcategoryId=categoryId===draft.categoryId&&categoryById(categoryId)?.subcategories.some(record=>record.id===child)?child:null;
+      if(categoryId!==draft.categoryId||subcategoryId!==draft.subcategoryId){
+        draft.categoryFromTemplate=false;draft.categoryId=categoryId;draft.subcategoryId=subcategoryId;
+      }
       Object.assign(draft, {sku:f.sku.value.trim(), name:[f.name_en.value,f.name_ar.value],
         description:[f.description_en.value,f.description_ar.value], unit:f.unit.value, setup:f.setup.value,
         salePrice:f.salePrice.value,salePercent:f.salePercent.value,active:f.active.checked, featured:f.featured.checked});
@@ -446,7 +625,9 @@ const dukaanCatalogueAdmin = (() => {
 
     previousMount = {root, snapshot:() => {
       readFields();
+      captureManagerNames();
       return {draft, dirty, listPage, exportBatch, search:search.value, collection:collection.value, status:status.value,promotion:promotion.value,
+        categoryFilter:categoryFilter.value,subcategoryFilter:subcategoryFilter.value,categoryManager:manager,categoryOpen:!categoryPanel.hidden,
         bulkOpen:!bulkPanel.hidden, csvFile};
     }, release:()=>{customEditor?.();releasePhoto();}};
 
@@ -454,6 +635,8 @@ const dukaanCatalogueAdmin = (() => {
       const needle = shopSearchText(search.value);
       return products.filter(item => (!collection.value || collection.value === item.group)
         && (!status.value || item.active === (status.value === 'visible'))
+        && (!categoryFilter.value || (categoryFilter.value===noCategoryFilter?!item.categoryId:item.categoryId===categoryFilter.value))
+        && (!subcategoryFilter.value || (subcategoryFilter.value===noCategoryFilter?!item.subcategoryId:item.subcategoryId===subcategoryFilter.value))
         && (!promotion.value || (promotion.value==='regular' ? !onSale(item) : onSale(item) && (promotion.value!=='clearance' || item.clearance)))
         && (!needle || [item.sku,...item.name].some(value=>shopSearchText(value).includes(needle))));
     }
@@ -473,6 +656,7 @@ const dukaanCatalogueAdmin = (() => {
 
     function drawList() {
       const rows = matchingProducts();
+      find('[data-catalogue-clear-filters]').hidden=![search.value,collection.value,status.value,promotion.value,categoryFilter.value,subcategoryFilter.value].some(Boolean);
       exportControls(rows);
       const pages = Math.max(1,Math.ceil(rows.length / pageSize));
       listPage = Math.max(0, Math.min(pages - 1,listPage));
@@ -483,10 +667,13 @@ const dukaanCatalogueAdmin = (() => {
       find('[data-catalogue-list]').innerHTML = rows.length ? rows.slice(listPage*pageSize,(listPage+1)*pageSize).map(item => {
         const src = imageUrl(item.image);
         const discounted=onSale(item);
+        const category=categoryById(item.categoryId),child=category?.subcategories.find(record=>record.id===item.subcategoryId);
+        const path=[category,child].filter(Boolean).map(record=>pair(record.name)).join(' / ');
         return `<button type="button" class="cat-item" data-catalogue-row="${html(item.sku)}"
           ${draft.revision !== null && draft.sku === item.sku?'aria-current="true"':''}>
           ${src?`<img src="${html(src)}" alt="" loading="lazy" width="54" height="54">`:'<span class="cat-item-no-image"></span>'}
           <span class="cat-item-text"><strong dir="auto">${html(pair(item.name))}</strong><span><bdi>${html(item.sku)}</bdi></span>
+          ${path?`<span dir="auto">${html(path)}</span>`:''}
           ${discounted?`<span class="cat-item-prices"><span class="cat-sr-only">${fieldTitle('unit')}</span><del><bdi>${html(money(Math.round(item.unit*100)))}</bdi></del>
           <span class="cat-sr-only">${fieldTitle('salePrice')}</span><bdi>${html(money(Math.round(item.salePrice*100)))}</bdi></span>`:''}</span>
           <span class="cat-item-states"><span class="cat-state ${item.active?'visible':''}">${item.active?t('Visible','ظاهر'):t('Hidden','مخفي')}</span>
@@ -583,6 +770,8 @@ const dukaanCatalogueAdmin = (() => {
       find('[data-catalogue-save]').disabled = busy || photoPending;
       find('[data-catalogue-new]').disabled = busy;
       find('[data-catalogue-import]').disabled = busy;
+      find('[data-catalogue-categories]').disabled=busy;
+      categoryForm.querySelector('fieldset').disabled=busy;
       find('[data-catalogue-csv]').disabled = busy;
       confirmImport.disabled = busy || !csvReady;
       checkImport.disabled = busy;
@@ -653,6 +842,7 @@ const dukaanCatalogueAdmin = (() => {
 
     function drawEditor(focus = false) {
       editor.innerHTML = editorMarkup(draft,templates);
+      drawAssignment();
       bindOptions();
       drawOffer();
       drawPhoto();
@@ -764,6 +954,10 @@ const dukaanCatalogueAdmin = (() => {
       find('[data-catalogue-template-code]').textContent = draft.template;
       const next = templateFor();
       if (draft.revision === null) {
+        if(draft.categoryFromTemplate){
+          draft.categoryId=next.categoryId??null;draft.subcategoryId=next.subcategoryId??null;
+          drawAssignment();
+        }
         for (const key of ['unit','setup']) {
           if (decimal(f[key].value) === old[key]) f[key].value = draft[key] = String(next[key]);
         }
@@ -779,6 +973,7 @@ const dukaanCatalogueAdmin = (() => {
       if (!validDraft()) return;
       const {sale}=draftOffer(draft);
       const product = {sku:draft.sku, template:draft.template, name:draft.name.map(s=>s.trim()),
+        categoryId:draft.categoryId,subcategoryId:draft.subcategoryId,
         description:draft.description.map(s=>s.trim()), unit:decimal(draft.unit), setup:decimal(draft.setup),
         salePrice:sale==null?null:sale/100,clearance:sale!=null&&draft.clearance===true,active:draft.active, featured:draft.featured};
       if(draft.template==='name-necklace') {
@@ -855,6 +1050,7 @@ const dukaanCatalogueAdmin = (() => {
         const data = await request();
         if (!root.isConnected) return;
         products = data.products;
+        applyTaxonomy(data.taxonomy);
         const saved = bySku(sku);
         if (saved) {
           selectProduct(saved);
@@ -907,7 +1103,8 @@ const dukaanCatalogueAdmin = (() => {
             const data = await request();
             if (!root.isConnected) return;
             products = data.products;
-            if (!dirty && draft.revision !== null) selectProduct(bySku(draft.sku) || products[0],false);
+            applyTaxonomy(data.taxonomy);
+            if (!dirty && !customEditor?.pending() && draft.revision !== null) selectProduct(bySku(draft.sku) || products[0],false);
             else drawList();
           } catch {
             if (root.isConnected) notify(find('[data-catalogue-status-message]'),
@@ -973,6 +1170,16 @@ const dukaanCatalogueAdmin = (() => {
         drawList();
         find('[data-catalogue-row]')?.focus();
       } else if (button.hasAttribute('data-catalogue-browse')) search.focus();
+      else if (button.hasAttribute('data-catalogue-categories')) {
+        categoryPanel.hidden=!categoryPanel.hidden;
+        button.setAttribute('aria-expanded',String(!categoryPanel.hidden));
+        if(!categoryPanel.hidden)managerParent.focus();
+      }
+      else if(button.hasAttribute('data-catalogue-category-copy'))copyCategoryId(button.dataset.catalogueCategoryCopy);
+      else if(button.hasAttribute('data-catalogue-clear-filters')){
+        for(const control of [search,collection,status,promotion])control.value='';
+        drawCategoryFilters('','');filtersChanged();search.focus();
+      }
       else if (button.hasAttribute('data-catalogue-import')) setBulkOpen(bulkPanel.hidden);
       else if (button.hasAttribute('data-catalogue-template')) downloadTemplate(templateFor());
       else if (button.hasAttribute('data-catalogue-import-check')) runImport(true);
@@ -987,13 +1194,20 @@ const dukaanCatalogueAdmin = (() => {
       const input = event.target;
       if (input === search) {
         filtersChanged();
-      } else if (input.form === getForm() && input.type !== 'file' && !input.closest('[data-necklace-options-editor]')) {
+      } else if(managerNames.includes(input)){
+        captureManagerNames();input.removeAttribute('aria-invalid');
+        if(managerMessage.textContent)notify(managerMessage,'');
+      } else if (input.form === getForm() && input.type !== 'file' && !['categoryId','subcategoryId'].includes(input.name) && !input.closest('[data-necklace-options-editor]')) {
         editField(input);
       }
     });
     root.addEventListener('change', event => {
       const input = event.target;
-      if (input === collection || input === status || input === promotion) {
+      if(input===managerParent)pickManagerEntry(input.value,null);
+      else if(input===managerTarget)pickManagerEntry(manager.parentId,input.value);
+      else if(input===categoryFilter){
+        drawCategoryFilters(input.value,'');filtersChanged();
+      }else if (input === collection || input === status || input === promotion || input===subcategoryFilter) {
         filtersChanged();
       } else if (input.matches('[data-catalogue-export-batch]')) {
         exportBatch = Number(input.value);
@@ -1011,14 +1225,18 @@ const dukaanCatalogueAdmin = (() => {
       } else if (input.form === getForm() && !input.closest('[data-necklace-options-editor]')) {
         if (input.name === 'image' || input.name === 'galleryPhotos') selectPhotos(input);
         else if (input.name === 'collection' || input.name === 'template') editTemplate(input);
+        else if(input.name==='categoryId'||input.name==='subcategoryId')selectAssignment(input);
         else editField(input);
       }
     });
     root.addEventListener('submit', event => {
-      if (!event.target.matches('[data-catalogue-form]')) return;
-      event.preventDefault();
-      saveProduct();
+      if(event.target===categoryForm){event.preventDefault();saveCategory();}
+      else if(event.target===getForm()){event.preventDefault();saveProduct();}
     });
+    drawCategoryFilters(savedState?.categoryFilter||'',savedState?.subcategoryFilter||'');
+    drawCategoryManager();
+    categoryPanel.hidden=!savedState?.categoryOpen;
+    find('[data-catalogue-categories]').setAttribute('aria-expanded',String(!categoryPanel.hidden));
     drawList();
     drawEditor();
     if (savedState?.bulkOpen) {
