@@ -58,7 +58,7 @@ function mountShopDesigner(host,listingSku,id,destination='bag'){
       session={state:shopBuilderState(sku,line),template:sku,stamp:line?.stamp};shopStudioSessions.set(key,session);
     }
     const state=session.state;
-    const shop={sku,product,state,
+    const shop={sku,product,state,editing:Boolean(id),
       navigation:()=>studioNavigation(backPath,backLabel),
       back:()=>`<a class="shop-studio-back" href="${destination==='box'?boxPath:'#/shop/'+encodeURIComponent(product.sku)}">${destination==='box'?backLabel:esc(shopPair(product.name))} <span aria-hidden="true">↗</span></a>`,
       action:()=>shopSaveLabel(destination,id),

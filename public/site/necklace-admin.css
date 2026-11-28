@@ -55,6 +55,25 @@
 .neck-admin-reference,.neck-admin-model {display:grid;min-width:0;gap:10px}
 .neck-admin-ref-image {min-width:0;max-width:100%;overflow:hidden}
 .neck-admin-model canvas:not([data-ready]) {visibility:hidden}
+.neck-admin-stock {min-width:0;margin:0;padding:9px clamp(9px,1.4vw,14px) 12px;border:1px solid #c6d3e4;border-radius:10px;background:#fff}
+.neck-admin-stock > legend {font-size:.97rem}
+.neck-admin-stock > .cat-help {margin:8px 0 0}
+.neck-admin-stock-count,.neck-admin-stock-error {margin:8px 0;color:#455774;font-size:.85rem;line-height:1.5}
+.neck-admin-stock-count[data-empty=true] {padding:6px 9px;border-inline-start:3px solid #a76b29;background:#fff5e4;color:#684623}
+.neck-admin-stock-error {padding:6px 9px;border-inline-start:3px solid #af4750;background:#fdf0ef;color:#7d2937}
+.neck-admin-stock-error:empty {display:none}
+.neck-admin-stock-rows {min-width:0;max-height:min(58vh,550px);overflow:auto;overscroll-behavior:contain;scroll-padding:6px}
+.neck-admin-stock-row {min-width:0;margin:4px 0 9px;padding:6px 8px 2px;border:1px solid #dbe2ea;border-radius:7px;background:#f7f9fc}
+.neck-admin-stock-row legend {font-size:.82rem;color:#3f5470}
+.neck-admin-stock-fields {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(115px,100%),1fr));gap:7px 10px}
+.neck-admin-stock-fields .cat-field {gap:3px;font-size:.81rem}
+.neck-admin-stock-fields .cat-price-input input {padding-right:47px}
+[dir=rtl] .neck-admin-stock-fields .cat-price-input input {padding-right:10px;padding-left:47px}
+.neck-admin-stock-actions,.neck-admin-stock-pages {display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap}
+.neck-admin-stock-actions .cat-publish {min-height:37px;margin:0;font-size:.84rem}
+.neck-admin-stock-actions .cat-text-link {font-size:.83rem;color:#883347}
+.neck-admin-stock-pages {justify-content:center;font-size:.86rem;font-variant-numeric:tabular-nums}
+[data-neck-admin-combo-add] {margin-block-start:5px}
 .neck-admin-actions {padding-block-start:10px;border-block-start:1px solid #d4ddea}
 .neck-admin-actions .neck-admin-remove {margin-inline-start:auto;color:#883347}
 .neck-admin-status {margin-block-end:0}
@@ -65,4 +84,7 @@
   .neck-admin .cat-text-link {min-height:42px}
   .neck-admin-actions .neck-admin-remove {margin-inline-start:0}
   .neck-admin-sliders input {min-height:42px}
+  .neck-admin-stock-fields {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .neck-admin-stock-actions .cat-publish {min-height:42px}
 }
+@media(max-width:330px) {.neck-admin-stock-fields {grid-template-columns:minmax(0,1fr)}}

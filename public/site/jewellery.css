@@ -128,6 +128,11 @@
   box-shadow:inset 0 0 0 2px #ffffff3d; }
 .necklace-choices [data-metal-sample=silver] { --low:#75808e; --mid:#bac3d0; --light:#fafcff; --edge:#9ba6b3; }
 .necklace-choices [data-metal-sample=rose] { --low:#a26559; --mid:#d8a291; --light:#ffe0ce; --edge:#b77e70; }
+.necklace-editor [hidden] { display:none !important; }
+[data-chain-combinations]:not([hidden]) { display:grid; gap:18px; }
+.necklace-combination-options .gift-options { grid-template-columns:repeat(auto-fit,minmax(min(100%,128px),1fr)); }
+.necklace-combination-options .gift-option > span { height:100%; padding:12px 8px; }
+.necklace-chain-choices .gift-option:has(input:disabled) { opacity:.55; cursor:default; }
 .necklace-finish [data-metal-sample] { width:25px; height:25px; }
 .necklace-choices [data-sheen-sample=satin] { background:linear-gradient(125deg,var(--low),var(--mid) 34%,var(--light) 65%,var(--mid)); box-shadow:inset 0 0 8px #ffffff2e; }
 [dir=rtl] .necklace-choices legend { letter-spacing:0; }

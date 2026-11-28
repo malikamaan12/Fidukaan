@@ -27,6 +27,7 @@
     model:{bytes:8*1024*1024,accept:'.glb,.stl,model/gltf-binary,model/stl'}
   };
   const modelModes={whole:['Complete chain','سلسلة كاملة'],repeat:['Repeating segment','جزء يتكرّر']};
+  const comboPageSize=6;
   const fontFormats=['ttf','otf','woff','woff2'];
   const maxFontBytes=2*1024*1024;
   const idPattern=/^custom-[a-f0-9]{32}$/, fontPattern=/^[a-f0-9]{64}$/;
@@ -45,7 +46,7 @@
   const priceKey=(group,code)=>group+'-'+code;
   const charge=(draft,group,code)=>String(draft.feeInputs?.[priceKey(group,code)]??(draft.necklaceRatesMinor?.[group]?.[code]??0)/100);
   function minor(raw) {
-    const value=String(raw).trim().replace(/[٠-٩]/g,d=>String(d.charCodeAt(0)-1632)).replace(/[۰-۹]/g,d=>String(d.charCodeAt(0)-1776)).replace(/٫/g,'.');
+    const value=String(raw).trim().replace(/[٠-٩]/g,d=>String(d.charCodeAt(0)-1632)).replace(/[۰-۹]/g,d=>String(d.charCodeAt(0)-1776)).replace(/[٫،,]/g,'.').replace(/^\./,'0.');
     if(!/^\d+(?:\.\d{1,2})?$/.test(value))return null;
     const [whole,part='']=value.split('.');
     const amount=Number(whole)*100+Number(part.padEnd(2,'0'));
@@ -56,7 +57,7 @@
     return 'custom-'+Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
   }
   function session(draft) {
-    if(!sessions.has(draft))sessions.set(draft,{id:'neck-admin-'+optionId().slice(7),group:'latinFont',edit:null,files:new Map(),update:null,detach:null});
+    if(!sessions.has(draft))sessions.set(draft,{id:'neck-admin-'+optionId().slice(7),group:'latinFont',edit:null,files:new Map(),standardDraftRows:new Map(),update:null,detach:null});
     return sessions.get(draft);
   }
   function selectOptions(options,current,t) {
@@ -64,7 +65,7 @@
   }
   function signature(e) {
     return JSON.stringify([e.names,e.price,e.profile,e.assets?.photo.key,e.assets?.photo.key?e.fit:null,
-      e.assets?.model.key,e.assets?.model.key?[e.mode,e.turn]:null]);
+      e.assets?.model.key,e.assets?.model.key?[e.mode,e.turn]:null,e.comboEnabled,e.comboRows]);
   }
   function changed(e) {return !!e&&(!!e.file||!!e.assets?.photo.file||!!e.assets?.model.file||e.initial!==signature(e));}
   function stopUploads(e) {e.controller?.abort();e.assets?.photo.controller?.abort();e.assets?.model.controller?.abort();}
@@ -131,6 +132,10 @@
         e.fit={...photoDefaults,...existing?.photoFit};e.mode=existing?.modelMode||'whole';
         e.turn=existing?.modelTurn||0;e.photoName=null;
         e.originalFit={...e.fit};e.originalMode=e.mode;e.originalTurn=e.turn;
+        e.comboEnabled=Array.isArray(existing?.combinations);
+        e.comboRows=e.comboEnabled?existing.combinations.map(r=>({length:r.length,metal:r.metal,finish:r.finish,price:String(r.priceMinor/100),available:r.available!==false})):
+          (s.standardDraftRows.get(e.code)||[]).map(row=>({...row}));
+        e.comboPage=0;
       }
       e.initial=signature(e);s.edit=e;say('');render();
       find('[data-neck-admin-name="'+lang+'"]')?.focus();
@@ -152,8 +157,12 @@
         const price=minor(charge(draft,s.group,code)),labels=Array.isArray(def?.label)?def.label:['',''];
         const names=lang==='ar'?[['ar',labels[1]],['en',labels[0]]]:[['en',labels[0]],['ar',labels[1]]];
         const media=[def.photoKey?t('Photo','صورة'):'',def.modelKey?t('3D model','نموذج ثلاثي الأبعاد'):''].filter(Boolean);
+        const stocked=Array.isArray(def.combinations)?def.combinations.filter(r=>r.available!==false):null;
+        const shown=stocked?stocked.length?t('From ','ابتداءً من ')+money.format(Math.min(...stocked.map(r=>r.priceMinor))/100):t('Unavailable','غير متاح'):
+          price==null?'—':money.format(price/100);
+        if(stocked)media.push(t('Available combinations','التركيبات المتاحة')+' · '+number.format(stocked.length)+' / '+number.format(def.combinations.length));
         return `<li><div class="neck-admin-names">${names.map(([l,v])=>`<bdi lang="${l}" dir="${l==='ar'?'rtl':'ltr'}">${escape(v)}</bdi>`).join('')}${media.length?`<small class="neck-admin-attached">${media.join(' · ')}</small>`:''}</div>
-          <span class="neck-admin-price"><bdi>${price==null?'—':escape(money.format(price/100))}</bdi></span>
+          <span class="neck-admin-price"><bdi>${escape(shown)}</bdi></span>
           <button type="button" class="cat-text-link" data-neck-admin-edit="${code}" aria-label="${escape(t('Edit ','تعديل ')+(lang==='ar'?labels[1]:labels[0]))}" ${s.edit?'disabled':''}>${t('Edit','تعديل')}</button></li>`;
       }).join('')}</ul>${custom.length>=24?`<p class="cat-help">${t('All 24 custom option slots in this group are in use.','استُخدمت الخيارات المخصّصة الـ٢٤ المتاحة لهذه المجموعة.')}</p>`:''}`;
     }
@@ -217,6 +226,140 @@
         ${e.builtIn?`<button type="button" class="cat-text-link" data-neck-admin-chain-default>${t('Restore original chain design','استعادة تصميم السلسلة الأصلي')}</button>`:''}</div>`;
     }
 
+    function feeField(e) {
+      const label=e.group==='chainStyle'?t('Standard chain fee','رسم السلسلة عند التسعير العادي'):t('Extra price per necklace','السعر الإضافي لكل قلادة');
+      return `<label class="cat-field neck-admin-fee">${label}
+        <span class="cat-price-input"><input data-neck-admin-fee inputmode="decimal" dir="ltr" value="${escape(e.price)}"><span>${t('QAR','ر.ق.')}</span></span></label>`;
+    }
+
+    function stockFields(e) {
+      return `<fieldset class="neck-admin-stock" data-neck-admin-stock><legend>${t('Chain pricing and availability','أسعار السلسلة وتوافرها')}</legend>
+        <div class="neck-admin-grid"><label class="cat-field">${t('Pricing method','طريقة التسعير')}<select data-neck-admin-combo-mode>
+          <option value="standard" ${e.comboEnabled?'':'selected'}>${t('Standard pricing','التسعير العادي')}</option>
+          <option value="combinations" ${e.comboEnabled?'selected':''}>${t('Price by combination','سعر لكل تركيبة')}</option></select></label>
+          ${feeField(e)}</div>
+        <p class="cat-help" data-neck-admin-combo-help></p>
+        <div data-neck-admin-combo-panel ${e.comboEnabled?'':'hidden'}>
+          <p class="neck-admin-stock-count" data-neck-admin-combo-count role="status"></p>
+          <p id="${s.id}-stock-error" class="neck-admin-stock-error" role="alert" data-neck-admin-combo-error></p>
+          <div class="neck-admin-stock-rows" data-neck-admin-combo-list></div>
+          <nav class="neck-admin-stock-pages" data-neck-admin-combo-pages aria-label="${t('Combination pages','صفحات التركيبات')}" hidden>
+            <button type="button" class="cat-text-link" data-neck-admin-combo-page="prev">${t('Previous','السابق')}</button>
+            <span data-neck-admin-combo-position></span>
+            <button type="button" class="cat-text-link" data-neck-admin-combo-page="next">${t('Next','التالي')}</button></nav>
+          <button type="button" class="cat-button" data-neck-admin-combo-add>${t('Add combination','إضافة تركيبة')}</button>
+        </div></fieldset>`;
+    }
+
+    function comboRow(row,index) {
+      const n=number.format(index+1);
+      return `<fieldset class="neck-admin-stock-row" data-neck-admin-combo-row="${index}"><legend>${t('Combination ','التركيبة ')}${n}</legend>
+        <div class="neck-admin-stock-fields"><label class="cat-field">${t('Length','الطول')}<span class="cat-price-input">
+          <input data-neck-admin-combo-length inputmode="decimal" dir="ltr" autocomplete="off" value="${escape(row.length)}"><span>${t('cm','سم')}</span></span></label>
+          <label class="cat-field">${t('Metal colour','لون المعدن')}<select data-neck-admin-combo-metal>${selectOptions(metals,row.metal,t)}</select></label>
+          <label class="cat-field">${t('Surface finish','التشطيب')}<select data-neck-admin-combo-finish>${selectOptions(ServiceQuotes.necklaceFinishes,row.finish,t)}</select></label>
+          <label class="cat-field">${t('Combination price','سعر التركيبة')}<span class="cat-price-input">
+          <input data-neck-admin-combo-price inputmode="decimal" dir="ltr" autocomplete="off" value="${escape(row.price)}"><span>${t('QAR','ر.ق.')}</span></span></label></div>
+        <div class="neck-admin-stock-actions"><label class="cat-publish"><input type="checkbox" data-neck-admin-combo-available ${row.available?'checked':''}><span>${t('Available to order','متاحة للطلب')}</span></label>
+          <button type="button" class="cat-text-link" data-neck-admin-combo-remove="${index}" aria-label="${t('Remove combination ','إزالة التركيبة ')}${n}">${t('Remove','إزالة')}</button></div></fieldset>`;
+    }
+
+    function stockSummary(e) {
+      const all=e.comboRows.length,available=e.comboRows.filter(r=>r.available).length;
+      const summary=find('[data-neck-admin-combo-count]');
+      summary.dataset.empty=String(!available);
+      const text=!available?t('Saving without an available combination makes this chain unavailable to customers.','حفظ المنتج دون تركيبة متاحة يجعل هذه السلسلة غير متاحة للعملاء.'):
+        t('Marked available','المحدّدة كمتاحة')+' · '+number.format(available)+' / '+number.format(all);
+      if(summary.textContent!==text)summary.textContent=text;
+    }
+
+    function drawStock(e) {
+      const rows=e.comboRows,panel=find('[data-neck-admin-combo-panel]');
+      panel.hidden=!e.comboEnabled;
+      clearStockError();
+      const help=find('[data-neck-admin-combo-help]');
+      if(!e.comboEnabled){
+        help.textContent=rows.length?
+          t('Saving with standard pricing removes the combination prices for this style. You can switch back to review them before saving.',
+            'يؤدي حفظ المنتج بالتسعير العادي إلى إزالة أسعار التركيبات لهذا النمط. يمكنك الرجوع إليها ومراجعتها قبل الحفظ.'):
+          t('The standard chain fee applies alongside the usual length, metal colour and finish charges.',
+            'يُحتسب رسم السلسلة العادي مع الرسوم المعتادة للطول ولون المعدن والتشطيب.');
+        return;
+      }
+      help.textContent=t('Each row sets one price per necklace for length, metal colour and surface finish together. Material, pendant, lettering and setup charges still apply. The standard chain fee is stored for standard pricing.',
+        'يحدّد كل صف سعراً واحداً لكل قلادة يجمع الطول ولون المعدن والتشطيب. تُحسب أيضاً رسوم الخامة والتعليقة والخط والتجهيز. يُحفظ رسم السلسلة العادي للتسعير العادي.');
+      const pages=Math.max(1,Math.ceil(rows.length/comboPageSize));
+      e.comboPage=Math.min(Math.max(e.comboPage,0),pages-1);
+      const first=e.comboPage*comboPageSize;
+      find('[data-neck-admin-combo-list]').innerHTML=rows.slice(first,first+comboPageSize).map((row,i)=>comboRow(row,first+i)).join('');
+      stockSummary(e);
+      const add=find('[data-neck-admin-combo-add]');
+      add.disabled=rows.length>=ServiceQuotes.chainCombinationLimit;
+      add.textContent=add.disabled?t('Combination limit reached','بلغت الحد الأقصى للتركيبات'):t('Add combination','إضافة تركيبة');
+      find('[data-neck-admin-combo-pages]').hidden=pages<2;
+      find('[data-neck-admin-combo-page=prev]').disabled=e.comboPage===0;
+      find('[data-neck-admin-combo-page=next]').disabled=e.comboPage+1>=pages;
+      find('[data-neck-admin-combo-position]').textContent=t('Page ','الصفحة ')+number.format(e.comboPage+1)+' / '+number.format(pages);
+    }
+
+    function clearStockError() {
+      const message=find('[data-neck-admin-combo-error]');
+      if(!message||!message.textContent)return;
+      message.textContent='';
+      for(const field of host.querySelectorAll('[data-neck-admin-combo-row] [aria-invalid=true]')){
+        field.removeAttribute('aria-invalid');field.removeAttribute('aria-describedby');
+      }
+    }
+    function stockProblem(e,index,field,message) {
+      e.comboPage=Math.floor(index/comboPageSize);
+      drawStock(e);
+      const input=find('[data-neck-admin-combo-row="'+index+'"] [data-neck-admin-combo-'+field+']');
+      find('[data-neck-admin-combo-error]').textContent=t('Combination ','التركيبة ')+number.format(index+1)+' — '+message;
+      if(input){input.setAttribute('aria-invalid','true');input.setAttribute('aria-describedby',s.id+'-stock-error');input.focus();}
+      return null;
+    }
+    function prepareCombinations(e) {
+      const result=[],seen=new Map();
+      if(e.comboRows.length>ServiceQuotes.chainCombinationLimit){
+        return stockProblem(e,ServiceQuotes.chainCombinationLimit,'length',t('Use up to 120 combinations per chain.','يمكن إضافة ١٢٠ تركيبة لكل سلسلة كحد أقصى.'));
+      }
+      for(const [index,row] of e.comboRows.entries()){
+        const length=ServiceQuotes.chainCombinationLength(row.length),priceMinor=minor(row.price);
+        if(length==null)return stockProblem(e,index,'length',t('Enter a length from 20 to 120 cm, with up to one decimal place.','أدخل طولاً من ٢٠ إلى ١٢٠ سم، بمنزلة عشرية واحدة كحد أقصى.'));
+        if(!Object.hasOwn(metals,row.metal))return stockProblem(e,index,'metal',t('Select a metal colour.','اختر لون المعدن.'));
+        if(!Object.hasOwn(ServiceQuotes.necklaceFinishes,row.finish))return stockProblem(e,index,'finish',t('Select a surface finish.','اختر تشطيب السطح.'));
+        if(priceMinor===null)return stockProblem(e,index,'price',t('Enter QAR 0 to 1,000,000 with up to two decimal places.','أدخل مبلغاً بين ٠ ومليون ر.ق. وبمنزلتين عشريتين كحد أقصى.'));
+        const key=[length,row.metal,row.finish].join('|');
+        if(seen.has(key)){
+          const other=number.format(seen.get(key)+1);
+          return stockProblem(e,index,'length',t('The length, metal colour and finish already match combination '+other+'.','يتطابق الطول ولون المعدن والتشطيب مع التركيبة '+other+'.'));
+        }
+        seen.set(key,index);
+        result.push({length,metal:row.metal,finish:row.finish,priceMinor,available:row.available===true});
+      }
+      return result;
+    }
+
+    function focusStock(index) {
+      (find('[data-neck-admin-combo-row="'+index+'"] [data-neck-admin-combo-length]')||find('[data-neck-admin-combo-add]'))?.focus();
+    }
+    function stockClick(e,button) {
+      if(!e.comboEnabled)return;
+      if(button.hasAttribute('data-neck-admin-combo-add')){
+        if(e.comboRows.length>=ServiceQuotes.chainCombinationLimit)return;
+        const index=e.comboRows.length;
+        e.comboRows.push({length:'',metal:'gold',finish:'polished',price:'',available:true});
+        e.comboPage=Math.floor(index/comboPageSize);drawStock(e);focusStock(index);
+      }else if(button.hasAttribute('data-neck-admin-combo-remove')){
+        const index=Number(button.dataset.neckAdminComboRemove);
+        if(!Number.isInteger(index)||index<0||index>=e.comboRows.length)return;
+        e.comboRows.splice(index,1);drawStock(e);focusStock(Math.min(index,e.comboRows.length-1));
+      }else if(button.hasAttribute('data-neck-admin-combo-page')){
+        e.comboPage+=button.dataset.neckAdminComboPage==='next'?1:-1;
+        drawStock(e);focusStock(e.comboPage*comboPageSize);
+      }
+    }
+
     function drawEditor() {
       clearPreview();
       const e=s.edit;
@@ -226,13 +369,12 @@
         <h4 id="${s.id}-title">${e.existing?t('Edit option','تعديل الخيار'):t('New option','خيار جديد')}</h4>
         <div class="neck-admin-grid">${fields.map(l=>`<label class="cat-field">${l==='ar'?t('Arabic option name','اسم الخيار بالعربية'):t('English option name','اسم الخيار بالإنجليزية')}
           <input type="text" data-neck-admin-name="${l}" value="${escape(e.names[l==='ar'?1:0])}" lang="${l}" dir="${l==='ar'?'rtl':'ltr'}" maxlength="64" autocomplete="off"></label>`).join('')}
-          <label class="cat-field neck-admin-fee">${t('Extra price per necklace','السعر الإضافي لكل قلادة')}
-          <span class="cat-price-input"><input data-neck-admin-fee inputmode="decimal" dir="ltr" value="${escape(e.price)}"><span>${t('QAR','ر.ق.')}</span></span></label></div>
-        ${e.group==='chainStyle'?chainFields(e):fontFields(e)}
+          ${e.group==='chainStyle'?'':feeField(e)}</div>
+        ${e.group==='chainStyle'?stockFields(e)+chainFields(e):fontFields(e)}
         <div class="neck-admin-actions"><button type="button" class="cat-button cat-primary" data-neck-admin-apply>${e.existing?t('Apply changes','تطبيق التعديلات'):t('Add option','إضافة الخيار')}</button>
         <button type="button" class="cat-button" data-neck-admin-cancel>${t('Cancel','إلغاء')}</button>
         ${e.existing&&!e.builtIn?`<button type="button" class="cat-text-link neck-admin-remove" data-neck-admin-remove>${t('Remove option','إزالة الخيار')}</button>`:''}</div></section>`;
-      if(e.group==='chainStyle'){drawChain();updateAssets();}else updateFont();
+      if(e.group==='chainStyle'){drawStock(e);drawChain();updateAssets();}else updateFont();
     }
     function render() {drawList();drawEditor();}
 
@@ -535,6 +677,11 @@
       if(price===null){invalid(find('[data-neck-admin-fee]'),t('Enter QAR 0 to 1,000,000 with up to two decimal places.','أدخل مبلغاً بين ٠ ومليون ر.ق. وبمنزلتين عشريتين كحد أقصى.'));return;}
       const definition={label:e.names.map(v=>v.trim())};
       if(e.group==='chainStyle') {
+        if(e.comboEnabled){
+          const combinations=prepareCombinations(e);
+          if(combinations===null)return;
+          definition.combinations=combinations;
+        }
         if(!Object.hasOwn(patterns,e.profile.pattern)||Object.entries(dimensions).some(([k,v])=>!Number.isInteger(e.profile[k])||e.profile[k]<v.min||e.profile[k]>v.max))return;
         const pending=unresolvedAsset(e);
         if(pending){
@@ -554,8 +701,12 @@
       if(!e.existing&&entries(draft,e.group).length>=24){say(t('This group already has 24 custom options.','تضمّ هذه المجموعة ٢٤ خياراً مخصّصاً بالفعل.'),true);return;}
       if(e.existing&&!changed(e)){s.edit=null;render();focusRow(e.code);return;}
       if(e.file&&definition.fontKey)s.files.set(definition.fontKey,e.file);
+      if(e.group==='chainStyle'){
+        if(!e.comboEnabled&&e.comboRows.length)s.standardDraftRows.set(e.code,e.comboRows.map(row=>({...row})));
+        else s.standardDraftRows.delete(e.code);
+      }
       const standard=e.builtIn?originalChain(e.code):null;
-      const usesStandard=standard&&!definition.photoKey&&!definition.modelKey&&
+      const usesStandard=standard&&!definition.photoKey&&!definition.modelKey&&!Object.hasOwn(definition,'combinations')&&
         standard.label.every((value,i)=>value===definition.label[i])&&Object.keys(standard.profile).every(key=>standard.profile[key]===definition.profile[key]);
       updateDraft(e.group,e.code,usesStandard?null:definition,price);
       s.edit=null;render();say(e.existing?t('Option updated in the product draft.','حُدّث الخيار في مسودة المنتج.'):t('Option added to the product draft.','أُضيف الخيار إلى مسودة المنتج.'));
@@ -563,6 +714,7 @@
     }
     function remove() {
       const e=s.edit;if(!e?.existing||e.builtIn)return;
+      s.standardDraftRows.delete(e.code);
       stopUploads(e);updateDraft(e.group,e.code,null,0);s.edit=null;render();
       say(t('Option removed from the product draft.','أُزيل الخيار من مسودة المنتج.'));
       newButton.focus({preventScroll:true});onChange?.();
@@ -575,6 +727,24 @@
         return;
       }
       if(!e||!host.contains(input))return;
+      if(e.group==='chainStyle'&&input.hasAttribute('data-neck-admin-combo-mode')){
+        if(event.type==='change'&&['standard','combinations'].includes(input.value)){
+          e.comboEnabled=input.value==='combinations';say('');drawStock(e);
+        }
+        return;
+      }
+      const rowElement=input.closest('[data-neck-admin-combo-row]');
+      if(rowElement&&e.comboEnabled){
+        const row=e.comboRows[Number(rowElement.dataset.neckAdminComboRow)];
+        if(!row)return;
+        clearStockError();
+        if(input.hasAttribute('data-neck-admin-combo-length'))row.length=input.value;
+        else if(input.hasAttribute('data-neck-admin-combo-metal'))row.metal=input.value;
+        else if(input.hasAttribute('data-neck-admin-combo-finish'))row.finish=input.value;
+        else if(input.hasAttribute('data-neck-admin-combo-price'))row.price=input.value;
+        else if(input.hasAttribute('data-neck-admin-combo-available')){row.available=input.checked;stockSummary(e);}
+        return;
+      }
       if(input.hasAttribute('aria-invalid')){input.removeAttribute('aria-invalid');say('');}
       const loc=input.dataset.neckAdminName;
       if(loc==='en'||loc==='ar')e.names[loc==='ar'?1:0]=input.value;
@@ -623,6 +793,7 @@
       else if(button.hasAttribute('data-neck-admin-reset-file')&&s.edit)resetFile(s.edit);
       else if(button.hasAttribute('data-neck-admin-preview-retry')){clearFont();updateFont();}
       else if(button.hasAttribute('data-neck-admin-chain-retry'))drawChain();
+      else if(s.edit?.group==='chainStyle'&&button.closest('[data-neck-admin-stock]'))stockClick(s.edit,button);
       else if(s.edit?.assets){
         const e=s.edit;
         if(button.hasAttribute('data-neck-admin-chain-default'))resetDesign(e);

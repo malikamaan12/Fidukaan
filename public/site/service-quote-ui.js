@@ -134,9 +134,10 @@ function bindServiceQuoteFields(form,previous) {
     const product=necklaceProduct(),spec=readServiceScope(form),quantity=necklaceQuantity(spec.quantity);
     const amount=necklaceEstimate(spec,product,quantity);
     estimate.hidden=false;
-    const missing=product && (necklaceHasMissingChoice(spec,product.necklaceOptions)||replacements.size>0);
+    const issue=product && necklaceSelectionIssue(spec,product.necklaceOptions);
+    const missing=replacements.size?'option_removed':issue;
     if(product && !missing)form.necklaceRevision=product.revision;else delete form.necklaceRevision;
-    if(missing)estimate.textContent=shopCatalogueNotice('option_removed');
+    if(missing)estimate.textContent=shopCatalogueNotice(missing);
     else if(amount) {
       const feeText=ServiceQuotes.necklaceFees(spec,product.necklaceRatesMinor,product.necklaceOptions).map(fee=>fee.labels[lang]+' '+necklaceFeePrice(fee.minor)).join(' · ');
       estimate.innerHTML=`<strong>${studioText('Estimated total','المجموع التقديري')} <bdi data-enquiry-estimate>${esc(shopMoney(amount.total))}</bdi></strong><small>${esc(necklaceEstimateDetail(amount,quantity))}</small>${feeText?`<small>${esc(feeText)}</small>`:''}`;
@@ -159,6 +160,13 @@ function bindServiceQuoteFields(form,previous) {
   }
   function editable(values) {
     schema=ServiceQuotes.fieldsFor(active,values,necklaceProduct()?.necklaceOptions);
+    if(active==='gifts' && values.item==='name-necklace' && ServiceQuotes.usesChainCombinations(necklaceProduct()?.necklaceOptions)){
+      const order=['chainStyle','chainLength','metalColour','finish','pendantSize'];
+      const entries=Object.entries(schema).filter(([key])=>!order.includes(key));
+      const start=entries.findIndex(([key])=>key==='neckCircumference');
+      entries.splice(start<0?entries.length:start,0,...order.map(key=>[key,schema[key]]));
+      schema=Object.fromEntries(entries);
+    }
     const layout=JSON.stringify(Object.entries(schema).map(([key,field])=>[key,field.options??null]));
     if (layout===signature) return;
     signature=layout;

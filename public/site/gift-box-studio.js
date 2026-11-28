@@ -95,8 +95,8 @@ function giftBoxCard(sku){
 }
 
 function giftBoxLine(line){
-  const t=studioText,Q=ServiceQuotes,p=shopLineProduct(line),name=giftBoxProductName(p),rate=Q.shopLineRates(line),state=shopLineListingState(line);
-  const detail=line.uvPlan?[line.uvPlan.text,shopPair(Q.uvFinishes[line.uvPlan.finish])].filter(Boolean).join(' · '):shopDesignSummary(line);
+  const t=studioText,Q=ServiceQuotes,p=shopLineProduct(line),name=giftBoxProductName(p),priced=shopPricedNecklace(line),rate=Q.shopLineRates(priced),state=shopLineListingState(line);
+  const detail=line.uvPlan?[line.uvPlan.text,shopPair(Q.uvFinishes[line.uvPlan.finish])].filter(Boolean).join(' · '):shopDesignSummary(priced);
   return `<article class="box-line" data-box-line="${esc(line.id)}">
     <img src="${esc(shopListingImage(p))}" width="64" height="64" alt="">
     <div><strong>${esc(name)}</strong>${detail?`<small dir="auto">${esc(detail)}</small>`:''}
@@ -108,7 +108,7 @@ function giftBoxLine(line){
         <span data-box-qty>${shopNumber(line.quantity)}</span>
         <button type="button" data-box-step="1" aria-label="${t('Increase quantity','زيادة الكمية')}" ${line.quantity>=10000?'disabled':''}>+</button>
       </div><button class="box-remove" type="button" data-box-remove aria-label="${esc(t('Remove ','احذف ')+name)}">${t('Remove','حذف')}</button></div></div>
-    <bdi>${shopMoney(line.quantity*Math.round(rate.unit*100)/100)}</bdi></article>`;
+    <bdi>${['combination_unavailable','option_removed'].includes(state)?'—':shopMoney(line.quantity*Math.round(rate.unit*100)/100)}</bdi></article>`;
 }
 
 function mountGiftBox(host){
@@ -125,7 +125,8 @@ function mountGiftBox(host){
     const amounts=[[t('Items','القطع'),costs.pieces],[t('Design setup','تجهيز التصاميم'),costs.setup],
       ...charges.map(row=>[t('Packaging','التغليف')+' · '+shopPair(Q.giftBoxPackaging[row.packaging].name)+' · '+(split?shopNumber(row.quantity)+' × ':'')+shopPair(Q.giftBoxSizes[row.size].name),row.quantity*Q.giftBoxPrice(row.packaging,row.size)]),
       [split?t('Combined sample total','الإجمالي التقديري لكل الصناديق'):t('Sample total','الإجمالي التقديري'),costs.total]];
-    $('[data-box-totals]').innerHTML=amounts.map(([label,value],i)=>`<div><dt>${esc(label)}</dt><dd><bdi ${i===amounts.length-1?'data-box-total':''}>${shopMoney(value)}</bdi></dd></div>`).join('');
+    const missing=box?.lines.some(line=>['combination_unavailable','option_removed'].includes(shopLineListingState(line)));
+    $('[data-box-totals]').innerHTML=amounts.map(([label,value],i)=>`<div><dt>${esc(label)}</dt><dd><bdi ${i===amounts.length-1?'data-box-total':''}>${missing && (i===0 || i===amounts.length-1)?'—':shopMoney(value)}</bdi></dd></div>`).join('');
     for(const label of host.querySelectorAll('[data-pack-option]')){
       const material=label.dataset.packOption;
       const total=personal?Q.giftBoxPrice(material,info.visibleSize):charges.reduce((sum,row)=>sum+row.quantity*Q.giftBoxPrice(material,row.size),0);
@@ -232,10 +233,11 @@ function mountGiftBox(host){
   const packing=mountPackingPreview($('[data-packing-panel]'),lang,{memory:packingViewMemory,saveLayout:layout=>setField('layout',layout),chooseSize,saveSplit,personalise,transferParcel,arrangeParcel,fitChanged:showFit});
   function updatePacking(){
     if(!box||box.receipt)return;
-    if(box.giftBox.split?.version===2){packing.update(box.lines,box.giftBox);return;}
+    const lines=box.lines.map(shopPricedNecklace);
+    if(box.giftBox.split?.version===2){packing.update(lines,box.giftBox);return;}
     const packaging=host.querySelector('input[name=packaging]:checked')?.value||box.giftBox.packaging;
     const size=host.querySelector('[name=boxSize]:checked').value;
-    packing.update(box.lines,{...box.giftBox,packaging,size,message:message.value,recipient:recipient.value});
+    packing.update(lines,{...box.giftBox,packaging,size,message:message.value,recipient:recipient.value});
   }
   document.title=t('Build your gift box | Dukaan Qatar','كوّن صندوق هداياك | دكان قطر');
 
@@ -438,7 +440,16 @@ function mountGiftBox(host){
       if(boxReviewOnReturn){boxReviewOnReturn=false;if(!box.receipt)jump('box-review');}
     }).catch(report);
   }
+  let necklaceVersions='';
+  const versions=()=>box?.lines.filter(l=>l.sku==='name-necklace').map(l=>shopListing(shopLineSku(l))?.revision??'hidden').join('|');
+  const boxPrices=watchNecklaceCatalogue(()=>{
+    const next=versions();
+    if(!alive || !box || giftBoxSending || next===necklaceVersions)return;
+    necklaceVersions=next;
+    updatePacking();
+    $('[data-box-lines]').innerHTML=box.lines.map(giftBoxLine).join('');
+  },()=>!!box?.lines.some(l=>l.sku==='name-necklace'));
   const settled=event=>{if(event.detail!==host)loadBox();};
   drawFilter();loadBox();window.addEventListener('dukaan-box-settled',settled);
-  return ()=>{alive=false;packing.dispose();clearTimeout(noticeTimer);window.removeEventListener('dukaan-box-settled',settled);};
+  return ()=>{alive=false;boxPrices.dispose();packing.dispose();clearTimeout(noticeTimer);window.removeEventListener('dukaan-box-settled',settled);};
 }

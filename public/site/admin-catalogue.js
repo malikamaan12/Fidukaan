@@ -273,10 +273,10 @@ const dukaanCatalogueAdmin = (() => {
         return `<label class="cat-field">${html(pair(label))}
           <span class="cat-price-input"><input name="fee-${key}" data-necklace-rate="${group}" data-rate-code="${code}" inputmode="decimal" dir="ltr" value="${html(value)}" aria-describedby="cat-necklace-help"><span>${t('QAR','ر.ق.')}</span></span></label>`;
       }).join('');
-      return `<fieldset class="cat-rate-group"><legend>${html(pair(q.necklaceChoiceLabels[group]))}</legend><div>${controls}</div></fieldset>`;
+      return `<fieldset class="cat-rate-group"><legend>${group==='chainStyle'?t('Standard chain fees','رسوم السلاسل بالتسعير العادي'):html(pair(q.necklaceChoiceLabels[group]))}</legend><div>${controls}</div></fieldset>`;
     }).join('');
     return `<fieldset class="cat-necklace-prices"><legend>${fieldTitle('necklaceRatesMinor')}</legend>
-      <p id="cat-necklace-help" class="cat-help">${t('Set the extra price per necklace. Enter 0 to include an option. Lettering is charged only for scripts in the name.','أدخل السعر الإضافي لكل قلادة، أو ٠ لتضمين الخيار في السعر الأساسي. تُحتسب رسوم الخطوط المستخدمة في الاسم فقط.')}</p>${groups}</fieldset><div data-necklace-options-editor>${necklaceAdminMarkup(draft,lang)}</div>`;
+      <p id="cat-necklace-help" class="cat-help">${t('Set the extra price per necklace. Enter 0 to include an option. Lettering is charged only for scripts in the name. For length and finish prices, edit a chain style below.','أدخل السعر الإضافي لكل قلادة، أو ٠ لتضمين الخيار في السعر الأساسي. تُحتسب رسوم الخطوط المستخدمة في الاسم فقط. لتسعير الأطوال والتشطيبات، عدّل نمط السلسلة أدناه.')}</p>${groups}</fieldset><div data-necklace-options-editor>${necklaceAdminMarkup(draft,lang)}</div>`;
   }
 
   function editorMarkup(draft, templates) {
@@ -741,6 +741,7 @@ const dukaanCatalogueAdmin = (() => {
         salePrice:sale==null?null:sale/100,clearance:sale!=null&&draft.clearance===true,active:draft.active, featured:draft.featured};
       if(draft.template==='name-necklace') {
         product.chainMediaVersion=1;
+        product.chainCombinationVersion=1;
         product.necklaceOptions=draft.necklaceOptions??{};
         product.necklaceRatesMinor={};
         for(const input of getForm().querySelectorAll('[data-necklace-rate]')) {

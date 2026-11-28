@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { baseProduct, catalogueSnapshot } from '../lib/shop-product.js';
 import { changedNecklaceAssets, normalizeNecklaceOptions, selectedNecklaceProduct } from '../lib/necklace-custom.js';
 import { necklaceFees, normalizeNecklaceRates } from '../lib/necklace-pricing.js';
+import {chainCombinationLength,normalizeChainCombinations} from '../lib/necklace-combinations.js';
 import { intakeDesign, savedBrief, suggestedQuote, summaryRows, productionSeed, fieldsFor, validateScope, normalizeBag, shopLineRates } from '../lib/service-quotes.js';
 
 const quote=(service,fields,file='')=>{
@@ -10,6 +11,45 @@ const quote=(service,fields,file='')=>{
   assert.ok(design,error);
   return suggestedQuote(savedBrief(service,JSON.stringify(design),file));
 };
+test('chain length, colour and surface form a single priced selection across a design, bag and quote',()=>{
+  const row={length:'47.5',metal:'rose',finish:'satin',priceMinor:2275,available:true};
+  const free={length:'62',metal:'silver',finish:'polished',priceMinor:0,available:true};
+  const unavailable={...row,metal:'gold',priceMinor:8900,available:false};
+  const chain={label:['Cable','حلقات بيضاوية'],profile:{pattern:'cable',width:100,length:100,thickness:100},combinations:[row,free,unavailable]};
+  const options={chainStyle:{cable:chain}},product={...baseProduct('name-necklace'),revision:2,necklaceOptions:options,necklaceRatesMinor:{chainStyle:{cable:3500}}};
+  assert.equal(chainCombinationLength('٤٧٫٥'),'47.5');
+  assert.equal(chainCombinationLength('۴۷٫۵'),'47.5');
+  for(const length of ['19.9','120.1','47.51',true])assert.equal(chainCombinationLength(length),null);
+  assert.equal(normalizeChainCombinations([row,{...row,length:'٤٧٫٥٠'}]),null);
+  assert.equal(normalizeChainCombinations([{...row,priceMinor:1.5}]),null);
+  const spec={item:'name-necklace',inscription:'Noor نور',quantity:2,material:'steel',chainStyle:'cable',chainLength:'47.5',metalColour:'rose',finish:'satin',pendantSize:'32'};
+  const fields=fieldsFor('gifts',spec,options);
+  assert.deepEqual(fields.chainLength.options['47.5'],['47.5 cm','٤٧٫٥ سم']);
+  assert.deepEqual(Object.keys(fields.metalColour.options),['rose']);
+  assert.deepEqual(Object.keys(fields.finish.options),['satin']);
+  assert.deepEqual(validateScope('gifts',{...spec,chainLength:'٤٧٫٥'},'',options).errors,{});
+  for(const override of [{metalColour:'gold'},{finish:'polished'},{chainLength:'62'},{chainLength:'50'}]){
+    assert.ok(Object.keys(validateScope('gifts',{...spec,...override},'',options).errors).length);
+    assert.equal(normalizeBag([{sku:'name-necklace',spec:{...spec,...override},quantity:2,note:'',product}]),null);
+  }
+  assert.equal(normalizeBag([{sku:'name-necklace',quantity:1,note:'',product}]),null);
+  assert.ok(normalizeBag([{sku:'name-necklace',quantity:1,note:''}]));
+  const bag=normalizeBag([{sku:'name-necklace',spec,quantity:2,note:'',product}]);
+  assert.deepEqual(bag[0].product.necklaceOptions.chainStyle.cable.combinations,[row]);
+  assert.deepEqual(shopLineRates(bag[0]),{setup:95,unit:73.75,review:false});
+  const brief=savedBrief('gifts',JSON.stringify({kind:'jewellery',serviceCode:'gifts',quoteScope:spec,necklaceProduct:bag[0].product}));
+  const total=brief=>suggestedQuote(brief).items.reduce((n,i)=>n+Math.round(i.price*100)*i.quantity,0);
+  assert.equal(total(brief),24250);
+  assert.equal(total({service:'storefront',scope:{lines:bag}}),24250);
+  assert.ok(summaryRows(brief,'ar').some(([name])=>name.includes('٤٧٫٥ سم')&&name.includes('ذهبي وردي')));
+  const freeSpec={...spec,chainLength:free.length,metalColour:free.metal,finish:free.finish};
+  assert.equal(shopLineRates({sku:'name-necklace',product,spec:freeSpec,quantity:1}).unit,51);
+  const onSale={...bag[0],product:{...bag[0].product,unit:product.unit-10}};
+  assert.equal(shopLineRates(onSale).unit,63.75);
+  chain.combinations=[];
+  assert.equal(shopLineRates(bag[0]).unit,73.75);
+  assert.ok(validateScope('gifts',spec,'',options).errors.chainLength);
+});
 test('new option fees apply per worn script and per necklace, with one setup and a frozen sale price',()=>{
   const rates={latinFont:{greatvibes:475},arabicFont:{lateef:625},chainStyle:{figaro:1250}};
   const product=catalogueSnapshot({...baseProduct('name-necklace'),unit:45,regularUnit:55,revision:1,necklaceRatesMinor:rates},'name-necklace');

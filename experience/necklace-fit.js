@@ -46,10 +46,11 @@ function fabricWeave() {
   return texture;
 }
 
-function bustGeometry(neckCm) {
+function bustGeometry(neckCm,bottom=sections[0][0]) {
   const sides=88, stride=sides+1, positions=[], uv=[], indices=[];
-  const bottom=sections[0][0], top=sections.at(-1)[0];
-  const levels=Array.from({length:93},(_,i)=>bottom+(top-bottom)*i/92);
+  const usualBase=sections[0][0],top=sections.at(-1)[0];
+  const levels=Array.from({length:93},(_,i)=>usualBase+(top-usualBase)*i/92);
+  if(bottom<usualBase)levels.push(bottom);
   levels.push(0); levels.sort((a,b)=>a-b);
   const rows=levels.length-1;
   for (let row=0;row<=rows;row++) {
@@ -92,11 +93,30 @@ export function makeDisplayBust(neckCm=referenceNeckCm) {
   const material=new MeshPhysicalMaterial({color:'#302e40',roughness:.90,metalness:0,
     sheen:.24,sheenRoughness:.88,sheenColor:'#514a5c',envMapIntensity:.34,bumpMap:fabricWeave(),bumpScale:.018});
   const bust=new Mesh(bustGeometry(neckCm),material); bust.name='Display neck'; bust.userData.solidBackdrop=true;
+  bust.userData.neckCm=neckCm;bust.userData.bottom=sections[0][0];
   return bust;
 }
-export function resizeDisplayBust(bust,neckCm) {
+export function resizeDisplayBust(bust,neckCm,pendantBottom=0) {
+  const bottom=Math.min(sections[0][0],Math.floor(pendantBottom-3));
+  if(bust.userData.neckCm===neckCm&&bust.userData.bottom===bottom)return;
   const previous=bust.geometry;
-  bust.geometry=bustGeometry(neckCm); previous.dispose();
+  bust.geometry=bustGeometry(neckCm,bottom);previous.dispose();
+  bust.userData.neckCm=neckCm;bust.userData.bottom=bottom;
+}
+
+// Retain the normal framing across stock lengths. If a necklace is longer than
+// that view, first recenter it and then enlarge the frame for 360° rotation.
+export function necklaceDisplayFrame(fit,neckCm,onBust) {
+  const extra=Math.max(0,referenceNeckCm-neckCm)*.43,wide=neckCm/Math.PI*1.28+3;
+  const width=onBust?Math.max(25,wide):Math.max(22.9+extra,wide);
+  const height=onBust?21.2+extra:Math.max(23.4+extra,wide);
+  const centre=new Vector3(0,-((onBust?4.45:5)+extra*.54),onBust?1.8:1.45);
+  const bounds=fit.bounds.clone();
+  if(onBust)bounds.expandByPoint(new Vector3(0,sections.at(-1)[0],0));
+  const radius=bounds.radius*1.07+.22,half=Math.max(Math.min(width,height)/2,radius);
+  const distance=centre.distanceTo(bounds.center);
+  if(distance>0)centre.lerp(bounds.center,Math.max(0,1-(half-radius)/distance));
+  return {position:centre.negate(),width:Math.max(width,2*half),height:Math.max(height,2*half)};
 }
 
 export function sizeNameProfile(profile, sizeMm) {

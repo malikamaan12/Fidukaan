@@ -3,7 +3,7 @@ import { mountProductStage } from './product-stage.js';
 import { giftCanvasRenderer } from './gift-canvas.js';
 import { necklaceDefaults, necklaceFontFamily, registerNecklaceFonts } from '../lib/necklace-options.js';
 import { shapeName } from './name-outline.js';
-import { makeDisplayBust, neckWidthAtTape, referenceNeckCm, resizeDisplayBust } from './necklace-fit.js';
+import { makeDisplayBust, necklaceDisplayFrame, neckWidthAtTape, referenceNeckCm, resizeDisplayBust } from './necklace-fit.js';
 import { finishMetal, makeNecklace, setNecklaceLength, usePhotoChain, disposeNecklace } from './necklace-model.js';
 import { loadUploadedChain,uploadedChainId } from './uploaded-chain-source.js';
 export { renderNecklaceChainSwatch,renderUploadedChainSwatch } from './necklace-chain-swatch.js';
@@ -20,6 +20,8 @@ export function mountJewelleryStudio(host, state, sampleName, onFit) {
   turntable.add(display); display.add(bust); bust.visible=false;
   let model, profile, shownKey, requestedKey, registeredOptions, shownChain, shownView, shownMetal, shownFinish, shownSize, shownLength;
   let pending=0, motionFrame=0, move, dead=false;
+  let frameWidth,frameHeight;
+  function frame(width,height){frameWidth=width;frameHeight=height;stage.frame(width,height);}
   let uploadId='', uploadKey='', uploadRequest=0, source=null;
   function reportUpload(status) {
     if(!status){delete host.dataset.chainModel;delete host.dataset.chainModelKey;return;}
@@ -83,11 +85,11 @@ export function mountJewelleryStudio(host, state, sampleName, onFit) {
         } else host.dataset.letteringReady='ready';
       }
       const changedSize=size!==shownSize;
-      if (changedNeck) { resizeDisplayBust(bust,neckCm); bustCm=neckCm; }
       if (changedName) {
         profile=shapeName(stencil,name,family);
         if (!profile) return;
       }
+      let lengthStep;
       try {
         if (changedName || changedSize) {
           stopMovement();
@@ -98,7 +100,7 @@ export function mountJewelleryStudio(host, state, sampleName, onFit) {
           host.dataset.modelName=name;
         } else if (length!==shownLength || changedNeck || chainKey!==shownChain) {
           stopMovement();
-          animateLength(setNecklaceLength(model,metal,length,!changedNeck && state.view!=='pendant' && canMove(),neckCm,chainStyle,chain??chainStyle,source));
+          lengthStep=setNecklaceLength(model,metal,length,!changedNeck && state.view!=='pendant' && canMove(),neckCm,chainStyle,chain??chainStyle,source);
         } else if (state.view!==shownView) {
           stopMovement(true);
         }
@@ -112,6 +114,14 @@ export function mountJewelleryStudio(host, state, sampleName, onFit) {
         shownMetal=state.metal; shownFinish=state.finish;
       }
       const view=state.view, fit=model.userData.fit;
+      if(changedNeck || changedName || changedSize || length!==shownLength) {
+        const bottom=fit.pendantBottom;
+        if(lengthStep && bust.userData.bottom<bottom-3) {
+          const step=lengthStep;
+          lengthStep=p=>{step(p);if(p===1)resizeDisplayBust(bust,neckCm,bottom);};
+        } else resizeDisplayBust(bust,neckCm,bottom);
+        bustCm=neckCm;
+      }
       const onBody=view==='photo' || view==='camera';
       const photo=view==='camera' ? state.cameraFrame : view==='photo' ? state.photoFrame : null;
       stage.lockFront(onBody);
@@ -119,34 +129,34 @@ export function mountJewelleryStudio(host, state, sampleName, onFit) {
       if(uploadKey&&!source){model.userData.chain.visible=false;if(model.userData.frontChain)model.userData.frontChain.visible=false;}
       turntable.visible=!onBody || !!photo;
       turntable.position.set(0,0,0); turntable.rotation.set(0,0,0);
-      const extraDrop=Math.max(0,referenceNeckCm-neckCm)*.43;
       if (photo) {
         const unitsPerPixel=unit*neckWidthAtTape(neckCm)/photo.span;
         turntable.position.set((photo.cx-photo.width/2)*unitsPerPixel,(photo.height/2-photo.cy)*unitsPerPixel,0);
         turntable.rotation.set(0,photo.yaw||0,-photo.angle,'ZYX');
         display.position.set(0,0,0);
-        stage.frame(photo.width*unitsPerPixel,photo.height*unitsPerPixel);
+        frame(photo.width*unitsPerPixel,photo.height*unitsPerPixel);
       } else if (view==='pendant') {
         turntable.rotation.x=-fit.tilt;
         display.position.copy(fit.centre).multiplyScalar(-1);
-      } else {
-        turntable.rotation.x=0;
-        display.position.set(0,(view==='neck'?4.45:5)+extraDrop*.54,view==='neck'?-1.8:-1.45);
+        frame(5.9*unit,(profile.height>profile.width*.8?6.8:3.8)*unit);
+      } else if(!onBody && (!move || lengthStep)) {
+        const layout=necklaceDisplayFrame(fit,neckCm,view==='neck'),w=layout.width*unit,h=layout.height*unit;
+        if(lengthStep && shownView===view && frameWidth!==undefined) {
+          const from=display.position.clone(),w0=frameWidth,h0=frameHeight,step=lengthStep;
+          lengthStep=p=>{
+            step(p);display.position.lerpVectors(from,layout.position,p);
+            frame(w0+(w-w0)*p,h0+(h-h0)*p);
+          };
+        } else {display.position.copy(layout.position);frame(w,h);}
       }
+      animateLength(lengthStep);
       bust.visible=view==='neck';
-      if (!onBody && (view!==shownView || changedNeck || (changedName && view==='pendant'))) {
-        // Keep the camera fixed across lengths and sizes so their differences stay visible.
-        const tall=view==='pendant' && profile.height>profile.width*.8;
-        const wide=neckCm/Math.PI*1.28+3;
-        const [width,height]=view==='neck' ? [Math.max(25,wide),21.2+extraDrop]
-          : view==='whole' ? [Math.max(22.9+extraDrop,wide),Math.max(23.4+extraDrop,wide)] : [5.9,tall?6.8:3.8];
-        stage.frame(width*unit,height*unit);
-      }
       if (changedName || changedNeck || length!==shownLength || changedSize) {
         onFit?.({name,latinFont,arabicFont,neckCm,length,size,open:fit.gapCm>0});
       }
       host.dataset.chainStyle=chainStyle;
       host.dataset.chainPattern=model.userData.chainProfile.pattern;
+      host.dataset.chainLength=String(length);host.dataset.metal=state.metal;host.dataset.finish=state.finish;
       shownView=view; shownLength=length; shownChain=chainKey;
       stage.invalidate();
     });

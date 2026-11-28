@@ -58,11 +58,12 @@ async function readRequest(request:Request) {
     await discardUpload(request);
     throw new CatalogueError('invalid_field',400,'payload');
   }
-  const body=await boundedBody(request,multipart?4*photoLimit+65536:65536);
+  const catalogueLimit=512*1024;
+  const body=await boundedBody(request,(multipart?4*photoLimit:0)+catalogueLimit);
   try {
     if(!multipart)return {payload:await body.json(),photo:null,csv:null,files:[] as File[]};
     const form=await body.formData(),payload=form.get('payload');
-    if(typeof payload!=='string' || payload.length>65536 || form.getAll('payload').length!==1)throw new Error();
+    if(typeof payload!=='string' || payload.length>catalogueLimit || form.getAll('payload').length!==1)throw new Error();
     const photo=form.get('photo'),csv=form.get('csv'),files=form.getAll('galleryPhoto');
     if(form.getAll('photo').length>1 || form.getAll('csv').length>1 || (photo!==null&&!(photo instanceof File)) ||
         (csv!==null&&!(csv instanceof File)) || !files.every(v=>v instanceof File))throw new Error();

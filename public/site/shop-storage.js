@@ -94,7 +94,10 @@ async function reviewShopCatalogueChanges(order,key='bag'){
     for(const line of lines){
       if(shopLineListingState(line)!=='changed')continue;
       const current=shopListing(shopLineSku(line));
-      if(current.revision)line.product=shopListingSnapshot(current);
+      if(current.revision){
+        const product=shopListingSnapshot(current);
+        line.product=line.sku==='name-necklace'?ServiceQuotes.selectedNecklaceProduct(product,line.spec):product;
+      }
       else delete line.product;
       line.stamp=crypto.randomUUID();
     }

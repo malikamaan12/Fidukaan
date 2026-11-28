@@ -119,22 +119,39 @@ function shopLineProduct(line) {
   return line.product || {...ServiceQuotes.shopItems[line.sku], sku: line.sku, template: line.sku, revision: 0};
 }
 
-function necklaceHasMissingChoice(spec,options) {
-  return Object.entries(ServiceQuotes.necklaceChoices).some(([group,builtins])=>{
+function necklaceSelectionIssue(spec,options) {
+  if(!spec)return ServiceQuotes.usesChainCombinations(options)?'combination_unavailable':'';
+  const removed=Object.entries(ServiceQuotes.necklaceChoices).some(([group,builtins])=>{
     const code=spec?.[group];
     return code && !Object.hasOwn(builtins,code) && !Object.hasOwn(options?.[group]??{},code);
   });
+  if(removed)return 'option_removed';
+  const rows=ServiceQuotes.availableChainCombinations(options,spec.chainStyle);
+  if(rows && !ServiceQuotes.selectedChainCombination(spec,options))return 'combination_unavailable';
+  if(!rows && spec.chainLength && !ServiceQuotes.standardChainLengths.includes(String(spec.chainLength)))return 'combination_unavailable';
+  return '';
 }
+const necklaceHasMissingChoice=(spec,options)=>Boolean(necklaceSelectionIssue(spec,options));
 
 function shopLineListingState(line) {
   const current = shopListing(shopLineSku(line));
   if (!current) return 'unavailable';
   if (current.template !== line.sku) return 'replaced';
-  if(line.sku==='name-necklace' && necklaceHasMissingChoice(line.spec,current.necklaceOptions))return 'option_removed';
+  if(line.sku==='name-necklace'){
+    const issue=necklaceSelectionIssue(line.spec,current.necklaceOptions);
+    if(issue)return issue;
+  }
   return current.revision === (line.product?.revision || 0) ? 'current' : 'changed';
 }
 
+function shopPricedNecklace(line) {
+  if(line.sku!=='name-necklace' || !line.spec || shopLineListingState(line)!=='changed')return line;
+  const current=shopListing(shopLineSku(line));
+  return {...line,product:ServiceQuotes.selectedNecklaceProduct(current,line.spec)};
+}
+
 function shopCatalogueNotice(state) {
+  if(state==='combination_unavailable')return studioText('Choose an available chain length and finish to continue.','اختر طولاً وتشطيباً متاحين للسلسلة للمتابعة.');
   if(state==='option_removed')return studioText('A selected font or chain is no longer offered. Edit the necklace to choose a replacement.','أحد الخطوط أو السلاسل المختارة لم يعد متوفراً. عدّل القلادة واختر بديلاً.');
   if (state === 'changed') return studioText('This item has updated details or prices.','تغيّرت تفاصيل هذه القطعة أو أسعارها.');
   if (state === 'replaced') return studioText('This product now uses a different base item. Remove this design and customise the updated product.','تغيّرت القطعة المستخدمة لهذا المنتج. احذف هذا التصميم وخصّص المنتج المحدّث.');

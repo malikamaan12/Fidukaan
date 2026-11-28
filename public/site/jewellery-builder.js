@@ -27,6 +27,7 @@ function jewelleryLabel(key,code,options) {
     const cm=jewelleryNeckValue(code);
     return typeof cm==='number' ? jewelleryNumber(cm)+' '+size.unit[locale] : undefined;
   }
+  if(key==='chainLength' && ServiceQuotes.chainCombinationLength(code))return studioPair(ServiceQuotes.chainLengthLabels(code));
   if (size?.values?.includes(String(code))) return jewelleryNumber(Number(code))+' '+size.unit[locale];
   return options?.[key]?.[code]?.label?.[locale]??jewelleryOptions[key]?.[code]?.[locale];
 }
@@ -48,7 +49,7 @@ function necklaceQuantity(raw,limit=100000) {
 }
 function necklaceEstimate(spec,product,quantity) {
   if(!product || !quantity || !spec?.material || !spec.finish || !spec.chainLength || !spec.pendantSize || necklaceHasMissingChoice(spec,product.necklaceOptions))return null;
-  const {setup,unit}=ServiceQuotes.shopLineRates(shopListingLine(product,{spec,quantity}));
+  const {setup,unit}=ServiceQuotes.shopLineRates({sku:'name-necklace',spec,quantity,product});
   return {setup,unit,total:(Math.round(unit*100)*quantity+Math.round(setup*100))/100};
 }
 function necklaceFeePrice(minor) {
@@ -56,6 +57,32 @@ function necklaceFeePrice(minor) {
 }
 function necklaceEstimateDetail(amount,quantity) {
   return shopMoney(amount.unit)+' × '+jewelleryNumber(quantity)+' + '+shopMoney(amount.setup)+' '+studioText('setup','للتجهيز');
+}
+function setNecklaceCombination(s,rows) {
+  if(!rows?.length)return;
+  const row=rows.find(r=>r.length===s.chainLength && r.metal===s.metal && r.finish===s.finish)
+    ||rows.find(r=>r.length===s.chainLength && r.metal===s.metal)||rows.find(r=>r.length===s.chainLength)
+    ||rows.find(r=>r.metal===s.metal && r.finish===s.finish)||rows[0];
+  Object.assign(s,{chainLength:row.length,metal:row.metal,finish:row.finish});
+}
+function initialiseNecklaceChain(s,product,editing) {
+  if(!product || s.chainChoiceReady)return;
+  s.chainChoiceReady=true;
+  if(editing)return;
+  const offers=code=>ServiceQuotes.availableChainCombinations(product.necklaceOptions,code);
+  if(offers(s.chainStyle)?.length===0){
+    const next=Object.keys(ServiceQuotes.necklaceChoicesFor(product.necklaceOptions).chainStyle).find(code=>offers(code)?.length!==0);
+    if(next)s.chainStyle=next;
+  }
+  setNecklaceCombination(s,offers(s.chainStyle));
+}
+function necklaceCombinationPicker(s,rows) {
+  const tr=studioText,lengths=[...new Set(rows.map(r=>r.length))],finishes=rows.filter(r=>r.length===s.chainLength);
+  const lengthsHtml=lengths.map(length=>`<label class="gift-option"><input type="radio" name="chainLength" value="${length}" ${length===s.chainLength?'checked':''}><span><strong>${esc(jewelleryLabel('chainLength',length))}</strong></span></label>`).join('');
+  const finishesHtml=finishes.map(row=>`<label class="gift-option"><input type="radio" name="chainCombination" value="${row.metal}|${row.finish}" ${row.metal===s.metal&&row.finish===s.finish?'checked':''}><span><i aria-hidden="true" data-metal-sample="${row.metal}" data-sheen-sample="${row.finish}"></i><strong>${esc(jewelleryLabel('metal',row.metal))} · ${esc(jewelleryLabel('finish',row.finish))}</strong><bdi class="necklace-option-price">${esc(shopMoney(row.priceMinor/100))}</bdi></span></label>`).join('');
+  if(!rows.length)return `<p class="necklace-hint" role="status">${tr('This chain has no available combinations. Choose another chain style.','لا تتوفر خيارات لهذه السلسلة حالياً. اختر نمط سلسلة آخر.')}</p>`;
+  return `<fieldset class="gift-choice necklace-choices necklace-sizing"><legend>${tr('Necklace length','طول القلادة')}</legend><div class="gift-options">${lengthsHtml}</div><p class="necklace-hint">${tr('Measured end to end, including the pendant.','يُقاس الطول من طرف إلى آخر ويشمل التعليقة.')}</p></fieldset>
+    ${finishes.length?`<fieldset class="gift-choice necklace-choices necklace-combination-options"><legend>${tr('Chain finish and price','تشطيب السلسلة وسعرها')}</legend><div class="gift-options">${finishesHtml}</div><p class="necklace-hint">${tr('Each price covers one chain in this length and finish.','يشمل كل سعر سلسلة واحدة بهذا الطول والتشطيب.')}</p></fieldset>`:''}`;
 }
 function necklaceStyleChoices(key,s) {
   const chain=key==='chainStyle',arabic=key==='arabicFont';
@@ -70,7 +97,8 @@ function necklaceStyleChoices(key,s) {
       const family=ServiceQuotes.necklaceFontFamily(arabic?null:code,arabic?code:null,s.necklaceOptions);
       sample=`<bdi class="necklace-font-sample" data-font-script="${key}" lang="${arabic?'ar':'en'}" dir="${arabic?'rtl':'ltr'}" aria-hidden="true" style="font-family:${esc(family)}">${arabic?'نور':'Noor'}</bdi>`;
     }
-    return `<label class="gift-option"><input type="radio" name="${key}" value="${code}" ${s[key]===code?'checked':''}>
+    const soldOut=chain && ServiceQuotes.availableChainCombinations(s.necklaceOptions,code)?.length===0;
+    return `<label class="gift-option"><input type="radio" name="${key}" value="${code}" ${s[key]===code?'checked':''} ${soldOut?'disabled':''}>
       <span>${sample}<strong>${esc(studioPair(names))}</strong><small class="necklace-option-price" data-style-price="${key}" data-price-code="${code}"></small></span></label>`;
   }).join('');
   return `<fieldset data-necklace-choices="${key}" class="gift-choice necklace-choices necklace-design-choices ${chain?'necklace-chain-choices':'necklace-font-choices'}">
@@ -80,6 +108,7 @@ function necklaceStyleChoices(key,s) {
 function jewelleryPage(shop) {
   const s=shop?.state||jewelleryState, tr=studioText;
   s.necklaceOptions=shop?.product.necklaceOptions??shopListing(shop?.product.sku||'name-necklace')?.necklaceOptions;
+  initialiseNecklaceChain(s,shop?.product??shopListing('name-necklace'),shop?.editing);
   ServiceQuotes.registerNecklaceFonts(s.necklaceOptions);
   function choices(key,title) {
     return `<fieldset class="gift-choice necklace-choices necklace-${key}"><legend>${title}</legend><div class="gift-options">${
@@ -160,7 +189,8 @@ function jewelleryPage(shop) {
             <p class="necklace-hint" id="neck-measure-hint">${tr('Measure around the base of your neck with a soft tape. Leave blank to use the 34 cm sample.','قِس محيط قاعدة رقبتك بشريط قياس مرن. اترك الحقل فارغاً لاستخدام النموذج بمحيط ٣٤ سم.')}</p>
             <p class="necklace-hint necklace-measure-error" id="neck-measure-error" role="status" hidden></p>
           </div>
-          ${fitChoice('chainLength',tr('Measured end to end, including the pendant.','يُقاس الطول من طرف إلى آخر ويشمل التعليقة.'))}
+          <div data-chain-standard-length>${fitChoice('chainLength',tr('Measured end to end, including the pendant.','يُقاس الطول من طرف إلى آخر ويشمل التعليقة.'))}</div>
+          <div data-chain-combinations hidden></div>
           <div class="necklace-fit-response" data-fit-response hidden>
             <p role="status" data-fit-status></p>
             <button class="necklace-fit-link" type="button" data-show-opening aria-controls="necklace-stage" hidden>${tr('View the opening from behind','شاهد الفتحة من الخلف')}</button>
@@ -171,7 +201,7 @@ function jewelleryPage(shop) {
         </section>
         ${necklacePhotoPanel(tr)}
         <section class="gift-block"><label>${tr('Base metal','المعدن الأساسي')}<select name="material" id="necklace-material">${Object.entries(jewelleryOptions.material).map(([code,label])=>`<option value="${code}" ${code===s.material?'selected':''}>${tr(...label)}</option>`).join('')}</select></label>${choices('metal',tr('Metal colour','لون المعدن'))}</section>
-        <section class="gift-block">${choices('finish',tr('Surface finish','تشطيب السطح'))}
+        <section class="gift-block" data-standard-finish>${choices('finish',tr('Surface finish','تشطيب السطح'))}
           <p class="necklace-hint" data-sheen-note></p></section>
         <section class="gift-block gift-order" id="necklace-order"><label>${tr('Quantity','الكمية')}
           <input id="necklace-qty" name="quantity" type="text" inputmode="numeric" maxlength="${shop?5:6}" required value="${esc(s.quantity)}"></label>
@@ -192,6 +222,26 @@ function bindJewelleryBuilder(shop) {
   const chainOption=()=>s.necklaceOptions?.chainStyle?.[s.chainStyle];
   const sku=shop?.product.sku||'name-necklace';
   let product=shopListing(sku);
+  const standardLength=form.querySelector('[data-chain-standard-length]'),comboHost=form.querySelector('[data-chain-combinations]');
+  const legacyLengthHtml=standardLength.innerHTML;
+  let pickerKey;
+  function syncCombinations(){
+    const rows=ServiceQuotes.availableChainCombinations(s.necklaceOptions,s.chainStyle);
+    const key=JSON.stringify([s.chainStyle,s.chainLength,s.metal,s.finish,rows]);
+    if(key===pickerKey)return;
+    pickerKey=key;
+    const configured=rows!==null,focused=comboHost.contains(document.activeElement)?document.activeElement:null;
+    if(configured && standardLength.firstElementChild)standardLength.replaceChildren();
+    if(!configured && !standardLength.firstElementChild)standardLength.innerHTML=legacyLengthHtml;
+    standardLength.hidden=configured;comboHost.hidden=!configured;
+    form.querySelector('.necklace-metal').hidden=configured;form.querySelector('[data-standard-finish]').hidden=configured;
+    for(const field of form.querySelectorAll('.necklace-metal input,[data-standard-finish] input')){
+      field.disabled=configured;field.checked=field.value===s[field.name];
+    }
+    for(const field of standardLength.querySelectorAll('input'))field.checked=field.value===s.chainLength;
+    comboHost.innerHTML=configured?necklaceCombinationPicker(s,rows):'';
+    if(focused?.name)[...comboHost.querySelectorAll('input')].find(el=>el.name===focused.name && el.value===focused.value)?.focus({preventScroll:true});
+  }
   function loadTiles(){
     while(alive && tileJobs<2 && tileQueue.length){
       const el=tileQueue.shift(),option=s.necklaceOptions?.chainStyle?.[el.dataset.customChain];
@@ -272,6 +322,7 @@ function bindJewelleryBuilder(shop) {
     product=current?.template==='name-necklace'?current:null;
     if(JSON.stringify(s.necklaceOptions)!==JSON.stringify(product?.necklaceOptions)){
       s.necklaceOptions=product?.necklaceOptions;
+      initialiseNecklaceChain(s,product,shop?.editing);
       ServiceQuotes.registerNecklaceFonts(s.necklaceOptions);
       const focused=document.activeElement;
       const restore=focused?.closest('[data-necklace-choices]') && [focused.name,focused.value];
@@ -279,6 +330,7 @@ function bindJewelleryBuilder(shop) {
       if(restore)Array.from(form.elements[restore[0]]??[]).find(el=>el.value===restore[1])?.focus({preventScroll:true});
       paintChains();
     }
+    initialiseNecklaceChain(s,product,shop?.editing);
     form.querySelector('[data-shop-issue]').textContent=product?tr('The studio updated this necklace. Review the new estimate.','حدّث الاستوديو هذه القلادة. راجع السعر التقديري الجديد.'):tr('This necklace is currently unavailable.','هذه القلادة غير متوفرة حالياً.');
     show();
   });
@@ -292,14 +344,15 @@ function bindJewelleryBuilder(shop) {
     form.querySelector('[data-shop-price]').textContent=value;
     host.querySelector('[data-necklace-compact-price]').textContent=value;
     form.elements.quantity.setCustomValidity(qty?'':tr('Enter a valid quantity.','أدخل كمية صحيحة.'));
-    const missing=product && necklaceHasMissingChoice(spec,product.necklaceOptions);
+    const missing=product && necklaceSelectionIssue(spec,product.necklaceOptions);
     const status=form.querySelector('[data-shop-issue]');
-    if(missing)status.textContent=shopCatalogueNotice('option_removed');
-    else if(status.textContent===shopCatalogueNotice('option_removed'))status.textContent='';
+    if(missing)status.textContent=shopCatalogueNotice(missing);
+    else if(['option_removed','combination_unavailable'].some(code=>status.textContent===shopCatalogueNotice(code)))status.textContent='';
     form.querySelector('button[type=submit]').disabled=!product || !!missing;
     for(const node of form.querySelectorAll('[data-style-price]')) {
       const minor=product?.necklaceRatesMinor?.[node.dataset.stylePrice]?.[node.dataset.priceCode]??0;
-      const label=!product?'—':minor?necklaceFeePrice(minor):tr('Included','مشمول');
+      const rows=node.dataset.stylePrice==='chainStyle'?ServiceQuotes.availableChainCombinations(product?.necklaceOptions,node.dataset.priceCode):null;
+      const label=!product?'—':rows?(rows.length?tr('From ','ابتداءً من ')+shopMoney(Math.min(...rows.map(r=>r.priceMinor))/100):tr('Unavailable','غير متاحة')):minor?necklaceFeePrice(minor):tr('Included','مشمول');
       if(node.textContent!==label)node.textContent=label;
     }
   }
@@ -326,6 +379,7 @@ function bindJewelleryBuilder(shop) {
     form.querySelector('[data-fit-status]').textContent=text+(open?tr(' The ends stay open on this model.',' يبقى طرفا القلادة مفتوحين على هذا النموذج.'):'');
   }
   function show() {
+    syncCombinations();
     const valid=hasName(), label=valid ? s.name.trim() : sample;
     const lettering=host.querySelector('[data-letter-fallback]');
     lettering.textContent=label;
@@ -375,9 +429,21 @@ function bindJewelleryBuilder(shop) {
         s.neckCm=next;
       }
     }
+    else if(field.name==='chainCombination'){
+      const rows=ServiceQuotes.availableChainCombinations(s.necklaceOptions,s.chainStyle);
+      const row=rows?.find(r=>r.length===s.chainLength && r.metal+'|'+r.finish===field.value);
+      if(!row)return;
+      s.metal=row.metal;s.finish=row.finish;s.chainChoiceReady=true;
+    }
     else if (Object.hasOwn(jewelleryOptions,field.name) || Object.hasOwn(jewellerySizes,field.name)) {
       if (field.name==='chainLength' && s.chainLength!==field.value && s.view==='pendant' && host.dataset.renderer!=='lettering') s.view='neck';
       s[field.name]=field.value;
+      if(field.name==='chainStyle' || field.name==='chainLength'){
+        s.chainChoiceReady=true;
+        const rows=ServiceQuotes.availableChainCombinations(s.necklaceOptions,s.chainStyle);
+        if(rows)setNecklaceCombination(s,field.name==='chainLength'?rows.filter(r=>r.length===s.chainLength):rows);
+        else if(!ServiceQuotes.standardChainLengths.includes(s.chainLength))s.chainLength='45';
+      }
     }
     else return;
     show();

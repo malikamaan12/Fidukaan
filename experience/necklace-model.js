@@ -327,6 +327,13 @@ export function setNecklaceLength(model, material, lengthCm, animate=false, neck
   const source=chainSource===undefined&&sameStyle?data.chainSource:chainSource;
   const geometry=source?makeUploadedChainGeometry(fit.curve,source,{gapCm:fit.gapCm,gapStart:fit.segments[0][1]}):makeChainGeometry(fit.curve,selected,fit.gapCm,fit.segments[0][1]);
   if(source)geometry.userData.chainProfile=resolveChainProfile(selected);
+  fit.bounds=geometry.boundingSphere.clone();
+  fit.pendantBottom=Infinity;
+  const p=new T.Vector3(),angle=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),fit.tilt);
+  for(const point of data.backPoints){
+    p.copy(point).applyQuaternion(angle).add(fit.centre);fit.bounds.expandByPoint(p);
+    fit.pendantBottom=Math.min(fit.pendantBottom,p.y);
+  }
   const next=geometry.userData.chainProfile;
   const sameLinks=sameStyle && previous && previous.pattern===next.pattern && previous.width===next.width && previous.length===next.length && previous.thickness===next.thickness;
   const move=animate && !source && !data.chainSource && sameLinks && !data.fit.gapCm && !fit.gapCm ? moveLinks(data.chain.geometry,geometry,data.pendant,fit) : null;

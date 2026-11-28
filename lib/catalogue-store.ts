@@ -1,5 +1,6 @@
 import {isShopItem,shopImage,shopItems} from './shop-catalogue';
 import {normalizeNecklaceOptions, type NecklaceOptions} from './necklace-custom';
+import {chainStyles} from './necklace-options';
 import {normalizeNecklaceRates} from './necklace-pricing';
 import {baseProduct,cataloguePhotoPrefix,photoKey,validPair,validRate,validSku} from './shop-product';
 
@@ -32,7 +33,17 @@ const headRows = `
   USING (sku_key,revision) ORDER BY sku_key`;
 export const templateProducts = () => Object.keys(shopItems).map(key=>baseProduct(key) as Product);
 export const sellingPrice = (p:Product) => p.salePrice ?? p.unit;
-export const customerProduct = (p:Product) => p.salePrice===null ? p : {...p,regularUnit:p.unit,unit:sellingPrice(p)};
+function publicNecklaceOptions(options:NecklaceOptions|undefined) {
+  const styles=options?.chainStyle;
+  if(!styles || !Object.values(styles).some(style=>style.combinations?.some(row=>!row.available)))return options;
+  return {...options,chainStyle:Object.fromEntries(Object.entries(styles).map(([code,style])=>
+    [code,style.combinations?{...style,combinations:style.combinations.filter(row=>row.available)}:style]))};
+}
+export const customerProduct = (p:Product) => {
+  const options=publicNecklaceOptions(p.necklaceOptions);
+  const visible=options===p.necklaceOptions?p:{...p,necklaceOptions:options};
+  return p.salePrice===null?visible:{...visible,regularUnit:p.unit,unit:sellingPrice(p)};
+};
 function storedProduct(row:Row):Product {
   const path=(key:string|null)=>key?cataloguePhotoPrefix+key:shopImage(row.template);
   const image=path(row.image_key), extra:(string|null)[]=JSON.parse(row.extra_images||'[]');
@@ -104,6 +115,17 @@ export function prepareEdits(edits:Edit[],current:Map<string,Product>):Pending[]
         if(old.modelKey)Object.assign(next,{modelKey:old.modelKey,modelMode:old.modelMode,modelTurn:old.modelTurn});
       }
     }
+    if(rawOptions!==undefined && options && data.chainCombinationVersion!==1){
+      for(const [code,old] of Object.entries(prior?.necklaceOptions?.chainStyle??{})){
+        if(!old.combinations)continue;
+        const next=options.chainStyle?.[code];
+        if(next){next.combinations??=old.combinations;continue;}
+        if(Object.hasOwn(chainStyles,code)){
+          const restored={label:chainStyles[code as keyof typeof chainStyles],profile:{pattern:code,width:100,length:100,thickness:100},combinations:old.combinations};
+          (options.chainStyle??={})[code]=data.chainMediaVersion===1?restored:old;
+        }
+      }
+    }
     const priorRates=template===prior?.template?prior?.necklaceRatesMinor:undefined;
     let rates=rawRates===undefined?priorRates:normalizeNecklaceRates(rawRates,options);
     if(rates && options && priorRates && rawRates!==undefined && rawOptions===undefined) {
@@ -134,7 +156,7 @@ export function prepareEdits(edits:Edit[],current:Map<string,Product>):Pending[]
 // Only an edit to what the customer is buying requires a new basket review.
 function sameQuoteDetails(p:Product,prior:Product) {
   return p.template===prior.template && p.active===prior.active && p.unit===prior.unit && p.salePrice===prior.salePrice && p.setup===prior.setup &&
-    JSON.stringify(p.necklaceOptions??{})===JSON.stringify(prior.necklaceOptions??{}) &&
+    JSON.stringify(publicNecklaceOptions(p.necklaceOptions)??{})===JSON.stringify(publicNecklaceOptions(prior.necklaceOptions)??{}) &&
     JSON.stringify(p.necklaceRatesMinor??{})===JSON.stringify(prior.necklaceRatesMinor??{}) && p.image===prior.image && p.name.every((v,i)=>v===prior.name[i]) && p.description.every((v,i)=>v===prior.description[i]);
 }
 export async function necklaceChainAssetPublished(db:D1Database,kind:string,id:string) {

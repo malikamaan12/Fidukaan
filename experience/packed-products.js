@@ -242,6 +242,33 @@ async function printedPart(line,{locale,loadFile,signal}){
   return group;
 }
 
+class PackedChainCurve extends T.CatmullRomCurve3 {
+  constructor(points,slack){super(points);this.slack=slack;}
+  getPoint(t,target) {
+    const point=super.getPoint(t,target),u=3*t-1;
+    if(!this.slack||u<=0||u>=1)return point;
+    // Fold the extra strand across the top of the insert, lifting each return
+    // over the preceding one. Both ends of the curve stay on the name's eyelets.
+    const wave=this.slack*Math.sin(Math.PI*u)**2,angle=4*Math.PI*u;
+    point.x+=1.26*wave*Math.sin(angle);
+    point.y-=.60*wave*(1-Math.cos(angle));
+    point.z+=.09*wave*(1+Math.sin(angle));
+    return point;
+  }
+}
+
+export function arrangePackedNecklace(pendant,anchors,length) {
+  pendant.position.set(0,0,0);
+  const bounds=new T.Box3().setFromObject(pendant);
+  const target=-.92*length/45,y=T.MathUtils.clamp(target,-2.115-bounds.min.y,2.115-bounds.max.y);
+  pendant.position.set(0,y,.26);
+  const left=anchors[0].clone().add(pendant.position),right=anchors[1].clone().add(pendant.position);
+  const w=Math.max(Math.abs(left.x)+.10,Math.abs(right.x)+.10,2.05-.014*Math.max(0,40-length));
+  const high=1.83,slack=Math.min(1,Math.max(0,length-50)/70+Math.max(0,y-target)*.22);
+  return new PackedChainCurve([left,new T.Vector3(-w,.8,.17),new T.Vector3(-w*.72,high,.16),
+    new T.Vector3(0,high+.09,.16),new T.Vector3(w*.72,high,.16),new T.Vector3(w,.8,.17),right],slack);
+}
+
 async function necklace(line,{locale,signal}){
   const s=line.spec||{},name=s.inscription||(locale==='ar'?'نور':'Noor');
   const options=line.product?.necklaceOptions, option=options?.chainStyle?.[s.chainStyle],chain=option?.profile;
@@ -255,19 +282,13 @@ async function necklace(line,{locale,signal}){
   finishMetal(gold,s.metalColour||'gold',s.finish||'polished');
   // Keep the fitted pendant and drape its chain on a soft jewellery insert.
   const {pendant,anchors}=makeNamePendant(profile,gold,Number(s.pendantSize)||32);
-  const drop=(Number(s.chainLength)||45)/45;
+  const length=Number(s.chainLength)||45;
   const base=material('#384454',.98);
   block(group,5.55,4.45,.18,.083,base);
-  pendant.position.set(0,-.92*drop,.26);pendant.rotation.set(0,0,0);group.add(pendant);
-  const left=anchors[0].clone().add(pendant.position),right=anchors[1].clone().add(pendant.position);
-  const high=1.83,w=2.05;
-  const curve=new T.CatmullRomCurve3([
-    left,new T.Vector3(-w,.8,.17),new T.Vector3(-w*.72,high,.16),new T.Vector3(0,high+.09,.16),
-    new T.Vector3(w*.72,high,.16),new T.Vector3(w,.8,.17),right
-  ]);
+  const curve=arrangePackedNecklace(pendant,anchors,length);group.add(pendant);
   if(uploaded) {
     try {
-      const geometry=makeUploadedChainGeometry(curve,uploaded,{surface:'flat',displayScale:curve.getLength()/Math.max(10,(Number(s.chainLength)||45)-3)});
+      const geometry=makeUploadedChainGeometry(curve,uploaded,{surface:'flat',displayScale:curve.getLength()/Math.max(10,length-3)});
       group.add(new T.Mesh(geometry,gold));
     } catch {group.userData.artworkUnavailable=true;}
   } else if(modelKey) group.userData.artworkUnavailable=true;
