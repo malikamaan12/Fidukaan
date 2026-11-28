@@ -137,14 +137,15 @@ function bindGiftsService(root) {
   };
 
   const stage=root.querySelector('[data-atelier-neck-stage]'), field=root.querySelector('[data-atelier-name]'), controls=stage.querySelector('[data-view-controls]');
-  const sample=studioText('Noor','نور'), proof={...jewelleryState,view:'pendant',pose:null};
+  const sample=studioText('Noor','نور'), proof={...jewelleryState,necklaceOptions:shopListing('name-necklace')?.necklaceOptions,view:'pendant',pose:null};
+  ServiceQuotes.registerNecklaceFonts(proof.necklaceOptions);
   let viewer,disposed=false;
   const anchor=document.getElementById('gifts-'+location.hash.split('/')[3]);
   if (anchor && root.contains(anchor)) requestAnimationFrame(()=>{if (!disposed) anchor.scrollIntoView({behavior:'instant'});});
   function update() {
     stage.dataset.metal=proof.metal;
     const lettering=stage.querySelector('[data-atelier-lettering]');
-    lettering.style.fontFamily=ServiceQuotes.necklaceFontFamily(proof.latinFont,proof.arabicFont);
+    lettering.style.fontFamily=ServiceQuotes.necklaceFontFamily(proof.latinFont,proof.arabicFont,proof.necklaceOptions);
     lettering.textContent=/\p{Letter}/u.test(proof.name)?proof.name.trim():sample;
     viewer?.update();
   }

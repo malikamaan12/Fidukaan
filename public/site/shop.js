@@ -3,8 +3,8 @@ let shopSending=false,shopConfirmation='',shopSearch='',shopSort='featured';
 let shopFeaturedOnly=false,shopSaleOnly=false,shopClearanceOnly=false,shopMaxPrice='';
 function shopDesignSummary(line){
   const Q=ServiceQuotes,brief=Q.shopLineBrief(line);if(!brief)return '';
-  const s=brief.scope,f=Q.fieldsFor(brief.service,s);
-  const fees=s.item==='name-necklace'?Q.necklaceFees(s,line.product?.necklaceRatesMinor):[];
+  const s=brief.scope,f=Q.fieldsFor(brief.service,s,line.product?.necklaceOptions);
+  const fees=s.item==='name-necklace'?Q.necklaceFees(s,line.product?.necklaceRatesMinor,line.product?.necklaceOptions):[];
   const options=k=>{
     const name=f[k]?.options?.[s[k]],fee=fees.find(row=>row.group===k);
     return name?shopPair(name)+(fee?' ('+necklaceFeePrice(fee.minor)+')':''):'';

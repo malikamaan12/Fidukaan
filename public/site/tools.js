@@ -85,7 +85,7 @@ async function submitStudioEnquiry(event) {
     if (!response.ok) {
       const active=currentForm();
       if(result.reason==='necklace_price_changed')await active.refreshNecklacePrice?.();
-      const fields=ServiceQuotes.hasService(selected)?ServiceQuotes.fieldsFor(selected,design.quoteScope):{};
+      const fields=ServiceQuotes.hasService(selected)?ServiceQuotes.fieldsFor(selected,design.quoteScope,necklace?shopListing('name-necklace')?.necklaceOptions:undefined):{};
       if (Object.hasOwn(fields,result.field)) {
         const message=serviceScopeError(fields[result.field],result.reason);
         const control=active.querySelector('[data-scope-key="'+result.field+'"]')?.querySelector('input,select,textarea');

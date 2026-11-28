@@ -49,7 +49,7 @@ function designDisplayValue(design, key, value) {
     return Array.isArray(names)?studioPair(names):value;
   }
   if (design.kind==='gift' && key==='material') return ServiceQuotes.giftMaterials(design.productCode)[design.materialCode]?.[lang==='ar'?1:0]||value;
-  if (design.kind === 'jewellery') return jewelleryLabel(key,design[key+'Code']) ?? value;
+  if (design.kind === 'jewellery') return jewelleryLabel(key,design[key+'Code'],shopListing('name-necklace')?.necklaceOptions) ?? value;
   if (design.kind === 'service' && Object.hasOwn(worlds,design.serviceCode)) {
     if (key==='scope' && Array.isArray(design.scopeCode)) {
       const labels=worlds[design.serviceCode][lang==='ar'?9:8];

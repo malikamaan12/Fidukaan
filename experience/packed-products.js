@@ -8,7 +8,7 @@ import { qrPanel, qrTriangle, sourceStlVertices } from '../lib/print-qr-proof.js
 import { designTriangles } from './print-geometry.js';
 import { giftSurfaces, makeGift, paperGrain } from './gift-models.js';
 import { letteringDirection, paintGiftArtwork, surfaceFinishes } from './gift-artwork.js';
-import { necklaceFontFamily } from '../lib/necklace-options.js';
+import { necklaceFontFamily,registerNecklaceFonts } from '../lib/necklace-options.js';
 import { finishMetal, makeNamePendant, makeChainGeometry } from './necklace-model.js';
 import { necklaceFont, shapeName } from './name-outline.js';
 
@@ -242,7 +242,9 @@ async function printedPart(line,{locale,loadFile,signal}){
 
 async function necklace(line,{locale,signal}){
   const s=line.spec||{},name=s.inscription||(locale==='ar'?'نور':'Noor');
-  const family=necklaceFontFamily(s.latinFont,s.arabicFont);
+  const options=line.product?.necklaceOptions, chain=options?.chainStyle?.[s.chainStyle]?.profile;
+  registerNecklaceFonts(options);
+  const family=necklaceFontFamily(s.latinFont,s.arabicFont,options);
   await nameFont(name,family);checkActive(signal);
   const profile=shapeName(canvas(1,1),name,family),group=new T.Group();
   const gold=new T.MeshPhysicalMaterial();
@@ -259,7 +261,7 @@ async function necklace(line,{locale,signal}){
     left,new T.Vector3(-w,.8,.17),new T.Vector3(-w*.72,high,.16),new T.Vector3(0,high+.09,.16),
     new T.Vector3(w*.72,high,.16),new T.Vector3(w,.8,.17),right
   ]);
-  group.add(new T.Mesh(makeChainGeometry(curve,s.chainStyle),gold));return group;
+  group.add(new T.Mesh(makeChainGeometry(curve,chain??s.chainStyle),gold));return group;
 }
 
 function archedPanel(width,height){

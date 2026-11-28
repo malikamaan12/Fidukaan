@@ -1,10 +1,11 @@
 import { Group, MeshPhysicalMaterial } from 'three';
 import { mountProductStage } from './product-stage.js';
 import { giftCanvasRenderer } from './gift-canvas.js';
-import { necklaceDefaults, necklaceFontFamily } from '../lib/necklace-options.js';
+import { necklaceDefaults, necklaceFontFamily, registerNecklaceFonts } from '../lib/necklace-options.js';
 import { shapeName } from './name-outline.js';
 import { makeDisplayBust, neckWidthAtTape, referenceNeckCm, resizeDisplayBust } from './necklace-fit.js';
 import { finishMetal, makeNecklace, setNecklaceLength, usePhotoChain, disposeNecklace } from './necklace-model.js';
+export { renderNecklaceChainSwatch } from './necklace-chain-swatch.js';
 
 export function mountJewelleryStudio(host, state, sampleName, onFit) {
   const stage = mountProductStage(host, state, canvas => giftCanvasRenderer(canvas), { yaw:-.16, pitch:.10 });
@@ -16,7 +17,7 @@ export function mountJewelleryStudio(host, state, sampleName, onFit) {
   const unit=.14;
   stage.group.add(turntable); turntable.scale.setScalar(unit);
   turntable.add(display); display.add(bust); bust.visible=false;
-  let model, profile, shownKey, requestedKey, shownChain, shownView, shownMetal, shownFinish, shownSize, shownLength;
+  let model, profile, shownKey, requestedKey, registeredOptions, shownChain, shownView, shownMetal, shownFinish, shownSize, shownLength;
   let pending=0, motionFrame=0, move, dead=false;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const canMove=()=>!reduced.matches && !document.documentElement.classList.contains('motion-paused');
@@ -45,7 +46,10 @@ export function mountJewelleryStudio(host, state, sampleName, onFit) {
       const size=Number(state.pendantSize), length=Number(state.chainLength);
       const latinFont=state.latinFont??necklaceDefaults.latinFont, arabicFont=state.arabicFont??necklaceDefaults.arabicFont;
       const chainStyle=state.chainStyle??necklaceDefaults.chainStyle;
-      const family=necklaceFontFamily(latinFont,arabicFont), key=family+'|'+name;
+      const options=state.necklaceOptions, chain=options?.chainStyle?.[chainStyle]?.profile;
+      const chainKey=[chainStyle,chain?.pattern,chain?.width,chain?.length,chain?.thickness].join('|');
+      if (options!==registeredOptions) { registerNecklaceFonts(options); registeredOptions=options; }
+      const family=necklaceFontFamily(latinFont,arabicFont,options), key=family+'|'+name;
       const neckCm=state.neckCm ?? referenceNeckCm, changedNeck=neckCm!==bustCm, changedName=key!==shownKey;
       if (requestedKey!==key) {
         requestedKey=key;
@@ -65,14 +69,14 @@ export function mountJewelleryStudio(host, state, sampleName, onFit) {
       }
       if (changedName || changedSize) {
         stopMovement();
-        const next=makeNecklace(profile,metal,length,size,neckCm,chainStyle);
+        const next=makeNecklace(profile,metal,length,size,neckCm,chainStyle,chain??chainStyle);
         if (model) { display.remove(model); disposeNecklace(model); }
         display.add(next); model=next; shownKey=key; shownSize=size;
         host.dataset.latinFont=latinFont; host.dataset.arabicFont=arabicFont;
         host.dataset.modelName=name;
-      } else if (length!==shownLength || changedNeck || chainStyle!==shownChain) {
+      } else if (length!==shownLength || changedNeck || chainKey!==shownChain) {
         stopMovement();
-        animateLength(setNecklaceLength(model,metal,length,!changedNeck && state.view!=='pendant' && canMove(),neckCm,chainStyle));
+        animateLength(setNecklaceLength(model,metal,length,!changedNeck && state.view!=='pendant' && canMove(),neckCm,chainStyle,chain??chainStyle));
       } else if (state.view!==shownView) {
         stopMovement(true);
       }
@@ -114,7 +118,8 @@ export function mountJewelleryStudio(host, state, sampleName, onFit) {
         onFit?.({name,latinFont,arabicFont,neckCm,length,size,open:fit.gapCm>0});
       }
       host.dataset.chainStyle=chainStyle;
-      shownView=view; shownLength=length; shownChain=chainStyle;
+      host.dataset.chainPattern=model.userData.chainProfile.pattern;
+      shownView=view; shownLength=length; shownChain=chainKey;
       stage.invalidate();
     });
   }

@@ -99,6 +99,13 @@
       "when": 1795776921050,
       "tag": "0013_necklace_option_rates",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1795840534637,
+      "tag": "0014_custom_necklace_options",
+      "breakpoints": true
     }
   ]
 }

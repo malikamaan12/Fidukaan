@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { baseProduct, catalogueSnapshot } from '../lib/shop-product.js';
+import { normalizeNecklaceOptions, selectedNecklaceProduct } from '../lib/necklace-custom.js';
 import { necklaceFees, normalizeNecklaceRates } from '../lib/necklace-pricing.js';
 import { intakeDesign, savedBrief, suggestedQuote, summaryRows, productionSeed, fieldsFor, validateScope, normalizeBag, shopLineRates } from '../lib/service-quotes.js';
 
@@ -30,6 +31,36 @@ test('new option fees apply per worn script and per necklace, with one setup and
   const submitted=intakeDesign('gifts',{...design,necklaceProduct:{...product,unit:0}},'en','');
   assert.equal(submitted.design.necklaceProduct,undefined);
 });
+test('custom options belong to the chosen necklace and retain their labels, geometry and QAR rates on a saved design',()=>{
+  const id=n=>'custom-'+String(n).repeat(32);
+  const script={label:['Pearl Script','خط اللؤلؤ'],fontKey:'a'.repeat(64)};
+  const arabic={label:['Doha Script','خط الدوحة'],fontKey:'b'.repeat(64)};
+  const links={label:['Long paperclip','حلقات طويلة'],profile:{pattern:'paperclip',length:145,width:95,thickness:110}};
+  const options={latinFont:{[id(1)]:script,[id(4)]:script},arabicFont:{[id(2)]:arabic},chainStyle:{[id(3)]:links}};
+  const rates={latinFont:{[id(1)]:475,[id(4)]:800},arabicFont:{[id(2)]:625},chainStyle:{[id(3)]:1250}};
+  const product=catalogueSnapshot({...baseProduct('name-necklace'),revision:3,necklaceOptions:options,necklaceRatesMinor:rates},'name-necklace');
+  const spec={item:'name-necklace',inscription:'Noor نور',material:'steel',metalColour:'gold',finish:'polished',
+    chainLength:'45',pendantSize:'32',quantity:2,latinFont:id(1),arabicFont:id(2),chainStyle:id(3)};
+  assert.deepEqual(validateScope('gifts',spec,'',options).errors,{});
+  assert.ok(validateScope('gifts',spec).errors.chainStyle);
+  assert.equal(normalizeBag([{sku:'name-necklace',spec,quantity:2,note:''}]),null);
+  const bag=normalizeBag([{sku:'name-necklace',spec,product,quantity:2,note:''}]);
+  assert.deepEqual(shopLineRates(bag[0]),{setup:95,unit:88.5,review:false});
+  assert.ok(!Object.hasOwn(bag[0].product.necklaceOptions.latinFont,id(4)));
+  assert.equal(bag[0].product.necklaceRatesMinor.latinFont[id(4)],undefined);
+  const design={kind:'jewellery',serviceCode:'gifts',quoteScope:spec,necklaceProduct:selectedNecklaceProduct(product,spec)};
+  const stored=JSON.stringify(design),brief=savedBrief('gifts',stored);
+  assert.deepEqual(brief.necklaceProduct.necklaceOptions.chainStyle[id(3)].profile,links.profile);
+  for(const [locale,index] of [['en',0],['ar',1]]){
+    const summary=summaryRows(brief,locale).flat().join(' ');
+    for(const entry of [script,arabic,links])assert.ok(summary.includes(entry.label[index]));
+  }
+  const total=suggestedQuote(brief).items.reduce((sum,item)=>sum+item.quantity*item.price,0);
+  assert.equal(total,272);
+  assert.equal(normalizeNecklaceOptions({chainStyle:{[id(3)]:{...links,profile:{...links.profile,length:181}}}}),null);
+  assert.equal(normalizeNecklaceOptions({arabicFont:{allura:script}}),null);
+});
+
 test('option price snapshots reject invalid, unknown and fractional minor units and omit zero rates',()=>{
   for(const bad of [null,[],{other:{}},{chainStyle:{bogus:100}},{latinFont:{modern:-1}},{latinFont:{modern:1.5}},{latinFont:{modern:'25'}},{arabicFont:{kufi:100000001}}])
     assert.equal(normalizeNecklaceRates(bad),null);

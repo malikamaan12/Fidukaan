@@ -106,7 +106,7 @@ const dukaanCatalogueAdmin = (() => {
       unit: ['Regular unit price', 'سعر القطعة الأصلي'], setup: ['Setup fee', 'رسوم التجهيز'],
       unit_qar: ['Regular unit price', 'سعر القطعة الأصلي'], setup_qar: ['Setup fee', 'رسوم التجهيز'],
       salePrice:['Sale unit price','سعر القطعة بعد الخصم'], sale_price_qar:['Sale unit price','سعر القطعة بعد الخصم'],
-      necklaceRatesMinor:['Necklace option prices','أسعار خيارات القلادة'],
+      necklaceRatesMinor:['Necklace option prices','أسعار خيارات القلادة'], necklaceOptions:['Custom necklace options','خيارات القلادة المخصّصة'],
       salePercent:['Discount','نسبة الخصم'], clearance:['Clearance','تصفية'],
       active: ['Visibility', 'حالة العرض'], featured: ['Featured product','منتج مميّز'], revision: ['Revision', 'رقم الإصدار'],
       image: ['Product photo', 'صورة المنتج'], photo: ['Product photo', 'صورة المنتج'],
@@ -126,6 +126,7 @@ const dukaanCatalogueAdmin = (() => {
     else if (code === 'revision_conflict' || error.status === 409) reason = t('The saved revision has changed. Review the latest version before applying your changes.', 'تغيّر الإصدار المحفوظ. راجع أحدث إصدار قبل تطبيق تعديلاتك.');
     else if (code === 'invalid_header') reason = t('Use the column names and order in the CSV template.', 'استخدم أسماء الأعمدة وترتيبها كما في قالب CSV.');
     else if (code === 'file_too_large') reason = t('Upload a CSV file of 1 MB or less.', 'ارفع ملف CSV بحجم ١ ميغابايت أو أقل.');
+    else if (code === 'invalid_font') reason=t('Upload the font again before saving this necklace.','أعد رفع ملف الخط قبل حفظ هذه القلادة.');
     else if (code === 'gallery_limit') reason = galleryHelp();
     else if (code === 'invalid_gallery') reason = t('Check the photo selection and save again.', 'تحقّق من الصور المختارة وأعد الحفظ.');
     else if (/photo|image/.test(code)) reason = imageHelp();
@@ -274,7 +275,7 @@ const dukaanCatalogueAdmin = (() => {
       return `<fieldset class="cat-rate-group"><legend>${html(pair(q.necklaceChoiceLabels[group]))}</legend><div>${controls}</div></fieldset>`;
     }).join('');
     return `<fieldset class="cat-necklace-prices"><legend>${fieldTitle('necklaceRatesMinor')}</legend>
-      <p id="cat-necklace-help" class="cat-help">${t('Set the extra price per necklace. Enter 0 to include an option. Lettering is charged only for scripts in the name.','أدخل السعر الإضافي لكل قلادة، أو ٠ لتضمين الخيار في السعر الأساسي. تُحتسب رسوم الخطوط المستخدمة في الاسم فقط.')}</p>${groups}</fieldset>`;
+      <p id="cat-necklace-help" class="cat-help">${t('Set the extra price per necklace. Enter 0 to include an option. Lettering is charged only for scripts in the name.','أدخل السعر الإضافي لكل قلادة، أو ٠ لتضمين الخيار في السعر الأساسي. تُحتسب رسوم الخطوط المستخدمة في الاسم فقط.')}</p>${groups}</fieldset><div data-necklace-options-editor>${necklaceAdminMarkup(draft,lang)}</div>`;
   }
 
   function editorMarkup(draft, templates) {
@@ -373,7 +374,7 @@ const dukaanCatalogueAdmin = (() => {
     const templateFor = () => templateMap.get(draft.template);
     const routeSku=location.hash.split('/')[3],initial=products.find(p=>p.sku.toLowerCase()===routeSku?.toLowerCase())||products[0];
     let draft = savedState?.draft || (initial ? draftFrom(initial,templates) : emptyDraft(templates[0]));
-    let dirty = savedState?.dirty || false;
+    let dirty = savedState?.dirty || false, customEditor;
     let listPage = savedState?.listPage || 0;
     let exportBatch = savedState?.exportBatch || 0, exportPending = false;
     const photoUrls = new Map();
@@ -404,7 +405,7 @@ const dukaanCatalogueAdmin = (() => {
       readFields();
       return {draft, dirty, listPage, exportBatch, search:search.value, collection:collection.value, status:status.value,promotion:promotion.value,
         bulkOpen:!bulkPanel.hidden, csvFile};
-    }, release:releasePhoto};
+    }, release:()=>{customEditor?.();releasePhoto();}};
 
     function matchingProducts() {
       const needle = shopSearchText(search.value);
@@ -595,8 +596,15 @@ const dukaanCatalogueAdmin = (() => {
       f.salePrice.focus();
     }
 
+    function bindOptions() {
+      customEditor?.();
+      const target=find('[data-necklace-options-editor]');
+      customEditor=target?mountNecklaceAdmin(target,draft,{locale:lang,onChange:()=>{dirty=true;}}):null;
+    }
+
     function drawEditor(focus = false) {
       editor.innerHTML = editorMarkup(draft,templates);
+      bindOptions();
       drawOffer();
       drawPhoto();
       locks();
@@ -613,7 +621,7 @@ const dukaanCatalogueAdmin = (() => {
     }
 
     function canLeaveDraft() {
-      return !busy && (!dirty || window.confirm(t('Discard your unsaved product changes?', 'هل تريد تجاهل التعديلات غير المحفوظة على المنتج؟')));
+      return !busy && (!(dirty || customEditor?.pending()) || window.confirm(t('Discard your unsaved product changes?', 'هل تريد تجاهل التعديلات غير المحفوظة على المنتج؟')));
     }
 
     function invalid(field, message) {
@@ -703,6 +711,7 @@ const dukaanCatalogueAdmin = (() => {
       }
       draft.template = f.template.value;
       find('[data-catalogue-necklace-prices]').innerHTML=necklacePrices(draft);
+      bindOptions();
       find('[data-catalogue-template-code]').textContent = draft.template;
       const next = templateFor();
       if (draft.revision === null) {
@@ -716,7 +725,7 @@ const dukaanCatalogueAdmin = (() => {
     }
 
     async function saveProduct() {
-      if (busy || photoPending) return;
+      if (busy || photoPending || (customEditor && !customEditor.beforeSave())) return;
       readFields();
       if (!validDraft()) return;
       const {sale}=draftOffer(draft);
@@ -724,10 +733,19 @@ const dukaanCatalogueAdmin = (() => {
         description:draft.description.map(s=>s.trim()), unit:decimal(draft.unit), setup:decimal(draft.setup),
         salePrice:sale==null?null:sale/100,clearance:sale!=null&&draft.clearance===true,active:draft.active, featured:draft.featured};
       if(draft.template==='name-necklace') {
+        product.necklaceOptions=draft.necklaceOptions??{};
         product.necklaceRatesMinor={};
         for(const input of getForm().querySelectorAll('[data-necklace-rate]')) {
           const minor=Math.round(decimal(input.value)*100);
           if(minor)(product.necklaceRatesMinor[input.dataset.necklaceRate]??={})[input.dataset.rateCode]=minor;
+        }
+        for(const [group,options] of Object.entries(product.necklaceOptions)) {
+          for(const code of Object.keys(options)) {
+            const raw=draft.feeInputs?.[group+'-'+code]??String((draft.necklaceRatesMinor?.[group]?.[code]??0)/100);
+            const minor=Math.round(decimal(raw)*100);
+            if(!Number.isSafeInteger(minor))return invalid('necklaceOptions',priceHelp());
+            if(minor)(product.necklaceRatesMinor[group]??={})[code]=minor;
+          }
         }
       }
       const uploads = [];
@@ -913,7 +931,7 @@ const dukaanCatalogueAdmin = (() => {
       const input = event.target;
       if (input === search) {
         filtersChanged();
-      } else if (input.form === getForm() && input.type !== 'file') {
+      } else if (input.form === getForm() && input.type !== 'file' && !input.closest('[data-necklace-options-editor]')) {
         editField(input);
       }
     });
@@ -934,7 +952,7 @@ const dukaanCatalogueAdmin = (() => {
           notify(bulkStatus,'');
           locks();
         }
-      } else if (input.form === getForm()) {
+      } else if (input.form === getForm() && !input.closest('[data-necklace-options-editor]')) {
         if (input.name === 'image' || input.name === 'galleryPhotos') selectPhotos(input);
         else if (input.name === 'collection' || input.name === 'template') editTemplate(input);
         else editField(input);

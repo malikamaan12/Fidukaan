@@ -160,7 +160,7 @@ export function mountPackingStage(surface,{locale,select,drop,rotatePiece,viewCh
     const keep=new Set(),active=new Set(state.plan.pieces.map(p=>p.line));
     state.lines.forEach((line,index)=>{
       if(!active.has(index))return;
-      const key=keyFor(line,index),signature=JSON.stringify([line.sku,line.spec,line.uvPlan,line.file?.size,line.file?.lastModified]);
+      const key=keyFor(line,index),signature=JSON.stringify([line.sku,line.spec,line.product?.necklaceOptions,line.uvPlan,line.file?.size,line.file?.lastModified]);
       keep.add(key);
       const previous=resources.get(key);
       if(previous?.signature===signature){previous.index=index;return;}

@@ -93,7 +93,7 @@ function draw(){
       showing=preview.open;
       releaseDesignPreview();releaseDesignPreview=()=>{};
       if (preview.open) releaseDesignPreview=mountDesignPreview(preview.querySelector('[data-design-preview]'),quote.serviceBrief.scope,language,
-        async line=>(quote.hasDesignFile||quote.serviceBrief?.service==='storefront')?(await quoteRequest('design-file',undefined,line)).blob():null);
+        async line=>(quote.hasDesignFile||quote.serviceBrief?.service==='storefront')?(await quoteRequest('design-file',undefined,line)).blob():null,quote.serviceBrief.necklaceProduct);
     };
     preview.ontoggle=refresh;
     if (preview.open) refresh();

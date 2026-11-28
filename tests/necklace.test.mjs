@@ -3,10 +3,10 @@ import * as ServiceQuotes from '../lib/service-quotes.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
-import { FrontSide, MeshPhysicalMaterial, Raycaster, Vector3 } from 'three';
+import { FrontSide, LineCurve3, MeshPhysicalMaterial, Raycaster, Vector3 } from 'three';
 import { traceName } from '../experience/name-outline.js';
 import { bustFront, makeDisplayBust, resizeDisplayBust, sizeNameProfile } from '../experience/necklace-fit.js';
-import { disposeNecklace, finishMetal, makeNecklace, nameBridges, necklaceEyelets, setNecklaceLength, usePhotoChain } from '../experience/necklace-model.js';
+import { disposeNecklace, finishMetal, makeChainGeometry, makeNecklace, nameBridges, necklaceEyelets, setNecklaceLength, usePhotoChain } from '../experience/necklace-model.js';
 
 // A loop, counter, separate letter and dot exercise the same topology as a shaped name.
 function letterProfile() {
@@ -149,6 +149,61 @@ test('changing the chain replaces its links in the fitted and try-on views while
   }
   assert.equal(signatures.size,4);
   disposeNecklace(model);metal.dispose();
+});
+
+test('every chain pattern has independently adjustable link width, pitch and wire thickness',()=>{
+  const path=new LineCurve3(new Vector3(0,0,0),new Vector3(0,10,0));
+  function firstLink(profile) {
+    const geometry=makeChainGeometry(path,profile), position=geometry.attributes.position;
+    const count=geometry.userData.centres.length/3, vertices=position.count/count;
+    const min=new Vector3(Infinity,Infinity,Infinity), max=min.clone().negate(), v=new Vector3();
+    for(let i=0;i<vertices;i++) { v.fromBufferAttribute(position,i); min.min(v); max.max(v); }
+    const span=max.sub(min);
+    geometry.dispose();return {span,count};
+  }
+  for(const pattern of ['cable','curb','figaro','ball','paperclip']) {
+    const base=firstLink({pattern}), wide=firstLink({pattern,width:155});
+    const long=firstLink({pattern,length:175}), thick=firstLink({pattern,thickness:145});
+    assert.equal(wide.count,base.count,pattern);
+    assert.ok(wide.span.x>base.span.x*1.14,pattern+' width');
+    assert.ok(long.count<base.count && long.span.y>base.span.y*1.4,pattern+' pitch');
+    assert.equal(thick.count,base.count,pattern);
+    assert.ok(thick.span.z>base.span.z+.002,pattern+' wire');
+  }
+  const paperclip=makeChainGeometry(path,'paperclip'), vertices=paperclip.attributes.position;
+  const centres=[];
+  for(let i=0;i<vertices.count/(paperclip.userData.centres.length/3);i+=8) {
+    const centre=new Vector3();
+    for(let j=i;j<i+8;j++) centre.add(new Vector3().fromBufferAttribute(vertices,j));
+    centres.push(centre.divideScalar(8));
+  }
+  const rails=centres.filter((point,i)=>{
+    const next=centres[(i+1)%centres.length];
+    return Math.abs(next.y-point.y)>.26 && Math.hypot(next.x-point.x,next.z-point.z)<.00001;
+  });
+  assert.equal(rails.length,2,'A paperclip link has two long parallel sides between its rounded ends.');
+  paperclip.dispose();
+});
+
+test('custom chain profiles follow length changes and photo occlusion, including an edited profile under the same code',()=>{
+  const metal=new MeshPhysicalMaterial(), style='studio-paperclip';
+  const profile={pattern:'paperclip',width:146,length:161,thickness:127};
+  const model=makeNecklace(letterProfile(),metal,45,32,34,style,profile), data=model.userData;
+  const pendant=data.pendant;
+  usePhotoChain(model,true,-.34);
+  setNecklaceLength(model,metal,50);
+  assert.deepEqual(data.chainProfile,profile);
+  assert.ok(Math.abs(data.fit.length-50)<.012);
+  assert.equal(data.frontChain.geometry.attributes.position,data.chain.geometry.attributes.position);
+  assert.ok(data.frontChain.visible && data.frontChain.geometry.index.count>0);
+  const count=data.chain.geometry.userData.centres.length;
+  const revised={...profile,length:82};
+  assert.equal(setNecklaceLength(model,metal,50,true,34,style,revised),null);
+  assert.deepEqual(data.chain.geometry.userData.chainProfile,revised);
+  assert.ok(data.chain.geometry.userData.centres.length>count);
+  assert.equal(data.frontChain.geometry.attributes.position,data.chain.geometry.attributes.position);
+  assert.equal(data.pendant,pendant);
+  disposeNecklace(model); metal.dispose();
 });
 test('entered neck measurements survive both numeral systems and the blank sample stays optional',()=>{
   const context={lang:'en',Intl,ServiceQuotes};

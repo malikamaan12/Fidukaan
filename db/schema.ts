@@ -11,6 +11,7 @@ export const shopProductVersions = sqliteTable('shop_product_versions', {
   unitMinor: integer('unit_minor').notNull(),
   salePriceMinor: integer('sale_price_minor'),
   necklaceRatesMinor: text('necklace_rates_minor'),
+  necklaceOptions: text('necklace_options'),
   clearance: integer('clearance').notNull().default(0),
   setupMinor: integer('setup_minor').notNull(),
   active: integer('active').notNull(),
@@ -33,6 +34,11 @@ export const shopProductGallery = sqliteTable('shop_product_gallery', {
   primaryKey({columns:[table.skuKey,table.revision,table.position]}),
   index('shop_gallery_photo').on(table.imageKey)
 ]);
+
+// An active listing makes its font available to its current and historical proofs.
+export const shopNecklaceFonts = sqliteTable('shop_necklace_fonts', {
+  fontKey:text('font_key').primaryKey()
+});
 
 export const partnerAccounts = sqliteTable('partner_accounts', {
   id: text('id').primaryKey(),

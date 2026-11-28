@@ -1,17 +1,19 @@
 import {isShopItem,shopImage,shopItems} from './shop-catalogue';
+import {normalizeNecklaceOptions, type NecklaceOptions} from './necklace-custom';
 import {normalizeNecklaceRates} from './necklace-pricing';
 import {baseProduct,cataloguePhotoPrefix,photoKey,validPair,validRate,validSku} from './shop-product';
 
 type Template = keyof typeof shopItems;
 export type Product = {
   sku:string; template:string; group:string; name:string[]; description:string[];
+  necklaceOptions?:NecklaceOptions;
   necklaceRatesMinor?:Record<string,Record<string,number>>;
   unit:number; salePrice:number|null; clearance:boolean; setup:number; active:boolean; image:string; gallery:string[]; featured:boolean; revision:number; quoteRevision:number;
 };
 type Row = {
   sku_key:string; revision:number; sku:string; template:Template; name_en:string; name_ar:string;
   description_en:string; description_ar:string; unit_minor:number; sale_price_minor:number|null; clearance:number; setup_minor:number; active:number; image_key:string|null;
-  necklace_rates_minor?:string|null; featured:number; quote_revision:number|null; extra_images?:string;
+  necklace_options?:string|null; necklace_rates_minor?:string|null; featured:number; quote_revision:number|null; extra_images?:string;
 };
 export class CatalogueError extends Error {
   constructor(readonly code:string, readonly status=400, readonly field?:string, readonly row?:number) {
@@ -38,6 +40,7 @@ function storedProduct(row:Row):Product {
     name:[row.name_en,row.name_ar],description:[row.description_en,row.description_ar],
     unit:row.unit_minor/100,salePrice:row.sale_price_minor==null?null:row.sale_price_minor/100,clearance:!!row.clearance,
     setup:row.setup_minor/100,active:!!row.active,
+    ...(row.necklace_options?{necklaceOptions:JSON.parse(row.necklace_options)}:{}),
     ...(row.necklace_rates_minor?{necklaceRatesMinor:JSON.parse(row.necklace_rates_minor)}:{}),
     image,gallery:[image,...extra.map(path)],featured:!!row.featured,revision:row.revision,quoteRevision:row.quote_revision??row.revision};
 }
@@ -88,14 +91,30 @@ export function prepareEdits(edits:Edit[],current:Map<string,Product>):Pending[]
     if(typeof active!=='boolean')return fail('invalid_field','active');
     const featured=data.featured===undefined?(prior?.featured??false):data.featured;
     if(typeof featured!=='boolean')return fail('invalid_field','featured');
-    const rawRates=data.necklaceRatesMinor;
-    if(template!=='name-necklace' && rawRates!==undefined)return fail('invalid_field','necklaceRatesMinor');
-    const rates=rawRates===undefined ? (template===prior?.template?prior?.necklaceRatesMinor:undefined) : normalizeNecklaceRates(rawRates);
+    const rawOptions=data.necklaceOptions,rawRates=data.necklaceRatesMinor;
+    if(template!=='name-necklace' && (rawOptions!==undefined || rawRates!==undefined))return fail('invalid_field','necklaceOptions');
+    const options=rawOptions===undefined?(template===prior?.template?prior?.necklaceOptions:undefined):normalizeNecklaceOptions(rawOptions);
+    if(options===null)return fail('invalid_field','necklaceOptions');
+    const priorRates=template===prior?.template?prior?.necklaceRatesMinor:undefined;
+    let rates=rawRates===undefined?priorRates:normalizeNecklaceRates(rawRates,options);
+    if(rates && options && priorRates && rawRates!==undefined && rawOptions===undefined) {
+      // Older catalogue editors expose only the built-in price fields.
+      const incoming=rawRates as Record<string,Record<string,number>>;
+      for(const [group,entries] of Object.entries(priorRates))for(const [code,amount] of Object.entries(entries))
+        if(options[group]?.[code] && !Object.hasOwn(incoming[group]??{},code))(rates[group]??={})[code]=amount;
+      rates=normalizeNecklaceRates(rates,options);
+    }
+    if(rates && rawRates===undefined && rawOptions!==undefined) {
+      rates=Object.fromEntries(Object.entries(rates).map(([group,entries])=>[group,Object.fromEntries(
+        Object.entries(entries).filter(([code])=>!code.startsWith('custom-')||options?.[group]?.[code]))]));
+      rates=normalizeNecklaceRates(rates,options);
+    }
     if(rates===null)return fail('invalid_field','necklaceRatesMinor');
     const fallback=shopImage(template);
     const gallery=prior?prior.gallery.map(src=>photoKey(src)?src:fallback):[fallback];
     const next:Product={sku:prior?.sku||sku,template,group:shopItems[template as Template].group,
       name:names,description:descriptions,unit:Math.round(unit*100)/100,salePrice:salePrice===null?null:Math.round(salePrice*100)/100,
+      ...(options&&Object.keys(options).length?{necklaceOptions:options}:{}),
       ...(rates&&Object.keys(rates).length?{necklaceRatesMinor:rates}:{}),
       clearance,setup:Math.round(setup*100)/100,active,
       image:gallery[0],gallery,featured,revision:(prior?.revision||0)+1,quoteRevision:prior?.quoteRevision??0};
@@ -106,7 +125,11 @@ export function prepareEdits(edits:Edit[],current:Map<string,Product>):Pending[]
 // Only an edit to what the customer is buying requires a new basket review.
 function sameQuoteDetails(p:Product,prior:Product) {
   return p.template===prior.template && p.active===prior.active && p.unit===prior.unit && p.salePrice===prior.salePrice && p.setup===prior.setup &&
+    JSON.stringify(p.necklaceOptions??{})===JSON.stringify(prior.necklaceOptions??{}) &&
     JSON.stringify(p.necklaceRatesMinor??{})===JSON.stringify(prior.necklaceRatesMinor??{}) && p.image===prior.image && p.name.every((v,i)=>v===prior.name[i]) && p.description.every((v,i)=>v===prior.description[i]);
+}
+export async function necklaceFontPublished(db:D1Database,id:string) {
+  return !!await db.prepare('SELECT 1 FROM shop_necklace_fonts WHERE font_key=?').bind(id).first();
 }
 export async function photoPublication(db:D1Database,key:string) {
   const row=await db.prepare(`SELECT MAX(active) AS published FROM (
@@ -117,22 +140,27 @@ export async function photoPublication(db:D1Database,key:string) {
   return row?.published??null;
 }
 export async function writeEdits(db:D1Database,pending:Pending[]) {
-  const insert='INSERT INTO shop_product_versions (sku_key,revision,sku,template,name_en,name_ar,description_en,description_ar,unit_minor,setup_minor,active,image_key,updated_at,featured,quote_revision,sale_price_minor,clearance,necklace_rates_minor) VALUES ';
+  const insert='INSERT INTO shop_product_versions (sku_key,revision,sku,template,name_en,name_ar,description_en,description_ar,unit_minor,setup_minor,active,image_key,updated_at,featured,quote_revision,sale_price_minor,clearance,necklace_rates_minor,necklace_options) VALUES ';
   const now=Date.now(),galleryRows:{sku:string;revision:number;position:number;image:string|null}[]=[];
   const versions=pending.map(({product:p,prior})=>{
     p.quoteRevision=prior && sameQuoteDetails(p,prior)?prior.quoteRevision:p.revision;
     const key=p.sku.toLowerCase();
     p.gallery.slice(1).forEach((image,index)=>galleryRows.push({sku:key,revision:p.revision,position:index+1,image:photoKey(image)}));
     return [key,p.revision,p.sku,p.template,...p.name,...p.description,Math.round(p.unit*100),Math.round(p.setup*100),
-      Number(p.active),photoKey(p.image),now,Number(p.featured),p.quoteRevision,p.salePrice===null?null:Math.round(p.salePrice*100),Number(p.clearance),p.necklaceRatesMinor?JSON.stringify(p.necklaceRatesMinor):null];
+      Number(p.active),photoKey(p.image),now,Number(p.featured),p.quoteRevision,p.salePrice===null?null:Math.round(p.salePrice*100),Number(p.clearance),p.necklaceRatesMinor?JSON.stringify(p.necklaceRatesMinor):null,p.necklaceOptions?JSON.stringify(p.necklaceOptions):null];
   });
   const writes:D1PreparedStatement[]=[];
-  // Five versions bind 90 values, below D1's per-statement limit.
+  // Five versions bind 95 values, below D1's per-statement limit.
   for(let start=0;start<versions.length;start+=5){
     const group=versions.slice(start,start+5);
-    const values=group.map(()=>'(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').join(',');
+    const values=group.map(()=>'(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').join(',');
     writes.push(db.prepare(insert+values).bind(...group.flat()));
   }
+  const publicFonts=new Set<string>();
+  for(const {product} of pending)if(product.active && product.necklaceOptions)
+    for(const group of ['latinFont','arabicFont'])for(const font of Object.values(product.necklaceOptions[group]??{}))
+      if(font.fontKey)publicFonts.add(font.fontKey);
+  if(publicFonts.size)writes.push(db.prepare('INSERT OR IGNORE INTO shop_necklace_fonts (font_key) SELECT value FROM json_each(?)').bind(JSON.stringify([...publicFonts])));
   if(galleryRows.length)writes.push(db.prepare(`INSERT INTO shop_product_gallery (sku_key,revision,position,image_key)
     SELECT json_extract(value,'$.sku'), json_extract(value,'$.revision'), json_extract(value,'$.position'), json_extract(value,'$.image')
     FROM json_each(?)`).bind(JSON.stringify(galleryRows)));

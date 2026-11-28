@@ -2,6 +2,7 @@ import { env } from 'cloudflare:workers';
 import { isStudioAdmin } from '../../../../lib/admin-access';
 import { CatalogueError,currentCatalogue,photoPublication,prepareEdits,templateProducts,writeEdits } from '../../../../lib/catalogue-store';
 import { readCatalogueCsv,exportCatalogueCsv } from '../../../../lib/catalogue-import';
+import { verifyNecklaceFonts } from '../../../../lib/necklace-font-storage';
 import { photoLimit,prepareGallery } from '../../../../lib/catalogue-gallery';
 
 const json=(value:unknown,status=200)=>Response.json(value,{status,headers:{'Cache-Control':'no-store'}});
@@ -59,7 +60,7 @@ async function readRequest(request:Request) {
   try {
     if(!multipart)return {payload:await body.json(),photo:null,csv:null,files:[] as File[]};
     const form=await body.formData(),payload=form.get('payload');
-    if(typeof payload!=='string' || payload.length>32768 || form.getAll('payload').length!==1)throw new Error();
+    if(typeof payload!=='string' || payload.length>65536 || form.getAll('payload').length!==1)throw new Error();
     const photo=form.get('photo'),csv=form.get('csv'),files=form.getAll('galleryPhoto');
     if(form.getAll('photo').length>1 || form.getAll('csv').length>1 || (photo!==null&&!(photo instanceof File)) ||
         (csv!==null&&!(csv instanceof File)) || !files.every(v=>v instanceof File))throw new Error();
@@ -94,6 +95,8 @@ export async function POST(request:Request) {
     if(payload.action!=='save' || csv || (payload.removePhoto!==undefined && typeof payload.removePhoto!=='boolean'))throw new CatalogueError('invalid_field',400,'payload');
     const pending=prepareEdits([{product:payload.product,expectedRevision:payload.expectedRevision}],await currentCatalogue(env.DB));
     const {product,prior}=pending[0];
+    if(product.necklaceOptions && JSON.stringify(product.necklaceOptions)!==JSON.stringify(prior?.necklaceOptions) &&
+        !await verifyNecklaceFonts(env.BUCKET,product.necklaceOptions))throw new CatalogueError('invalid_font',400,'necklaceOptions');
     const {gallery,uploads}=await prepareGallery(product,prior,payload.gallery,files,photo,payload.removePhoto===true);
     product.gallery=gallery;
     product.image=gallery[0];

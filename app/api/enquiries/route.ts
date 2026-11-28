@@ -1,4 +1,5 @@
 import { CatalogueError, newerCatalogueVersions, resolveShopSubmission, type CatalogueGuard } from '../../../lib/catalogue-store';
+import { selectedNecklaceProduct } from '../../../lib/necklace-custom';
 import { catalogueSnapshot } from '../../../lib/shop-product';
 import { shopBagLimit } from '../../../lib/shop-bag';
 import { saveShopEnquiry, artworkHash, enquiryId } from '../../../lib/shop-intake';
@@ -43,19 +44,19 @@ export async function POST(request:Request){
       }
     }
   }
-  const result=intakeDesign(service,selection,language,qatarDate(),fileName||'');
-  if(!result.design)return Response.json({error:result.error,field:result.field,reason:result.reason},{status:400});
-  let necklaceGuard:CatalogueGuard|undefined;
-  const scope=result.design.quoteScope;
-  if(service==='gifts' && 'item' in scope && scope.item==='name-necklace') {
+  let necklaceGuard:CatalogueGuard|undefined,necklaceProduct:ReturnType<typeof catalogueSnapshot>=null;
+  if(service==='gifts' && selection?.quoteScope?.item==='name-necklace') {
     if(!env.DB)return fail('Storage is not available',503);
     const revision=selection.necklaceRevision??0;
     const line={sku:'name-necklace',product:{sku:'name-necklace',revision}};
     try{necklaceGuard=await resolveShopSubmission(env.DB,[line]);}
     catch(error){if(error instanceof CatalogueError)return necklaceChanged(language);throw error;}
     if(necklaceGuard.stale.length)return necklaceChanged(language);
-    if(line.product)Object.assign(result.design,{necklaceProduct:catalogueSnapshot(line.product,'name-necklace')});
+    if(line.product)necklaceProduct=catalogueSnapshot(line.product,'name-necklace');
   }
+  const result=intakeDesign(service,selection,language,qatarDate(),fileName||'',necklaceProduct?.necklaceOptions);
+  if(!result.design)return Response.json({error:result.error,field:result.field,reason:result.reason},{status:400});
+  if(necklaceProduct)Object.assign(result.design,{necklaceProduct:selectedNecklaceProduct(necklaceProduct,result.design.quoteScope)});
   design=JSON.stringify(result.design);
   if(!name||!email||!/^\S+@\S+\.\S+$/.test(email))return fail('Please complete the required fields.');
   if(!env.DB||!env.BUCKET)return fail('Storage is not available',503);

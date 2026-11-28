@@ -19,7 +19,7 @@ function mountShopProof(host,scope,locale,loadArtwork){
     if(!preview)preview=`<img src="${esc(shopListingImage(p))}" alt="${esc(p.name[i])}">`;
     body.innerHTML=`<div class="shop-proof-asset">${preview}${name&&!l.uvPlan?`<button type="button" data-shop-source>${ar?'نزّل ملف التصميم الأصلي':'Download original design'} · <bdi>${esc(name)}</bdi></button><p role="status"></p>`:''}</div>`;
     if(l.spec?.decor)drawDecorPiece(body.querySelector('[data-shop-decor]'),l.sku,l.spec,locale,p);
-    const nested=body.querySelector('[data-design-preview]');if(nested)release=mountDesignPreview(nested,brief.scope,locale,load);
+    const nested=body.querySelector('[data-design-preview]');if(nested)release=mountDesignPreview(nested,brief.scope,locale,load,brief.necklaceProduct);
     const original=body.querySelector('[data-shop-source]');
     if(original)original.onclick=async()=>{
       original.disabled=true;try{const bytes=await load();if(current===revision&&bytes?.size)uvDownload(bytes,name);else if(current===revision)throw Error('file');}
@@ -59,7 +59,7 @@ function designPreview(brief,locale) {
       <button type="button" data-turn="front">${ar?'الواجهة الأمامية':'Front view'}</button>
       <button type="button" data-turn="right" aria-label="${ar?'تدوير لليمين':'Rotate right'}">↷</button></div></div>`;
 }
-function mountDesignPreview(host,s,locale,loadArtwork) {
+function mountDesignPreview(host,s,locale,loadArtwork,necklaceProduct=s.product) {
   if(host.dataset.designPreview==='shop')return mountShopProof(host,s,locale,loadArtwork);
   if(host.dataset.designPreview==='uv')return mountUVProof(host,s,locale,loadArtwork);
   if(host.dataset.designPreview==='print')return mountPrintProof(host,s,locale,loadArtwork);
@@ -67,14 +67,18 @@ function mountDesignPreview(host,s,locale,loadArtwork) {
   delete host.dataset.renderer;delete host.dataset.modelName;
   host.querySelector('[data-view-controls]').hidden=true;
   const lettering=host.querySelector('.proof-lettering');
-  if (s.item==='name-necklace') lettering.style.fontFamily=ServiceQuotes.necklaceFontFamily(s.latinFont,s.arabicFont);
+  const options=necklaceProduct?.necklaceOptions;
+  if (s.item==='name-necklace') {
+    ServiceQuotes.registerNecklaceFonts(options);
+    lettering.style.fontFamily=ServiceQuotes.necklaceFontFamily(s.latinFont,s.arabicFont,options);
+  }
   lettering.textContent=s.inscription||s.message||s.designFile||ServiceQuotes.fieldsFor('gifts',s).item.options[s.item][locale==='ar'?1:0];
   async function show() {
     if (s.item==='name-necklace') {
       const {mountJewelleryStudio}=await import('./interactive/jewellery.js');
       if (dead) return;
       viewer=mountJewelleryStudio(host,{name:s.inscription,view:'pendant',metal:s.metalColour,finish:s.finish,
-        latinFont:s.latinFont,arabicFont:s.arabicFont,chainStyle:s.chainStyle,
+        latinFont:s.latinFont,arabicFont:s.arabicFont,chainStyle:s.chainStyle,necklaceOptions:options,
         chainLength:s.chainLength,pendantSize:s.pendantSize,neckCm:s.neckCircumference},s.inscription);
     } else {
       let artImage;

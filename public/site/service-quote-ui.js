@@ -80,12 +80,12 @@ function serviceField(key,field) {
   const help=`${field.hint?`<small id="${id}-hint">${studioPair(field.hint)}</small>`:''}<span class="tide-error" id="${id}-error" data-scope-error></span>`;
   if (field.type==='multi') {
     return `<fieldset class="scope-options" data-scope-key="${key}"><legend>${label}</legend><div class="scope-checks">
-      ${Object.entries(field.options).map(([value,name])=>`<label><input type="checkbox" name="${key}" value="${value}" ${described}>${studioPair(name)}</label>`).join('')}
+      ${Object.entries(field.options).map(([value,name])=>`<label><input type="checkbox" name="${key}" value="${value}" ${described}>${esc(studioPair(name))}</label>`).join('')}
       </div>${help}</fieldset>`;
   }
   let control;
   if (field.type==='select') control=`<select id="${id}" name="${key}" ${field.optional?'':'required'} ${described}><option value="">${studioText('Choose an option','اختر أحد الخيارات')}</option>
-    ${Object.entries(field.options).map(([value,name])=>`<option value="${value}">${studioPair(name)}</option>`).join('')}</select>`;
+    ${Object.entries(field.options).map(([value,name])=>`<option value="${value}">${esc(studioPair(name))}</option>`).join('')}</select>`;
   else if (key==='designNote') control=`<textarea id="${id}" name="${key}" maxlength="${field.max}" dir="auto" ${described}></textarea>`;
   else if (field.type==='text'||field.type==='measurement') control=`<input type="text" id="${id}" name="${key}" ${field.type==='measurement'?'inputmode="decimal"':''} maxlength="${field.max||10}" dir="auto" ${field.optional?'':'required'} ${described}>`;
   else {
@@ -106,7 +106,20 @@ function bindServiceQuoteFields(form,previous) {
   let active,schema={},signature='',releasePreview=()=>{};
   const estimate=document.createElement('section');estimate.className='necklace-enquiry-estimate';estimate.hidden=true;estimate.setAttribute('aria-live','polite');host.after(estimate);
   const isNecklace=()=>active==='gifts' && readServiceScope(form).item==='name-necklace';
-  const prices=watchNecklaceCatalogue(displayPrice,isNecklace);
+  const necklaceProduct=()=>active==='gifts'?shopListing('name-necklace'):null;
+  const replacements=new Set();
+  const prices=watchNecklaceCatalogue(()=>{
+    const product=necklaceProduct(),scope=readServiceScope(form);
+    if(form.studioSpecification){
+      if(product?.revision!==form.necklaceRevision)studioSummary();
+    } else {
+      if(product)for(const [key,choices] of Object.entries(ServiceQuotes.necklaceChoicesFor(product.necklaceOptions))){
+        if(scope[key] && !Object.hasOwn(choices,scope[key]))replacements.add(key);
+      }
+      editable(scope);validate();
+    }
+    displayPrice();
+  },isNecklace);
   let checkingStarted=false;
   form.refreshNecklacePrice=()=>prices.refresh().catch(()=>{
     if(!form.isConnected || !isNecklace())return;
@@ -118,12 +131,14 @@ function bindServiceQuoteFields(form,previous) {
   function displayPrice() {
     if(!isNecklace()){estimate.hidden=true;delete form.necklaceRevision;return;}
     if(!checkingStarted){checkingStarted=true;queueMicrotask(()=>{if(form.isConnected)form.refreshNecklacePrice();});}
-    const product=shopListing('name-necklace'),spec=readServiceScope(form),quantity=necklaceQuantity(spec.quantity);
+    const product=necklaceProduct(),spec=readServiceScope(form),quantity=necklaceQuantity(spec.quantity);
     const amount=necklaceEstimate(spec,product,quantity);
     estimate.hidden=false;
-    if(product)form.necklaceRevision=product.revision;else delete form.necklaceRevision;
-    if(amount) {
-      const feeText=ServiceQuotes.necklaceFees(spec,product.necklaceRatesMinor).map(fee=>fee.labels[lang]+' '+necklaceFeePrice(fee.minor)).join(' · ');
+    const missing=product && (necklaceHasMissingChoice(spec,product.necklaceOptions)||replacements.size>0);
+    if(product && !missing)form.necklaceRevision=product.revision;else delete form.necklaceRevision;
+    if(missing)estimate.textContent=shopCatalogueNotice('option_removed');
+    else if(amount) {
+      const feeText=ServiceQuotes.necklaceFees(spec,product.necklaceRatesMinor,product.necklaceOptions).map(fee=>fee.labels[lang]+' '+necklaceFeePrice(fee.minor)).join(' · ');
       estimate.innerHTML=`<strong>${studioText('Estimated total','المجموع التقديري')} <bdi data-enquiry-estimate>${esc(shopMoney(amount.total))}</bdi></strong><small>${esc(necklaceEstimateDetail(amount,quantity))}</small>${feeText?`<small>${esc(feeText)}</small>`:''}`;
     } else estimate.textContent=product?studioText('Choose the material, finish, sizes and quantity to see your estimate.','اختر الخامة والتشطيب والمقاسات والكمية لعرض التقدير.')
       :shopCatalogueReady()?studioText('This necklace is currently unavailable.','هذه القلادة غير متوفرة حالياً.'):studioText('Loading necklace prices…','جارٍ تحميل أسعار القلادة…');
@@ -133,18 +148,18 @@ function bindServiceQuoteFields(form,previous) {
   function validate(reveal) {
     if (!active || form.studioSpecification) return;
     if (reveal) touched.add(reveal);
-    const {errors}=ServiceQuotes.validateScope(active,readServiceScope(form),ServiceQuotes.qatarDate());
+    const {errors}=ServiceQuotes.validateScope(active,readServiceScope(form),ServiceQuotes.qatarDate(),necklaceProduct()?.necklaceOptions);
     for (const group of host.querySelectorAll('[data-scope-key]')) {
       const key=group.dataset.scopeKey,control=group.querySelector('input,select,textarea');
-      const message=errors[key]?serviceScopeError(schema[key],errors[key]):'';
+      const message=replacements.has(key)?shopCatalogueNotice('option_removed'):errors[key]?serviceScopeError(schema[key],errors[key]):'';
       control.setCustomValidity(message);
       control.setAttribute('aria-invalid',String(Boolean(message && touched.has(key))));
       group.querySelector('[data-scope-error]').textContent=touched.has(key)?message:'';
     }
   }
   function editable(values) {
-    schema=ServiceQuotes.fieldsFor(active,values);
-    const layout=JSON.stringify(Object.entries(schema).map(([key,field])=>[key,field.options?Object.keys(field.options):null]));
+    schema=ServiceQuotes.fieldsFor(active,values,necklaceProduct()?.necklaceOptions);
+    const layout=JSON.stringify(Object.entries(schema).map(([key,field])=>[key,field.options??null]));
     if (layout===signature) return;
     signature=layout;
     const focus=host.contains(document.activeElement)?document.activeElement:null;
@@ -162,11 +177,12 @@ function bindServiceQuoteFields(form,previous) {
     }
   }
   function studioSummary() {
-    const scope=readServiceScope(form),normalized=ServiceQuotes.validateScope(active,scope).scope;
-    host.innerHTML=quoteScopeMarkup({service:active,scope:normalized},lang);
+    const scope=readServiceScope(form),product=scope.item==='name-necklace'?necklaceProduct():null;
+    const normalized=ServiceQuotes.validateScope(active,scope,'',product?.necklaceOptions).scope;
+    host.innerHTML=quoteScopeMarkup({service:active,scope:normalized,necklaceProduct:product},lang);
     releasePreview();
     const preview=page?.querySelector('[data-design-preview]');
-    if (preview) releasePreview=mountDesignPreview(preview,normalized,lang,()=>enquiryAttachment(form,enquirySource(form)));
+    if (preview) releasePreview=mountDesignPreview(preview,normalized,lang,()=>enquiryAttachment(form,enquirySource(form)),product);
   }
   function sync() {
     if (active) state.drafts.set(active,readServiceScope(form));
@@ -174,7 +190,7 @@ function bindServiceQuoteFields(form,previous) {
     // Removing a focused input can dispatch its final change during the switch.
     active=null;form.studioSpecification=null;host.replaceChildren();estimate.hidden=true;delete form.necklaceRevision;
     active=ServiceQuotes.isProduction(selector.value)?selector.value:null;
-    state.service=active;signature='';touched.clear();host.hidden=!active;
+    state.service=active;signature='';touched.clear();replacements.clear();host.hidden=!active;
     const definition=active && ServiceQuotes.definitions[active],source=enquirySource(form);
     const modelLocked=!!(active==='3d-printing'&&source?.printPlan||active==='uv-printing'&&source?.uvPlan),fileInput=form.querySelector('#attachment');
     fileInput.disabled=modelLocked;fileInput.closest('label').hidden=modelLocked;
@@ -204,6 +220,8 @@ function bindServiceQuoteFields(form,previous) {
   function changed(event) {
     if (!active) return;
     if (form.studioSpecification) {studioSummary();displayPrice();return;}
+    if(event.target.value)replacements.delete(event.target.name);
+    if(event.target.name==='item')replacements.clear();
     editable(readServiceScope(form));validate(event.target.name);displayPrice();
   }
   host.addEventListener('input',changed);

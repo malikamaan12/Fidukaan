@@ -9,7 +9,7 @@ function bindAdminPrintModel(root,brief,id){
     if(details.open)release=mountDesignPreview(details.querySelector('[data-design-preview]'),brief.scope,lang,async line=>{
       const r=await fetch('/api/admin?file='+encodeURIComponent(id)+(Number.isInteger(line)?'&line='+line:''),{cache:'no-store'});
       if(!r.ok)throw Error('file');return r.blob();
-    });
+    },brief.necklaceProduct);
   };
   closeAdminModel=()=>{details.ontoggle=null;release();closeAdminModel=()=>{};};
   releaseProductStudio=closeAdminModel;

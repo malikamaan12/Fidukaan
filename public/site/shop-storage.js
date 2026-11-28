@@ -127,7 +127,11 @@ async function postShopOrder(order,contact,language){
   const code=String(contact.partnerCode||'').trim().toUpperCase();
   if(code)data.set('partnerCode',code);
   data.set('service','storefront');data.set('language',language);data.set('requestKey',order.revision);
-  const quoteScope={lines:order.lines.map(shopLinePayload)};
+  const quoteScope={lines:order.lines.map(line=>{
+    const payload=shopLinePayload(line);
+    if(payload.product)payload.product={sku:payload.product.sku,revision:payload.product.revision};
+    return payload;
+  })};
   if(order.giftBox){
     const plan=ServiceQuotes.giftPackingPlan(order.lines,order.giftBox.message,order.giftBox.layout);
     quoteScope.giftBox={...order.giftBox,size:order.giftBox.size||'small',layout:ServiceQuotes.giftPackingLayout(plan)};

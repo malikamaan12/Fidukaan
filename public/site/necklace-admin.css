@@ -1,0 +1,55 @@
+.neck-admin {
+  min-width:0;
+  margin:14px 0 0;
+  padding:12px clamp(10px,2vw,18px) 15px;
+  border:1px solid var(--cat-rule,#d4dbe5);
+  border-radius:12px;
+  color:var(--cat-ink,#151d35);
+  text-align:start;
+}
+.neck-admin legend {padding-inline:5px;font-size:1rem;font-weight:700}
+.neck-admin > .cat-help {margin:0 0 10px}
+.neck-admin-tools,.neck-admin-actions,.neck-admin-file-state {display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px}
+.neck-admin-tools {align-items:end}
+.neck-admin-tools .cat-field {flex:1 1 160px;max-width:320px}
+.neck-admin .neck-admin-empty {margin:9px 0 0}
+.neck-admin-list {max-height:20rem;overflow:auto;overscroll-behavior:contain;list-style:none;margin:12px 0 0;padding:0;border-block-start:1px solid var(--cat-rule,#d4dbe5)}
+.neck-admin-list li {display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:6px 12px;min-height:46px;border-block-end:1px solid #e2e7ed}
+.neck-admin-names {display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 10px;min-width:0;padding-block:4px}
+.neck-admin-names bdi {max-width:100%;overflow-wrap:anywhere;font-size:.92rem;font-weight:650}
+.neck-admin-names bdi + bdi {color:var(--cat-muted,#515d71);font-size:.86rem;font-weight:450}
+.neck-admin-price {color:#26476a;font-size:.86rem;font-weight:650;font-variant-numeric:tabular-nums}
+.neck-admin-editor {display:grid;gap:14px;min-width:0;margin-block-start:14px;padding:clamp(10px,1.5vw,16px);background:#f7f9fc;border:1px solid #d4ddea;border-radius:10px}
+.neck-admin-editor h4 {margin:0;color:var(--cat-ink,#151d35);font-size:1.03rem;line-height:1.45}
+.neck-admin-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 13px}
+.neck-admin-fee {max-width:230px}
+.neck-admin-font,.neck-admin-chain {display:grid;min-width:0;gap:8px}
+.neck-admin-font .cat-help {margin:0}
+.neck-admin-file-state {min-width:0;color:var(--cat-muted,#515d71);font-size:.85rem;line-height:1.4}
+.neck-admin-file-state [data-neck-admin-file-status] {overflow-wrap:anywhere}
+.neck-admin-file-state .neck-admin-error {color:#8c263b}
+.neck-admin-file-state .cat-text-link {font-size:.85rem}
+.neck-admin-font-preview {display:grid;justify-items:center;align-content:center;gap:5px;min-height:108px;padding:10px;border:1px solid #dce2e9;border-radius:8px;background:#fffdf8;color:#263345;text-align:center}
+.neck-admin-font-preview [data-neck-admin-preview-message] {color:var(--cat-muted,#515d71);font-size:.86rem}
+.neck-admin-font-preview [data-neck-admin-preview-message]:empty,.neck-admin-file-state [data-neck-admin-file-status]:empty {display:none}
+.neck-admin-font-preview bdi {display:block;max-width:100%;font-size:clamp(2.1rem,5vw,3.35rem);font-synthesis:none;font-weight:400;letter-spacing:normal;line-height:1.5;overflow-wrap:anywhere;white-space:pre-wrap}
+.neck-admin-sliders {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(125px,100%),1fr));gap:6px 16px}
+.neck-admin-sliders label {display:grid;min-width:0;gap:1px;color:#354157;font-size:.86rem;font-weight:650}
+.neck-admin-sliders label > span {display:flex;align-items:baseline;justify-content:space-between;gap:7px}
+.neck-admin-sliders bdi {font-size:.8rem;color:#4c5e79;font-variant-numeric:tabular-nums}
+.neck-admin-sliders input {width:100%;min-width:0;min-height:34px;margin:0;accent-color:var(--cat-blue,#144ec3);cursor:pointer}
+.neck-admin-swatch {position:relative;display:grid;place-items:center;min-width:0;overflow:hidden;background:radial-gradient(ellipse at center,#34465f,#182638);border:1px solid #25364b;border-radius:8px}
+.neck-admin-swatch canvas {display:block;width:100%;height:auto;max-width:640px}
+.neck-admin-swatch .cat-help {position:absolute;max-width:100%;margin:0;padding:5px 9px;background:#1b2a3f;color:#f0f4fa;font-size:.85rem;text-align:center}
+.neck-admin-swatch .cat-help:empty {display:none}
+.neck-admin-actions {padding-block-start:10px;border-block-start:1px solid #d4ddea}
+.neck-admin-actions .neck-admin-remove {margin-inline-start:auto;color:#883347}
+.neck-admin-status {margin-block-end:0}
+@media(max-width:540px) {
+  .neck-admin-grid {grid-template-columns:minmax(0,1fr)}
+  .neck-admin-names {display:grid;gap:1px}
+  .neck-admin-list li {gap:5px 8px}
+  .neck-admin .cat-text-link {min-height:42px}
+  .neck-admin-actions .neck-admin-remove {margin-inline-start:0}
+  .neck-admin-sliders input {min-height:42px}
+}
