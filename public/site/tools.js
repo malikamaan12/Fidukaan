@@ -130,10 +130,11 @@ async function submitStudioEnquiry(event) {
 const originalRender=render;render=function(){releaseProductStudio();releaseProductStudio=()=>{};let page=location.hash.replace(/^#\/?/,'').split('/')[0];if(page==='admin'||page==='partners'){
     document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';
     const section=location.hash.split('/')[2];
+    const inventory=location.hash==='#/admin/inventory/report'?window.DukInventoryReport:staffChainInventory;
     if(page==='partners')app.innerHTML=partnersPage();
     else if(section==='partners')app.innerHTML=adminPartnersPage();
     else if(section==='catalogue')app.innerHTML=adminCataloguePage();
-    else if(section==='inventory')app.innerHTML=staffChainInventory.page();
+    else if(section==='inventory')app.innerHTML=inventory.page();
     else app.innerHTML=adminPage();
     document.getElementById('language').onclick=toggleStudioLanguage;
     if(page==='partners'||section==='partners'){
@@ -141,7 +142,7 @@ const originalRender=render;render=function(){releaseProductStudio();releaseProd
       if(typeof cleanup==='function')releaseProductStudio=cleanup;
     }
     else if(section==='catalogue')mountAdminCatalogue();
-    else if(section==='inventory')releaseProductStudio=staffChainInventory.mount();
+    else if(section==='inventory')releaseProductStudio=inventory.mount();
     else if(section==='enquiry' && /^#\/admin\/enquiry\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(location.hash)){
       const id=location.hash.split('/')[3];
       showEnquiry(id);

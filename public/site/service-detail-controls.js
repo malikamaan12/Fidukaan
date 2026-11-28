@@ -124,7 +124,8 @@ render=function() {
   const brand=studioText('Dukaan Qatar','دكان قطر');
   const name=services.find(s=>s.id===id);
   const titles={shop:page==='shop'?shopPageTitle(id,slug):'',builder:studioText('Design a gift','صمّم هديتك'),jewellery:studioText('Name necklace studio','استوديو قلادات الأسماء'),partners:studioText('Partner account','حساب الشريك'),contact:t().navContact,admin:L().admin};
-  document.title=(page==='admin'&&id==='partners'?studioText('Partner accounts','حسابات الشركاء'):page==='admin'&&id==='catalogue'?studioText('Product catalogue','كتالوج المنتجات'):page==='admin'&&id==='inventory'?studioText('Chain inventory','مخزون السلاسل'):page==='service'&&name?title(name):titles[page]||studioText('Personalised gifts, prints and decor','هدايا ومطبوعات وديكور حسب الطلب'))+' | '+brand;
+  const inventoryTitle=slug==='report'?studioText('Chain stock report','تقرير مخزون السلاسل'):studioText('Chain inventory','مخزون السلاسل');
+  document.title=(page==='admin'&&id==='partners'?studioText('Partner accounts','حسابات الشركاء'):page==='admin'&&id==='catalogue'?studioText('Product catalogue','كتالوج المنتجات'):page==='admin'&&id==='inventory'?inventoryTitle:page==='service'&&name?title(name):titles[page]||studioText('Personalised gifts, prints and decor','هدايا ومطبوعات وديكور حسب الطلب'))+' | '+brand;
   if(page==='service' && (id==='3d-printing' && slug==='model' || id==='uv-printing' && slug==='studio')){
     document.title=(id==='3d-printing'?studioText('3D print builder','مصمّم الطباعة ثلاثية الأبعاد'):studioText('UV print studio','استوديو طباعة UV'))+' | '+brand;
   }

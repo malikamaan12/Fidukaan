@@ -1,6 +1,7 @@
 import {env} from 'cloudflare:workers';
 import {isStudioAdmin} from '../../../../lib/admin-access';
 import {InventoryError,inventoryAction,inventoryCounts,inventoryPage} from '../../../../lib/chain-alerts';
+import {chainInventoryReport} from '../../../../lib/chain-report';
 import {chainHistoryCsv} from '../../../../lib/chain-history-csv';
 import {chainHistoryPage} from '../../../../lib/chain-history-read';
 import {chainAlertEmailReady} from '../../../../lib/chain-alert-mail';
@@ -14,6 +15,7 @@ export async function GET(request:Request){
   if(!env.DB)return json({error:'storage_unavailable'},503);
   try{
     const params=new URL(request.url).searchParams;
+    if(params.get('view')==='report')return await chainInventoryReport(env.DB,params);
     if(params.get('view')==='history'){
       const formats=params.getAll('format');
       if(formats.length===1 && formats[0]==='csv')return await chainHistoryCsv(env.DB,params);

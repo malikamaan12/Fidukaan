@@ -11,7 +11,7 @@ type Row={stream:Stream;event_id:string;kind:Kind;change:number|null;balance:num
   quote_id:string|null;enquiry_id:string|null;requirements:string|null};
 type Evidence={stock:number;first_kind:Kind|null;historical:number};
 
-function single(params:URLSearchParams,field:string) {
+export function inventoryQueryOption(params:URLSearchParams,field:string) {
   const values=params.getAll(field);
   if(values.length>1)throw new InventoryError('invalid_field',400,field);
   return values[0]??null;
@@ -47,12 +47,21 @@ function calendarDate(value:string|null,field:string) {
   return time;
 }
 
-function readFilters(params:URLSearchParams):Filters {
-  const from=single(params,'from'),to=single(params,'to'),kind=single(params,'kind')??'all';
+function dateBounds(from:string|null,to:string|null) {
   const first=calendarDate(from,'from'),last=calendarDate(to,'to');
   if(first!==null&&last!==null&&last<first)throw new InventoryError('invalid_field',400,'to');
+  return {start:first===null?null:qatarDayStart(first),end:last===null?null:qatarDayStart(last+day)};
+}
+
+export function chainReportDateBounds(from:string,to:string) {
+  return dateBounds(from||null,to||null);
+}
+
+function readFilters(params:URLSearchParams):Filters {
+  const from=inventoryQueryOption(params,'from'),to=inventoryQueryOption(params,'to'),kind=inventoryQueryOption(params,'kind')??'all';
+  const bounds=dateBounds(from,to);
   if(kind!=='all'&&!Object.hasOwn(chainMovementNames,kind))throw new InventoryError('invalid_field',400,'kind');
-  return {from,to,kind:kind as Filters['kind'],start:first===null?null:qatarDayStart(first),end:last===null?null:qatarDayStart(last+day)};
+  return {from,to,kind:kind as Filters['kind'],...bounds};
 }
 
 function encode(tuple:Tuple,filters:Filters,position:Position,version=2) {
@@ -155,8 +164,8 @@ function historicalSale(raw:string|null,tuple:Tuple) {
 
 export async function chainHistoryPage(db:D1Database,params:URLSearchParams,pageSize=20) {
   if(!Number.isSafeInteger(pageSize)||pageSize<1||pageSize>500)throw new RangeError('History page size must be between 1 and 500');
-  const tuple=validateTuple(single(params,'sku'),single(params,'key'));
-  const filters=readFilters(params),before=readCursor(tuple,filters,single(params,'before'));
+  const tuple=validateTuple(inventoryQueryOption(params,'sku'),inventoryQueryOption(params,'key'));
+  const filters=readFilters(params),before=readCursor(tuple,filters,inventoryQueryOption(params,'before'));
   const {query,args}=historyQuery(tuple,filters,before,pageSize);
   const [meta,page]=await db.batch([
     db.prepare(evidence).bind(tuple.sku,tuple.key),

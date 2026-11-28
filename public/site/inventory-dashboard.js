@@ -146,7 +146,8 @@ const staffChainInventory=(()=>{
     return `<main class="cat-page inv-page">${studioNavigation('#/admin',tr('Team workspace','مساحة الفريق'))}
       <div class="cat-wrap" data-inventory-dashboard>${teamNavigation('inventory')}
         <header class="cat-heading inv-heading"><h1>${tr('Chain inventory','مخزون السلاسل')}</h1>
-          <div class="inv-head-actions"><button class="cat-button" type="button" data-inventory-refresh>${tr('Refresh','تحديث')}</button>
+          <div class="inv-head-actions"><a class="cat-button cat-primary" href="#/admin/inventory/report" data-inventory-report-link>${tr('Stock report','تقرير المخزون')}</a>
+            <button class="cat-button" type="button" data-inventory-refresh>${tr('Refresh','تحديث')}</button>
           <button class="cat-button" type="button" data-inventory-jump aria-controls="inventory-notices" hidden>${tr('Stock alerts','تنبيهات المخزون')} <span data-inventory-unread></span></button></div></header>
         <p class="inv-feedback" data-inventory-status role="status">${tr('Loading inventory…','جارٍ تحميل المخزون…')}</p>
         <div data-inventory-access hidden><a class="cat-text-link" href="/signin-with-chatgpt?return_to=%2Fsite%2F%23%2Fadmin%2Finventory">${tr('Sign in with a team account','تسجيل الدخول بحساب الفريق')}</a></div>
