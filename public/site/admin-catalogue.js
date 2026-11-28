@@ -78,7 +78,7 @@ const dukaanCatalogueAdmin = (() => {
     element.setAttribute('role', error ? 'alert' : 'status');
   }
 
-  async function request(body) {
+  async function request(body,query) {
     const init = {cache:'no-store', credentials:'same-origin'};
     if (body) {
       init.method = 'POST';
@@ -88,7 +88,7 @@ const dukaanCatalogueAdmin = (() => {
         init.body = JSON.stringify(body);
       }
     }
-    const response = await fetch(endpoint, init);
+    const response = await fetch(query?endpoint+'?'+new URLSearchParams(query):endpoint, init);
     if (response.ok && body?.action === 'export') {
       if (!/^text\/csv\b/i.test(response.headers.get('content-type') || '')) throw new Error('invalid_export');
       return response.blob();
@@ -246,9 +246,11 @@ const dukaanCatalogueAdmin = (() => {
     return `<div class="cat-actions">
       <button type="button" class="cat-button cat-primary" data-catalogue-new>${t('Add product','أضف منتجاً')}</button>
       <button type="button" class="cat-button" data-catalogue-categories aria-expanded="false" aria-controls="cat-category-panel">${t('Manage categories','إدارة الفئات')}</button>
+      <button type="button" class="cat-button" data-catalogue-history-toggle aria-expanded="false" aria-controls="cat-move-history">${t('Move history','سجل النقل')}</button>
       <button type="button" class="cat-button" data-catalogue-import aria-expanded="false" aria-controls="cat-import-panel">${t('Import CSV','استيراد CSV')}</button>
     </div>
     ${categoryManagerMarkup()}
+    <section id="cat-move-history" class="cat-panel cat-history" data-catalogue-history aria-labelledby="cat-history-title" hidden></section>
     <section class="cat-panel cat-import-panel" id="cat-import-panel" hidden>
       <h2>${t('Import products','استيراد منتجات')}</h2>
       <p class="cat-help">${t('Use one row per product, up to 100 rows. For new SKUs leave the revision empty. For updates, use the revision shown in the product editor.', 'استخدم صفاً لكل منتج وبحد أقصى ١٠٠ صف. اترك الإصدار فارغاً للمنتجات الجديدة. للتحديث استخدم رقم الإصدار الظاهر في محرّر المنتج.')}</p>
@@ -392,7 +394,7 @@ const dukaanCatalogueAdmin = (() => {
     return `<div class="cat-editor-head"><div><h2 id="cat-editor-title" tabindex="-1">${existing?t('Edit product','تعديل المنتج'):t('New product','منتج جديد')}</h2>
       ${existing?`<p class="cat-revision"><bdi>${html(draft.sku)}</bdi> · ${t('Revision ','الإصدار ')}${numberText(draft.revision)}</p>`:''}</div>
       <button type="button" class="cat-text-link cat-browse" data-catalogue-browse>${t('Product list','قائمة المنتجات')}</button></div>
-      <div class="cat-message" data-catalogue-stale-editor hidden>${t('The category move was saved. Reload this product’s details to continue editing.','تم حفظ نقل الفئة. حمّل أحدث بيانات هذا المنتج لمواصلة تعديله.')}
+      <div class="cat-message" data-catalogue-stale-editor hidden>${t('The category change was saved. Reload this product’s details to continue editing.','تم حفظ تغيير الفئة. حمّل أحدث بيانات هذا المنتج لمواصلة تعديله.')}
         <button type="button" class="cat-text-link" data-catalogue-refresh-editor>${t('Reload product details','تحميل أحدث بيانات المنتج')}</button></div>
       <form data-catalogue-form novalidate><fieldset class="cat-form-controls">
         <div class="cat-identity">
@@ -480,6 +482,7 @@ const dukaanCatalogueAdmin = (() => {
     const move=savedState?.move||{selected:new Map(),categoryId:null,subcategoryId:null,notice:null,needsLatest:false,missing:[]};
     const staleProducts=new Set();
     let listedRows=[],selectedInFilter=0;
+    let historyPanel;
     const bulkPanel = find('#cat-import-panel');
     const bulkStatus = find('[data-catalogue-import-status]');
     const confirmImport = find('[data-catalogue-import-confirm]');
@@ -541,11 +544,12 @@ const dukaanCatalogueAdmin = (() => {
         details.querySelector('p').textContent=skuList.join(', ');
       }else details.open=false;
       const refreshNote=find('[data-catalogue-move-stale]');
-      const refreshMessage=move.refreshFailed&&staleProducts.size?t('The move was saved. The latest product details could not be loaded. Reload them to edit the affected SKUs.','تم حفظ النقل. تعذّر تحميل أحدث بيانات المنتجات. أعد تحميلها لتعديل الرموز المعنيّة.'):
+      const refreshMessage=move.refreshFailed&&move.undoRefreshPending?t('The undo was recorded. Reload product details to see the latest catalogue.','سُجّل التراجع. أعد تحميل بيانات المنتجات لعرض أحدث نسخة من الكتالوج.'):
+        move.refreshFailed&&staleProducts.size?t('The move was saved. The latest product details could not be loaded. Reload them to edit the affected SKUs.','تم حفظ النقل. تعذّر تحميل أحدث بيانات المنتجات. أعد تحميلها لتعديل الرموز المعنيّة.'):
         move.refreshFailed&&move.needsLatest?t('The latest product details could not be loaded. Try reloading them again.','تعذّر تحميل أحدث بيانات المنتجات. أعد محاولة التحميل.'):'';
       refreshNote.hidden=!refreshMessage;
       if(refreshNote.textContent!==refreshMessage)refreshNote.textContent=refreshMessage;
-      find('[data-catalogue-move-refresh]').hidden=!move.needsLatest&&!staleProducts.size;
+      find('[data-catalogue-move-refresh]').hidden=!move.needsLatest&&!staleProducts.size&&!move.undoRefreshPending;
     }
 
     const pageRows=()=>listedRows.slice(listPage*pageSize,(listPage+1)*pageSize);
@@ -623,7 +627,7 @@ const dukaanCatalogueAdmin = (() => {
         move.refreshFailed=true;throw error;
       }
       if(!root.isConnected)return;
-      move.refreshFailed=false;
+      move.refreshFailed=false;move.undoRefreshPending=false;historyPanel?.catalogueReloaded();
       products=latest.products;
       const current=draft.revision!==null?bySku(draft.sku):null;
       const refreshEditor=current&&!dirty&&!photoPending&&!customEditor?.pending()&&(staleProducts.has(current.sku)||current.revision!==draft.revision);
@@ -641,6 +645,47 @@ const dukaanCatalogueAdmin = (() => {
       finally{busy=false;if(root.isConnected)locks();}
     }
 
+    // History and bulk moves return only category fields. Keep form revisions tied to complete records.
+    function applyCategoryPatches(rows) {
+      const patches=new Map(rows.map(row=>[row.sku,row]));
+      for(const item of products){
+        const patch=patches.get(item.sku);
+        if(patch){item.categoryId=patch.categoryId;item.subcategoryId=patch.subcategoryId;staleProducts.add(item.sku);}
+      }
+    }
+
+    async function undoCatalogueMove(moveId,hasSku) {
+      if(busy)throw new Error('catalogue_busy');
+      busy=true;locks();
+      try{
+        if(draft.revision!==null&&(dirty||photoPending||customEditor?.pending())){
+          let affected;
+          try{affected=await hasSku(draft.sku);}
+          catch{throw new Error('history_unavailable');}
+          if(affected)throw Object.assign(new Error('dirty_editor'),{sku:draft.sku});
+        }
+        if(!root.isConnected)throw new Error('history_unavailable');
+        const result=await request({action:'undoMove',moveId});
+        if(result.moveId!==moveId||!Array.isArray(result.products)||!Number.isInteger(result.restored)||!Number.isFinite(result.undoneAt))throw new Error('invalid_undo_response');
+        window.dispatchEvent(new Event('dukaan-catalogue-changed'));
+        if(!root.isConnected)return result;
+        applyCategoryPatches(result.products);move.notice=null;move.undoRefreshPending=true;
+        const cleanDraftSku=draft.revision!==null&&!dirty&&!photoPending&&!customEditor?.pending()?draft.sku:null;
+        try{await refreshMoveProducts();}
+        catch{
+          // A replay may return no patches. Affected open forms keep their original revision during recovery.
+          if(cleanDraftSku&&result.alreadyUndone&&!result.products.length){
+            try{if(await hasSku(cleanDraftSku))staleProducts.add(cleanDraftSku);}
+            catch{staleProducts.add(cleanDraftSku);}
+          }
+          if(root.isConnected){drawList();drawMoveNotice();}
+        }
+        return {...result,refreshFailed:move.refreshFailed};
+      }finally{
+        busy=false;if(root.isConnected)locks();
+      }
+    }
+
     async function moveProducts() {
       drawMoveAction();
       if(find('[data-catalogue-move]').disabled)return;
@@ -653,12 +698,8 @@ const dukaanCatalogueAdmin = (() => {
         if(!Array.isArray(result.products)||result.products.length!==items.length||!Number.isInteger(result.moved)||!Number.isInteger(result.unchanged))throw new Error('invalid_bulk_response');
         window.dispatchEvent(new Event('dukaan-catalogue-changed'));
         if(!root.isConnected)return;
-        // A replay can return a newer revision with just a category path. Only a full record may rebase an editor.
-        const patches=new Map(result.products.map(row=>[row.sku,row]));
-        for(const item of products){
-          const patch=patches.get(item.sku);
-          if(patch){item.categoryId=patch.categoryId;item.subcategoryId=patch.subcategoryId;staleProducts.add(item.sku);}
-        }
+        applyCategoryPatches(result.products);
+        if(result.moveId)historyPanel?.newMove();
         move.selected.clear();move.missing=[];move.needsLatest=false;
         move.notice={kind:'saved',moved:result.moved,unchanged:result.unchanged,names:[parent.name,...(child?[child.name]:[])]};
         drawList();drawMoveNotice();
@@ -833,10 +874,10 @@ const dukaanCatalogueAdmin = (() => {
       readFields();
       captureManagerNames();
       return {draft, dirty, listPage, exportBatch, search:search.value, collection:collection.value, status:status.value,promotion:promotion.value,
-        move,staleProducts,
+        move,staleProducts,moveHistory:historyPanel?.snapshot(),
         categoryFilter:categoryFilter.value,subcategoryFilter:subcategoryFilter.value,categoryManager:manager,categoryOpen:!categoryPanel.hidden,
         bulkOpen:!bulkPanel.hidden, csvFile};
-    }, release:()=>{customEditor?.();releasePhoto();}};
+    }, release:()=>{customEditor?.();historyPanel?.release();releasePhoto();}};
 
     function matchingProducts() {
       const needle = shopSearchText(search.value);
@@ -977,6 +1018,7 @@ const dukaanCatalogueAdmin = (() => {
 
     function locks() {
       const form = getForm();
+      historyPanel?.sync(busy);
       const staleEditor=draft.revision!==null&&staleProducts.has(draft.sku);
       form.querySelector('.cat-form-controls').disabled = busy||staleEditor;
       find('[data-catalogue-stale-editor]').hidden=!staleEditor;
@@ -1267,7 +1309,7 @@ const dukaanCatalogueAdmin = (() => {
         const data = await request();
         if (!root.isConnected) return;
         products = data.products;
-        staleProducts.clear();reconcileSelection(move.needsLatest);drawMoveNotice();
+        staleProducts.clear();move.undoRefreshPending=false;move.refreshFailed=false;historyPanel?.catalogueReloaded();reconcileSelection(move.needsLatest);drawMoveNotice();
         applyTaxonomy(data.taxonomy);
         const saved = bySku(sku);
         if (saved) {
@@ -1322,7 +1364,7 @@ const dukaanCatalogueAdmin = (() => {
             const data = await request();
             if (!root.isConnected) return;
             products = data.products;
-            staleProducts.clear();reconcileSelection(move.needsLatest);drawMoveNotice();
+            staleProducts.clear();move.undoRefreshPending=false;move.refreshFailed=false;historyPanel?.catalogueReloaded();reconcileSelection(move.needsLatest);drawMoveNotice();
             applyTaxonomy(data.taxonomy);
             if (!dirty && !customEditor?.pending() && draft.revision !== null) selectProduct(bySku(draft.sku) || products[0],false);
             else drawList();
@@ -1486,7 +1528,9 @@ const dukaanCatalogueAdmin = (() => {
       }
     },true);
     drawCategoryFilters(savedState?.categoryFilter||'',savedState?.subcategoryFilter||'');
-    move.refreshFailed=false;drawMoveDestination();reconcileSelection(move.needsLatest);drawMoveNotice();
+    historyPanel=window.DukaanCatalogueMoveHistory?.mount(root,{lang,t,html,saved:savedState?.moveHistory,
+      read:params=>request(undefined,{view:'moveHistory',...params}),undo:undoCatalogueMove});
+    move.refreshFailed=false;move.undoRefreshPending=false;drawMoveDestination();reconcileSelection(move.needsLatest);drawMoveNotice();
     drawCategoryManager();
     categoryPanel.hidden=!savedState?.categoryOpen;
     find('[data-catalogue-categories]').setAttribute('aria-expanded',String(!categoryPanel.hidden));

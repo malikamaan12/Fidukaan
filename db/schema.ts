@@ -32,6 +32,30 @@ export const shopCatalogueTaxonomy = sqliteTable('shop_catalogue_taxonomy', {
   categories: text('categories').notNull()
 });
 
+export const shopCatalogueMoves = sqliteTable('shop_catalogue_moves', {
+  id: text('id').primaryKey(),
+  createdAt: integer('created_at').notNull(),
+  destination: text('destination').notNull(),
+  movedCount: integer('moved_count').notNull(),
+  unchangedCount: integer('unchanged_count').notNull(),
+  undoneAt: integer('undone_at')
+}, t => [index('catalogue_moves_date').on(t.createdAt, t.id)]);
+
+export const shopCatalogueMoveItems = sqliteTable('shop_catalogue_move_items', {
+  moveId: text('move_id').notNull().references(() => shopCatalogueMoves.id),
+  skuKey: text('sku_key').notNull(),
+  sku: text('sku').notNull(),
+  nameEn: text('name_en').notNull(),
+  nameAr: text('name_ar').notNull(),
+  fromPath: text('from_path').notNull(),
+  movedRevision: integer('moved_revision').notNull(),
+  undoneRevision: integer('undone_revision')
+}, t => [
+  primaryKey({columns: [t.moveId, t.skuKey]}),
+  uniqueIndex('catalogue_item_move_revision').on(t.skuKey, t.movedRevision),
+  index('catalogue_item_undo_revision').on(t.skuKey, t.undoneRevision)
+]);
+
 // The cover stays on the version. Each extra position is a photo or the underlying template image.
 export const shopProductGallery = sqliteTable('shop_product_gallery', {
   skuKey: text('sku_key').notNull(),

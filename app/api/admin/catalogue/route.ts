@@ -1,7 +1,8 @@
 import { env } from 'cloudflare:workers';
 import { notifyAfterChainStock } from '../../../../lib/chain-alert-mail';
 import { isStudioAdmin } from '../../../../lib/admin-access';
-import { moveCatalogueProducts,CatalogueMoveConflict } from '../../../../lib/catalogue-bulk-move';
+import { moveCatalogueProducts,undoCatalogueMove,CatalogueMoveConflict } from '../../../../lib/catalogue-bulk-move';
+import { readMoveHistory } from '../../../../lib/catalogue-move-history';
 import { saveCategory } from '../../../../lib/catalogue-categories';
 import { CatalogueError,catalogueWithTaxonomy,currentCatalogue,currentChainCounts,photoPublication,prepareEdits,templateProducts,writeEdits } from '../../../../lib/catalogue-store';
 import { readCatalogueCsv,exportCatalogueCsv } from '../../../../lib/catalogue-import';
@@ -25,10 +26,12 @@ function failure(error:unknown) {
   if(error instanceof CatalogueError)return json({error:error.code,field:error.field,row:error.row},error.status);
   return json({error:'storage_unavailable'},503);
 }
-export async function GET() {
+export async function GET(request:Request) {
   if(!await isStudioAdmin())return denied();
   if(!env.DB)return json({error:'storage_unavailable'},503);
   try {
+    const url=new URL(request.url);
+    if(url.searchParams.get('view')==='moveHistory')return json(await readMoveHistory(env.DB,url));
     const {products,taxonomy}=await catalogueWithTaxonomy(env.DB,true);
     return json({products:Array.from(products.values()),templates:templateProducts(),taxonomy});
   } catch(error){return failure(error);}
@@ -84,6 +87,10 @@ export async function POST(request:Request) {
   try {
     const {payload,photo,csv,files}=await readRequest(request);
     if(!payload || typeof payload!=='object')throw new CatalogueError('invalid_field',400,'payload');
+    if(payload.action==='undoMove'){
+      if(photo||csv||files.length)throw new CatalogueError('invalid_field',400,'payload');
+      return json(await undoCatalogueMove(env.DB,payload.moveId));
+    }
     if(payload.action==='moveProducts'){
       if(photo||csv||files.length)throw new CatalogueError('invalid_field',400,'payload');
       return json(await moveCatalogueProducts(env.DB,payload));

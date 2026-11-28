@@ -148,6 +148,13 @@
       "when": 1795860891629,
       "tag": "0020_catalogue_categories",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1795869021544,
+      "tag": "0021_catalogue_move_history",
+      "breakpoints": true
     }
   ]
 }
