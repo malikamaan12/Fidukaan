@@ -15,6 +15,18 @@
   };
   const metals={gold:['Yellow gold','ذهبي أصفر'],silver:['Silver','فضي'],rose:['Rose gold','ذهبي وردي']};
   const defaults={pattern:'cable',width:100,length:100,thickness:100};
+  const builtInChains=['cable','curb','figaro','ball'];
+  const photoDefaults={x:50,y:65,width:28};
+  const photoControls={
+    x:{label:['Pendant centre from left','مركز التعليقة من اليسار'],min:0,max:100},
+    y:{label:['Pendant top from image top','موضع أعلى التعليقة من أعلى الصورة'],min:0,max:100},
+    width:{label:['Pendant width in photo','عرض التعليقة في الصورة'],min:5,max:75}
+  };
+  const assetTypes={
+    photo:{bytes:5*1024*1024,accept:'image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp'},
+    model:{bytes:8*1024*1024,accept:'.glb,.stl,model/gltf-binary,model/stl'}
+  };
+  const modelModes={whole:['Complete chain','سلسلة كاملة'],repeat:['Repeating segment','جزء يتكرّر']};
   const fontFormats=['ttf','otf','woff','woff2'];
   const maxFontBytes=2*1024*1024;
   const idPattern=/^custom-[a-f0-9]{32}$/, fontPattern=/^[a-f0-9]{64}$/;
@@ -26,6 +38,10 @@
   const tr=(locale,en,ar)=>locale==='ar'?ar:en;
   const currentOptions=(draft,group)=>draft.necklaceOptions?.[group]||{};
   const entries=(draft,group)=>Object.entries(currentOptions(draft,group)).filter(([code])=>idPattern.test(code));
+  const builtIn=(group,code)=>group==='chainStyle'&&builtInChains.includes(code);
+  const originalChain=code=>({label:[...(ServiceQuotes.chainStyles?.[code]||patterns[code])],profile:{...defaults,pattern:code}});
+  const optionFor=(draft,group,code)=>currentOptions(draft,group)[code]||(builtIn(group,code)?originalChain(code):null);
+  const slot=(key='')=>({original:key,key,previous:null,file:null,state:'',error:'',controller:null});
   const priceKey=(group,code)=>group+'-'+code;
   const charge=(draft,group,code)=>String(draft.feeInputs?.[priceKey(group,code)]??(draft.necklaceRatesMinor?.[group]?.[code]??0)/100);
   function minor(raw) {
@@ -46,8 +62,12 @@
   function selectOptions(options,current,t) {
     return Object.entries(options).map(([key,label])=>`<option value="${escape(key)}" ${current===key?'selected':''}>${escape(t(...label))}</option>`).join('');
   }
-  function signature(e) {return JSON.stringify([e.names,e.price,e.profile]);}
-  function changed(e) {return !!e&&(!!e.file||e.initial!==signature(e));}
+  function signature(e) {
+    return JSON.stringify([e.names,e.price,e.profile,e.assets?.photo.key,e.assets?.photo.key?e.fit:null,
+      e.assets?.model.key,e.assets?.model.key?[e.mode,e.turn]:null]);
+  }
+  function changed(e) {return !!e&&(!!e.file||!!e.assets?.photo.file||!!e.assets?.model.file||e.initial!==signature(e));}
+  function stopUploads(e) {e.controller?.abort();e.assets?.photo.controller?.abort();e.assets?.model.controller?.abort();}
   function getSwatch() {
     if(!swatchModule)swatchModule=import('./interactive/jewellery.js').catch(error=>{swatchModule=null;throw error;});
     return swatchModule;
@@ -74,7 +94,7 @@
     if(!draft||(draft.template&&draft.template!=='name-necklace'))return '';
     const s=session(draft),t=(en,ar)=>tr(language(locale),en,ar);
     return `<fieldset class="neck-admin" data-neck-admin><legend>${t('Custom fonts and chains','خطوط وسلاسل مخصّصة')}</legend>
-      <p class="cat-help">${t('Add options for this necklace. Save the product to publish your changes.','أضف خيارات لهذه القلادة. احفظ المنتج لنشر تعديلاتك.')}</p>
+      <p class="cat-help">${t('Add fonts and customise chain styles for this necklace. Save the product to publish your changes.','أضف خطوطاً وخصّص أنماط السلاسل لهذه القلادة. احفظ المنتج لنشر تعديلاتك.')}</p>
       <div class="neck-admin-tools"><label class="cat-field">${t('Option type','نوع الخيار')}<select data-neck-admin-group>${selectOptions(groups,s.group,t)}</select></label>
         <button type="button" class="cat-button" data-neck-admin-add>${t('Add option','إضافة خيار')}</button></div>
       <div data-neck-admin-list></div><div data-neck-admin-editor></div>
@@ -93,41 +113,49 @@
     const groupSelect=find('[data-neck-admin-group]'),newButton=find('[data-neck-admin-add]');
     const list=find('[data-neck-admin-list]'),host=find('[data-neck-admin-editor]'),status=find('[data-neck-admin-status]');
     let alive=true,canvasFrame=0,canvasSequence=0,fontSequence=0,localFace=null,previewSource=null,previewReady=false,previewError=false;
+    let photoView=null,photoKey='',photoSettings='',photoSeq=0,photoState='',modelVersion=0,modelSignature='',modelState='';
     const active=()=>alive&&el.isConnected;
 
     function say(message,error=false) {
       status.setAttribute('role',error?'alert':'status');status.classList.toggle('cat-error',error);status.textContent=message;
     }
     function newEdit(code=null) {
-      const existing=code?currentOptions(draft,s.group)[code]:null;
+      const existing=code?optionFor(draft,s.group,code):null;
       if(s.edit||code&&!existing||!code&&entries(draft,s.group).length>=24)return;
-      const e={group:s.group,code:code||optionId(),existing:!!existing,names:[...(existing?.label||['',''])],
+      const e={group:s.group,code:code||optionId(),existing:!!existing,builtIn:builtIn(s.group,code),names:[...(existing?.label||['',''])],
         price:existing?charge(draft,s.group,code):'0',profile:{...defaults,...existing?.profile},
         originalKey:existing?.fontKey||'',file:null,uploadedKey:'',uploadState:'',uploadError:'',controller:null,
         sample:s.group==='arabicFont'?'نور':'Noor',metal:'gold'};
+      if(s.group==='chainStyle'){
+        e.assets={photo:slot(existing?.photoKey),model:slot(existing?.modelKey)};
+        e.fit={...photoDefaults,...existing?.photoFit};e.mode=existing?.modelMode||'whole';
+        e.turn=existing?.modelTurn||0;e.photoName=null;
+        e.originalFit={...e.fit};e.originalMode=e.mode;e.originalTurn=e.turn;
+      }
       e.initial=signature(e);s.edit=e;say('');render();
       find('[data-neck-admin-name="'+lang+'"]')?.focus();
     }
     function cancel() {
       const e=s.edit;if(!e)return;
-      e.controller?.abort();s.edit=null;say('');render();focusRow(e.code);
+      stopUploads(e);s.edit=null;say('');render();focusRow(e.code);
     }
     function focusRow(code) {
       const row=[...list.querySelectorAll('[data-neck-admin-edit]')].find(b=>b.dataset.neckAdminEdit===code);
       (row||newButton).focus();
     }
     function drawList() {
-      const rows=entries(draft,s.group);groupSelect.value=s.group;groupSelect.disabled=!!s.edit;
-      newButton.disabled=!!s.edit||rows.length>=24;
+      const custom=entries(draft,s.group),rows=s.group==='chainStyle'?[...builtInChains.map(code=>[code,optionFor(draft,s.group,code)]),...custom]:custom;
+      groupSelect.value=s.group;groupSelect.disabled=!!s.edit;newButton.disabled=!!s.edit||custom.length>=24;
       newButton.textContent=s.group==='chainStyle'?t('Add chain style','إضافة نمط سلسلة'):t('Add font','إضافة خط');
       if(!rows.length){list.innerHTML=`<p class="cat-help neck-admin-empty">${s.group==='chainStyle'?t('No custom chain styles yet.','لا توجد أنماط سلاسل مخصّصة بعد.'):t('No custom fonts of this type yet.','لا توجد خطوط مخصّصة من هذا النوع بعد.')}</p>`;return;}
       list.innerHTML=`<ul role="list" class="neck-admin-list">${rows.map(([code,def])=>{
         const price=minor(charge(draft,s.group,code)),labels=Array.isArray(def?.label)?def.label:['',''];
         const names=lang==='ar'?[['ar',labels[1]],['en',labels[0]]]:[['en',labels[0]],['ar',labels[1]]];
-        return `<li><div class="neck-admin-names">${names.map(([l,v])=>`<bdi lang="${l}" dir="${l==='ar'?'rtl':'ltr'}">${escape(v)}</bdi>`).join('')}</div>
+        const media=[def.photoKey?t('Photo','صورة'):'',def.modelKey?t('3D model','نموذج ثلاثي الأبعاد'):''].filter(Boolean);
+        return `<li><div class="neck-admin-names">${names.map(([l,v])=>`<bdi lang="${l}" dir="${l==='ar'?'rtl':'ltr'}">${escape(v)}</bdi>`).join('')}${media.length?`<small class="neck-admin-attached">${media.join(' · ')}</small>`:''}</div>
           <span class="neck-admin-price"><bdi>${price==null?'—':escape(money.format(price/100))}</bdi></span>
           <button type="button" class="cat-text-link" data-neck-admin-edit="${code}" aria-label="${escape(t('Edit ','تعديل ')+(lang==='ar'?labels[1]:labels[0]))}" ${s.edit?'disabled':''}>${t('Edit','تعديل')}</button></li>`;
-      }).join('')}</ul>${rows.length>=24?`<p class="cat-help">${t('All 24 option slots in this group are in use.','استُخدمت الخيارات الـ٢٤ المتاحة لهذه المجموعة.')}</p>`:''}`;
+      }).join('')}</ul>${custom.length>=24?`<p class="cat-help">${t('All 24 custom option slots in this group are in use.','استُخدمت الخيارات المخصّصة الـ٢٤ المتاحة لهذه المجموعة.')}</p>`:''}`;
     }
 
     function fontFields(e) {
@@ -146,15 +174,47 @@
           <button type="button" class="cat-text-link" data-neck-admin-preview-retry hidden>${t('Retry preview','إعادة تحميل المعاينة')}</button></div></div>`;
     }
 
+    function chainAttachment(e,kind) {
+      const photo=kind==='photo',asset=e.assets[kind],id=s.id+'-'+kind;
+      const title=photo?t('Reference photo','صورة السلسلة'):t('3D chain model','نموذج السلسلة ثلاثي الأبعاد');
+      const help=photo?t('Use a front-facing photo with space for the pendant. JPEG, PNG or WebP, up to 5 MiB and 20 megapixels.',
+        'استخدم صورة أمامية مع مساحة للتعليقة. صور JPEG أو PNG أو WebP حتى ٥ ميبيبايت و٢٠ ميغابكسل.'):
+        t('Upload a static, self-contained GLB or STL, up to 8 MiB and 80,000 triangles. Lay a whole chain flat with the pendant opening at the bottom, or use a short straight link segment to repeat.',
+          'ارفع ملف GLB أو STL ثابتاً ومكتفياً بذاته، حتى ٨ ميبيبايت و٨٠ ألف مثلث. ضع السلسلة الكاملة بشكل مسطّح وفتحة التعليقة في الأسفل، أو استخدم جزءاً مستقيماً قصيراً لتكراره.');
+      return `<fieldset class="neck-admin-asset" data-neck-admin-attachment="${kind}"><legend>${title}</legend>
+        <p id="${id}-help" class="cat-help">${help}</p><div class="neck-admin-asset-tools">
+        <label class="cat-field"><span class="cat-file-picker"><span data-neck-admin-file-label="${kind}">${photo?t('Choose photo','اختيار صورة'):t('Choose model','اختيار نموذج')}</span>
+          <input type="file" data-neck-admin-asset="${kind}" accept="${assetTypes[kind].accept}" aria-describedby="${id}-help"></span></label>
+        <button type="button" class="cat-text-link" data-neck-admin-asset-discard="${kind}" hidden>${t('Discard upload','إلغاء الرفع')}</button>
+        <button type="button" class="cat-text-link" data-neck-admin-asset-remove="${kind}" hidden>${photo?t('Remove photo','إزالة الصورة'):t('Remove model','إزالة النموذج')}</button>
+        <button type="button" class="cat-text-link" data-neck-admin-asset-restore="${kind}" hidden>${photo?t('Restore saved photo','استعادة الصورة المحفوظة'):t('Restore saved model','استعادة النموذج المحفوظ')}</button>
+        <button type="button" class="cat-text-link" data-neck-admin-asset-retry="${kind}" hidden>${t('Retry upload','إعادة محاولة الرفع')}</button></div>
+        <p class="neck-admin-asset-status" data-neck-admin-asset-status="${kind}" role="status"></p>
+        ${photo?`<div class="neck-admin-reference" data-neck-admin-asset-controls="photo" ${asset.key?'':'hidden'}>
+          <label class="cat-field">${t('Name on pendant','الاسم على التعليقة')}<input type="text" data-neck-admin-photo-name maxlength="80" dir="auto" value="${escape(e.photoName??t('Noor','نور'))}" autocomplete="off"></label>
+          <div class="neck-admin-sliders">${Object.entries(photoControls).map(([key,def])=>`<label><span>${t(...def.label)} <bdi data-neck-admin-fit-value="${key}">${number.format(e.fit[key])}${t('%','٪')}</bdi></span>
+            <input type="range" dir="ltr" data-neck-admin-photo-fit="${key}" min="${def.min}" max="${def.max}" step="1" value="${Number(e.fit[key])}" aria-valuetext="${number.format(e.fit[key])}${t('%','٪')}"></label>`).join('')}</div>
+          <div class="neck-admin-ref-image" data-neck-admin-photo-preview></div></div>`:
+        `<div data-neck-admin-asset-controls="model" class="neck-admin-model" ${asset.key?'':'hidden'}>
+          <div class="neck-admin-grid"><label class="cat-field">${t('Use uploaded model as','استخدام النموذج المرفوع كـ')}<select data-neck-admin-model-mode>${selectOptions(modelModes,e.mode,t)}</select></label>
+          <label class="cat-field">${t('Model alignment','محاذاة النموذج')}<select data-neck-admin-model-turn>${[0,90,180,270].map(angle=>`<option value="${angle}" ${e.turn===angle?'selected':''}>${number.format(angle)}°</option>`).join('')}</select></label></div>
+          <div class="neck-admin-swatch"><canvas width="640" height="256" role="img" aria-label="${t('Uploaded model preview','معاينة النموذج المرفوع')}" data-neck-admin-model-preview></canvas></div></div>`}
+        <p class="neck-admin-asset-status" data-neck-admin-render-status="${kind}" role="status"></p>
+        <button type="button" class="cat-text-link" data-neck-admin-render-retry="${kind}" hidden>${t('Retry preview','إعادة تحميل المعاينة')}</button></fieldset>`;
+    }
+
     function chainFields(e) {
       return `<div class="neck-admin-chain"><div class="neck-admin-grid"><label class="cat-field">${t('Link pattern','نمط الحلقات')}
         <select data-neck-admin-pattern>${selectOptions(patterns,e.profile.pattern,t)}</select></label>
         <label class="cat-field">${t('Preview metal','لون المعدن للمعاينة')}<select data-neck-admin-metal>${selectOptions(metals,e.metal,t)}</select></label></div>
         <div class="neck-admin-sliders">${Object.entries(dimensions).map(([key,def])=>`<label><span>${t(...def.label)} <bdi data-neck-admin-value="${key}">${number.format(e.profile[key])}${t('%','٪')}</bdi></span>
           <input type="range" data-neck-admin-dimension="${key}" min="${def.min}" max="${def.max}" step="1" value="${Number(e.profile[key])}" aria-valuetext="${number.format(e.profile[key])}${t('%','٪')}"></label>`).join('')}</div>
-        <div class="neck-admin-swatch"><canvas width="640" height="184" role="img" aria-label="${t('Chain preview','معاينة السلسلة')}" data-neck-admin-chain-preview></canvas>
+        <p class="neck-admin-preview-label">${t('Link pattern preview','معاينة نمط الحلقات')}</p>
+        <div class="neck-admin-swatch"><canvas width="640" height="184" role="img" aria-label="${t('Link pattern preview','معاينة نمط الحلقات')}" data-neck-admin-chain-preview></canvas>
         <p class="cat-help" data-neck-admin-chain-status role="status"></p></div>
-        <button type="button" class="cat-text-link" data-neck-admin-chain-retry hidden>${t('Retry preview','إعادة تحميل المعاينة')}</button></div>`;
+        <button type="button" class="cat-text-link" data-neck-admin-chain-retry hidden>${t('Retry preview','إعادة تحميل المعاينة')}</button>
+        ${chainAttachment(e,'photo')}${chainAttachment(e,'model')}
+        ${e.builtIn?`<button type="button" class="cat-text-link" data-neck-admin-chain-default>${t('Restore original chain design','استعادة تصميم السلسلة الأصلي')}</button>`:''}</div>`;
     }
 
     function drawEditor() {
@@ -171,10 +231,164 @@
         ${e.group==='chainStyle'?chainFields(e):fontFields(e)}
         <div class="neck-admin-actions"><button type="button" class="cat-button cat-primary" data-neck-admin-apply>${e.existing?t('Apply changes','تطبيق التعديلات'):t('Add option','إضافة الخيار')}</button>
         <button type="button" class="cat-button" data-neck-admin-cancel>${t('Cancel','إلغاء')}</button>
-        ${e.existing?`<button type="button" class="cat-text-link neck-admin-remove" data-neck-admin-remove>${t('Remove option','إزالة الخيار')}</button>`:''}</div></section>`;
-      if(e.group==='chainStyle')drawChain();else updateFont();
+        ${e.existing&&!e.builtIn?`<button type="button" class="cat-text-link neck-admin-remove" data-neck-admin-remove>${t('Remove option','إزالة الخيار')}</button>`:''}</div></section>`;
+      if(e.group==='chainStyle'){drawChain();updateAssets();}else updateFont();
     }
     function render() {drawList();drawEditor();}
+
+    function assetError(kind,code) {
+      if(code==='not_authorized')return t('Sign in with a staff account to upload this file.','سجّل الدخول بحساب فريق مخوّل لرفع الملف.');
+      if(code==='storage_unavailable')return t('The file could not be stored. Retry the upload.','تعذّر حفظ الملف. أعد محاولة الرفع.');
+      if(code==='asset_too_large')return kind==='photo'?t('Choose a photo of 5 MiB or less.','اختر صورة بحجم ٥ ميبيبايت أو أقل.'):
+        t('Choose a model of 8 MiB or less.','اختر نموذجاً بحجم ٨ ميبيبايت أو أقل.');
+      if(code==='model_too_complex')return t('Simplify the mesh and scene, up to 80,000 triangles.','بسّط المجسّم والمشهد إلى ٨٠ ألف مثلث كحد أقصى.');
+      if(code==='unsupported_model')return t('Export a static, self-contained triangle mesh as GLB or STL.','صدّر مجسّماً مثلثياً ثابتاً ومكتفياً بذاته بصيغة GLB أو STL.');
+      if(code==='invalid_photo'||kind==='photo'&&code==='invalid_field')return t('Choose a valid JPEG, PNG or WebP image of up to 20 megapixels.','اختر صورة JPEG أو PNG أو WebP صالحة بدقّة لا تتجاوز ٢٠ ميغابكسل.');
+      if(code==='invalid_model'||kind==='model'&&code==='invalid_field')return t('Choose a readable GLB or STL triangle mesh.','اختر مجسّماً مثلثياً بصيغة GLB أو STL يمكن قراءته.');
+      return t('The upload could not be confirmed. Try again.','تعذّر تأكيد الرفع. حاول مجدداً.');
+    }
+    function attachmentSettings(e,kind) {
+      return kind==='photo'?{fit:{...e.fit}}:{mode:e.mode,turn:e.turn};
+    }
+    async function uploadAsset(e,kind,file) {
+      const a=e.assets[kind];
+      if(!a.file||a.state==='ready')a.previous={key:a.key,...attachmentSettings(e,kind)};
+      a.controller?.abort();
+      const controller=new AbortController();a.controller=controller;
+      a.file=file;a.key='';a.state='uploading';a.error='';s.update?.();
+      try {
+        if(!file.size)throw Error(kind==='photo'?'invalid_photo':'invalid_model');
+        if(file.size>assetTypes[kind].bytes)throw Error('asset_too_large');
+        const body=new FormData();body.set('kind',kind);body.set('file',file);
+        const response=await fetch('/api/catalogue/chain-asset',{method:'POST',body,cache:'no-store',credentials:'same-origin',signal:controller.signal});
+        const result=await response.json().catch(()=>null);
+        if(!response.ok)throw Error(response.status===401||response.status===403?'not_authorized':result?.error||'upload_failed');
+        if(typeof result?.key!=='string'||!fontPattern.test(result.key))throw Error('upload_failed');
+        if(a.controller!==controller||s.edit!==e)return;
+        a.key=result.key;a.state='ready';
+      } catch(error) {
+        if(a.controller!==controller||s.edit!==e||controller.signal.aborted)return;
+        a.error=error.message;a.state='error';
+      } finally {
+        if(a.controller===controller&&s.edit===e){a.controller=null;s.update?.();}
+      }
+    }
+    function alterAsset(e,kind,action) {
+      const a=e.assets[kind],saved=optionFor(draft,e.group,e.code);
+      const previous=action==='discard'?a.previous:action==='restore'?{key:a.original,fit:saved?.photoFit||photoDefaults,mode:saved?.modelMode||'whole',turn:saved?.modelTurn||0}:null;
+      a.controller?.abort();a.controller=null;a.key=previous?.key||'';a.previous=null;a.file=null;a.state='';a.error='';
+      if(previous&&kind==='photo')e.fit={...previous.fit};
+      if(previous&&kind==='model'){e.mode=previous.mode;e.turn=previous.turn;}
+    }
+    function resetDesign(e) {
+      if(!e.builtIn)return;
+      for(const kind of ['photo','model'])alterAsset(e,kind,'remove');
+      e.profile={...originalChain(e.code).profile};e.fit={...photoDefaults};e.mode='whole';e.turn=0;
+      drawEditor();find('[data-neck-admin-pattern]')?.focus();
+      say(t('Original chain design restored in this draft.','استُعيد تصميم السلسلة الأصلي في هذه المسودة.'));
+    }
+    function previewStatus(kind,state) {
+      const label=find('[data-neck-admin-render-status="'+kind+'"]');
+      if(!label)return;
+      const photo=kind==='photo';
+      const sharedFeedback=photo&&!!find('[data-neck-admin-photo-preview] .chain-photo-message');
+      label.textContent=sharedFeedback?'':state==='loading'?(photo?t('Loading the reference photo…','جارٍ تحميل صورة السلسلة…'):t('Rendering the uploaded model…','جارٍ عرض النموذج المرفوع…')):
+        state==='error'?(photo?t('The reference photo could not be displayed.','تعذّر عرض صورة السلسلة.'):t('The uploaded 3D model could not be displayed.','تعذّر عرض النموذج المرفوع ثلاثي الأبعاد.')):'';
+      label.classList.toggle('neck-admin-error',state==='error');
+      find('[data-neck-admin-render-retry="'+kind+'"]').hidden=state!=='error'||sharedFeedback;
+      if(photo)photoState=state;else modelState=state;
+      syncApply();
+    }
+    function unresolvedAsset(e) {
+      return ['photo','model'].find(kind=>{
+        const a=e.assets[kind];
+        const settingsChanged=kind==='photo'?JSON.stringify(e.fit)!==JSON.stringify(e.originalFit):e.mode!==e.originalMode||e.turn!==e.originalTurn;
+        const needsPreview=!!a.file||!!a.key&&(a.key!==a.original||settingsChanged);
+        return needsPreview&&(!a.key||(kind==='photo'?photoState:modelState)!=='ready');
+      });
+    }
+    function syncApply() {
+      const e=s.edit,button=find('[data-neck-admin-apply]');
+      if(button&&e?.group==='chainStyle')button.disabled=!!unresolvedAsset(e);
+    }
+    function disposePhoto() {
+      photoSeq++;photoView?.dispose();photoView=null;photoKey='';photoSettings='';photoState='';
+    }
+    function drawReference(e,force=false) {
+      const key=e.assets.photo.key,box=find('[data-neck-admin-photo-preview]');
+      if(!box)return;
+      if(!key){
+        if(photoKey||photoView)disposePhoto();previewStatus('photo','');return;
+      }
+      const sample=t('Noor','نور'),name=e.photoName??sample;
+      const settings=JSON.stringify([key,e.fit.x,e.fit.y,e.fit.width,name,e.metal,lang]);
+      if(!force&&photoKey===key&&photoSettings===settings)return;
+      const options={photoKey:key,photoFit:{...e.fit},name,sampleName:sample,metal:e.metal,finish:'polished',
+        latinFont:ServiceQuotes.necklaceDefaults?.latinFont||'allura',arabicFont:ServiceQuotes.necklaceDefaults?.arabicFont||'ruqaa',
+        necklaceOptions:draft.necklaceOptions||{},pendantSize:32,locale:lang,alt:t('Chain reference photo','صورة السلسلة')};
+      if(!force&&photoKey===key&&photoView){
+        photoSettings=settings;
+        try{photoView.update(options);}catch{previewStatus('photo','error');}
+        return;
+      }
+      disposePhoto();const seq=photoSeq;photoKey=key;photoSettings=settings;previewStatus('photo','loading');
+      function receive(value) {
+        if(!active()||seq!==photoSeq||s.edit!==e||e.assets.photo.key!==key)return;
+        const state=typeof value==='string'?value:box.dataset.chainPhoto;
+        if(['loading','ready','error'].includes(state))previewStatus('photo',state);
+      }
+      try {
+        photoView=window.DukaanChainPhoto.create(box,{...options,onStatus:receive});
+        receive(box.dataset.chainPhoto);
+      }catch{if(active()&&seq===photoSeq)previewStatus('photo','error');}
+    }
+    async function drawModel(e,force=false) {
+      const canvas=find('[data-neck-admin-model-preview]'),key=e.assets.model.key;
+      if(!canvas)return;
+      const identity=key?JSON.stringify([key,e.mode,e.turn,e.metal]):'';
+      if(!force&&identity===modelSignature)return;
+      const version=++modelVersion;modelSignature=identity;
+      delete canvas.dataset.ready;delete canvas.dataset.chainPreview;delete canvas.dataset.modelKey;
+      const ctx=canvas.getContext('2d');
+      ctx?.clearRect(0,0,canvas.width,canvas.height);
+      if(!key){previewStatus('model','');return;}
+      canvas.dataset.chainPreview='loading';previewStatus('model','loading');
+      const current=()=>active()&&version===modelVersion&&s.edit===e&&e.assets.model.key===key;
+      const option={label:[...e.names],profile:{...e.profile},modelKey:key,modelMode:e.mode,modelTurn:e.turn};
+      try {
+        const engine=await getSwatch();if(!current())return;
+        const buffer=document.createElement('canvas');buffer.width=canvas.width;buffer.height=canvas.height;
+        const rendered=await engine.renderUploadedChainSwatch(buffer,option,e.metal);
+        if(!current())return;
+        if(!rendered||!ctx)throw Error('model preview');
+        ctx.drawImage(buffer,0,0);canvas.dataset.ready='true';canvas.dataset.modelKey=key;
+        canvas.dataset.chainPreview=buffer.dataset.chainPreview||'uploaded';previewStatus('model','ready');
+      }catch{if(current()){canvas.dataset.chainPreview='error';previewStatus('model','error');}}
+    }
+    function updateAssets() {
+      const e=s.edit;if(!active()||e?.group!=='chainStyle')return;
+      for(const kind of ['photo','model']){
+        const a=e.assets[kind],photo=kind==='photo';
+        const field=attribute=>find('[data-neck-admin-'+attribute+'="'+kind+'"]');
+        field('attachment').dataset.uploadState=a.state||(a.key?'existing':'empty');
+        field('file-label').textContent=photo?(a.key?t('Replace photo','استبدال الصورة'):t('Choose photo','اختيار صورة')):(a.key?t('Replace model','استبدال النموذج'):t('Choose model','اختيار نموذج'));
+        const message=field('asset-status');
+        message.classList.toggle('neck-admin-error',a.state==='error');
+        message.textContent=a.state==='error'?assetError(kind,a.error):a.state==='uploading'?t('Checking and uploading ','جارٍ التحقق من الملف ورفعه ')+a.file.name:
+          a.state==='ready'?a.file.name:'';
+        field('asset-controls').hidden=!a.key;
+        field('asset-discard').hidden=!a.file;
+        field('asset-remove').hidden=!a.key;
+        field('asset-restore').hidden=!!a.file||!a.original||a.key===a.original;
+        field('asset-retry').hidden=a.state!=='error'||['invalid_field','asset_too_large','invalid_photo','invalid_model','unsupported_model','model_too_complex'].includes(a.error);
+      }
+      for(const key of Object.keys(photoControls)){
+        const range=find('[data-neck-admin-photo-fit="'+key+'"]'),text=number.format(e.fit[key])+t('%','٪');
+        range.value=String(e.fit[key]);range.setAttribute('aria-valuetext',text);find('[data-neck-admin-fit-value="'+key+'"]').textContent=text;
+      }
+      find('[data-neck-admin-model-mode]').value=e.mode;find('[data-neck-admin-model-turn]').value=String(e.turn);
+      drawReference(e);drawModel(e);syncApply();
+    }
 
     function clearFont() {
       fontSequence++;
@@ -183,6 +397,7 @@
     }
     function clearPreview() {
       cancelAnimationFrame(canvasFrame);canvasFrame=0;canvasSequence++;clearFont();
+      disposePhoto();modelVersion++;modelState='';modelSignature='';
     }
     function drawChain() {
       const e=s.edit,canvas=find('[data-neck-admin-chain-preview]');
@@ -297,12 +512,9 @@
       const options={...draft.necklaceOptions},groupOptions={...options[group]};
       const rates={...draft.necklaceRatesMinor},groupRates={...rates[group]};
       const fees={...draft.feeInputs},key=priceKey(group,code);
-      if(definition) {
-        groupOptions[code]=definition;fees[key]=String(priceMinor/100);
-      } else {
-        delete groupOptions[code];delete fees[key];
-      }
-      if(definition&&priceMinor)groupRates[code]=priceMinor;else delete groupRates[code];
+      if(definition)groupOptions[code]=definition;else delete groupOptions[code];
+      if(definition||builtIn(group,code))fees[key]=String(priceMinor/100);else delete fees[key];
+      if((definition||builtIn(group,code))&&priceMinor)groupRates[code]=priceMinor;else delete groupRates[code];
       if(Object.keys(groupOptions).length)options[group]=groupOptions;else delete options[group];
       if(Object.keys(groupRates).length)rates[group]=groupRates;else delete rates[group];
       draft.necklaceOptions=options;draft.necklaceRatesMinor=rates;draft.feeInputs=fees;
@@ -324,7 +536,13 @@
       const definition={label:e.names.map(v=>v.trim())};
       if(e.group==='chainStyle') {
         if(!Object.hasOwn(patterns,e.profile.pattern)||Object.entries(dimensions).some(([k,v])=>!Number.isInteger(e.profile[k])||e.profile[k]<v.min||e.profile[k]>v.max))return;
+        const pending=unresolvedAsset(e);
+        if(pending){
+          invalid(find('[data-neck-admin-asset="'+pending+'"]'),t('Finish or discard the upload and check the preview before applying.','أكمل الرفع أو ألغِه وتحقّق من المعاينة قبل تطبيق التعديلات.'));return;
+        }
         definition.profile={...e.profile};
+        if(e.assets.photo.key){definition.photoKey=e.assets.photo.key;definition.photoFit={...e.fit};}
+        if(e.assets.model.key){definition.modelKey=e.assets.model.key;definition.modelMode=e.mode;definition.modelTurn=e.turn;}
       } else {
         const fontKey=e.file?e.uploadedKey:e.originalKey;
         if(!fontPattern.test(fontKey)||!previewReady){
@@ -336,13 +554,16 @@
       if(!e.existing&&entries(draft,e.group).length>=24){say(t('This group already has 24 custom options.','تضمّ هذه المجموعة ٢٤ خياراً مخصّصاً بالفعل.'),true);return;}
       if(e.existing&&!changed(e)){s.edit=null;render();focusRow(e.code);return;}
       if(e.file&&definition.fontKey)s.files.set(definition.fontKey,e.file);
-      updateDraft(e.group,e.code,definition,price);
+      const standard=e.builtIn?originalChain(e.code):null;
+      const usesStandard=standard&&!definition.photoKey&&!definition.modelKey&&
+        standard.label.every((value,i)=>value===definition.label[i])&&Object.keys(standard.profile).every(key=>standard.profile[key]===definition.profile[key]);
+      updateDraft(e.group,e.code,usesStandard?null:definition,price);
       s.edit=null;render();say(e.existing?t('Option updated in the product draft.','حُدّث الخيار في مسودة المنتج.'):t('Option added to the product draft.','أُضيف الخيار إلى مسودة المنتج.'));
       focusRow(e.code);onChange?.();
     }
     function remove() {
-      const e=s.edit;if(!e?.existing)return;
-      e.controller?.abort();updateDraft(e.group,e.code,null,0);s.edit=null;render();
+      const e=s.edit;if(!e?.existing||e.builtIn)return;
+      stopUploads(e);updateDraft(e.group,e.code,null,0);s.edit=null;render();
       say(t('Option removed from the product draft.','أُزيل الخيار من مسودة المنتج.'));
       newButton.focus({preventScroll:true});onChange?.();
     }
@@ -361,15 +582,29 @@
       else if(input.hasAttribute('data-neck-admin-sample')){e.sample=input.value;fontDisplay(e);}
       else if(input.hasAttribute('data-neck-admin-file')&&event.type==='change'){
         const file=input.files?.[0];input.value='';if(file)upload(e,file);
+      }else if(e.assets&&Object.hasOwn(assetTypes,input.dataset.neckAdminAsset)&&event.type==='change'){
+        const file=input.files?.[0];input.value='';if(file)uploadAsset(e,input.dataset.neckAdminAsset,file);
+      }else if(e.assets&&input.hasAttribute('data-neck-admin-photo-name')){
+        e.photoName=input.value;drawReference(e);
+      }else if(e.assets&&Object.hasOwn(photoControls,input.dataset.neckAdminPhotoFit)){
+        const key=input.dataset.neckAdminPhotoFit,def=photoControls[key],value=input.valueAsNumber;
+        if(Number.isInteger(value)&&value>=def.min&&value<=def.max){
+          e.fit[key]=value;const text=number.format(value)+t('%','٪');
+          find('[data-neck-admin-fit-value="'+key+'"]').textContent=text;input.setAttribute('aria-valuetext',text);drawReference(e);syncApply();
+        }
+      }else if(e.assets&&input.hasAttribute('data-neck-admin-model-mode')&&Object.hasOwn(modelModes,input.value)){
+        e.mode=input.value;drawModel(e);syncApply();
+      }else if(e.assets&&input.hasAttribute('data-neck-admin-model-turn')&&['0','90','180','270'].includes(input.value)){
+        e.turn=Number(input.value);drawModel(e);syncApply();
       }else if(input.hasAttribute('data-neck-admin-pattern')&&Object.hasOwn(patterns,input.value)){
-        e.profile.pattern=input.value;drawChain();
+        e.profile.pattern=input.value;drawChain();drawModel(e);
       }else if(input.hasAttribute('data-neck-admin-metal')&&Object.hasOwn(metals,input.value)){
-        e.metal=input.value;drawChain();
+        e.metal=input.value;drawChain();drawReference(e);drawModel(e);
       }else if(Object.hasOwn(dimensions,input.dataset.neckAdminDimension)){
         const key=input.dataset.neckAdminDimension,def=dimensions[key],value=input.valueAsNumber;
         if(Number.isInteger(value)&&value>=def.min&&value<=def.max){
           e.profile[key]=value;const text=number.format(value)+t('%','٪');
-          find('[data-neck-admin-value="'+key+'"]').textContent=text;input.setAttribute('aria-valuetext',text);drawChain();
+          find('[data-neck-admin-value="'+key+'"]').textContent=text;input.setAttribute('aria-valuetext',text);drawChain();drawModel(e);
         }
       }
     }
@@ -380,7 +615,7 @@
       if(button.matches(':disabled'))return;
       if(button===newButton)newEdit();
       else if(button.hasAttribute('data-neck-admin-edit')){
-        const code=button.dataset.neckAdminEdit;if(idPattern.test(code))newEdit(code);
+        const code=button.dataset.neckAdminEdit;if(idPattern.test(code)||builtIn(s.group,code))newEdit(code);
       }else if(button.hasAttribute('data-neck-admin-apply'))apply();
       else if(button.hasAttribute('data-neck-admin-cancel'))cancel();
       else if(button.hasAttribute('data-neck-admin-remove'))remove();
@@ -388,6 +623,20 @@
       else if(button.hasAttribute('data-neck-admin-reset-file')&&s.edit)resetFile(s.edit);
       else if(button.hasAttribute('data-neck-admin-preview-retry')){clearFont();updateFont();}
       else if(button.hasAttribute('data-neck-admin-chain-retry'))drawChain();
+      else if(s.edit?.assets){
+        const e=s.edit;
+        if(button.hasAttribute('data-neck-admin-chain-default'))resetDesign(e);
+        else if(button.hasAttribute('data-neck-admin-render-retry')){
+          if(button.dataset.neckAdminRenderRetry==='photo')drawReference(e,true);
+          else if(button.dataset.neckAdminRenderRetry==='model')drawModel(e,true);
+        }else if(Object.hasOwn(assetTypes,button.dataset.neckAdminAssetRetry)){
+          const kind=button.dataset.neckAdminAssetRetry;if(e.assets[kind].file)uploadAsset(e,kind,e.assets[kind].file);
+        }else {
+          const action=['remove','restore','discard'].find(a=>button.hasAttribute('data-neck-admin-asset-'+a));
+          const kind=action&&button.getAttribute('data-neck-admin-asset-'+action);
+          if(Object.hasOwn(assetTypes,kind)){alterAsset(e,kind,action);updateAssets();find('[data-neck-admin-asset="'+kind+'"]').focus();}
+        }
+      }
     }
     function keydown(event) {
       if(event.key==='Enter'&&!event.isComposing&&event.target.matches('input:not([type=file])')){
@@ -407,7 +656,7 @@
       (find('[data-neck-admin-apply]:enabled')||find('[data-neck-admin-cancel]'))?.focus();
       return false;
     };
-    s.update=updateFont;s.detach=cleanup;
+    s.update=()=>{if(s.edit?.group==='chainStyle')updateAssets();else updateFont();};s.detach=cleanup;
     el.addEventListener('input',fields);el.addEventListener('change',fields);el.addEventListener('click',click);el.addEventListener('keydown',keydown);
     render();return cleanup;
   }

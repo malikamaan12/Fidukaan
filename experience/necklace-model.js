@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { fitDrape, referenceNeckCm, sizeNameProfile } from './necklace-fit.js';
+import { makeUploadedChainGeometry } from './uploaded-chain-geometry.js';
 
 export const metals = { gold: '#efc378', silver: '#dce4ef', rose: '#e9ae9c' };
 export function finishMetal(material, metal, finish) {
@@ -201,15 +202,28 @@ export function usePhotoChain(model,enabled,yaw=0) {
     const original=chain.geometry, geometry=new T.BufferGeometry();
     geometry.setAttribute('position',original.attributes.position);
     geometry.setAttribute('normal',original.attributes.normal);
-    const perLink=original.index.count/(original.userData.centres.length/3);
-    let links=original.userData.frontLinks;
-    if (band) {
-      links=[];
-      const centres=original.userData.centres, cosine=Math.cos(band*.12),sine=Math.sin(band*.12);
-      for (let i=0;i<centres.length;i+=3) if (centres[i+2]*cosine-centres[i]*sine>=0) links.push(i/3);
+    let indices;
+    const cosine=Math.cos(band*.12),sine=Math.sin(band*.12);
+    if(original.userData.uploadedChain) {
+      const all=original.index.array,p=original.attributes.position, kept=new Uint32Array(all.length);
+      let count=0;
+      for(let i=0;i<all.length;i+=3){
+        const a=all[i],b=all[i+1],c=all[i+2];
+        if((p.getZ(a)+p.getZ(b)+p.getZ(c))*cosine-(p.getX(a)+p.getX(b)+p.getX(c))*sine<0)continue;
+        kept[count++]=a;kept[count++]=b;kept[count++]=c;
+      }
+      indices=kept.subarray(0,count);
+    } else {
+      const perLink=original.index.count/(original.userData.centres.length/3);
+      let links=original.userData.frontLinks;
+      if (band) {
+        links=[];
+        const centres=original.userData.centres;
+        for (let i=0;i<centres.length;i+=3) if (centres[i+2]*cosine-centres[i]*sine>=0) links.push(i/3);
+      }
+      indices=new Uint32Array(links.length*perLink);
+      links.forEach((link,i)=>indices.set(original.index.array.subarray(link*perLink,(link+1)*perLink),i*perLink));
     }
-    const indices=new Uint32Array(links.length*perLink);
-    links.forEach((link,i)=>indices.set(original.index.array.subarray(link*perLink,(link+1)*perLink),i*perLink));
     geometry.setIndex(new T.BufferAttribute(indices,1));
     data.frontChain=new T.Mesh(geometry,chain.material);
     data.frontChain.userData.band=band;
@@ -268,11 +282,12 @@ export function makeNamePendant(outline, material, sizeMm=32) {
   return {pendant,anchors,backPoints};
 }
 
-export function makeNecklace(outline,material,lengthCm=45,sizeMm=32,neckCm,chainStyle='cable',chainProfile) {
+export function makeNecklace(outline,material,lengthCm=45,sizeMm=32,neckCm,chainStyle='cable',chainProfile,chainSource) {
   const model=new T.Group();
   model.userData=makeNamePendant(outline,material,sizeMm);
   model.add(model.userData.pendant);
-  setNecklaceLength(model,material,lengthCm,false,neckCm,chainStyle,chainProfile);
+  try {setNecklaceLength(model,material,lengthCm,false,neckCm,chainStyle,chainProfile,chainSource);}
+  catch(error){disposeNecklace(model);throw error;}
   return model;
 }
 
@@ -305,14 +320,16 @@ function moveLinks(previous, geometry, pendant, fit) {
   };
 }
 
-export function setNecklaceLength(model, material, lengthCm, animate=false, neckCm=model.userData.neckCm ?? referenceNeckCm, chainStyle=model.userData.chainStyle, chainProfile) {
+export function setNecklaceLength(model, material, lengthCm, animate=false, neckCm=model.userData.neckCm ?? referenceNeckCm, chainStyle=model.userData.chainStyle, chainProfile,chainSource) {
   const data=model.userData, fit=fitDrape(data.anchors,data.backPoints,lengthCm,neckCm);
   const previous=data.chainProfile, sameStyle=chainStyle===data.chainStyle;
   const selected=chainProfile ?? (sameStyle?previous:null) ?? chainStyle;
-  const geometry=makeChainGeometry(fit.curve,selected,fit.gapCm,fit.segments[0][1]);
+  const source=chainSource===undefined&&sameStyle?data.chainSource:chainSource;
+  const geometry=source?makeUploadedChainGeometry(fit.curve,source,{gapCm:fit.gapCm,gapStart:fit.segments[0][1]}):makeChainGeometry(fit.curve,selected,fit.gapCm,fit.segments[0][1]);
+  if(source)geometry.userData.chainProfile=resolveChainProfile(selected);
   const next=geometry.userData.chainProfile;
   const sameLinks=sameStyle && previous && previous.pattern===next.pattern && previous.width===next.width && previous.length===next.length && previous.thickness===next.thickness;
-  const move=animate && sameLinks && !data.fit.gapCm && !fit.gapCm ? moveLinks(data.chain.geometry,geometry,data.pendant,fit) : null;
+  const move=animate && !source && !data.chainSource && sameLinks && !data.fit.gapCm && !fit.gapCm ? moveLinks(data.chain.geometry,geometry,data.pendant,fit) : null;
   const wasOnPhoto=data.frontChain?.visible,previousYaw=(data.frontChain?.userData.band||0)*.12;
   if (data.frontChain) {
     model.remove(data.frontChain); data.frontChain.geometry.dispose(); data.frontChain=null;
@@ -324,7 +341,7 @@ export function setNecklaceLength(model, material, lengthCm, animate=false, neck
     data.chain=new T.Mesh(geometry,material);
     data.chain.name='linked chain'; model.add(data.chain);
   }
-  data.fit=fit; data.neckCm=neckCm; data.chainStyle=chainStyle; data.chainProfile=next;
+  data.fit=fit; data.neckCm=neckCm; data.chainStyle=chainStyle; data.chainProfile=next;data.chainSource=source;
   if (wasOnPhoto) usePhotoChain(model,true,previousYaw);
   if (move) move(0);
   else { data.pendant.position.copy(fit.centre); data.pendant.rotation.x=fit.tilt; }

@@ -40,6 +40,11 @@ export const shopNecklaceFonts = sqliteTable('shop_necklace_fonts', {
   fontKey:text('font_key').primaryKey()
 });
 
+export const shopNecklaceChainAssets = sqliteTable('shop_necklace_chain_assets', {
+  kind:text('kind').notNull(),
+  assetKey:text('asset_key').notNull()
+},table=>[primaryKey({columns:[table.kind,table.assetKey]})]);
+
 export const partnerAccounts = sqliteTable('partner_accounts', {
   id: text('id').primaryKey(),
   userId: text('user_id').unique(),

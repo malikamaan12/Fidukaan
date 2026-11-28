@@ -126,6 +126,7 @@ const dukaanCatalogueAdmin = (() => {
     else if (code === 'revision_conflict' || error.status === 409) reason = t('The saved revision has changed. Review the latest version before applying your changes.', 'تغيّر الإصدار المحفوظ. راجع أحدث إصدار قبل تطبيق تعديلاتك.');
     else if (code === 'invalid_header') reason = t('Use the column names and order in the CSV template.', 'استخدم أسماء الأعمدة وترتيبها كما في قالب CSV.');
     else if (code === 'file_too_large') reason = t('Upload a CSV file of 1 MB or less.', 'ارفع ملف CSV بحجم ١ ميغابايت أو أقل.');
+    else if (code === 'invalid_chain_asset') reason=t('A chain photo or model could not be found. Upload it again and save the product.','تعذّر العثور على صورة السلسلة أو نموذجها. أعد رفع الملف ثم احفظ المنتج.');
     else if (code === 'invalid_font') reason=t('Upload the font again before saving this necklace.','أعد رفع ملف الخط قبل حفظ هذه القلادة.');
     else if (code === 'gallery_limit') reason = galleryHelp();
     else if (code === 'invalid_gallery') reason = t('Check the photo selection and save again.', 'تحقّق من الصور المختارة وأعد الحفظ.');
@@ -599,7 +600,13 @@ const dukaanCatalogueAdmin = (() => {
     function bindOptions() {
       customEditor?.();
       const target=find('[data-necklace-options-editor]');
-      customEditor=target?mountNecklaceAdmin(target,draft,{locale:lang,onChange:()=>{dirty=true;}}):null;
+      customEditor=target?mountNecklaceAdmin(target,draft,{locale:lang,onChange:()=>{
+        dirty=true;
+        for(const field of getForm().querySelectorAll('[data-necklace-rate="chainStyle"]')){
+          const amount=draft.feeInputs?.['chainStyle-'+field.dataset.rateCode];
+          if(amount!==undefined)field.value=amount;
+        }
+      }}):null;
     }
 
     function drawEditor(focus = false) {
@@ -733,6 +740,7 @@ const dukaanCatalogueAdmin = (() => {
         description:draft.description.map(s=>s.trim()), unit:decimal(draft.unit), setup:decimal(draft.setup),
         salePrice:sale==null?null:sale/100,clearance:sale!=null&&draft.clearance===true,active:draft.active, featured:draft.featured};
       if(draft.template==='name-necklace') {
+        product.chainMediaVersion=1;
         product.necklaceOptions=draft.necklaceOptions??{};
         product.necklaceRatesMinor={};
         for(const input of getForm().querySelectorAll('[data-necklace-rate]')) {

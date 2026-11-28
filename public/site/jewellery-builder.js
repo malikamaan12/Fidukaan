@@ -62,9 +62,10 @@ function necklaceStyleChoices(key,s) {
   const tiles=Object.entries(ServiceQuotes.necklaceChoicesFor(s.necklaceOptions)[key]).map(([code,names])=>{
     let sample;
     if(chain) {
-      sample=s.necklaceOptions?.chainStyle?.[code]
-        ? `<canvas data-custom-chain="${code}" width="240" height="96" aria-hidden="true" class="necklace-chain-sample"></canvas>`
-        : `<img src="products/chains/${code}.webp" width="240" height="88" alt="" class="necklace-chain-sample">`;
+      const option=s.necklaceOptions?.chainStyle?.[code];
+      if(option?.photoKey)sample=`<img src="${DukaanChainPhoto.url('photo',option.photoKey)}" loading="lazy" decoding="async" width="240" height="96" alt="" class="necklace-stock-sample">`;
+      else if(option)sample=`<canvas data-custom-chain="${code}" width="240" height="96" aria-hidden="true" class="necklace-chain-sample"></canvas><small class="chain-thumbnail-error" hidden>${studioText('Preview unavailable','المعاينة غير متاحة')}</small>`;
+      else sample=`<img src="products/chains/${code}.webp" width="240" height="88" alt="" class="necklace-chain-sample">`;
     } else {
       const family=ServiceQuotes.necklaceFontFamily(arabic?null:code,arabic?code:null,s.necklaceOptions);
       sample=`<bdi class="necklace-font-sample" data-font-script="${key}" lang="${arabic?'ar':'en'}" dir="${arabic?'rtl':'ltr'}" aria-hidden="true" style="font-family:${esc(family)}">${arabic?'نور':'Noor'}</bdi>`;
@@ -119,7 +120,8 @@ function jewelleryPage(shop) {
         ${necklaceCameraSurface(tr)}
         <div class="gift-surface necklace-surface" data-necklace-surface role="group" tabindex="0" aria-label="${tr('Rotate your necklace','دوّر قلادتك')}" aria-describedby="necklace-gesture necklace-keys">
           <div class="necklace-lettering" data-letter-fallback dir="auto"></div></div>
-        <div class="gift-stage-foot"><div class="necklace-stage-caption"><small class="necklace-sample" data-necklace-sample>${tr('Sample name','اسم توضيحي')}</small>
+        <div class="necklace-stock-layer" data-stock-layer tabindex="-1" hidden></div>
+        <div class="gift-stage-foot"><div class="necklace-stage-caption"><small data-stock-model-hint hidden></small><strong class="chain-photo-caption" data-stock-caption hidden>${tr('Original chain finish','تشطيب السلسلة الأصلي')}</strong><small class="necklace-sample" data-necklace-sample>${tr('Sample name','اسم توضيحي')}</small>
           <span class="necklace-reference" data-fit-caption hidden><strong data-fit-readout></strong>
             <span data-neck-reference></span><span data-neck-opening hidden>${tr('Open at the back','مفتوحة من الخلف')}</span></span>
           <span class="gift-gesture" id="necklace-gesture">${tr('Drag to rotate','اسحب للتدوير')}</span></div>
@@ -127,7 +129,7 @@ function jewelleryPage(shop) {
             <button type="button" data-turn="left" aria-label="${tr('Rotate left','تدوير لليسار')}"><span class="turn-label">${tr('Left','يسار')}</span><span class="turn-short" aria-hidden="true">↶</span></button>
             <button type="button" data-turn="front" aria-label="${tr('Front view','الواجهة الأمامية')}"><span class="turn-label">${tr('Front view','الواجهة الأمامية')}</span><span class="turn-short" aria-hidden="true">${tr('Front','الأمام')}</span></button>
             <button type="button" data-turn="right" aria-label="${tr('Rotate right','تدوير لليمين')}"><span class="turn-label">${tr('Right','يمين')}</span><span class="turn-short" aria-hidden="true">↷</span></button>
-          </div>${necklacePhotoTools()}${necklaceCameraTools(tr)}</div>
+          </div><button class="chain-return" data-return-chain type="button" hidden>${tr('Back to necklace','العودة إلى القلادة')}</button>${necklacePhotoTools()}${necklaceCameraTools(tr)}</div>
         <span class="gift-sr" id="necklace-keys">${tr('Use the arrow keys to rotate or tilt. Press Home for the front view.','استخدم مفاتيح الأسهم للتدوير والإمالة ومفتاح البداية لعرض الواجهة الأمامية.')}</span>
       </section>
       <form class="gift-editor necklace-editor" id="necklace-editor">
@@ -142,7 +144,12 @@ function jewelleryPage(shop) {
           ${styleChoices('latinFont')}${styleChoices('arabicFont')}<p class="necklace-hint">${tr('Lettering fees apply only to the scripts you use in the name.','تُحتسب رسوم الخطوط المستخدمة في الاسم فقط.')}</p>${previewLink}
         </section>
         <section class="gift-block necklace-fit-block" id="necklace-fit-options">
-          ${styleChoices('chainStyle')}${previewLink}
+          ${styleChoices('chainStyle')}<div data-chain-pattern-link>${previewLink}</div>
+          <div class="chain-media-actions" data-chain-media-actions hidden>
+            <button type="button" data-show-stock-photo hidden>${tr('See my name on the chain photo','شاهد اسمي على صورة السلسلة')}</button>
+            <button type="button" data-show-stock-model hidden>${tr('View chain in 3D','اعرض السلسلة ثلاثية الأبعاد')}</button>
+            <p data-stock-model-note role="status" hidden></p><button type="button" data-retry-stock-model hidden>${tr('Retry 3D preview','أعد تحميل المعاينة ثلاثية الأبعاد')}</button>
+          </div>
           <div class="necklace-measurement">
             <label for="neck-circumference">${tr('Your neck circumference','محيط رقبتك')} <small>${tr('Optional','اختياري')}</small></label>
             <div class="necklace-measure-row"><div class="necklace-amount">
@@ -179,13 +186,85 @@ function bindJewelleryBuilder(shop) {
   const host=document.querySelector('#necklace-stage'), form=document.querySelector('#necklace-editor');
   const s=shop?.state||jewelleryState, tr=studioText, sample=tr('Noor','نور'), input=form.elements.inscription;
   const measurement=form.elements.neckCircumference;
-  let alive=true, viewer, lastFit, photo, camera, drawChain;
+  let alive=true, viewer, lastFit, photo, camera, drawChain, drawModel, stockPhoto, tileObserver;
+  let tileJobs=0,tileQueue=[];
+  const stockLayer=host.querySelector('[data-stock-layer]');
+  const chainOption=()=>s.necklaceOptions?.chainStyle?.[s.chainStyle];
   const sku=shop?.product.sku||'name-necklace';
   let product=shopListing(sku);
-  function paintChains(){
-    if(drawChain)for(const el of form.querySelectorAll('[data-custom-chain]')){
-      drawChain(el,s.necklaceOptions.chainStyle[el.dataset.customChain].profile,'gold');
+  function loadTiles(){
+    while(alive && tileJobs<2 && tileQueue.length){
+      const el=tileQueue.shift(),option=s.necklaceOptions?.chainStyle?.[el.dataset.customChain];
+      if(!el.isConnected || !option?.modelKey)continue;
+      tileJobs++;
+      Promise.resolve().then(()=>drawModel(el,option,'gold')).then(ok=>{
+        if(ok===false && el.isConnected)el.nextElementSibling.hidden=false;
+      }).catch(()=>{if(el.isConnected)el.nextElementSibling.hidden=false;})
+        .finally(()=>{tileJobs--;loadTiles();});
     }
+  }
+  function paintChains(){
+    if(!drawChain || !alive)return;
+    tileObserver?.disconnect();tileQueue=[];
+    if('IntersectionObserver' in window)tileObserver=new IntersectionObserver(entries=>{
+      for(const entry of entries)if(entry.isIntersecting){
+        tileObserver.unobserve(entry.target);tileQueue.push(entry.target);
+      }
+      loadTiles();
+    },{rootMargin:'120px'});
+    for(const el of form.querySelectorAll('[data-custom-chain]')){
+      const option=s.necklaceOptions.chainStyle[el.dataset.customChain];
+      if(!option.modelKey)drawChain(el,option.profile,'gold');
+      else if(tileObserver)tileObserver.observe(el);
+      else tileQueue.push(el);
+    }
+    loadTiles();
+  }
+
+  function modelStatus() {
+    const option=chainOption(),status=host.dataset.chainModel,unavailable=host.dataset.renderer==='lettering';
+    const note=form.querySelector('[data-stock-model-note]'),retry=form.querySelector('[data-retry-stock-model]');
+    const text=!option?.modelKey?'':unavailable?tr('3D viewing is unavailable on this device.','العرض ثلاثي الأبعاد غير متاح على هذا الجهاز.'):
+      status==='error'?tr('The uploaded chain model could not be displayed.','تعذّر عرض نموذج السلسلة المرفوع.'):
+      status==='loading'?tr('Loading the chain model…','جارٍ تحميل نموذج السلسلة…'):'';
+    if(text!==note.textContent)note.textContent=text;
+    const hint=host.querySelector('[data-stock-model-hint]');
+    const withoutMesh=option?.modelKey && status==='error';
+    const showHint=!s.chainPhotoView && !unavailable && (option?.photoKey&&!option.modelKey || withoutMesh);
+    hint.hidden=!showHint;
+    if(showHint)hint.textContent=withoutMesh?tr('Pendant preview','معاينة التعليقة'):tr('Link-pattern preview','معاينة نمط الحلقات');
+    note.hidden=!text;retry.hidden=!option?.modelKey || unavailable || status!=='error';
+  }
+  const modelObserver=new MutationObserver(modelStatus);
+  modelObserver.observe(host,{attributes:true,attributeFilter:['data-chain-model','data-renderer']});
+
+  function syncStockPreview(){
+    const option=chainOption(),hasPhoto=!!option?.photoKey,hasModel=!!option?.modelKey;
+    const version=[s.chainStyle,option?.photoKey,option?.modelKey].join('/');
+    if(s.referenceStyle!==version){
+      s.referenceStyle=version;
+      s.chainPhotoView=hasPhoto && !hasModel && s.view==='pendant';
+    }
+    if(s.view!=='pendant' || !hasPhoto)s.chainPhotoView=false;
+    const onPhoto=!!s.chainPhotoView;
+    host.dataset.stockPhoto=String(onPhoto);stockLayer.hidden=!onPhoto;
+    host.querySelector('[data-necklace-surface]').inert=onPhoto;
+    host.querySelector('[data-stock-caption]').hidden=!onPhoto;
+    host.querySelector('[data-return-chain]').hidden=!onPhoto;
+    form.querySelector('[data-chain-pattern-link]').hidden=hasPhoto||hasModel;
+    form.querySelector('[data-chain-media-actions]').hidden=!hasPhoto&&!hasModel;
+    form.querySelector('[data-show-stock-photo]').hidden=!hasPhoto;
+    form.querySelector('[data-show-stock-model]').hidden=!hasModel;
+    form.querySelector('[data-show-stock-model]').disabled=host.dataset.renderer==='lettering';
+    if(onPhoto){
+      host.querySelector('[data-necklace-chip]').textContent=tr('Pendant','التعليقة')+' · '+jewelleryLabel('metal',s.metal);
+      const opts={photoKey:option.photoKey,photoFit:option.photoFit,name:s.name,sampleName:sample,metal:s.metal,finish:s.finish,
+        latinFont:s.latinFont,arabicFont:s.arabicFont,necklaceOptions:s.necklaceOptions,pendantSize:s.pendantSize,locale:lang,
+        alt:tr('Chain photograph','صورة السلسلة')+' · '+studioPair(option.label)};
+      if(stockPhoto)stockPhoto.update(opts);else stockPhoto=DukaanChainPhoto.create(stockLayer,opts);
+      host.querySelectorAll('[data-necklace-view]').forEach(btn=>btn.setAttribute('aria-pressed','false'));
+    }else if(stockPhoto){stockPhoto.dispose();stockPhoto=null;}
+    modelStatus();
   }
   const priceWatch=watchNecklaceCatalogue(()=>{
     const current=shopListing(sku);
@@ -276,6 +355,7 @@ function bindJewelleryBuilder(shop) {
     if (location.hash!==route && ['#/jewellery','#/jewellery/photo','#/jewellery/camera'].includes(location.hash))
       history.replaceState(history.state,'',route);
     updatePrice();
+    syncStockPreview();
     photo?.sync(); camera?.sync();
     viewer?.update();
   }
@@ -312,8 +392,18 @@ function bindJewelleryBuilder(shop) {
   });
   host.querySelector('.necklace-view-picker').onclick=event=>{
     const button=event.target.closest('[data-necklace-view]');
-    if (button) photo.select(button.dataset.necklaceView);
+    if (button){s.chainPhotoView=false;photo.select(button.dataset.necklaceView);}
   };
+  function stockView(onPhoto) {
+    s.chainPhotoView=onPhoto;
+    photo.select(onPhoto?'pendant':'whole');
+    host.scrollIntoView({block:'start'});
+    (onPhoto?stockLayer:host.querySelector('[data-necklace-surface]')).focus({preventScroll:true});
+  }
+  form.querySelector('[data-show-stock-photo]').onclick=()=>stockView(true);
+  form.querySelector('[data-show-stock-model]').onclick=()=>stockView(false);
+  host.querySelector('[data-return-chain]').onclick=()=>stockView(false);
+  form.querySelector('[data-retry-stock-model]').onclick=()=>viewer?.retryChainModel();
   function showOnNeck() {
     photo.select('neck');
     host.querySelector('[data-necklace-surface]').focus({preventScroll:true});
@@ -335,7 +425,7 @@ function bindJewelleryBuilder(shop) {
   priceWatch.refresh().catch(()=>{});
   import('./interactive/jewellery.js').then(module=>{
     if (!alive)return;
-    drawChain=module.renderNecklaceChainSwatch;
+    drawChain=module.renderNecklaceChainSwatch;drawModel=module.renderUploadedChainSwatch;
     paintChains();
     viewer=module.mountJewelleryStudio(host,s,sample,fit=>{ lastFit=fit; describeFit(); });
   }).catch(()=>{
@@ -349,6 +439,8 @@ function bindJewelleryBuilder(shop) {
     const surface=host.querySelector('[data-necklace-surface]');
     surface.removeAttribute('tabindex'); surface.removeAttribute('aria-describedby');
     surface.setAttribute('aria-label',tr('Pendant lettering','كتابة التعليقة'));
+    if(chainOption()?.photoKey){s.view='pendant';s.chainPhotoView=true;}
+    syncStockPreview();
   });
   form.onsubmit=async event=>{
     event.preventDefault();
@@ -368,5 +460,5 @@ function bindJewelleryBuilder(shop) {
     }
     pendingFile=null; location.hash='#/contact/gifts';
   };
-  return ()=>{alive=false; priceWatch.dispose();camera.dispose(); photo.dispose(); viewer?.dispose();};
+  return ()=>{alive=false;tileQueue=[];tileObserver?.disconnect();modelObserver.disconnect();stockPhoto?.dispose();priceWatch.dispose();camera.dispose();photo.dispose();viewer?.dispose();};
 }

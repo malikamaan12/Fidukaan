@@ -10,6 +10,8 @@ import { giftSurfaces, makeGift, paperGrain } from './gift-models.js';
 import { letteringDirection, paintGiftArtwork, surfaceFinishes } from './gift-artwork.js';
 import { necklaceFontFamily,registerNecklaceFonts } from '../lib/necklace-options.js';
 import { finishMetal, makeNamePendant, makeChainGeometry } from './necklace-model.js';
+import {loadUploadedChain,uploadedChainId} from './uploaded-chain-source.js';
+import {makeUploadedChainGeometry} from './uploaded-chain-geometry.js';
 import { necklaceFont, shapeName } from './name-outline.js';
 
 const TAU=Math.PI*2;
@@ -242,10 +244,12 @@ async function printedPart(line,{locale,loadFile,signal}){
 
 async function necklace(line,{locale,signal}){
   const s=line.spec||{},name=s.inscription||(locale==='ar'?'نور':'Noor');
-  const options=line.product?.necklaceOptions, chain=options?.chainStyle?.[s.chainStyle]?.profile;
+  const options=line.product?.necklaceOptions, option=options?.chainStyle?.[s.chainStyle],chain=option?.profile;
   registerNecklaceFonts(options);
   const family=necklaceFontFamily(s.latinFont,s.arabicFont,options);
-  await nameFont(name,family);checkActive(signal);
+  const modelKey=uploadedChainId(option);
+  const [,uploaded]=await Promise.all([nameFont(name,family),modelKey?loadUploadedChain(option).catch(()=>null):null]);
+  checkActive(signal);
   const profile=shapeName(canvas(1,1),name,family),group=new T.Group();
   const gold=new T.MeshPhysicalMaterial();
   finishMetal(gold,s.metalColour||'gold',s.finish||'polished');
@@ -261,7 +265,14 @@ async function necklace(line,{locale,signal}){
     left,new T.Vector3(-w,.8,.17),new T.Vector3(-w*.72,high,.16),new T.Vector3(0,high+.09,.16),
     new T.Vector3(w*.72,high,.16),new T.Vector3(w,.8,.17),right
   ]);
-  group.add(new T.Mesh(makeChainGeometry(curve,chain??s.chainStyle),gold));return group;
+  if(uploaded) {
+    try {
+      const geometry=makeUploadedChainGeometry(curve,uploaded,{surface:'flat',displayScale:curve.getLength()/Math.max(10,(Number(s.chainLength)||45)-3)});
+      group.add(new T.Mesh(geometry,gold));
+    } catch {group.userData.artworkUnavailable=true;}
+  } else if(modelKey) group.userData.artworkUnavailable=true;
+  else group.add(new T.Mesh(makeChainGeometry(curve,chain??s.chainStyle),gold));
+  return group;
 }
 
 function archedPanel(width,height){

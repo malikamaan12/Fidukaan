@@ -95,6 +95,15 @@ export function prepareEdits(edits:Edit[],current:Map<string,Product>):Pending[]
     if(template!=='name-necklace' && (rawOptions!==undefined || rawRates!==undefined))return fail('invalid_field','necklaceOptions');
     const options=rawOptions===undefined?(template===prior?.template?prior?.necklaceOptions:undefined):normalizeNecklaceOptions(rawOptions);
     if(options===null)return fail('invalid_field','necklaceOptions');
+    // Older option editors submit just the label/profile when changing a chain price or dimensions.
+    if(rawOptions!==undefined && data.chainMediaVersion!==1 && prior?.necklaceOptions?.chainStyle){
+      for(const [code,next] of Object.entries(options?.chainStyle??{})){
+        const old=prior.necklaceOptions.chainStyle[code];
+        if(!old || next.photoKey || next.modelKey)continue;
+        if(old.photoKey)Object.assign(next,{photoKey:old.photoKey,photoFit:old.photoFit});
+        if(old.modelKey)Object.assign(next,{modelKey:old.modelKey,modelMode:old.modelMode,modelTurn:old.modelTurn});
+      }
+    }
     const priorRates=template===prior?.template?prior?.necklaceRatesMinor:undefined;
     let rates=rawRates===undefined?priorRates:normalizeNecklaceRates(rawRates,options);
     if(rates && options && priorRates && rawRates!==undefined && rawOptions===undefined) {
@@ -128,6 +137,10 @@ function sameQuoteDetails(p:Product,prior:Product) {
     JSON.stringify(p.necklaceOptions??{})===JSON.stringify(prior.necklaceOptions??{}) &&
     JSON.stringify(p.necklaceRatesMinor??{})===JSON.stringify(prior.necklaceRatesMinor??{}) && p.image===prior.image && p.name.every((v,i)=>v===prior.name[i]) && p.description.every((v,i)=>v===prior.description[i]);
 }
+export async function necklaceChainAssetPublished(db:D1Database,kind:string,id:string) {
+  return !!await db.prepare('SELECT 1 FROM shop_necklace_chain_assets WHERE kind=? AND asset_key=?').bind(kind,id).first();
+}
+
 export async function necklaceFontPublished(db:D1Database,id:string) {
   return !!await db.prepare('SELECT 1 FROM shop_necklace_fonts WHERE font_key=?').bind(id).first();
 }
@@ -161,6 +174,13 @@ export async function writeEdits(db:D1Database,pending:Pending[]) {
     for(const group of ['latinFont','arabicFont'])for(const font of Object.values(product.necklaceOptions[group]??{}))
       if(font.fontKey)publicFonts.add(font.fontKey);
   if(publicFonts.size)writes.push(db.prepare('INSERT OR IGNORE INTO shop_necklace_fonts (font_key) SELECT value FROM json_each(?)').bind(JSON.stringify([...publicFonts])));
+  const chainAssets=new Map<string,string[]>();
+  for(const {product} of pending)if(product.active)for(const option of Object.values(product.necklaceOptions?.chainStyle??{})){
+    if(option.photoKey)chainAssets.set('photo/'+option.photoKey,['photo',option.photoKey]);
+    if(option.modelKey)chainAssets.set('model/'+option.modelKey,['model',option.modelKey]);
+  }
+  if(chainAssets.size)writes.push(db.prepare(`INSERT OR IGNORE INTO shop_necklace_chain_assets (kind,asset_key)
+    SELECT json_extract(value,'$[0]'),json_extract(value,'$[1]') FROM json_each(?)`).bind(JSON.stringify([...chainAssets.values()])));
   if(galleryRows.length)writes.push(db.prepare(`INSERT INTO shop_product_gallery (sku_key,revision,position,image_key)
     SELECT json_extract(value,'$.sku'), json_extract(value,'$.revision'), json_extract(value,'$.position'), json_extract(value,'$.image')
     FROM json_each(?)`).bind(JSON.stringify(galleryRows)));

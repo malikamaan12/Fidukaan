@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { baseProduct, catalogueSnapshot } from '../lib/shop-product.js';
-import { normalizeNecklaceOptions, selectedNecklaceProduct } from '../lib/necklace-custom.js';
+import { changedNecklaceAssets, normalizeNecklaceOptions, selectedNecklaceProduct } from '../lib/necklace-custom.js';
 import { necklaceFees, normalizeNecklaceRates } from '../lib/necklace-pricing.js';
 import { intakeDesign, savedBrief, suggestedQuote, summaryRows, productionSeed, fieldsFor, validateScope, normalizeBag, shopLineRates } from '../lib/service-quotes.js';
 
@@ -59,6 +59,33 @@ test('custom options belong to the chosen necklace and retain their labels, geom
   assert.equal(total,272);
   assert.equal(normalizeNecklaceOptions({chainStyle:{[id(3)]:{...links,profile:{...links.profile,length:181}}}}),null);
   assert.equal(normalizeNecklaceOptions({arabicFont:{allura:script}}),null);
+});
+
+test('catalogue chain photos and meshes survive an issued quote for built-in and custom styles',()=>{
+  const label=['Oval chain','سلسلة بيضاوية'],profile={pattern:'cable',width:100,length:100,thickness:100};
+  const photoKey='a'.repeat(64),modelKey='b'.repeat(64),custom='custom-'+'c'.repeat(32);
+  const media={label,profile,photoKey,photoFit:{x:43,y:62,width:32},modelKey,modelMode:'repeat',modelTurn:90};
+  for(const code of ['cable',custom]){
+    const options=normalizeNecklaceOptions({chainStyle:{[code]:media}});
+    assert.deepEqual(options.chainStyle[code],media);
+    assert.deepEqual(changedNecklaceAssets(options,options),{});
+    assert.deepEqual(changedNecklaceAssets(options,{chainStyle:{[code]:{photoKey}}}),{chainStyle:{[code]:{modelKey}}});
+    const product=catalogueSnapshot({...baseProduct('name-necklace'),revision:2,necklaceOptions:options,necklaceRatesMinor:{chainStyle:{[code]:1375}}},'name-necklace');
+    const spec={item:'name-necklace',inscription:'Noor نور',material:'steel',metalColour:'gold',finish:'polished',
+      chainLength:'45',pendantSize:'32',quantity:2,chainStyle:code};
+    const order=normalizeBag([{sku:'name-necklace',spec,quantity:2,note:'',product}]);
+    assert.deepEqual(order[0].product.necklaceOptions.chainStyle[code],media);
+    assert.deepEqual(shopLineRates(order[0]),{setup:95,unit:78.75,review:false});
+    const brief=savedBrief('gifts',JSON.stringify({kind:'jewellery',serviceCode:'gifts',quoteScope:spec,necklaceProduct:selectedNecklaceProduct(product,spec)}));
+    assert.deepEqual(brief.necklaceProduct.necklaceOptions.chainStyle[code],media);
+    assert.ok(summaryRows(brief,'ar').flat().join(' ').includes(label[1]));
+  }
+  const base={label,profile};
+  assert.deepEqual(normalizeNecklaceOptions({chainStyle:{[custom]:base}}).chainStyle[custom],base);
+  for(const extra of [{photoKey:'bad'},{modelKey:'bad'},{modelKey,modelTurn:45},{modelMode:'repeat'},
+    {modelKey,modelMode:'skip'},{photoFit:{x:30,y:45,width:27}},{photoKey,photoFit:{x:9,y:105,width:22}}]){
+    assert.equal(normalizeNecklaceOptions({chainStyle:{[custom]:{...base,...extra}}}),null);
+  }
 });
 
 test('option price snapshots reject invalid, unknown and fractional minor units and omit zero rates',()=>{

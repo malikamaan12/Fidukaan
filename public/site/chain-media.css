@@ -1,0 +1,49 @@
+.chain-photo-frame {
+  position:relative;
+  width:100%;
+  aspect-ratio:3/2;
+  max-height:var(--chain-photo-height, min(55svh, 460px));
+  overflow:hidden;
+  background:#eae6e2;
+  border-radius:inherit;
+}
+.chain-photo-frame > img,.chain-photo-frame > canvas {
+  position:absolute;inset:0;width:100%;height:100%;max-width:none;
+  object-fit:contain;object-position:center;
+}
+.chain-photo-frame > canvas {pointer-events:none}
+.chain-photo-message {margin:.55rem .8rem;color:inherit;font-size:.875rem;line-height:1.4}
+.chain-photo-message:empty {display:none}
+.chain-photo-retry {margin:0 .8rem .7rem;font:inherit;text-decoration:underline;cursor:pointer}
+.necklace-stock-sample {
+  display:block;width:100%;height:auto;aspect-ratio:240/96;object-fit:cover;
+  border-radius:5px;background:#e8e5e1;
+}
+.chain-thumbnail-error {font-size:.73rem;font-weight:500;line-height:1.2}
+.chain-media-actions {display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;margin:.5rem 0 1rem}
+.chain-media-actions > button,.chain-return {
+  min-height:42px;padding:.45rem .85rem;border:1px solid #9a91a4;border-radius:2rem;
+  font-family:inherit;font-weight:600;font-size:.875rem;line-height:1.35;background:#fff;color:#282138;cursor:pointer;
+}
+.chain-media-actions > button:hover,.chain-media-actions > button:focus-visible {background:#f2edf5}
+.chain-media-actions > button:disabled {opacity:.55;cursor:default}
+.chain-media-actions > p {flex-basis:100%;font-size:.875rem;margin:.2rem 0}
+.necklace-stock-layer {
+  position:absolute;inset:0;z-index:1;background:#eae6e2;color:#292339;
+}
+.necklace-stock-layer .chain-photo-frame {height:100%;max-height:none}
+.necklace-stock-layer .chain-photo-message,.necklace-stock-layer .chain-photo-retry {position:absolute;inset-inline-start:.75rem;inset-block-end:3.8rem}
+.necklace-stock-layer .chain-photo-retry {inset-block-end:2.1rem}
+.necklace-stage[data-stock-photo=true] :is(.gift-stage-heading,.gift-stage-foot,.necklace-compact-total) {z-index:3}
+.necklace-stage[data-stock-photo=true] :is(.necklace-surface,.gift-camera,#necklace-gesture,.necklace-reference) {visibility:hidden;pointer-events:none}
+.necklace-stage[data-stock-photo=true] .gift-camera {display:none}
+.necklace-stage[data-stock-photo=true] .necklace-stage-caption {background:#201c2be8;color:white;padding:.35rem .65rem;border-radius:10px}
+.chain-photo-caption,[data-stock-model-hint] {display:block;font-size:.83rem;font-weight:650}
+.chain-return {pointer-events:auto;background:#282339;color:white;border-color:#ffffff8c}
+.chain-proof-media {padding:.65rem .85rem .85rem;color:#292239;background:#f7f5f2}
+.chain-proof-media summary {cursor:pointer;font-weight:650;min-height:36px;display:list-item}
+.chain-proof-media > div {border-radius:8px}
+.chain-proof-model-note {margin:.5rem .8rem;font-size:.875rem}
+.chain-media-actions[hidden],.chain-media-actions [hidden],.chain-photo-frame[hidden],.chain-photo-retry[hidden],
+.necklace-stock-layer[hidden],.chain-return[hidden],.chain-photo-caption[hidden],[data-stock-model-hint][hidden],
+.chain-thumbnail-error[hidden],.chain-proof-model-note[hidden] {display:none}

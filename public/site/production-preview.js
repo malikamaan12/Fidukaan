@@ -63,23 +63,56 @@ function mountDesignPreview(host,s,locale,loadArtwork,necklaceProduct=s.product)
   if(host.dataset.designPreview==='shop')return mountShopProof(host,s,locale,loadArtwork);
   if(host.dataset.designPreview==='uv')return mountUVProof(host,s,locale,loadArtwork);
   if(host.dataset.designPreview==='print')return mountPrintProof(host,s,locale,loadArtwork);
-  let dead=false,viewer,url;
+  let dead=false,viewer,url,reference,referencePanel,referenceObserver,modelNote,frameButton;
   delete host.dataset.renderer;delete host.dataset.modelName;
   host.querySelector('[data-view-controls]').hidden=true;
   const lettering=host.querySelector('.proof-lettering');
   const options=necklaceProduct?.necklaceOptions;
-  if (s.item==='name-necklace') {
+  const option=options?.chainStyle?.[s.chainStyle],ar=locale==='ar';
+  const necklaceState=s.item==='name-necklace'?{name:s.inscription,view:'pendant',metal:s.metalColour,finish:s.finish,
+    latinFont:s.latinFont,arabicFont:s.arabicFont,chainStyle:s.chainStyle,necklaceOptions:options,
+    chainLength:s.chainLength,pendantSize:s.pendantSize,neckCm:s.neckCircumference}:null;
+  if (necklaceState) {
     ServiceQuotes.registerNecklaceFonts(options);
     lettering.style.fontFamily=ServiceQuotes.necklaceFontFamily(s.latinFont,s.arabicFont,options);
+  }
+  if(option?.photoKey){
+    referencePanel=document.createElement('details');referencePanel.className='chain-proof-media';
+    const title=document.createElement('summary'),body=document.createElement('div');
+    title.textContent=ar?'اسمك على صورة السلسلة':'Your name on the chain photograph';
+    referencePanel.append(title,body);host.append(referencePanel);
+    referencePanel.ontoggle=()=>{
+      if(dead || !referencePanel.open || reference)return;
+      reference=DukaanChainPhoto.create(body,{...necklaceState,photoKey:option.photoKey,photoFit:option.photoFit,locale,
+        alt:(ar?'صورة السلسلة':'Chain photograph')+' · '+option.label[ar?1:0]});
+    };
+    referencePanel.open=!option.modelKey;
+  }
+  if(option?.modelKey){
+    frameButton=document.createElement('button');frameButton.type='button';
+    frameButton.textContent=ar?'القلادة كاملة':'Full necklace';
+    frameButton.onclick=()=>{
+      necklaceState.view=necklaceState.view==='whole'?'pendant':'whole';
+      frameButton.textContent=necklaceState.view==='whole'?(ar?'التعليقة':'Pendant'):(ar?'القلادة كاملة':'Full necklace');
+      viewer?.update();
+    };
+    host.querySelector('[data-view-controls]').append(frameButton);
+    modelNote=document.createElement('p');modelNote.className='chain-proof-model-note';modelNote.hidden=true;modelNote.setAttribute('role','status');
+    host.append(modelNote);
+    referenceObserver=new MutationObserver(()=>{
+      const phase=host.dataset.chainModel;
+      modelNote.hidden=phase!=='error' && phase!=='loading';
+      if(!modelNote.hidden)modelNote.textContent=phase==='error'?(ar?'تعذّر عرض نموذج السلسلة المرفوع.':'The uploaded chain model could not be displayed.'):
+        (ar?'جارٍ تحميل نموذج السلسلة…':'Loading the chain model…');
+    });
+    referenceObserver.observe(host,{attributes:true,attributeFilter:['data-chain-model']});
   }
   lettering.textContent=s.inscription||s.message||s.designFile||ServiceQuotes.fieldsFor('gifts',s).item.options[s.item][locale==='ar'?1:0];
   async function show() {
     if (s.item==='name-necklace') {
       const {mountJewelleryStudio}=await import('./interactive/jewellery.js');
       if (dead) return;
-      viewer=mountJewelleryStudio(host,{name:s.inscription,view:'pendant',metal:s.metalColour,finish:s.finish,
-        latinFont:s.latinFont,arabicFont:s.arabicFont,chainStyle:s.chainStyle,necklaceOptions:options,
-        chainLength:s.chainLength,pendantSize:s.pendantSize,neckCm:s.neckCircumference},s.inscription);
+      viewer=mountJewelleryStudio(host,necklaceState,s.inscription);
     } else {
       let artImage;
       if (s.designFile) {
@@ -95,8 +128,13 @@ function mountDesignPreview(host,s,locale,loadArtwork,necklaceProduct=s.product)
     }
     host.querySelector('[data-view-controls]').hidden=false;
   }
-  show().catch(()=>{ /* Keep the submitted lettering or file name visible when the preview is unavailable. */ });
-  return ()=>{if(dead) return;dead=true;viewer?.dispose();if(url) URL.revokeObjectURL(url);};
+  show().catch(()=>{
+    if(dead || !modelNote)return;
+    modelNote.hidden=false;modelNote.textContent=ar?'العرض ثلاثي الأبعاد غير متاح على هذا الجهاز.':'3D viewing is unavailable on this device.';
+    if(referencePanel)referencePanel.open=true;
+  });
+  return ()=>{if(dead)return;dead=true;referenceObserver?.disconnect();reference?.dispose();referencePanel?.remove();
+    modelNote?.remove();frameButton?.remove();viewer?.dispose();if(url)URL.revokeObjectURL(url);};
 }
 
 function mountPrintProof(host,scope,locale,loadFile){

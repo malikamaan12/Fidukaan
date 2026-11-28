@@ -3,6 +3,8 @@ import { isStudioAdmin } from '../../../../lib/admin-access';
 import { CatalogueError,currentCatalogue,photoPublication,prepareEdits,templateProducts,writeEdits } from '../../../../lib/catalogue-store';
 import { readCatalogueCsv,exportCatalogueCsv } from '../../../../lib/catalogue-import';
 import { verifyNecklaceFonts } from '../../../../lib/necklace-font-storage';
+import { changedNecklaceAssets } from '../../../../lib/necklace-custom.js';
+import { verifyNecklaceChainAssets } from '../../../../lib/necklace-chain-storage';
 import { photoLimit,prepareGallery } from '../../../../lib/catalogue-gallery';
 
 const json=(value:unknown,status=200)=>Response.json(value,{status,headers:{'Cache-Control':'no-store'}});
@@ -95,8 +97,12 @@ export async function POST(request:Request) {
     if(payload.action!=='save' || csv || (payload.removePhoto!==undefined && typeof payload.removePhoto!=='boolean'))throw new CatalogueError('invalid_field',400,'payload');
     const pending=prepareEdits([{product:payload.product,expectedRevision:payload.expectedRevision}],await currentCatalogue(env.DB));
     const {product,prior}=pending[0];
-    if(product.necklaceOptions && JSON.stringify(product.necklaceOptions)!==JSON.stringify(prior?.necklaceOptions) &&
-        !await verifyNecklaceFonts(env.BUCKET,product.necklaceOptions))throw new CatalogueError('invalid_font',400,'necklaceOptions');
+    if(product.necklaceOptions && JSON.stringify(product.necklaceOptions)!==JSON.stringify(prior?.necklaceOptions)){
+      const added=changedNecklaceAssets(product.necklaceOptions,prior?.necklaceOptions);
+      const [fonts,chains]=await Promise.all([verifyNecklaceFonts(env.BUCKET,added),verifyNecklaceChainAssets(env.BUCKET,added)]);
+      if(!fonts)throw new CatalogueError('invalid_font',400,'necklaceOptions');
+      if(!chains)throw new CatalogueError('invalid_chain_asset',400,'necklaceOptions');
+    }
     const {gallery,uploads}=await prepareGallery(product,prior,payload.gallery,files,photo,payload.removePhoto===true);
     product.gallery=gallery;
     product.image=gallery[0];

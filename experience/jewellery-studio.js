@@ -5,7 +5,8 @@ import { necklaceDefaults, necklaceFontFamily, registerNecklaceFonts } from '../
 import { shapeName } from './name-outline.js';
 import { makeDisplayBust, neckWidthAtTape, referenceNeckCm, resizeDisplayBust } from './necklace-fit.js';
 import { finishMetal, makeNecklace, setNecklaceLength, usePhotoChain, disposeNecklace } from './necklace-model.js';
-export { renderNecklaceChainSwatch } from './necklace-chain-swatch.js';
+import { loadUploadedChain,uploadedChainId } from './uploaded-chain-source.js';
+export { renderNecklaceChainSwatch,renderUploadedChainSwatch } from './necklace-chain-swatch.js';
 
 export function mountJewelleryStudio(host, state, sampleName, onFit) {
   const stage = mountProductStage(host, state, canvas => giftCanvasRenderer(canvas), { yaw:-.16, pitch:.10 });
@@ -19,6 +20,25 @@ export function mountJewelleryStudio(host, state, sampleName, onFit) {
   turntable.add(display); display.add(bust); bust.visible=false;
   let model, profile, shownKey, requestedKey, registeredOptions, shownChain, shownView, shownMetal, shownFinish, shownSize, shownLength;
   let pending=0, motionFrame=0, move, dead=false;
+  let uploadId='', uploadKey='', uploadRequest=0, source=null;
+  function reportUpload(status) {
+    if(!status){delete host.dataset.chainModel;delete host.dataset.chainModelKey;return;}
+    host.dataset.chainModelKey=uploadKey;host.dataset.chainModel=status;
+  }
+  function selectUpload(option,force=false) {
+    const key=uploadedChainId(option),id=key?[key,option.modelMode||'whole',option.modelTurn||0].join('|'):'';
+    if(id===uploadId&&!force)return;
+    const request=++uploadRequest;uploadId=id;uploadKey=key;source=null;
+    reportUpload(key?'loading':'');
+    if(!key)return;
+    loadUploadedChain({modelKey:key,modelMode:option.modelMode,modelTurn:option.modelTurn}).then(asset=>{
+      if(dead||request!==uploadRequest)return;
+      source=asset;update();
+    }).catch(()=>{
+      if(dead||request!==uploadRequest)return;
+      reportUpload('error');update();
+    });
+  }
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const canMove=()=>!reduced.matches && !document.documentElement.classList.contains('motion-paused');
   function stopMovement(settle=false) {
@@ -46,8 +66,9 @@ export function mountJewelleryStudio(host, state, sampleName, onFit) {
       const size=Number(state.pendantSize), length=Number(state.chainLength);
       const latinFont=state.latinFont??necklaceDefaults.latinFont, arabicFont=state.arabicFont??necklaceDefaults.arabicFont;
       const chainStyle=state.chainStyle??necklaceDefaults.chainStyle;
-      const options=state.necklaceOptions, chain=options?.chainStyle?.[chainStyle]?.profile;
-      const chainKey=[chainStyle,chain?.pattern,chain?.width,chain?.length,chain?.thickness].join('|');
+      const options=state.necklaceOptions, option=options?.chainStyle?.[chainStyle],chain=option?.profile;
+      selectUpload(option);
+      const chainKey=[chainStyle,chain?.pattern,chain?.width,chain?.length,chain?.thickness,uploadId,source?'mesh':''].join('|');
       if (options!==registeredOptions) { registerNecklaceFonts(options); registeredOptions=options; }
       const family=necklaceFontFamily(latinFont,arabicFont,options), key=family+'|'+name;
       const neckCm=state.neckCm ?? referenceNeckCm, changedNeck=neckCm!==bustCm, changedName=key!==shownKey;
@@ -67,19 +88,25 @@ export function mountJewelleryStudio(host, state, sampleName, onFit) {
         profile=shapeName(stencil,name,family);
         if (!profile) return;
       }
-      if (changedName || changedSize) {
-        stopMovement();
-        const next=makeNecklace(profile,metal,length,size,neckCm,chainStyle,chain??chainStyle);
-        if (model) { display.remove(model); disposeNecklace(model); }
-        display.add(next); model=next; shownKey=key; shownSize=size;
-        host.dataset.latinFont=latinFont; host.dataset.arabicFont=arabicFont;
-        host.dataset.modelName=name;
-      } else if (length!==shownLength || changedNeck || chainKey!==shownChain) {
-        stopMovement();
-        animateLength(setNecklaceLength(model,metal,length,!changedNeck && state.view!=='pendant' && canMove(),neckCm,chainStyle,chain??chainStyle));
-      } else if (state.view!==shownView) {
-        stopMovement(true);
+      try {
+        if (changedName || changedSize) {
+          stopMovement();
+          const next=makeNecklace(profile,metal,length,size,neckCm,chainStyle,chain??chainStyle,source);
+          if (model) { display.remove(model); disposeNecklace(model); }
+          display.add(next); model=next; shownKey=key; shownSize=size;
+          host.dataset.latinFont=latinFont; host.dataset.arabicFont=arabicFont;
+          host.dataset.modelName=name;
+        } else if (length!==shownLength || changedNeck || chainKey!==shownChain) {
+          stopMovement();
+          animateLength(setNecklaceLength(model,metal,length,!changedNeck && state.view!=='pendant' && canMove(),neckCm,chainStyle,chain??chainStyle,source));
+        } else if (state.view!==shownView) {
+          stopMovement(true);
+        }
+      } catch(error) {
+        if(!source)throw error;
+        source=null;shownChain=undefined;reportUpload('error');update();return;
       }
+      if(source && host.dataset.chainModel!=='ready')reportUpload('ready');
       if (state.metal!==shownMetal || state.finish!==shownFinish) {
         finishMetal(metal,state.metal,state.finish);
         shownMetal=state.metal; shownFinish=state.finish;
@@ -89,6 +116,7 @@ export function mountJewelleryStudio(host, state, sampleName, onFit) {
       const photo=view==='camera' ? state.cameraFrame : view==='photo' ? state.photoFrame : null;
       stage.lockFront(onBody);
       usePhotoChain(model,!!photo,photo?.yaw||0);
+      if(uploadKey&&!source){model.userData.chain.visible=false;if(model.userData.frontChain)model.userData.frontChain.visible=false;}
       turntable.visible=!onBody || !!photo;
       turntable.position.set(0,0,0); turntable.rotation.set(0,0,0);
       const extraDrop=Math.max(0,referenceNeckCm-neckCm)*.43;
@@ -124,8 +152,8 @@ export function mountJewelleryStudio(host, state, sampleName, onFit) {
     });
   }
   update();
-  return { update, showBack() { stage.lockFront(false); stage.turn('back'); }, dispose() {
-    dead=true; cancelAnimationFrame(pending); stopMovement(); stage.dispose();
+  return { update, retryChainModel(){if(!dead){selectUpload(state.necklaceOptions?.chainStyle?.[state.chainStyle],true);update();}}, showBack() { stage.lockFront(false); stage.turn('back'); }, dispose() {
+    dead=true;uploadRequest++;source=null;reportUpload(''); cancelAnimationFrame(pending); stopMovement(); stage.dispose();
     if (model) disposeNecklace(model);
     bust.geometry.dispose(); bust.material.bumpMap.dispose(); bust.material.dispose(); metal.dispose(); stencil.width=stencil.height=1;
   } };
