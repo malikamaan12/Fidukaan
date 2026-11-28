@@ -94,7 +94,7 @@ def mailbox(port):
                 if not messages.on_reminder(key):
                     self.send_error(502)
                     return
-            outcome=messages.outcome(key,attempt) if key.startswith(('quote-reminder/','payout/')) and messages.outcome else 'ok'
+            outcome=messages.outcome(key,attempt) if key.startswith(('quote-reminder/','payout/','chain-stock/')) and messages.outcome else 'ok'
             with messages.lock:
                 if key in messages:
                     return self.reply(dict(status='accepted',message_id='fixture-'+key,idempotency_key=key))
@@ -104,7 +104,8 @@ def mailbox(port):
                     return self.reply(dict(status='not_accepted',idempotency_key=key),422)
                 messages.rejected.discard(key)
                 messages[key]=data
-                kind='payout' if key.startswith('payout/') else 'reminder' if key.startswith('quote-reminder/') else 'quote'
+                kind=key.split('/',1)[0]
+                if kind=='quote-reminder': kind='reminder'
                 messages.deliveries[(data['to'],kind)]+=1
                 messages.delivered_keys[key]+=1
             if outcome=='accept_receipt_lost': return self.reply(dict(status='unknown'),502)

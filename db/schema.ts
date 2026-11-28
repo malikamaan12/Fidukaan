@@ -50,10 +50,27 @@ export const shopChainStock = sqliteTable('shop_chain_stock', {
   skuKey:text('sku_key').notNull(),
   combinationKey:text('combination_key').notNull(),
   quantity:integer('quantity'),
+  lowThreshold:integer('low_threshold'),
   state:integer('state').notNull()
 }, t=>[primaryKey({columns:[t.skuKey,t.combinationKey]}),
   check('chain_stock_count_range',sql`${t.quantity} IS NULL OR (typeof(${t.quantity})='integer' AND ${t.quantity} BETWEEN 0 AND 1000000)`),
   check('chain_stock_state',sql`${t.state} IN (-1,0,1)`)]);
+
+export const shopChainAlerts = sqliteTable('shop_chain_alerts', {
+  id:text('id').primaryKey(), source:text('source').notNull(), skuKey:text('sku_key').notNull(), combinationKey:text('combination_key').notNull(),
+  kind:text('kind').notNull(), quantity:integer('quantity').notNull(), lowThreshold:integer('low_threshold'),
+  catalogueRevision:integer('catalogue_revision').notNull(), createdAt:integer('created_at').notNull(), readAt:integer('read_at'),
+  mailState:text('mail_state').notNull().default('pending'), attempts:integer('attempts').notNull().default(0),
+  attemptedAt:integer('attempted_at'), nextAttemptAt:integer('next_attempt_at').notNull().default(0),
+  sentAt:integer('sent_at'), providerId:text('provider_id'), gatewayScope:text('gateway_scope'), mailPayload:text('mail_payload')
+}, t=>[uniqueIndex('chain_alert_crossing').on(t.source,t.skuKey,t.combinationKey),
+  index('chain_alert_history').on(t.createdAt,t.id),index('chain_alert_unread').on(t.readAt),
+  index('chain_alert_mail_due').on(t.mailState,t.nextAttemptAt,t.createdAt)]);
+
+export const shopChainRestocks = sqliteTable('shop_chain_restocks', {
+  requestId:text('request_id').primaryKey(), skuKey:text('sku_key').notNull(), combinationKey:text('combination_key').notNull(),
+  added:integer('added').notNull(), resultQuantity:integer('result_quantity').notNull(), createdAt:integer('created_at').notNull()
+});
 
 export const partnerAccounts = sqliteTable('partner_accounts', {
   id: text('id').primaryKey(),

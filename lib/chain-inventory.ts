@@ -64,6 +64,35 @@ function offeredRows(product:InventoryProduct|undefined){
   return states;
 }
 
+export type ThresholdEdit={key:string;expected:number|null;threshold:number|null};
+export function parseThresholdEdits(data:Record<string,unknown>,options:NecklaceOptions|undefined,prior:NecklaceOptions|undefined,
+    thresholds:Record<string,number>,stockEdits:StockEdit[]):
+    {edits:ThresholdEdit[],error?:undefined}|{error:'invalid_field'|'threshold_conflict',edits?:undefined} {
+  const input=data.chainThresholdEdits;
+  if(input===undefined)return {edits:[]};
+  const rows=stockRows(options),tracked=stockRows(prior),newStock=new Map(stockEdits.map(e=>[e.key,e.quantity]));
+  if(data.chainAlertVersion!==1 || !Array.isArray(input) || input.length>rows.size)return {error:'invalid_field'};
+  const seen=new Set<string>(),edits:ThresholdEdit[]=[];
+  for(const entry of input){
+    if(!entry || typeof entry!=='object' || !rows.has(entry.key) || seen.has(entry.key) ||
+        !validChainStock(newStock.has(entry.key)?newStock.get(entry.key):tracked.get(entry.key)?.stock) ||
+        (entry.threshold!==null && !validChainStock(entry.threshold)) || (entry.expected!==null && !validChainStock(entry.expected)))
+      return {error:'invalid_field'};
+    seen.add(entry.key);
+    if((thresholds[entry.key]??null)!==entry.expected)return {error:'threshold_conflict'};
+    if(entry.expected!==entry.threshold)edits.push({key:entry.key,expected:entry.expected,threshold:entry.threshold});
+  }
+  return {edits};
+}
+
+export function thresholdWrite(db:D1Database,sku:string,edits:ThresholdEdit[]) {
+  // The state constraint aborts the whole catalogue save if a dashboard edit changed this threshold.
+  return db.prepare(`UPDATE shop_chain_stock AS s SET low_threshold=json_extract(e.value,'$.threshold'),
+    state=CASE WHEN s.low_threshold IS json_extract(e.value,'$.expected') THEN s.state ELSE -2 END
+    FROM json_each(?) e WHERE s.sku_key=? AND s.combination_key=json_extract(e.value,'$.key') AND s.state>=0`)
+    .bind(JSON.stringify(edits),sku);
+}
+
 export function stockWrites(db:D1Database,product:InventoryProduct,prior:InventoryProduct|undefined,edits:StockEdit[]) {
   const offered=JSON.stringify(offeredRows(product));
   if(!edits.length && offered===JSON.stringify(offeredRows(prior)))return [];
@@ -74,7 +103,8 @@ export function stockWrites(db:D1Database,product:InventoryProduct,prior:Invento
       SELECT ?,json_extract(e.value,'$.key'),CASE WHEN (CASE WHEN s.state>=0 THEN s.quantity END) IS json_extract(e.value,'$.expected')
         THEN json_extract(e.value,'$.quantity') ELSE -1 END,1
       FROM json_each(?) e LEFT JOIN shop_chain_stock s ON s.sku_key=? AND s.combination_key=json_extract(e.value,'$.key') WHERE 1
-      ON CONFLICT(sku_key,combination_key) DO UPDATE SET quantity=excluded.quantity,state=excluded.state`)
+      ON CONFLICT(sku_key,combination_key) DO UPDATE SET quantity=excluded.quantity,
+        low_threshold=CASE WHEN shop_chain_stock.state>=0 THEN shop_chain_stock.low_threshold END,state=excluded.state`)
       .bind(sku,JSON.stringify(edits),sku));
   }
   // A withdrawn tracked option blocks outstanding approvals. Reintroducing it starts with the new stock policy.
@@ -103,6 +133,18 @@ export function firstStockShortage(db:D1Database,demand:string) {
 export function deductApprovedStock(db:D1Database,demand:string) {
   return db.prepare(`UPDATE shop_chain_stock AS s SET quantity=s.quantity-needed.requested FROM ${demandTable}
     WHERE changes()=1 AND s.sku_key=needed.sku_key AND s.combination_key=needed.combination_key AND s.state=1`).bind(demand);
+}
+
+// Run in the same batch as the stock change. Each source identifies one committed sale or correction.
+export function recordStockDrops(db:D1Database,demand:string,source:string,now:number,afterApproval=false) {
+  return db.prepare(`INSERT INTO shop_chain_alerts
+    (id,source,sku_key,combination_key,kind,quantity,low_threshold,catalogue_revision,created_at)
+    SELECT lower(hex(randomblob(16))),?,s.sku_key,s.combination_key,CASE WHEN s.quantity=0 THEN 'sold_out' ELSE 'low' END,
+      s.quantity,s.low_threshold,(SELECT MAX(revision) FROM shop_product_versions WHERE sku_key=s.sku_key),?
+    FROM ${demandTable} JOIN shop_chain_stock s USING(sku_key,combination_key)
+    WHERE ${afterApproval?'changes()>0 AND ':''}s.state=1 AND needed.requested>0 AND
+      (s.quantity=0 OR (s.quantity>0 AND s.quantity<=s.low_threshold AND s.quantity+needed.requested>s.low_threshold))
+    ON CONFLICT(source,sku_key,combination_key) DO NOTHING`).bind(source,now,demand);
 }
 
 export function stockShortageResponse(row:ChainShortage,locale:string) {

@@ -122,6 +122,86 @@ def run(base, inbox, admin_headers):
     assert enquire([line(standard, 1, 'Rana')], 'ar')[0] == 201
     assert respond(open_quote, 'approve')[1]['code'] == 'chain_stock'
 
+    # A second SKU keeps alert checks independent of earlier stock races.
+    sku = 'qa-alert-' + uuid4().hex[:8]
+    def policy(key, expected, threshold):
+        return dict(key=key, expected=expected, threshold=threshold)
+    def dash(query=''):
+        code, result = api('/api/admin/inventory'+query, admin=True)
+        assert code == 200, (code, result)
+        return result
+    def action(kind, key=key_a, **fields):
+        return api('/api/admin/inventory', dict(action=kind, sku=sku, key=key, **fields), admin=True)
+    def notices():
+        return [n for n in dash()['notices'] if n['sku'] == sku]
+    def add_stock(n, ident=None, key=key_a):
+        return action('restock', key, add=n, requestId=ident or str(uuid4()))
+    def approve(key, qty, locale):
+        token = issue([line(key, qty, 'نور' if locale == 'ar' else 'Noor')], locale)
+        status, answer = respond(token, 'approve')
+        assert status == 200, answer
+        return token
+    start = dict(draft, sku=sku, chainAlertVersion=1, chainThresholdEdits=[policy(key_a, None, 3)])
+    code, result = save(start, None, [edit(key_a, None, 8), edit(key_b, None, 2)])
+    assert code == 201 and result['product']['chainAlertThresholds'] == {key_a:3}, result
+    product = result['product']
+    assert api('/api/admin/inventory')[0] == 403
+    assert api('/api/admin/inventory', dict(action='restock', sku=sku, key=key_a, add=1, requestId=str(uuid4())))[0] == 403
+    assert b'chainAlertThresholds' not in json.dumps(api('/api/catalogue')[1]).encode()
+    assert dash('?q='+sku)['total'] == 2 and notices() == []
+    assert action('threshold', expected=4, threshold=5)[1]['error'] == 'threshold_conflict'
+    assert action('threshold', expected=3, threshold=-1)[0] == 400
+
+    token = approve(key_a, 5, 'en')
+    low = notices()
+    assert [(n['kind'], n['quantity'], n['threshold']) for n in low] == [('low', 3, 3)], low
+    approve(key_a, 2, 'ar')
+    assert len(notices()) == 1 and respond(token, 'approve')[0] == 409
+    approve(key_a, 1, 'ar')
+    approve(key_b, 2, 'en')  # Sell-out from healthy with low-stock alerts switched off.
+    assert sorted((n['key'], n['kind'], n['quantity']) for n in notices()) == sorted([
+        (key_a, 'low', 3), (key_a, 'sold_out', 0), (key_b, 'sold_out', 0)])
+    for event in notices():
+        ident = 'chain-stock/'+event['id']
+        envelope = inbox[ident]
+        assert inbox.delivered_keys[ident] == 1 and envelope['to'] == admin_headers['oai-authenticated-user-email']
+        assert sku in envelope['text'] and 'Remaining pieces' in envelope['text'] and 'الكمية المتبقية' in envelope['text']
+        assert 'سلسلة تجريبية' in envelope['text'] and 'Sample cable' in envelope['text']
+        assert event['mailState'] == 'sent'
+
+    ident = str(uuid4())
+    with ThreadPoolExecutor(2) as pool:
+        double = list(pool.map(lambda _: add_stock(8, ident), range(2)))
+    assert all(code == 200 and body['quantity'] == 8 for code, body in double), double
+    assert counts() == [8, 0] and add_stock(1, ident)[1]['error'] == 'request_conflict'
+    assert add_stock(1000000)[1]['error'] == 'stock_limit'
+    assert action('threshold', expected=3, threshold=5)[0] == 200
+    assert action('threshold', expected=3, threshold=None)[1]['error'] == 'threshold_conflict'
+    stale_policy = dict(product, chainAlertVersion=1, chainThresholdEdits=[policy(key_a, 3, 1)])
+    assert save(stale_policy, product['revision'], [])[1]['error'] == 'threshold_conflict'
+    assert len(notices()) == 3
+    token = approve(key_a, 4, 'ar')
+    assert notices()[0]['kind'] == 'low' and notices()[0]['quantity'] == 4
+    assert add_stock(8, ident)[1]['quantity'] == 8 and counts() == [4, 0]
+    assert action('threshold', expected=5, threshold=None)[0] == 200
+    # A stock correction made by staff shares the same crossing and email rules as a sale.
+    code, result = save(product, product['revision'], [edit(key_a, 4, 0)])
+    assert code == 200 and len(notices()) == 5, result
+    assert notices()[0]['kind'] == 'sold_out' and notices()[0]['threshold'] is None
+    with ThreadPoolExecutor(2) as pool:
+        combined = list(pool.map(lambda n: add_stock(n), [2, 4]))
+    assert all(code == 200 for code, _ in combined) and counts() == [6, 0]
+    assert action('threshold', expected=None, threshold=3)[0] == 200
+    query = '?'+urlencode(dict(q='سلسلة تجريبية', sku=sku, key=key_a))
+    match = dash(query)['rows']
+    assert len(match) == 1 and (match[0]['state'], match[0]['quantity'], match[0]['threshold']) == ('healthy', 6, 3)
+    older = notices()[-1]
+    assert action('read', id=older['id'])[0] == 200
+    assert action('read', id=older['id'])[0] == 200
+    assert next(n for n in notices() if n['id'] == older['id'])['readAt'] is not None
+    assert all(inbox.delivered_keys['chain-stock/'+n['id']] == 1 for n in notices())
+    return dict(sku=sku, key=key_a, soldOutKey=key_b)
+
 
 if __name__ == '__main__':
     fixture = runpy.run_path(str(Path(__file__).with_name('tide-quote-flow.py')))

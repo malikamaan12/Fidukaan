@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:workers';
 import { quoteMailSettings, type QuoteMailEnvironment } from '../../../lib/quote-mail';
 import { processPayoutMail } from '../../../lib/payout-notice-delivery';
+import { processChainAlertMail } from '../../../lib/chain-alert-mail';
 import { lastReminderRun, processQuoteReminders, recordReminderRun } from '../../../lib/quote-reminders';
 
 const json = (data: unknown, status = 200) => Response.json(data, {status, headers: {'Cache-Control':'no-store'}});
@@ -29,6 +30,9 @@ export async function POST(request: Request) {
   const result = config ? await processQuoteReminders(env.DB, config, checked, settings.QUOTE_REMINDER_RUN_KEY!) :
     {sent:0, failed:0, uncertain:0, skipped:0, more:false};
   await recordReminderRun(env.DB, checked, status, result);
-  const payoutNotifications=await processPayoutMail(env.DB,request);
-  return json({status, checkedAt: checked, ...result,payoutNotifications,more:result.more||payoutNotifications.more});
+  const [payout,stock]=await Promise.allSettled([processPayoutMail(env.DB,request),processChainAlertMail(env.DB,request)]);
+  if(payout.status==='rejected')throw payout.reason;
+  if(stock.status==='rejected')throw stock.reason;
+  const payoutNotifications=payout.value,chainAlerts=stock.value;
+  return json({status,checkedAt:checked,...result,payoutNotifications,chainAlerts,more:result.more||payoutNotifications.more||chainAlerts.more});
 }

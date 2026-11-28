@@ -120,6 +120,13 @@
       "when": 1795843957711,
       "tag": "0016_chain_combination_inventory",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1795847918487,
+      "tag": "0017_chain_stock_alerts",
+      "breakpoints": true
     }
   ]
 }

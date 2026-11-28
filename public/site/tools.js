@@ -133,6 +133,7 @@ const originalRender=render;render=function(){releaseProductStudio();releaseProd
     if(page==='partners')app.innerHTML=partnersPage();
     else if(section==='partners')app.innerHTML=adminPartnersPage();
     else if(section==='catalogue')app.innerHTML=adminCataloguePage();
+    else if(section==='inventory')app.innerHTML=staffChainInventory.page();
     else app.innerHTML=adminPage();
     document.getElementById('language').onclick=toggleStudioLanguage;
     if(page==='partners'||section==='partners'){
@@ -140,7 +141,12 @@ const originalRender=render;render=function(){releaseProductStudio();releaseProd
       if(typeof cleanup==='function')releaseProductStudio=cleanup;
     }
     else if(section==='catalogue')mountAdminCatalogue();
+    else if(section==='inventory')releaseProductStudio=staffChainInventory.mount();
     else loadAdmin();
+    if(page==='admin'&&section!=='inventory'){
+      const release=releaseProductStudio,stop=staffChainInventory.teamBadge();
+      releaseProductStudio=()=>{stop();release();};
+    }
     window.scrollTo(0,0);return;
   }originalRender();const form=document.getElementById('enquiry');if(form){form.onsubmit=submitStudioEnquiry;if(pendingEnquirySends.has(location.hash)){form.querySelector('[type=submit]').disabled=true;form.elements.service.disabled=true;}}if(page==='builder')releaseProductStudio=bindGiftBuilder();else if(page==='jewellery')releaseProductStudio=bindJewelleryBuilder();const printHost=document.querySelector('[data-print-maker]');if(printHost){
   releaseProductStudio=mountPrintBuilder(printHost);

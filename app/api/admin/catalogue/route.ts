@@ -1,4 +1,5 @@
 import { env } from 'cloudflare:workers';
+import { notifyAfterChainStock } from '../../../../lib/chain-alert-mail';
 import { isStudioAdmin } from '../../../../lib/admin-access';
 import { CatalogueError,currentCatalogue,currentChainCounts,photoPublication,prepareEdits,templateProducts,writeEdits } from '../../../../lib/catalogue-store';
 import { readCatalogueCsv,exportCatalogueCsv } from '../../../../lib/catalogue-import';
@@ -25,7 +26,7 @@ export async function GET() {
   if(!await isStudioAdmin())return denied();
   if(!env.DB)return json({error:'storage_unavailable'},503);
   try {
-    return json({products:Array.from((await currentCatalogue(env.DB)).values()),templates:templateProducts()});
+    return json({products:Array.from((await currentCatalogue(env.DB,true)).values()),templates:templateProducts()});
   } catch(error){return failure(error);}
 }
 const csvLimit=1024*1024;
@@ -58,7 +59,7 @@ async function readRequest(request:Request) {
     await discardUpload(request);
     throw new CatalogueError('invalid_field',400,'payload');
   }
-  const catalogueLimit=1024*1024;
+  const catalogueLimit=2*1024*1024;
   const body=await boundedBody(request,(multipart?4*photoLimit:0)+catalogueLimit);
   try {
     if(!multipart)return {payload:await body.json(),photo:null,csv:null,files:[] as File[]};
@@ -96,7 +97,7 @@ export async function POST(request:Request) {
       return json({count:pending.length,updated,created:pending.length-updated});
     }
     if(payload.action!=='save' || csv || (payload.removePhoto!==undefined && typeof payload.removePhoto!=='boolean'))throw new CatalogueError('invalid_field',400,'payload');
-    const pending=prepareEdits([{product:payload.product,expectedRevision:payload.expectedRevision}],await currentCatalogue(env.DB));
+    const pending=prepareEdits([{product:payload.product,expectedRevision:payload.expectedRevision}],await currentCatalogue(env.DB,true));
     const {product,prior}=pending[0];
     if(product.necklaceOptions && JSON.stringify(product.necklaceOptions)!==JSON.stringify(prior?.necklaceOptions)){
       const added=changedNecklaceAssets(product.necklaceOptions,prior?.necklaceOptions);
@@ -108,12 +109,13 @@ export async function POST(request:Request) {
     product.gallery=gallery;
     product.image=gallery[0];
     const attempted:string[]=[];
+    let sources:string[];
     try {
       for(const {file,key,type} of uploads){
         attempted.push(key);
         await env.BUCKET.put('catalogue/photos/'+key,file,{httpMetadata:{contentType:type}});
       }
-      await writeEdits(env.DB,pending);
+      sources=await writeEdits(env.DB,pending);
     } catch(error) {
       // New random keys belong to this operation. Check for an acknowledged DB commit before discarding them.
       const unused:string[]=[];
@@ -121,6 +123,7 @@ export async function POST(request:Request) {
       if(unused.length)await env.BUCKET.delete(unused);
       throw error;
     }
+    for(const source of sources)await notifyAfterChainStock(env.DB,request,source);
     return json({product:await currentChainCounts(env.DB,product)},prior?200:201);
   } catch(error){return failure(error);}
 }

@@ -9,10 +9,11 @@ function teamNavigation(active) {
   const sections=[
     ['enquiries','#/admin','Enquiries','الاستفسارات'],
     ['catalogue','#/admin/catalogue','Product catalogue','كتالوج المنتجات'],
+    ['inventory','#/admin/inventory','Chain inventory','مخزون السلاسل'],
     ['partners','#/admin/partners','Partner accounts','حسابات الشركاء']
   ];
   return `<nav class="team-sections" aria-label="${studioText('Team workspace','مساحة الفريق')}">
-    ${sections.map(([id,path,en,ar])=>`<a href="${path}"${id===active?' aria-current="page"':''}>${studioText(en,ar)}</a>`).join('')}
+    ${sections.map(([id,path,en,ar])=>`<a href="${path}"${id===active?' aria-current="page"':''}>${studioText(en,ar)}${id==='inventory'?'<span data-inventory-badge hidden></span>':''}</a>`).join('')}
   </nav>`;
 }
 

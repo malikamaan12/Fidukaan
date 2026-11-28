@@ -1,5 +1,6 @@
 import {chainQuoteDesigns,chainQuoteQuantities,chainQuoteRequirements} from '../../../lib/chain-quote-demand';
-import {deductApprovedStock,firstStockShortage,stockShortageQuery,trackedChainQuery,type ChainRequirement} from '../../../lib/chain-inventory';
+import {notifyAfterChainStock} from '../../../lib/chain-alert-mail';
+import {deductApprovedStock,firstStockShortage,recordStockDrops,stockShortageQuery,trackedChainQuery,type ChainRequirement} from '../../../lib/chain-inventory';
 import {shopAttachment,shopBagLimit} from '../../../lib/shop-bag';
 import { publicJob, trackingKey } from '../../../lib/print-production';
 import { env } from 'cloudflare:workers';
@@ -88,7 +89,8 @@ export async function POST(request:Request) {
         env.DB.prepare(`UPDATE quotes SET status=? WHERE id=? AND status='issued' AND changes()=1`).bind(decision,row.id),
         env.DB.prepare('UPDATE enquiries SET status=? WHERE id=? AND changes()=1').bind(decision,row.enquiry_id)
       ];
-      if(checkStock && requirements!==null)writes.push(deductApprovedStock(db,inventory!));
+      const stockSource='quote/'+row.id;
+      if(checkStock && requirements!==null)writes.push(deductApprovedStock(db,inventory!),recordStockDrops(db,inventory!,stockSource,now,true));
       const results=await db.batch(writes);
       if(!results[0].meta.changes){
         if(row.expires_at<=Date.now())return expired();
@@ -98,6 +100,7 @@ export async function POST(request:Request) {
         }
         return json({error:'This quote is no longer available for a response.'},409);
       }
+      if(checkStock && requirements!==null && results[results.length-1].meta.changes>0)await notifyAfterChainStock(db,request,stockSource);
       row.delivery_status=decision;row.responded_at=now;row.change_request=note;
     }
     const catalogue=savedTideBrief(row.service,row.design),template=suggestedQuote(serviceBrief);

@@ -60,6 +60,8 @@
     const units=Number(value.replace(/,/g,''));
     return Number.isSafeInteger(units)&&units<=1000000?units:NaN;
   }
+  const combinationKey=(chainStyle,row)=>ServiceQuotes.chainStockKey({chainStyle,chainLength:row.length,metalColour:row.metal,finish:row.finish});
+  const lowStock=(stock,threshold)=>stock>0&&Number.isInteger(threshold)&&stock<=threshold;
   function optionId() {
     const bytes=crypto.getRandomValues(new Uint8Array(16));
     return 'custom-'+Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
@@ -142,8 +144,11 @@
         e.turn=existing?.modelTurn||0;e.photoName=null;
         e.originalFit={...e.fit};e.originalMode=e.mode;e.originalTurn=e.turn;
         e.comboEnabled=Array.isArray(existing?.combinations);
-        e.comboRows=e.comboEnabled?existing.combinations.map(r=>({length:r.length,metal:r.metal,finish:r.finish,price:String(r.priceMinor/100),available:r.available!==false,
-          stock:r.stock==null?'':stockNumber.format(r.stock)})):
+        e.comboRows=e.comboEnabled?existing.combinations.map(r=>{
+          const threshold=r.stock==null?null:draft.chainAlertThresholds?.[combinationKey(e.code,r)];
+          return {length:r.length,metal:r.metal,finish:r.finish,price:String(r.priceMinor/100),available:r.available!==false,
+            stock:r.stock==null?'':stockNumber.format(r.stock),threshold:threshold==null?'':stockNumber.format(threshold)};
+        }):
           (s.standardDraftRows.get(e.code)||[]).map(row=>({...row}));
         e.comboPage=0;
       }
@@ -252,6 +257,8 @@
         <div data-neck-admin-combo-panel ${e.comboEnabled?'':'hidden'}>
           <p class="cat-help neck-admin-stock-guidance" id="${s.id}-quantity-help">${t('Leave the stock quantity blank to leave it untracked. Zero marks the combination as sold out. You can turn off ordering and keep its count.',
             'اترك كمية المخزون فارغة لعدم تتبّعها. الصفر يعني نفاد مخزون التركيبة. يمكنك إيقاف الطلب مع الاحتفاظ بالكمية.')}</p>
+          <p class="cat-help neck-admin-stock-guidance" id="${s.id}-threshold-help">${t('A quantity from 1 to the threshold appears as low on the stock list when you save. The team receives an alert when stock drops into that range or reaches zero. A blank or zero threshold gives sell-out alerts only.',
+            'عند الحفظ تظهر الكمية من ١ إلى الحدّ المحدّد كمخزون منخفض في قائمة المخزون. يتلقّى الفريق تنبيهاً عندما تنخفض الكمية إلى هذا النطاق أو تنفد. اترك الحدّ فارغاً أو أدخل صفراً لتلقّي تنبيهات النفاد فقط.')}</p>
           <p class="neck-admin-stock-count" data-neck-admin-combo-count role="status"></p>
           <p id="${s.id}-stock-error" class="neck-admin-stock-error" role="alert" data-neck-admin-combo-error></p>
           <div class="neck-admin-stock-rows" data-neck-admin-combo-list></div>
@@ -264,7 +271,7 @@
     }
 
     function comboRow(row,index) {
-      const n=number.format(index+1);
+      const n=number.format(index+1),stock=stockQuantity(row.stock),tracked=Number.isInteger(stock);
       return `<fieldset class="neck-admin-stock-row" data-neck-admin-combo-row="${index}"><legend>${t('Combination ','التركيبة ')}${n}</legend>
         <div class="neck-admin-stock-fields"><label class="cat-field">${t('Length','الطول')}<span class="cat-price-input">
           <input data-neck-admin-combo-length inputmode="decimal" dir="ltr" autocomplete="off" value="${escape(row.length)}"><span>${t('cm','سم')}</span></span></label>
@@ -273,9 +280,12 @@
           <label class="cat-field">${t('Combination price','سعر التركيبة')}<span class="cat-price-input">
           <input data-neck-admin-combo-price inputmode="decimal" dir="ltr" autocomplete="off" value="${escape(row.price)}"><span>${t('QAR','ر.ق.')}</span></span></label>
           <label class="cat-field">${t('Stock quantity','كمية المخزون')}
-            <input data-neck-admin-combo-stock inputmode="numeric" dir="ltr" autocomplete="off" value="${escape(row.stock??'')}" placeholder="${t('Untracked','غير متتبّع')}" aria-describedby="${s.id}-quantity-help"></label></div>
+            <input data-neck-admin-combo-stock inputmode="numeric" dir="ltr" autocomplete="off" value="${escape(row.stock??'')}" placeholder="${t('Untracked','غير متتبّع')}" aria-describedby="${s.id}-quantity-help"></label>
+          <label class="cat-field">${t('Low-stock threshold','حدّ تنبيه انخفاض المخزون')}
+            <input data-neck-admin-combo-threshold inputmode="numeric" dir="ltr" autocomplete="off" value="${tracked?escape(row.threshold):''}" placeholder="${t('Off','متوقف')}" aria-describedby="${s.id}-threshold-help" ${tracked?'':'disabled'}></label></div>
         <div class="neck-admin-stock-actions"><label class="cat-publish"><input type="checkbox" data-neck-admin-combo-available ${row.available?'checked':''}><span>${t('Enable ordering','السماح بالطلب')}</span></label>
-          <span class="neck-admin-sold-out" data-neck-admin-combo-stock-state role="status" ${stockQuantity(row.stock)===0?'':'hidden'}>${t('Sold out','نفد المخزون')}</span>
+          <span class="neck-admin-sold-out" data-neck-admin-combo-stock-state role="status" ${stock===0?'':'hidden'}>${t('Sold out','نفد المخزون')}</span>
+          <span class="neck-admin-low-stock" data-neck-admin-combo-low role="status" ${lowStock(stock,stockQuantity(row.threshold))?'':'hidden'}>${t('Low stock','المخزون منخفض')}</span>
           <button type="button" class="cat-text-link" data-neck-admin-combo-remove="${index}" aria-label="${t('Remove combination ','إزالة التركيبة ')}${n}">${t('Remove','إزالة')}</button></div></fieldset>`;
     }
 
@@ -324,6 +334,7 @@
       for(const field of host.querySelectorAll('[data-neck-admin-combo-row] [aria-invalid=true]')){
         field.removeAttribute('aria-invalid');
         if(field.hasAttribute('data-neck-admin-combo-stock'))field.setAttribute('aria-describedby',s.id+'-quantity-help');
+        else if(field.hasAttribute('data-neck-admin-combo-threshold'))field.setAttribute('aria-describedby',s.id+'-threshold-help');
         else field.removeAttribute('aria-describedby');
       }
     }
@@ -334,13 +345,14 @@
       find('[data-neck-admin-combo-error]').textContent=t('Combination ','التركيبة ')+number.format(index+1)+' — '+message;
       if(input){
         input.setAttribute('aria-invalid','true');
-        input.setAttribute('aria-describedby',s.id+'-stock-error'+(field==='stock'?' '+s.id+'-quantity-help':''));
+        const help=field==='stock'?'quantity':field==='threshold'?'threshold':null;
+        input.setAttribute('aria-describedby',s.id+'-stock-error'+(help?' '+s.id+'-'+help+'-help':''));
         input.focus();
       }
       return null;
     }
     function prepareCombinations(e) {
-      const result=[],seen=new Map();
+      const combinations=[],thresholds={},seen=new Map();
       if(e.comboRows.length>ServiceQuotes.chainCombinationLimit){
         return stockProblem(e,ServiceQuotes.chainCombinationLimit,'length',t('Use up to 120 combinations per chain.','يمكن إضافة ١٢٠ تركيبة لكل سلسلة كحد أقصى.'));
       }
@@ -351,15 +363,18 @@
         if(!Object.hasOwn(ServiceQuotes.necklaceFinishes,row.finish))return stockProblem(e,index,'finish',t('Select a surface finish.','اختر تشطيب السطح.'));
         if(priceMinor===null)return stockProblem(e,index,'price',t('Enter QAR 0 to 1,000,000 with up to two decimal places.','أدخل مبلغاً بين ٠ ومليون ر.ق. وبمنزلتين عشريتين كحد أقصى.'));
         if(Number.isNaN(stock))return stockProblem(e,index,'stock',t('Enter a whole number from 0 to 1,000,000, or leave the quantity blank.','أدخل عدداً صحيحاً من ٠ إلى مليون، أو اترك الكمية فارغة.'));
-        const key=[length,row.metal,row.finish].join('|');
+        const threshold=stock===null?null:stockQuantity(row.threshold);
+        if(Number.isNaN(threshold))return stockProblem(e,index,'threshold',t('Enter a whole number from 0 to 1,000,000, or leave the threshold blank.','أدخل عدداً صحيحاً من ٠ إلى مليون، أو اترك حدّ التنبيه فارغاً.'));
+        const key=combinationKey(e.code,{...row,length});
         if(seen.has(key)){
           const other=number.format(seen.get(key)+1);
           return stockProblem(e,index,'length',t('The length, metal colour and finish already match combination '+other+'.','يتطابق الطول ولون المعدن والتشطيب مع التركيبة '+other+'.'));
         }
         seen.set(key,index);
-        result.push({length,metal:row.metal,finish:row.finish,priceMinor,available:row.available===true,...(stock===null?{}:{stock})});
+        if(threshold!==null)thresholds[key]=threshold;
+        combinations.push({length,metal:row.metal,finish:row.finish,priceMinor,available:row.available===true,...(stock===null?{}:{stock})});
       }
-      return result;
+      return {combinations,thresholds};
     }
 
     function focusStock(index) {
@@ -370,7 +385,7 @@
       if(button.hasAttribute('data-neck-admin-combo-add')){
         if(e.comboRows.length>=ServiceQuotes.chainCombinationLimit)return;
         const index=e.comboRows.length;
-        e.comboRows.push({length:'',metal:'gold',finish:'polished',price:'',available:true,stock:''});
+        e.comboRows.push({length:'',metal:'gold',finish:'polished',price:'',available:true,stock:'',threshold:''});
         e.comboPage=Math.floor(index/comboPageSize);drawStock(e);focusStock(index);
       }else if(button.hasAttribute('data-neck-admin-combo-remove')){
         const index=Number(button.dataset.neckAdminComboRemove);
@@ -672,7 +687,7 @@
         if(e.controller===controller&&s.edit===e){e.controller=null;s.update?.();}
       }
     }
-    function updateDraft(group,code,definition,priceMinor) {
+    function updateDraft(group,code,definition,priceMinor,thresholds={}) {
       const options={...draft.necklaceOptions},groupOptions={...options[group]};
       const rates={...draft.necklaceRatesMinor},groupRates={...rates[group]};
       const fees={...draft.feeInputs},key=priceKey(group,code);
@@ -682,6 +697,10 @@
       if(Object.keys(groupOptions).length)options[group]=groupOptions;else delete options[group];
       if(Object.keys(groupRates).length)rates[group]=groupRates;else delete rates[group];
       draft.necklaceOptions=options;draft.necklaceRatesMinor=rates;draft.feeInputs=fees;
+      if(group==='chainStyle'){
+        const otherStyles=Object.entries(draft.chainAlertThresholds??{}).filter(([key])=>!key.startsWith(code+'|'));
+        draft.chainAlertThresholds={...Object.fromEntries(otherStyles),...thresholds};
+      }
       const used=new Set(['latinFont','arabicFont'].flatMap(g=>Object.values(options[g]||{}).map(d=>d.fontKey)));
       for(const key of s.files.keys())if(!used.has(key))s.files.delete(key);
     }
@@ -698,11 +717,13 @@
       const price=minor(e.price);
       if(price===null){invalid(find('[data-neck-admin-fee]'),t('Enter QAR 0 to 1,000,000 with up to two decimal places.','أدخل مبلغاً بين ٠ ومليون ر.ق. وبمنزلتين عشريتين كحد أقصى.'));return;}
       const definition={label:e.names.map(v=>v.trim())};
+      let thresholds;
       if(e.group==='chainStyle') {
         if(e.comboEnabled){
-          const combinations=prepareCombinations(e);
-          if(combinations===null)return;
-          definition.combinations=combinations;
+          const prepared=prepareCombinations(e);
+          if(prepared===null)return;
+          definition.combinations=prepared.combinations;
+          thresholds=prepared.thresholds;
         }
         if(!Object.hasOwn(patterns,e.profile.pattern)||Object.entries(dimensions).some(([k,v])=>!Number.isInteger(e.profile[k])||e.profile[k]<v.min||e.profile[k]>v.max))return;
         const pending=unresolvedAsset(e);
@@ -730,7 +751,7 @@
       const standard=e.builtIn?originalChain(e.code):null;
       const usesStandard=standard&&!definition.photoKey&&!definition.modelKey&&!Object.hasOwn(definition,'combinations')&&
         standard.label.every((value,i)=>value===definition.label[i])&&Object.keys(standard.profile).every(key=>standard.profile[key]===definition.profile[key]);
-      updateDraft(e.group,e.code,usesStandard?null:definition,price);
+      updateDraft(e.group,e.code,usesStandard?null:definition,price,thresholds);
       s.edit=null;render();say(e.existing?t('Option updated in the product draft.','حُدّث الخيار في مسودة المنتج.'):t('Option added to the product draft.','أُضيف الخيار إلى مسودة المنتج.'));
       focusRow(e.code);onChange?.();
     }
@@ -764,8 +785,18 @@
         else if(input.hasAttribute('data-neck-admin-combo-metal'))row.metal=input.value;
         else if(input.hasAttribute('data-neck-admin-combo-finish'))row.finish=input.value;
         else if(input.hasAttribute('data-neck-admin-combo-price'))row.price=input.value;
-        else if(input.hasAttribute('data-neck-admin-combo-stock')){
-          row.stock=input.value;rowElement.querySelector('[data-neck-admin-combo-stock-state]').hidden=stockQuantity(row.stock)!==0;stockSummary(e);
+        else if(input.hasAttribute('data-neck-admin-combo-stock')||input.hasAttribute('data-neck-admin-combo-threshold')){
+          const thresholdInput=rowElement.querySelector('[data-neck-admin-combo-threshold]');
+          if(input===thresholdInput)row.threshold=input.value;
+          else {
+            row.stock=input.value;
+            thresholdInput.disabled=!Number.isInteger(stockQuantity(row.stock));
+            thresholdInput.value=thresholdInput.disabled?'':row.threshold??'';
+            stockSummary(e);
+          }
+          const stock=stockQuantity(row.stock);
+          rowElement.querySelector('[data-neck-admin-combo-stock-state]').hidden=stock!==0;
+          rowElement.querySelector('[data-neck-admin-combo-low]').hidden=!lowStock(stock,stockQuantity(row.threshold));
         }
         else if(input.hasAttribute('data-neck-admin-combo-available')){row.available=input.checked;stockSummary(e);}
         return;

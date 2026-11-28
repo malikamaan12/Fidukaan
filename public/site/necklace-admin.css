@@ -74,7 +74,10 @@
 .neck-admin-stock-actions .cat-publish {min-height:37px;margin:0;font-size:.84rem}
 .neck-admin-stock-actions {justify-content:start}
 .neck-admin-stock-actions .cat-text-link {margin-inline-start:auto;font-size:.83rem;color:#883347}
-.neck-admin-sold-out {padding:2px 7px;border-radius:5px;background:#fae8dc;color:#74411b;font-size:.78rem;font-weight:650}
+.neck-admin-sold-out,.neck-admin-low-stock {padding:2px 7px;border-radius:5px;font-size:.78rem;font-weight:650}
+.neck-admin-sold-out {background:#fae8dc;color:#74411b}
+.neck-admin-low-stock {background:#fff1cd;color:#6b4a07}
+.neck-admin-stock-fields input:disabled {background:#edf1f5;color:#546373}
 .neck-admin-stock-pages {justify-content:center;font-size:.86rem;font-variant-numeric:tabular-nums}
 [data-neck-admin-combo-add] {margin-block-start:5px}
 .neck-admin-actions {padding-block-start:10px;border-block-start:1px solid #d4ddea}
