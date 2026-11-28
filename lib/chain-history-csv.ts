@@ -1,3 +1,4 @@
+import {qatarTimestamp} from './qatar-calendar';
 import {chainHistoryLabels,InventoryError} from './chain-alerts';
 import {chainHistoryPage,type ChainHistoryEntry} from './chain-history-read';
 import {chainMetals,chainMovementNames,chainSurfaces} from './necklace-combinations';
@@ -8,13 +9,6 @@ const columns=[
   ['رمز المنتج','المنتج','نوع السلسلة','الطول (سم)','لون المعدن','التشطيب','التاريخ والوقت (قطر)','نوع الحركة','القطع المضافة','القطع المخصومة','الرصيد بعد الحركة','مرجع عرض السعر']
 ];
 const exportPageSize=250;
-const qatarClock=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Qatar',calendar:'gregory',numberingSystem:'latn',
-  year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
-
-function qatarTimestamp(ms:number){
-  const parts=Object.fromEntries(qatarClock.formatToParts(ms).map(({type,value})=>[type,value]));
-  return `${parts.year.padStart(4,'0')}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}:${parts.second}`;
-}
 function option(params:URLSearchParams,field:string){
   const values=params.getAll(field);
   if(values.length>1)throw new InventoryError('invalid_field',400,field);

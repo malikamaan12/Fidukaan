@@ -31,7 +31,7 @@ export async function GET(request:Request) {
   if(!env.DB)return json({error:'storage_unavailable'},503);
   try {
     const url=new URL(request.url);
-    if(url.searchParams.get('view')==='moveHistory')return json(await readMoveHistory(env.DB,url));
+    if(url.searchParams.get('view')==='moveHistory')return await readMoveHistory(env.DB,url);
     const {products,taxonomy}=await catalogueWithTaxonomy(env.DB,true);
     return json({products:Array.from(products.values()),templates:templateProducts(),taxonomy});
   } catch(error){return failure(error);}

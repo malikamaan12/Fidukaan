@@ -89,9 +89,11 @@ const dukaanCatalogueAdmin = (() => {
       }
     }
     const response = await fetch(query?endpoint+'?'+new URLSearchParams(query):endpoint, init);
-    if (response.ok && body?.action === 'export') {
+    if (response.ok && (body?.action === 'export'||query?.view==='moveHistory'&&query.format==='csv')) {
       if (!/^text\/csv\b/i.test(response.headers.get('content-type') || '')) throw new Error('invalid_export');
-      return response.blob();
+      const file=await response.blob();
+      if(!file.size)throw new Error('invalid_export');
+      return file;
     }
     const result = await response.json().catch(() => ({}));
     if (!response.ok) {
@@ -482,7 +484,7 @@ const dukaanCatalogueAdmin = (() => {
     const move=savedState?.move||{selected:new Map(),categoryId:null,subcategoryId:null,notice:null,needsLatest:false,missing:[]};
     const staleProducts=new Set();
     let listedRows=[],selectedInFilter=0;
-    let historyPanel;
+    let historyPanel,historyExportPending=false;
     const bulkPanel = find('#cat-import-panel');
     const bulkStatus = find('[data-catalogue-import-status]');
     const confirmImport = find('[data-catalogue-import-confirm]');
@@ -789,6 +791,7 @@ const dukaanCatalogueAdmin = (() => {
     function applyTaxonomy(next) {
       if(!Array.isArray(next?.categories)||!Number.isInteger(next.revision)||next.revision<taxonomy.revision)return;
       taxonomy=next;
+      historyPanel?.categoriesChanged();
       drawCategoryFilters();
       drawMoveDestination();
       drawAssignment();
@@ -1033,7 +1036,7 @@ const dukaanCatalogueAdmin = (() => {
       confirmImport.disabled = busy || !csvReady;
       checkImport.disabled = busy;
       const language = root.closest('.cat-page')?.querySelector('#language');
-      if (language) language.disabled = busy || photoPending || exportPending;
+      if (language) language.disabled = busy || photoPending || exportPending || historyExportPending;
       exportControls(listedRows);
       selectionControls();
       form.setAttribute('aria-busy',String(busy || photoPending));
@@ -1529,7 +1532,8 @@ const dukaanCatalogueAdmin = (() => {
     },true);
     drawCategoryFilters(savedState?.categoryFilter||'',savedState?.subcategoryFilter||'');
     historyPanel=window.DukaanCatalogueMoveHistory?.mount(root,{lang,t,html,saved:savedState?.moveHistory,
-      read:params=>request(undefined,{view:'moveHistory',...params}),undo:undoCatalogueMove});
+      categories:()=>taxonomy.categories,read:params=>request(undefined,{view:'moveHistory',...params}),downloadBlob,
+      exporting:value=>{historyExportPending=value;if(root.isConnected&&getForm())locks();},undo:undoCatalogueMove});
     move.refreshFailed=false;move.undoRefreshPending=false;drawMoveDestination();reconcileSelection(move.needsLatest);drawMoveNotice();
     drawCategoryManager();
     categoryPanel.hidden=!savedState?.categoryOpen;

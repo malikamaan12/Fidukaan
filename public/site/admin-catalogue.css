@@ -188,6 +188,16 @@
 .cat-history { margin-block-end:20px; border-block-start:3px solid var(--cat-blue); }
 .cat-history-head,.cat-history-row-head,.cat-history-actions,.cat-history-pager { display:flex; align-items:center; flex-wrap:wrap; gap:6px 14px; }
 .cat-history-head,.cat-history-row-head { justify-content:space-between; }
+.cat-history-filter-set { min-width:0; margin:14px 0 0; padding:8px 12px 10px; border:1px solid var(--cat-rule); border-radius:9px; }
+.cat-history-filter-set legend { padding-inline:5px; font-size:.94rem; font-weight:700; }
+.cat-history-filters { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(155px,100%),1fr)); gap:8px 12px; }
+.cat-history-filter-actions,.cat-history-export { display:flex; flex-wrap:wrap; align-items:center; gap:7px 14px; }
+.cat-history-filter-actions { margin-block-start:9px; }
+.cat-history-export { align-items:end; margin-block:10px; }
+.cat-history-export .cat-field { width:min(100%,200px); }
+.cat-history [data-catalogue-history-filter-note]:empty { display:none; }
+.cat-history [data-catalogue-history-filter-note].cat-error { color:#88263a; }
+.cat-history [data-catalogue-history-undo-scope] { margin-block:5px; color:#4f4531; }
 .cat-history-row { padding-block:13px; border-block-start:1px solid var(--cat-rule); }
 .cat-history-row-head > div { min-width:0; flex:1 1 260px; }
 .cat-history-row h3,.cat-history-product,.cat-history-items dd { overflow-wrap:anywhere; }
@@ -250,6 +260,9 @@
   .cat-language-grid { grid-template-columns: minmax(0,1fr); gap: 16px; }
   .cat-category-fields,.cat-category-ids { grid-template-columns:minmax(0,1fr); }
   .cat-history-items li { grid-template-columns:minmax(0,1fr); }
+  .cat-history-filters { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .cat-history-filters > :nth-child(3) { grid-column:1 / -1; }
+  .cat-history-filter-actions .cat-text-link { min-height:42px; }
   .cat-history-actions .cat-button,.cat-history-actions .cat-text-link,.cat-history-pager button { min-height:42px; }
   .cat-language-fields + .cat-language-fields { border-block-start: 1px dashed var(--cat-rule); padding-block-start: 13px; }
   .cat-wrap { width: calc(100% - 20px); }
