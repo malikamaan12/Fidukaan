@@ -1,5 +1,5 @@
 import {csvCell} from './catalogue-import';
-import {moveExportPage,moveExportSnapshot,type MoveHistoryFilters} from './catalogue-move-query';
+import {moveExportPage,moveExportSnapshot,type MoveHistoryFilters,type MoveReportSnapshot} from './catalogue-move-query';
 import {qatarTimestamp} from './qatar-calendar';
 
 type ExportRow=Awaited<ReturnType<typeof moveExportPage>>['rows'][number];
@@ -29,8 +29,8 @@ function csvRows(rows:ExportRow[],language:Language) {
   }).join('');
 }
 
-export async function moveHistoryCsv(db:D1Database,filters:MoveHistoryFilters,lang:'en'|'ar'):Promise<Response> {
-  const snapshot=await moveExportSnapshot(db);
+export async function moveHistoryCsv(db:D1Database,filters:MoveHistoryFilters,lang:'en'|'ar',requested:MoveReportSnapshot|null=null):Promise<Response> {
+  const snapshot=requested??await moveExportSnapshot(db);
   const first=await moveExportPage(db,filters,snapshot,null);
   const language=lang==='ar'?1:0;
   const initial='\uFEFF'+columns[language].map(name=>csvCell(name)).join(',')+'\r\n'+csvRows(first.rows,language);

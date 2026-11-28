@@ -1,11 +1,14 @@
 /* Read-only cursor pages and the staff action for a recorded catalogue move. */
 window.DukaanCatalogueMoveHistory=(()=>{
-  const emptyFilters={skuQuery:'',category:'',from:'',to:'',status:''};
+  const emptyFilters={skuQuery:'',category:'',from:'',to:'',status:'',fromCategory:'',fromSubcategory:'',toCategory:'',toSubcategory:''};
+  const directions=['from','to'];
   function mount(root,{lang,t,html,categories,read,downloadBlob,exporting,undo,saved}) {
     const panel=root.querySelector('[data-catalogue-history]'),toggle=root.querySelector('[data-catalogue-history-toggle]');
     const state={open:!!saved?.open,before:[...(saved?.before??[null])],expanded:saved?.expanded??null,
       after:[...(saved?.after??[null])],notice:saved?.notice?{...saved.notice,refreshFailed:false}:null,
-      applied:{...emptyFilters,...saved?.applied},draft:{...emptyFilters,...saved?.draft},exportLang:saved?.exportLang??null};
+      applied:{...emptyFilters,...saved?.applied},draft:{...emptyFilters,...saved?.draft},exportLang:saved?.exportLang??null,
+      resultSnapshot:saved?.resultSnapshot??null,totals:saved?.totals??null};
+    if(!state.resultSnapshot){state.before=[null];state.after=[null];state.totals=null;}
     const regional=lang==='ar'?'ar-QA':'en-QA',num=new Intl.NumberFormat(regional);
     const dates=new Intl.DateTimeFormat(regional,{timeZone:'Asia/Qatar',dateStyle:'medium',timeStyle:'short'});
     const local=pair=>Array.isArray(pair)?pair[lang==='ar'?1:0]||pair[lang==='ar'?0:1]||'':'';
@@ -13,6 +16,11 @@ window.DukaanCatalogueMoveHistory=(()=>{
     let disposed=false,locked=false,undoing=null,headers=[],nextBefore=null,listState='idle',listSeq=0;
     let detail=null,detailCursor=null,detailState='idle',detailSeq=0;
     let exportPending=false,exportNotice=null,filterError=saved?.filterError??null,invalidField=saved?.invalidField??null;
+    function directionFields(side) {
+      return `<fieldset class="cat-history-direction"><legend>${side==='from'?t('Moved from','من التصنيف'):t('Moved to','إلى التصنيف')}</legend><div>
+        <label class="cat-field">${t('Category','الفئة')}<select name="${side}Category" data-catalogue-history-filter-${side}-category></select></label>
+        <label class="cat-field">${t('Subcategory','الفئة الفرعية')}<select name="${side}Subcategory" data-catalogue-history-filter-${side}-subcategory></select></label></div></fieldset>`;
+    }
     panel.innerHTML=`<header class="cat-history-head"><h2 id="cat-history-title" tabindex="-1">${t('Category move history','سجل نقل فئات المنتجات')}</h2>
       <button class="cat-text-link" type="button" data-catalogue-history-refresh>${t('Refresh history','تحديث السجل')}</button></header>
       <p class="cat-help">${t('Recording began when batch undo was introduced. Times are shown in Doha time.','بدأ تسجيل النقل عند إتاحة التراجع الجماعي. تُعرض الأوقات بتوقيت الدوحة.')}</p>
@@ -24,6 +32,7 @@ window.DukaanCatalogueMoveHistory=(()=>{
             <option value="">${t('All statuses','كل الحالات')}</option><option value="applied">${t('Applied','نُفّذ النقل')}</option><option value="undone">${t('Undone','تم التراجع')}</option></select></label>
           <label class="cat-field">${t('Move date from (Doha)','تاريخ النقل من (الدوحة)')}<input type="date" dir="ltr" name="from" data-catalogue-history-filter-from aria-describedby="cat-history-filter-note"></label>
           <label class="cat-field">${t('Move date through (Doha)','تاريخ النقل حتى (الدوحة)')}<input type="date" dir="ltr" name="to" data-catalogue-history-filter-to aria-describedby="cat-history-filter-note"></label></div>
+        <div class="cat-history-directions">${directions.map(directionFields).join('')}</div>
         <div class="cat-history-filter-actions"><button class="cat-button cat-primary" type="submit" data-catalogue-history-apply>${t('Apply filters','تطبيق التصفية')}</button>
           <button class="cat-text-link" type="button" data-catalogue-history-reset>${t('Clear filters','مسح عوامل التصفية')}</button></div>
         <p class="cat-help" role="status" id="cat-history-filter-note" data-catalogue-history-filter-note></p></fieldset></form>
@@ -33,6 +42,13 @@ window.DukaanCatalogueMoveHistory=(()=>{
       <p class="cat-message" data-catalogue-history-export-status role="status"></p>
       <p class="cat-message" data-catalogue-history-status role="status" tabindex="-1"></p>
       <details class="cat-history-conflicts" data-catalogue-history-conflicts hidden><summary></summary><p dir="ltr"></p></details>
+      <section class="cat-history-totals" aria-labelledby="cat-history-totals-title" aria-live="polite" aria-atomic="true" data-catalogue-history-totals hidden>
+        <h3 id="cat-history-totals-title">${t('Matching totals across all pages','إجماليات النتائج المطابقة في جميع الصفحات')}</h3><dl>
+        <div><dt>${t('Distinct products','المنتجات دون تكرار')}</dt><dd data-catalogue-history-total-products></dd></div>
+        <div><dt>${t('Product movements (CSV rows)','حركات المنتجات (صفوف CSV)')}</dt><dd data-catalogue-history-total-entries></dd></div>
+        <div><dt>${t('Move batches','دفعات النقل')}</dt><dd data-catalogue-history-total-moves></dd></div></dl>
+        <p class="cat-help" data-catalogue-history-repeat hidden>${t('A product moved in several batches counts once as a distinct product and has one CSV row for each matching move.',
+          'يُحسب المنتج الذي نُقل في عدة دفعات مرة واحدة ضمن المنتجات دون تكرار، وله صفّ في ملف CSV لكل عملية نقل مطابقة.')}</p></section>
       <p class="cat-count" data-catalogue-history-list-state role="status"></p>
       <div data-catalogue-history-list></div>
       <nav class="cat-history-pager" data-catalogue-history-pages aria-label="${t('Move history pages','صفحات سجل النقل')}"></nav>`;
@@ -57,14 +73,40 @@ window.DukaanCatalogueMoveHistory=(()=>{
       return fields.from.validity.badInput||fields.to.validity.badInput||Object.keys(fields).some(key=>state.draft[key]!==state.applied[key]);
     }
 
-    function categoriesChanged() {
-      const options=[[ '',t('All categories','كل الفئات')],['uncategorised',t('Uncategorised','بلا فئة')],
-        ...categories().map(category=>[category.id,local(category.name)||category.id])];
-      for(const id of [state.applied.category,state.draft.category]){
-        if(id&&!options.some(([value])=>value===id))options.push([id,id]);
+    function filterOption(value,label) {
+      return `<option value="${html(value)}">${html(label)}</option>`;
+    }
+
+    function drawChildren(side,tree) {
+      const parentKey=side+'Category',childKey=side+'Subcategory',parentId=state.draft[parentKey];
+      const groups=parentId?tree.filter(category=>category.id===parentId):tree;
+      const ids=new Set(['','no-subcategory']);
+      let options=filterOption('',t('All subcategories','كل الفئات الفرعية'))+filterOption('no-subcategory',t('No subcategory','بلا فئة فرعية'));
+      for(const category of groups){
+        if(!category.subcategories.length)continue;
+        const children=category.subcategories.map(child=>{
+          ids.add(child.id);return filterOption(child.id,local(child.name)||child.id);
+        }).join('');
+        options+=parentId?children:`<optgroup label="${html(local(category.name)||category.id)}">${children}</optgroup>`;
       }
-      fields.category.innerHTML=options.map(([value,label])=>`<option value="${html(value)}">${html(label)}</option>`).join('');
-      fields.category.value=state.draft.category;
+      const remembered=[state.draft[childKey]];
+      if(state.applied[parentKey]===parentId)remembered.push(state.applied[childKey]);
+      for(const id of remembered){
+        if(id&&!ids.has(id)){options+=filterOption(id,id);ids.add(id);}
+      }
+      fields[childKey].innerHTML=options;fields[childKey].value=state.draft[childKey];
+    }
+
+    function categoriesChanged() {
+      const tree=categories(),known=new Set(tree.map(category=>category.id));
+      const base=filterOption('',t('All categories','كل الفئات'))+filterOption('uncategorised',t('Uncategorised','بلا فئة'))+
+        tree.map(category=>filterOption(category.id,local(category.name)||category.id)).join('');
+      for(const key of ['category','fromCategory','toCategory']){
+        const historic=[...new Set([state.draft[key],state.applied[key]])].filter(id=>id&&id!=='uncategorised'&&!known.has(id));
+        fields[key].innerHTML=base+historic.map(id=>filterOption(id,id)).join('');
+        fields[key].value=state.draft[key];
+      }
+      for(const side of directions)drawChildren(side,tree);
     }
 
     function restoreFilters() {
@@ -78,7 +120,7 @@ window.DukaanCatalogueMoveHistory=(()=>{
       const hasEdits=dirtyFilters(),busy=locked||!!undoing||exportPending;
       form.querySelector('fieldset').disabled=busy;
       csvLang.disabled=busy;
-      find('[data-catalogue-history-download]').disabled=busy||hasEdits||listState!=='ready';
+      find('[data-catalogue-history-download]').disabled=busy||hasEdits||listState!=='ready'||!state.resultSnapshot;
       find('[data-catalogue-history-reset]').disabled=busy||!hasEdits&&!Object.values(state.applied).some(Boolean);
       const message=filterError==='sku'?t('Use up to 64 English letters, digits, hyphens or underscores for the SKU.','استخدم حتى ٦٤ حرفاً إنجليزياً أو رقماً أو شرطة أو شرطة سفلية في رمز المنتج.'):
         filterError==='range'?t('The end date must be on or after the start date.','يجب أن يوافق تاريخ النهاية تاريخ البداية أو يليه.'):
@@ -92,14 +134,25 @@ window.DukaanCatalogueMoveHistory=(()=>{
       let message='';
       if(exportPending)message=t('Preparing the CSV…','جارٍ تجهيز ملف CSV…');
       else if(exportNotice==='saved')message=t('CSV download started.','بدأ تنزيل ملف CSV.');
+      else if(exportNotice==='changed')message=t('The results were refreshed during export. Download again for the displayed totals.','حُدّثت النتائج أثناء التصدير. أعد التنزيل للحصول على الصفوف المطابقة للإجماليات المعروضة.');
+      else if(exportNotice==='snapshot')message=t('Refresh the history, then download the current results.','حدّث سجل النقل ثم نزّل النتائج الحالية.');
       else if(exportNotice==='denied')message=t('Sign in with a staff account to download this CSV.','سجّل الدخول بحساب الفريق لتنزيل ملف CSV.');
       else if(exportNotice==='error')message=t('The CSV download could not be completed. Try again.','تعذّر إكمال تنزيل ملف CSV. حاول مجدداً.');
-      const failed=exportNotice==='error'||exportNotice==='denied';
+      const failed=exportNotice==='error'||exportNotice==='denied'||exportNotice==='snapshot';
       csvStatus.setAttribute('role',failed?'alert':'status');csvStatus.classList.toggle('cat-error',failed);
       if(csvStatus.textContent!==message)csvStatus.textContent=message;
     }
 
     function editFilters() {
+      for(const side of directions){
+        const parentKey=side+'Category',childKey=side+'Subcategory',next=fields[parentKey].value;
+        if(next===state.draft[parentKey])continue;
+        const tree=categories(),child=fields[childKey].value,parent=tree.find(category=>category.id===next);
+        state.draft[parentKey]=next;
+        const compatible=!next||!child||child==='no-subcategory'||Boolean(parent?.subcategories.some(option=>option.id===child));
+        state.draft[childKey]=compatible?child:'';
+        drawChildren(side,tree);
+      }
       for(const [key,input] of Object.entries(fields)){
         state.draft[key]=input.value;input.removeAttribute('aria-invalid');
       }
@@ -127,22 +180,22 @@ window.DukaanCatalogueMoveHistory=(()=>{
         rejectFilter('to','range');return;
       }
       state.draft.skuQuery=skuQuery;fields.skuQuery.value=skuQuery;
-      state.applied={...state.draft};state.before=[null];state.notice=null;
-      resetDetails();headers=[];nextBefore=null;loadHeaders();
+      state.applied={...state.draft};state.notice=null;freshResult();
       if(reset)fields.skuQuery.focus();
     }
 
     async function download() {
-      if(exportPending||undoing||locked||dirtyFilters()||listState!=='ready')return;
-      const language=csvLang.value;
+      if(exportPending||undoing||locked||dirtyFilters()||listState!=='ready'||!state.resultSnapshot)return;
+      const language=csvLang.value,snapshot=state.resultSnapshot;
       if(language!=='en'&&language!=='ar')return;
       exportPending=true;exportNotice=null;syncFilters();showExport();exporting(true);
       try{
-        const file=await read({...appliedQuery(),format:'csv',lang:language});
+        const file=await read({...appliedQuery(),snapshot,format:'csv',lang:language});
         if(!alive())return;
+        if(state.resultSnapshot!==snapshot){exportNotice='changed';return;}
         downloadBlob(file,'dukaan-category-move-history-'+language+'.csv');
         exportNotice='saved';
-      }catch(error){if(alive())exportNotice=error.status===401||error.status===403?'denied':'error';}
+      }catch(error){if(alive())exportNotice=error.status===401||error.status===403?'denied':error.field==='snapshot'?'snapshot':'error';}
       finally{
         exportPending=false;exporting(false);
         if(alive()){syncFilters();showExport();}
@@ -198,12 +251,25 @@ window.DukaanCatalogueMoveHistory=(()=>{
         <button type="button" class="cat-page-button" data-catalogue-history-next ${detail.nextAfter==null?'disabled':''}>${t('Next products','المنتجات التالية')}</button></nav>`:''}`;
     }
 
+    function drawTotals() {
+      const box=find('[data-catalogue-history-totals]');
+      box.hidden=!state.totals;
+      for(const key of ['products','entries','moves']){
+        const field=find('[data-catalogue-history-total-'+key+']');
+        if(!state.totals){delete box.dataset[key];field.textContent='';continue;}
+        box.dataset[key]=String(state.totals[key]);
+        const label=num.format(state.totals[key]);
+        if(field.textContent!==label)field.textContent=label;
+      }
+      find('[data-catalogue-history-repeat]').hidden=!state.totals||state.totals.entries<=state.totals.products;
+    }
+
     function draw() {
       if(!alive())return;
       const prior=document.activeElement;
       const focusKey=panel.contains(prior)&&prior.tagName==='BUTTON'?prior.getAttributeNames().find(name=>name.startsWith('data-catalogue-history-')):null;
       toggle.setAttribute('aria-expanded',String(state.open));panel.hidden=!state.open;
-      showNotice();
+      showNotice();drawTotals();
       const listStatus=find('[data-catalogue-history-list-state]');
       listStatus.dataset.state=listState;
       listStatus.textContent=listState==='loading'?t('Loading move history…','جارٍ تحميل سجل النقل…'):
@@ -252,8 +318,10 @@ window.DukaanCatalogueMoveHistory=(()=>{
     }
 
     async function readDetail(id,after) {
-      const answer=await read({...appliedQuery(),id,...(after==null?{}:{after})});
-      if(answer.move?.id!==id||!Array.isArray(answer.items))throw new Error('history_unavailable');
+      const snapshot=state.resultSnapshot;
+      if(!snapshot)throw new Error('history_unavailable');
+      const answer=await read({...appliedQuery(),snapshot,id,...(after==null?{}:{after})});
+      if(answer.move?.id!==id||!Array.isArray(answer.items)||answer.snapshot!=null&&answer.snapshot!==snapshot)throw new Error('history_unavailable');
       return answer;
     }
 
@@ -272,12 +340,14 @@ window.DukaanCatalogueMoveHistory=(()=>{
 
     async function loadHeaders() {
       if(!state.open||!alive())return;
-      const before=last(state.before),token=++listSeq;
+      const before=last(state.before),snapshot=state.resultSnapshot,token=++listSeq;
       detailSeq++;listState='loading';draw();
       try{
-        const answer=await read({...appliedQuery(),...(before==null?{}:{before})});
+        const answer=await read({...appliedQuery(),...(snapshot?{snapshot}:{}),...(before==null?{}:{before})});
         if(!alive()||token!==listSeq)return;
-        if(!Array.isArray(answer.moves))throw new Error('history_unavailable');
+        if(!Array.isArray(answer.moves)||typeof answer.snapshot!=='string'||!answer.snapshot||snapshot&&answer.snapshot!==snapshot||
+          !['products','entries','moves'].every(key=>Number.isSafeInteger(answer.totals?.[key])&&answer.totals[key]>=0))throw new Error('history_unavailable');
+        state.resultSnapshot=answer.snapshot;state.totals={...answer.totals};
         headers=answer.moves;nextBefore=answer.nextBefore??null;listState='ready';
         if(!headers.length&&state.before.length>1){state.before.pop();resetDetails();return loadHeaders();}
         if(state.expanded&&!head()){state.expanded=null;state.after=[null];}
@@ -302,9 +372,8 @@ window.DukaanCatalogueMoveHistory=(()=>{
       try{
         const result=await undo(row.id,sku=>hasSku(row.id,sku));
         if(!alive())return;
-        headers=headers.map(entry=>entry.id===row.id?{...entry,undoneAt:result.undoneAt}:entry);
         state.notice={kind:'restored',count:result.restored,already:result.alreadyUndone,refreshFailed:result.refreshFailed};
-        await loadHeaders();
+        await freshResult(true);
       }catch(error){
         if(!alive())return;
         state.notice=error.message==='undo_conflict'?{kind:'conflict',id:row.id,skus:error.skus??[]}:
@@ -316,6 +385,13 @@ window.DukaanCatalogueMoveHistory=(()=>{
     }
 
     function resetDetails() {detailSeq++;state.expanded=null;state.after=[null];detail=null;detailState='idle';}
+
+    function freshResult(keepExpanded=false) {
+      const id=keepExpanded?state.expanded:null;
+      listSeq++;resetDetails();state.expanded=id;state.before=[null];state.resultSnapshot=null;state.totals=null;
+      headers=[];nextBefore=null;listState='idle';
+      return loadHeaders();
+    }
 
     function click(event) {
       const button=event.target.closest('button');
@@ -332,7 +408,7 @@ window.DukaanCatalogueMoveHistory=(()=>{
         if(row)undoRow(row);
       }else if('catalogueHistoryRetryItems' in action)loadDetail();
       else if('catalogueHistoryRefresh' in action){
-        state.notice=null;loadHeaders();
+        state.notice=null;freshResult(true);
       }else if('catalogueHistoryNewer' in action||'catalogueHistoryOlder' in action){
         if(listState!=='ready')return;
         if('catalogueHistoryOlder' in action&&nextBefore!=null)state.before.push(nextBefore);
@@ -361,7 +437,7 @@ window.DukaanCatalogueMoveHistory=(()=>{
     draw();if(state.open)loadHeaders();
     return {sync,categoriesChanged,snapshot:()=>({...state,filterError,invalidField,applied:{...state.applied},draft:{...state.draft},before:[...state.before],after:[...state.after]}),
       catalogueReloaded:()=>{if(state.notice?.refreshFailed){state.notice.refreshFailed=false;showNotice();}},
-      newMove:()=>{state.before=[null];state.notice=null;resetDetails();headers=[];nextBefore=null;if(state.open)loadHeaders();},
+      newMove:()=>{state.notice=null;freshResult();},
       release:()=>{disposed=true;listSeq++;detailSeq++;toggle.removeEventListener('click',togglePanel);panel.removeEventListener('click',click);
         form.removeEventListener('input',editFilters);form.removeEventListener('change',editFilters);form.removeEventListener('submit',submit);csvLang.removeEventListener('change',selectLanguage);}};
   }
