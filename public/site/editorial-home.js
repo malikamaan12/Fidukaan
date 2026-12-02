@@ -115,10 +115,10 @@ function makerOpening(){
 function makerFooter(){
   const tr=studioText;
   return `<footer class="footer maker-footer"><div class="wrap">
-    <div class="footer-grid"><div>${studioHomeLink('brand', true)}<p>${t().footer}</p></div>
+    <div class="footer-grid"><div>${studioHomeLink('brand', true)}<p>${t().footer}</p><p class="studio-social-handle">${tr('Find us on social','تابعنا على منصات التواصل')} <bdi lang="en" dir="ltr">@fidukaan</bdi></p></div>
     <div><strong>${tr('Shop','تسوّق')}</strong><a href="#/shop">${tr('All products','كل المنتجات')}</a><a href="${boxPath}">${tr('Build a gift box','كوّن صندوق هدايا')}</a><a href="#/shop/bag">${tr('Your quote bag','سلّة عرض السعر')}</a></div>
     <div><strong>${tr('Dukaan studio','استوديو دكان')}</strong><a href="#/services">${tr('Making studios','استوديوهات التصميم')}</a><a href="#/contact">${tr('Contact the studio','تواصل مع الاستوديو')}</a><a href="#/partners">${tr('Partner account','حساب الشريك')}</a></div></div>
-    <div class="footer-bottom"><span>© ${tr('Dukaan','دكان')}</span><span>${tr('Qatar','قطر')}</span></div>
+    <div class="footer-bottom"><span>© ${tr('Dukaan','دكان')}</span><bdi lang="en" dir="ltr">fidukaan.com</bdi><span>${tr('Qatar','قطر')}</span></div>
   </div></footer>`;
 }
 
@@ -146,7 +146,7 @@ home = function studioHome(){
         <div class="opening-foot"><span>${tr('Dukaan · Qatar','دكان · قطر')}</span><a href="#/services">${tr('Explore the product studios','استكشف استوديوهات التصميم')}</a></div>
       </div>
     </section>
-    <section class="studio-invitation"><div class="studio-shell"><img src="brand/dukaan-field.svg" width="512" height="512" alt="Dukaan · دكان" loading="lazy"><div><h2 data-rise>${tr('Have a piece in mind?','هل لديك فكرة لقطعة خاصة؟')}</h2><a class="studio-action" href="#/contact">${tr('Request a custom piece','اطلب قطعة حسب رغبتك')}</a></div></div></section>
+    <section class="studio-invitation"><div class="studio-shell"><img src="brand/dukaan-field.svg?v=3f24ff8c5c31" width="512" height="512" alt="Dukaan · دكان" loading="lazy"><div><h2 data-rise>${tr('Have a piece in mind?','هل لديك فكرة لقطعة خاصة؟')}</h2><a class="studio-action" href="#/contact">${tr('Request a custom piece','اطلب قطعة حسب رغبتك')}</a></div></div></section>
     ${makerFooter()}
   </main>`;
 };
