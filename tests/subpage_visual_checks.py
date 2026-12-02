@@ -25,7 +25,10 @@ def frame(page, locale, ready):
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+1'), 'Page exceeds viewport'
     nav = page.locator('.studio-nav').first
     if nav.count():
-        expect(nav.locator('.studio-wordmark [lang=ar]')).to_be_visible()
+        brand = nav.locator('.studio-wordmark')
+        expect(brand).to_have_accessible_name('صفحة دكان الرئيسية' if locale == 'ar' else 'Dukaan home')
+        expect(brand.locator('img')).to_be_visible()
+        brand.locator('img').evaluate('image => image.decode()')
         assert nav.evaluate("""n=>{
           const a=n.querySelector('.studio-wordmark').getBoundingClientRect();
           const b=n.querySelector('.studio-nav-actions').getBoundingClientRect();

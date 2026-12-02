@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 610 377" width="610" height="377" role="img" aria-labelledby="title"><title id="title">Dukaan · دكان · Fibonacci</title><rect width="610" height="377" fill="#F6F5EF"/>
+  <g transform="translate(38 62) scale(3.65)"><g fill="#101B35"><path d="M7.15 0H37.6a34 34 0 0 1 0 68H0l1.37-13 22.37-13-.53 5H37.6a13 13 0 0 0 0-26H25.95l-.84 8L2.74 42Z"/><path fill="#C72970" d="M1.37 55l22.37-13-1.37 13L0 68Z"/></g>
+    <g fill="none" stroke="#6B89AF" stroke-width=".42" stroke-dasharray="1.6 1.25"><circle cx="37.6" cy="34" r="34"/><circle cx="37.6" cy="34" r="13"/><path d="M37.6-5v78M-2 34h79"/></g>
+    <g fill="none" stroke="#1455F5" stroke-width=".65"><path d="M37.6 0v-4m0 2h34m0-2v4M37.6 34v5m13-5v5m-13-2h13m0 8v4m21-4v4m-21-2h21"/></g>
+    <g fill="#EAF615"><circle cx="37.6" cy="34" r="1"/><circle cx="50.6" cy="34" r=".8"/><circle cx="71.6" cy="34" r=".8"/></g>
+  </g>
+  <g font-family="Arial,sans-serif" fill="#101B35">
+    <g font-weight="700" font-size="36"><text x="341" y="104">34</text><text x="341" y="188">21</text><text x="341" y="272">13</text></g>
+    <g font-size="15"><text x="341" y="126">Outer radius</text><text x="341" y="210">Ribbon width</text><text x="341" y="294">Inner radius</text>
+      <g direction="rtl" lang="ar"><text x="575" y="126">نصف القطر الخارجي</text><text x="575" y="210">عرض الشريط</text><text x="575" y="294">نصف القطر الداخلي</text></g>
+    </g>
+  </g></svg>

@@ -4,14 +4,14 @@ import {validSku} from '../../../lib/shop-product';
 
 const escape=(value:string)=>value.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]!);
 const headers={'Content-Type':'text/html; charset=utf-8','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'};
-const style='<link rel="stylesheet" href="/site/review-pages.css">';
+const style='<link rel="icon" type="image/svg+xml" sizes="any" href="/site/brand/dukaan-icon.svg"><link rel="apple-touch-icon" sizes="180x180" href="/site/brand/dukaan-touch.png"><link rel="stylesheet" href="/site/review-pages.css">';
 
 export async function GET(request:Request,{params}:{params:Promise<{sku:string}>}) {
   const {sku}=await params, url=new URL(request.url);
   const ar=url.searchParams.get('lang')==='ar', lang=ar?'ar':'en', dir=ar?'rtl':'ltr', locale=ar?'ar_QA':'en_QA';
   const t=(en:string,arabic:string)=>ar?arabic:en;
   const shop='/site/?lang='+lang+'#/shop';
-  const brand='<header class="shared-brand"><a href="/site/?lang='+lang+'#/"><strong>Dukaan <span lang="ar">دكان</span></strong></a></header>';
+  const brand='<header class="shared-brand"><a href="/site/?lang='+lang+'#/" aria-label="'+t('Dukaan home','صفحة دكان الرئيسية')+'"><img class="dukaan-signature" src="/site/brand/dukaan-signature.svg" alt=""></a></header>';
   const page=(head:string,body:string,status=200)=>new Response(
     '<!doctype html><html lang="'+lang+'" dir="'+dir+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'+head+style+'</head><body class="shared-piece"><main>'+brand+body+'</main></body></html>',
     {status,headers});

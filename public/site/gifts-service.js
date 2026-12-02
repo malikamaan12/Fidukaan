@@ -35,7 +35,7 @@ function giftsServicePage() {
   const sample=tr('Noor','نور'), name=jewelleryState.name;
   return `<main class="atelier" data-gifts-service data-edition="gifts">
     <header class="atelier-hero" data-service-stage>
-      ${studioNavigation('#/service/gifts/brief',tr('Enquire','استفسر'))}
+      ${studioNavigation('#/service/gifts/brief',tr('Enquire','استفسر'),true)}
       <div class="atelier-shell atelier-hero-grid">
         <div class="atelier-hero-copy">
           <a class="atelier-back specimen-back" href="#/services">${t().back}</a>

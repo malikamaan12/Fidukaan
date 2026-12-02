@@ -253,9 +253,6 @@ html.motion-paused .shop-card a img { transition:none; transform:none; }
   #app :not(.maker-opening) > .studio-nav { gap:5px; padding-inline:clamp(9px,3vw,15px); }
   #app :not(.maker-opening) > .studio-nav .studio-nav-actions { gap:4px; }
   #app :not(.maker-opening) > .studio-nav :is(.studio-project,.studio-lang,.studio-menu summary) { min-height:35px; padding-inline:9px; font-size:.75rem; }
-  #app :not(.maker-opening) > .studio-nav .studio-wordmark { flex-shrink:0; gap:3px; }
-  #app :not(.maker-opening) > .studio-nav .studio-wordmark span:first-child { font-size:24px; }
-  #app :not(.maker-opening) > .studio-nav .studio-wordmark span:last-child { display:inline; font-size:15px; }
 }
 @media (prefers-reduced-motion:reduce) {
   .service-world .service-stage { height:auto; }

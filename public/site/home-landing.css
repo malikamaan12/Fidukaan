@@ -26,14 +26,7 @@
   align-items: center;
   border-bottom: 1px solid #ffffff57;
 }
-.maker-opening .studio-wordmark {
-  color: var(--home-lime);
-}
-.maker-opening .studio-wordmark span:first-child {
-  font-weight: 850;
-  font-size: clamp(29px, 2.9vw, 48px);
-}
-.maker-opening .studio-wordmark span:last-child { font-size: clamp(21px, 2.1vw, 32px); }
+.maker-opening .studio-wordmark .dukaan-signature { inline-size: clamp(7rem, 36vw, 11.5rem); }
 .maker-opening .studio-nav-actions { gap: clamp(4px, .5vw, 9px); }
 .maker-opening .shop-nav-link { color: var(--home-ivory); }
 .maker-opening :is(.studio-lang,.studio-menu summary) {
@@ -253,9 +246,6 @@ html[dir=rtl] .maker-intro h1 em {
   .maker-opening .shop-nav-link { display: none; }
   .maker-opening .studio-nav-actions { gap: 4px; flex-shrink: 0; }
   .maker-opening :is(.studio-lang,.studio-menu summary,.studio-project) { padding-inline: 9px; font-size: 13px; }
-  .maker-opening .studio-wordmark { gap: 4px; }
-  .maker-opening .studio-wordmark span:first-child { font-size: 27px; }
-  .maker-opening .studio-wordmark span:last-child { font-size: 18px; }
   .maker-hero { padding-block: 24px 35px; gap: 19px; }
   .maker-caption { padding-inline: 4px; gap: 4px; }
   .maker-steps { gap: 3px; }
@@ -265,7 +255,6 @@ html[dir=rtl] .maker-intro h1 em {
 }
 @media (max-width: 355px) {
   .maker-opening .studio-nav { width: calc(100% - 20px); }
-  .maker-opening .studio-wordmark span:last-child { display: inline; }
   .maker-opening :is(.studio-lang,.studio-menu summary,.studio-project) { padding-inline: 6px; }
   .maker-position { display: none; }
   .maker-actions { gap: 1px 11px; }

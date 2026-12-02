@@ -258,14 +258,30 @@ function printText(ctx,value,locale,{x,y,width,height,limit,weight=500,align='st
   }
 }
 
+let cardSignature;
+
+function getCardSignature() {
+  if (!cardSignature) {
+    cardSignature = new Image();
+    cardSignature.src = 'brand/dukaan-signature.svg';
+  }
+  return cardSignature;
+}
+
 function paintCard(canvas,value,locale,recipient) {
   const ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height,pad=62;
   ctx.fillStyle='#fff8e9';ctx.fillRect(0,0,w,h);
   ctx.strokeStyle='#d6c8b8';ctx.lineWidth=2;ctx.strokeRect(18,18,w-36,h-36);
   const rtl=locale==='ar';
-  ctx.fillStyle='#20358b';ctx.font='bold 32px "UV Arabic", Arial, sans-serif';
   ctx.direction=rtl?'rtl':'ltr';ctx.textAlign='start';ctx.textBaseline='middle';
-  ctx.fillText(rtl?'دكان':'Dukaan',rtl?w-pad:pad,62);
+  const signature=getCardSignature();
+  if (signature.complete && signature.naturalHeight) {
+    const height=35, width=height*signature.naturalWidth/signature.naturalHeight;
+    ctx.drawImage(signature,rtl?w-pad-width:pad,62-height/2,width,height);
+  } else {
+    ctx.fillStyle='#20358b';ctx.font='bold 32px "UV Arabic", Arial, sans-serif';
+    ctx.fillText(rtl?'دكان':'Dukaan',rtl?w-pad:pad,62);
+  }
   ctx.fillStyle='#f0b9c7';
   ctx.beginPath();ctx.arc(rtl?pad:w-pad,62,11,0,Math.PI*2);ctx.fill();
   ctx.fillStyle='#dfd1c3';ctx.fillRect(pad,94,w-2*pad,1.4);
@@ -288,14 +304,17 @@ export function packedCardCanvas(message,locale,recipient=''){
   return canvas;
 }
 
-function printedMap(canvas,redraw,letters,invalidate){
+function printedMap(canvas,redraw,letters,invalidate,signature){
   const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
   const fonts=document.fonts,request='500 32px "UV Arabic"';
-  if(fonts&&!fonts.check(request,letters)){
+  const pending=[];
+  if (fonts&&!fonts.check(request,letters)) pending.push(fonts.load(request,letters));
+  if (signature&&!signature.complete) pending.push(signature.decode());
+  if (pending.length) {
     let disposed=false;
     const cancel=()=>{disposed=true;map.removeEventListener('dispose',cancel);};
     map.addEventListener('dispose',cancel);
-    fonts.load(request,letters).then(()=>{
+    Promise.allSettled(pending).then(()=>{
       if(disposed)return;
       redraw();map.needsUpdate=true;invalidate?.();
       map.removeEventListener('dispose',cancel);
@@ -328,7 +347,7 @@ export function makePackedCard(message,locale,invalidate,recipient=''){
   if(typeof document==='undefined')return group;
   const value=String(message||'').replace(/\r\n?/g,'\n');
   const canvas=packedCardCanvas(value,locale,recipient);
-  const map=printedMap(canvas,()=>paintCard(canvas,value,locale,recipient),'Dukaan دكان '+recipient+' '+value,invalidate);
+  const map=printedMap(canvas,()=>paintCard(canvas,value,locale,recipient),'إلى For '+recipient+' '+value,invalidate,getCardSignature());
   // Plane geometry maps its top edge toward the rear wall after the rotation.
   const face=mesh(group,new T.PlaneGeometry(1.734,.984),finish('#ffffff',{map}),0,.0308,0);
   face.rotation.x=-Math.PI/2;

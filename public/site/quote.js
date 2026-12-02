@@ -65,7 +65,9 @@ function draw(){
   const a=dict[language], tag=language==='ar'?'ar-QA-u-nu-arab':'en-GB';
   document.documentElement.lang=language;
   document.documentElement.dir=language==='ar'?'rtl':'ltr';
-  document.querySelector('[data-review-home]').href='/site/?lang='+language+'#/';
+  const homeLink=document.querySelector('[data-review-home]');
+  homeLink.href='/site/?lang='+language+'#/';
+  homeLink.setAttribute('aria-label',language==='ar'?'صفحة دكان الرئيسية':'Dukaan home');
   const title=quote
     ? (quote.fresh?a.fresh:quote.revisionOf?a.revised:a.title)
     : ({loading:a.title,expired:a.expiredTitle}[pageState]||a.unavailableTitle);

@@ -30,7 +30,10 @@ def layout(page, folder, name):
     }""")
     assert facts['overflow'] <= 1 and not facts['outside'] and not facts['hiddenEntry'] and not facts['badLinks'], facts
     assert page.locator('.maker-collection-links a').count() == 5
-    expect(page.locator('.maker-opening .studio-wordmark [lang=ar]')).to_be_visible()
+    brand = page.locator('.maker-opening .studio-wordmark')
+    expect(brand).to_have_accessible_name('صفحة دكان الرئيسية' if name.endswith('ar') else 'Dukaan home')
+    expect(brand.locator('img')).to_be_visible()
+    brand.locator('img').evaluate('image => image.decode()')
     page.screenshot(path=folder / (name+'.jpg'), type='jpeg', quality=86, caret='hide')
     blocked=page.locator('[data-maker-image]').evaluate("""el=>{
       const p=el.querySelector('[data-hero-motion]').getBoundingClientRect();

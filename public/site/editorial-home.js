@@ -72,7 +72,7 @@ function makerOpening(){
   const covers={gifts:'shop-media/box-cobalt.webp',jewellery:'products/name-necklace.webp',decor:'shop-media/wall-piece.webp',uv:'shop-media/uv-collection.webp',print:'shop-media/desk-organiser.webp'};
   const first=pieces[0], number=n=>new Intl.NumberFormat(lang==='ar'?'ar-QA-u-nu-arab':'en').format(n);
   return `<header class="maker-opening" data-maker-opening>
-    ${studioNavigation('#/shop/bag',tr('Quote bag','سلّة عرض السعر'))}
+    ${studioNavigation('#/shop/bag',tr('Quote bag','سلّة عرض السعر'),true)}
     <div class="studio-shell maker-hero">
       <div class="maker-intro">
         <h1><span class="maker-line" data-maker-line>${tr('Design your','صمّم هديتك')}</span> <em class="maker-line" data-maker-line>${tr('own gifts.','بنفسك.')}</em></h1>
@@ -115,7 +115,7 @@ function makerOpening(){
 function makerFooter(){
   const tr=studioText;
   return `<footer class="footer maker-footer"><div class="wrap">
-    <div class="footer-grid"><div><a href="#/" class="brand" aria-label="${tr('Dukaan home','صفحة دكان الرئيسية')}"><bdi>Dukaan</bdi> <span lang="ar">دكان</span></a><p>${t().footer}</p></div>
+    <div class="footer-grid"><div>${studioHomeLink('brand', true)}<p>${t().footer}</p></div>
     <div><strong>${tr('Shop','تسوّق')}</strong><a href="#/shop">${tr('All products','كل المنتجات')}</a><a href="${boxPath}">${tr('Build a gift box','كوّن صندوق هدايا')}</a><a href="#/shop/bag">${tr('Your quote bag','سلّة عرض السعر')}</a></div>
     <div><strong>${tr('Dukaan studio','استوديو دكان')}</strong><a href="#/services">${tr('Making studios','استوديوهات التصميم')}</a><a href="#/contact">${tr('Contact the studio','تواصل مع الاستوديو')}</a><a href="#/partners">${tr('Partner account','حساب الشريك')}</a></div></div>
     <div class="footer-bottom"><span>© ${tr('Dukaan','دكان')}</span><span>${tr('Qatar','قطر')}</span></div>
@@ -146,7 +146,7 @@ home = function studioHome(){
         <div class="opening-foot"><span>${tr('Dukaan · Qatar','دكان · قطر')}</span><a href="#/services">${tr('Explore the product studios','استكشف استوديوهات التصميم')}</a></div>
       </div>
     </section>
-    <section class="studio-invitation"><div class="studio-shell"><img src="dukaan-brand.png" alt="Dukaan · دكان" loading="lazy"><div><h2 data-rise>${tr('Have a piece in mind?','هل لديك فكرة لقطعة خاصة؟')}</h2><a class="studio-action" href="#/contact">${tr('Request a custom piece','اطلب قطعة حسب رغبتك')}</a></div></div></section>
+    <section class="studio-invitation"><div class="studio-shell"><img src="brand/dukaan-field.svg" width="512" height="512" alt="Dukaan · دكان" loading="lazy"><div><h2 data-rise>${tr('Have a piece in mind?','هل لديك فكرة لقطعة خاصة؟')}</h2><a class="studio-action" href="#/contact">${tr('Request a custom piece','اطلب قطعة حسب رغبتك')}</a></div></div></section>
     ${makerFooter()}
   </main>`;
 };

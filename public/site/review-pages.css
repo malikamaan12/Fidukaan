@@ -7,8 +7,8 @@ html:has(.review-page),html:has(.shared-piece) { color-scheme:light; background:
 .review-page .shell { border:0; width:min(970px,calc(100% - 36px)); }
 .review-page .shell > header,.shared-brand { padding:clamp(15px,2.5vw,27px) 0; border-block-end:1px solid #c7c8c2; }
 .review-page .shell > header a,.shared-brand a { text-decoration:none; color:#1741bd; }
-.review-page .shell > header strong,.shared-brand strong { display:inline-flex; align-items:baseline; gap:.18em; direction:ltr; color:#1741bd; font-size:clamp(25px,3vw,37px); line-height:1.15; font-family:'Dukaan Review',Arial,sans-serif; letter-spacing:-.065em; font-weight:850; }
-.review-page .shell > header strong span,.shared-brand strong span { margin:0; font-family:'Dukaan Review Arabic',Arial,sans-serif; font-size:.68em; letter-spacing:0; }
+.review-page [data-review-home],.shared-brand a { display:inline-flex; align-items:center; min-block-size:44px; }
+.review-page .dukaan-signature,.shared-brand .dukaan-signature { display:block; inline-size:clamp(7.25rem,25vw,10.5rem); block-size:auto; }
 .review-page .shell > header button { border:1px solid #7c8191; background:transparent; color:#20283f; min-height:40px; padding:7px 15px; }
 .review-page .panel { margin:clamp(20px,4vw,46px) 0; padding:clamp(19px,4.2vw,52px); color:#f7f7ff; background:#1c2540; border:0; border-block-start:7px solid #325cdb; border-radius:12px; box-shadow:0 5px 0 #d9d8d5; }
 .review-page .panel > h1,.review-page .heading h1 { margin-block:.12em .35em; color:#fff8e8; font-weight:650; font-size:clamp(2.1rem,5.4vw,4.6rem); line-height:1.07; letter-spacing:-.06em; }
