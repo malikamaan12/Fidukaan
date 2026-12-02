@@ -379,7 +379,9 @@ function mountPrintBuilder(host,shop){
       if(b.disabled||qrEditor.issue())return;
       const sourceFile=state.mode==='design'?new File([engine.binarySTL(state.loaded.vertices)],name,{type:'application/octet-stream'}):state.upload;
       if(shop){
-        const spec={item:q.item,material:q.material,finish:q.finish,previewColour:q.colour,designNote:q.designNote,designFile:name,printPlan:structuredClone(plan)};
+        // The bag keeps editable artwork on the device. Its quote payload contains the clean spec and the finished STL.
+        const printPlan={...structuredClone(plan),shape:structuredClone(state.shape)};
+        const spec={item:q.item,material:q.material,finish:q.finish,previewColour:q.colour,designNote:q.designNote,designFile:name,printPlan};
         shop.save(spec,q.quantity,sourceFile);return;
       }
       pendingFile=sourceFile;

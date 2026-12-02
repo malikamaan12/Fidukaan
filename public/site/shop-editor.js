@@ -17,6 +17,15 @@ function shopNecklaceSpec(s){
     latinFont:s.latinFont,arabicFont:s.arabicFont,chainStyle:s.chainStyle,
     chainLength:String(s.chainLength),pendantSize:String(s.pendantSize),...(s.neckCm!=null?{neckCircumference:s.neckCm}:{})};
 }
+function studioBagButton(){
+  return '<button type="button" class="gift-submit" data-studio-bag>'+studioText('Add to quote bag','أضف إلى سلّة عرض السعر')+'</button>';
+}
+async function addStudioDesign(product,spec,raw,file=null){
+  if(!product)throw Error('unavailable');
+  const quantity=shopCount(raw);
+  if(!quantity)throw Error('quantity');
+  return saveShopLine(shopListingLine(product,{quantity,note:'',spec,file}));
+}
 function shopBuilderState(sku,line){
   const Q=ServiceQuotes,p=Q.shopItems[sku],spec=line?.spec||{},quantity=line?.quantity||1;
   if(p.group==='gifts'){
@@ -35,6 +44,10 @@ function shopBuilderState(sku,line){
     const q={...pmDefaults,quantity},plan=spec.printPlan;
     const state={...newPrintState(),shop:true,settings:q,shape:plan?structuredClone(plan.shape):Q.defaultShape(p.code)};
     if(plan){
+      for(const [side,logo] of [['front',state.shape.logo],['back',state.shape.back?.logo]]){
+        const mask=line.printLogoMasks?.[side];
+        if(logo&&mask&&Q.hasEditableLogo({...logo,mask}))logo.mask=mask;
+      }
       for(const k of ['units','scale','axis','layer','infill','support','plateGap'])if(plan[k]!=null)q[k]=plan[k];
       Object.assign(q,{material:spec.material,finish:spec.finish,colour:spec.previewColour||q.colour,item:spec.item,designNote:spec.designNote||''});
       state.qrScans={...plan.qrScans};
@@ -42,6 +55,47 @@ function shopBuilderState(sku,line){
     return state;
   }
   return {quantity,spec:structuredClone(line?.spec||Q.decorDefaults(sku))};
+}
+function mountPrintLogoRecovery(host,state,line,destination,missing){
+  const t=studioText,back=shopDestinationPath(destination),title=shopDestinationLabel(destination);
+  const original=line.file instanceof Blob?URL.createObjectURL(line.file):'';
+  const panels=missing.map(([side,face])=>{
+    const label=side==='front'?t('Front logo','شعار الوجه الأمامي'):t('Back logo','شعار الوجه الخلفي');
+    return `<fieldset class="print-restore-side" data-restore-side="${side}"><legend>${label}</legend>
+      <label>${t('Choose the artwork for','اختر ملف التصميم للشعار')} <bdi dir="auto">${esc(face.logo.name)}</bdi>
+      <input type="file" required accept=".png,.jpg,.jpeg,.webp,.svg"></label>
+      <label><input type="checkbox"> ${t('Remove this logo from my edited design','أزل هذا الشعار من النسخة المعدّلة')}</label></fieldset>`;
+  }).join('');
+  host.innerHTML=`<main class="shop-shell"><div>${studioNavigation(back,title)}</div><div class="shop-wrap print-restore">
+    <a class="shop-crumb" href="${back}">${title}</a><h1>${t('Edit a saved print','تعديل قطعة مطبوعة محفوظة')}</h1>
+    <p>${t('This earlier design has the logo built into its STL. To edit the outline, choose the logo file again. You can request the saved print as it is.','يتضمّن ملف STL المحفوظ لهذا التصميم السابق الشعار. لتعديل محيط الشعار، اختر ملفه مرة أخرى. يمكنك أيضاً طلب القطعة بتصميمها المحفوظ.')}</p>
+    ${original?`<a class="shop-inline" href="${original}" download="${esc(line.spec.designFile)}">${t('Download saved STL','تنزيل ملف STL المحفوظ')}</a>`:''}
+    <form>${panels}<button class="shop-btn" type="submit">${t('Continue editing','متابعة التعديل')}</button><p class="shop-status" role="status"></p></form></div></main>`;
+  host.querySelector('#language').onclick=toggleStudioLanguage;
+  const form=host.querySelector('form'),status=form.querySelector('[role=status]');
+  const fields=Array.from(form.querySelectorAll('fieldset'));
+  for(const field of fields){
+    const remove=field.querySelector('[type=checkbox]'),input=field.querySelector('[type=file]');
+    remove.onchange=()=>{input.disabled=remove.checked;input.required=!remove.checked;};
+  }
+  let active=true,reading=false;
+  form.onsubmit=async event=>{
+    event.preventDefault();if(reading||!form.reportValidity())return;
+    reading=true;form.inert=true;status.textContent=t('Preparing artwork…','جارٍ تجهيز التصميم…');
+    try{
+      const next=structuredClone(state.shape);
+      for(const field of fields){
+        const face=field.dataset.restoreSide==='front'?next:next.back;
+        if(field.querySelector('[type=checkbox]').checked){delete face.logo;continue;}
+        const api=await import('./interactive/viewer.js');
+        const {name,pw,ph,mask}=await api.readLogoArtwork(field.querySelector('[type=file]').files[0]);
+        Object.assign(face.logo,{name,pw,ph,mask});
+      }
+      if(active){state.shape=next;state.qrScans={};render();}
+    }catch(error){if(active)status.textContent=printLogoMessage(error.message);}
+    finally{reading=false;form.inert=false;}
+  };
+  return ()=>{active=false;if(original)URL.revokeObjectURL(original);};
 }
 function mountShopDesigner(host,listingSku,id,destination='bag'){
   const Q=ServiceQuotes,product=shopListing(listingSku),sku=product.template,p=Q.shopItems[sku],key=shopDesignPath(product.sku,id,destination),t=studioText;
@@ -59,6 +113,10 @@ function mountShopDesigner(host,listingSku,id,destination='bag'){
       session={state:shopBuilderState(sku,line),template:sku,stamp:line?.stamp};shopStudioSessions.set(key,session);
     }
     const state=session.state;
+    if(line&&p.group==='print'){
+      const missing=[['front',state.shape],['back',state.shape.back]].filter(([,face])=>face?.logo&&!Q.hasEditableLogo(face.logo));
+      if(missing.length){dispose=mountPrintLogoRecovery(host,state,line,destination,missing);return;}
+    }
     const otherChains=lines=>lines.filter(l=>l.sku==='name-necklace'&&l.id!==id);
     const shop={sku,product,state,editing:Boolean(id),otherChainLines:otherChains(stored?.lines||[]),
       async refreshChainLines(){const latest=await getShopBag(destination);if(alive)shop.otherChainLines=otherChains(latest.lines);},
@@ -69,14 +127,14 @@ function mountShopDesigner(host,listingSku,id,destination='bag'){
       price(spec,raw){
         const el=host.querySelector('[data-shop-price]');if(!el)return;
         const qty=shopCount(raw);if(!qty){el.textContent='—';return;}
-        const r=Q.shopLineRates(shopListingLine(product,{quantity:qty,spec}));el.textContent=shopMoney((Math.round(r.setup*100)+Math.round(r.unit*100)*qty)/100);
+        const r=Q.shopLineRates(shopListingLine(product,{quantity:qty,spec}));el.textContent=shopMoney(shopLineTotalMinor(r,qty)/100);
       },
       issue(error){const el=host.querySelector('[data-shop-issue]');if(el)el.textContent=shopFailure(typeof error==='string'?Error(error):error);},
       async save(spec,raw,file,quotedProduct=product){
         if(pending||!alive)return;const qty=shopCount(raw);if(!qty){shop.issue('quantity');return;}
         pending=true;host.setAttribute('aria-busy','true');
         try{
-          await saveShopLine(shopListingLine(quotedProduct,{quantity:qty,note:line?.note||'',spec,file}),id,line?.stamp,destination);if(destination==='bag')shopConfirmation='';
+          await saveShopLine(shopListingLine(quotedProduct,{quantity:qty,note:line?.note||'',spec,file}),id,line?.stamp,destination);
           if(state.artUrl)releaseLogo=state.artUrl;
           shopStudioSessions.delete(key);
           if(alive){if(destination==='box')boxReviewOnReturn=true;location.hash=backPath;}

@@ -198,6 +198,7 @@ if __name__=='__main__':
     parser.add_argument('--split-boxes',action='store_true',help='Offer a measured split, preview each parcel and approve a combined quotation in both languages.')
     parser.add_argument('--gift-box',action='store_true',help='Build a gift box across five collections and approve its quote in both languages.')
     parser.add_argument('--storefront',action='store_true',help='Personalise all 19 items and approve a whole-bag quote in English and Arabic.')
+    parser.add_argument('--storefront-handoff',action='store_true',help='Check studio designs, editable print logos and saved bag receipts on one bilingual quote.')
     parser.add_argument('--uv-shop',action='store_true',help='Verify bilingual UV artwork and mixed-product shop quote approvals.')
     parser.add_argument('--reminder-tracking',action='store_true',help='Verify bilingual dashboard tracking and duplicate-safe retries with a disposable inbox.')
     args=parser.parse_args()
@@ -265,6 +266,9 @@ if __name__=='__main__':
                 if args.storefront:
                     from storefront_checks import check_storefront
                     check_storefront(browser,base,messages,language,HEADERS,args.artifacts)
+                if args.storefront_handoff:
+                    from storefront_handoff_checks import check_storefront_handoff
+                    check_storefront_handoff(browser,base,messages,language,HEADERS,args.artifacts)
                 if args.uv_workspace:
                     from uv_workspace_checks import check_uv_workspace
                     check_uv_workspace(browser,base,messages,language,HEADERS,args.artifacts)

@@ -61,7 +61,7 @@ async function changeShopBag(fn,expectedRevision,key='bag'){
   const bag=await shopRecord(key,old=>{
     const bag=old||shopEmptyBag(key);
     if(expectedRevision&&bag.revision!==expectedRevision)throw Error('stale');
-    delete bag.receipt;
+    if(key==='box')delete bag.receipt;
     const before=key==='box'?bag.lines.map(l=>l.id):null;
     const oldSplit=bag.giftBox?.split,oldSplitInputs=oldSplit?shopSplitInputs(bag):null;
     fn(bag.lines,bag);
@@ -80,8 +80,17 @@ function shopLinePayload(line){
 async function saveShopLine(input,editId,stamp,key='bag',expectedRevision){
   const normalized=ServiceQuotes.normalizeBag([shopLinePayload(input)])?.[0];
   if(!normalized||(input.file?.name||'')!==ServiceQuotes.shopAttachment(normalized))throw Error('design');
+  const shape=input.spec?.printPlan?.shape;
+  const printLogoMasks={};
+  for(const [side,logo] of [['front',shape?.logo],['back',shape?.back?.logo]]){
+    if(logo){
+      if(!ServiceQuotes.hasEditableLogo(logo))throw Error('design');
+      printLogoMasks[side]=logo.mask;
+    }
+  }
   return changeShopBag(lines=>{
     const fresh={...normalized,file:input.file||null,id:editId||crypto.randomUUID(),stamp:crypto.randomUUID()};
+    if(Object.keys(printLogoMasks).length)fresh.printLogoMasks=printLogoMasks;
     if(fresh.sku==='name-necklace'){
       const stock=shopChainStockRows([...lines.filter(line=>line.id!==editId),fresh]).get(fresh.id);
       if(shopChainStockExceeded(stock))throw Object.assign(Error('chain_stock'),stock);
@@ -92,6 +101,29 @@ async function saveShopLine(input,editId,stamp,key='bag',expectedRevision){
     if(existing){if(existing.quantity+fresh.quantity>10000)throw Error('quantity');existing.quantity+=fresh.quantity;existing.stamp=fresh.stamp;}
     else lines.push(fresh);
   },expectedRevision,key);
+}
+function shopLineTotalMinor(rates,quantity){
+  return Math.round(rates.setup*100)+quantity*Math.round(rates.unit*100);
+}
+async function finishShopBag(order,id,requestedAt){
+  const sent=new Map(order.lines.map(line=>[line.id,line.stamp]));
+  const receipt={id,requestedAt,pieces:0,totalMinor:0};
+  for(const line of order.lines){
+    receipt.pieces+=line.quantity;
+    receipt.totalMinor+=shopLineTotalMinor(ServiceQuotes.shopLineRates(line),line.quantity);
+  }
+  const bag=await shopRecord('bag',current=>{
+    const latest=current||shopEmptyBag('bag');
+    const remaining=latest.lines.filter(line=>!sent.has(line.id)||sent.get(line.id)!==line.stamp);
+    if(remaining.length!==latest.lines.length){
+      latest.lines=remaining;
+      latest.revision=crypto.randomUUID();
+    }
+    if(!latest.receipt||latest.receipt.requestedAt<=requestedAt)latest.receipt=receipt;
+    return latest;
+  });
+  window.dispatchEvent(new Event('dukaan-bag'));
+  return bag;
 }
 async function reviewShopCatalogueChanges(order,key='bag'){
   return changeShopBag(lines=>{
@@ -155,7 +187,9 @@ async function postShopOrder(order,contact,language){
     }
   }
   if(!response.ok)throw Error('send');
-  return (await response.json()).id;
+  const {id}=await response.json();
+  if(typeof id!=='string'||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id))throw Error('send');
+  return id;
 }
 function shopFailure(e){
   const t=studioText;
@@ -163,6 +197,7 @@ function shopFailure(e){
   if(e?.message==='partner_changed')return t('The partner terms just changed. Submit your request again to use the current terms.','تغيّرت شروط الشريك للتو. أعد إرسال الطلب لتطبيق الشروط الحالية.');
   if(e?.message==='partner_locked')return t('This request already has a referral recorded. Use the original partner code to retrieve its reference.','سُجّلت إحالة لهذا الطلب بالفعل. استخدم رمز الشريك الأصلي لاسترجاع رقم الطلب.');
   if(e?.message==='catalogue')return t('The catalogue could not be refreshed. Please try again.','تعذّر تحديث الكتالوج. يرجى المحاولة مجدداً.');
+  if(e?.message==='unavailable')return t('This item is currently unavailable in the shop.','هذه القطعة غير متوفرة في المتجر حالياً.');
   if(e?.message==='chain_stock')return Number.isSafeInteger(e.available)&&Number.isSafeInteger(e.requested)?shopChainStockMessage(e):t('Chain availability changed. Check the available quantity or choose another chain.','تغيّر مخزون السلاسل. راجع الكمية المتاحة أو اختر سلسلة أخرى.');
   if(e?.message==='catalogue_changed')return t('The catalogue has changed. Review the marked items before requesting your quote.','تغيّر الكتالوج. راجع القطع المحدّدة قبل طلب عرض السعر.');
   return ({count:t('A bag can hold up to 25 different designs.','تتّسع السلّة لما يصل إلى ٢٥ تصميماً مختلفاً.'),bytes:t('The artwork in one bag can total up to 20 MB.','يمكن أن يبلغ مجموع ملفات السلّة ٢٠ ميغابايت.'),quantity:t('Use a quantity from 1 to 10,000 per design.','حدّد كمية من ١ إلى ١٠٬٠٠٠ لكل تصميم.'),stale:t('This bag item changed. Reopen it from the bag.','تغيّرت هذه القطعة. افتحها مجدداً من السلّة.'),design:t('Check the design and artwork before continuing.','راجع التصميم وملفه قبل المتابعة.')}[e?.message])||t('Could not save on this device. Please try again.','تعذّر الحفظ على هذا الجهاز. حاول مجدداً.');
@@ -171,7 +206,7 @@ const shopNumber=v=>new Intl.NumberFormat(lang==='ar'?'ar-QA-u-nu-arab':'en-GB',
 const shopMoney=v=>new Intl.NumberFormat(lang==='ar'?'ar-QA-u-nu-arab':'en-QA',{style:'currency',currency:'QAR',maximumFractionDigits:2,minimumFractionDigits:0}).format(v);
 const shopPair=pair=>pair[lang==='ar'?1:0];
 const shopDigits=v=>String(v).trim().replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632)).replace(/[۰-۹]/g,c=>String(c.charCodeAt(0)-1776));
-const shopCount=v=>/^\d+$/.test(shopDigits(v))&&Number(shopDigits(v))>=1&&Number(shopDigits(v))<=10000?Number(shopDigits(v)):null;
+const shopCount=(v,max=10000)=>/^\d+$/.test(shopDigits(v))&&Number(shopDigits(v))>=1&&Number(shopDigits(v))<=max?Number(shopDigits(v)):null;
 function shopOption(options,current){return Object.entries(options).map(([k,v])=>`<option value="${esc(k)}" ${k===current?'selected':''}>${esc(shopPair(v))}</option>`).join('');}
 
 async function refreshShopBadge(){

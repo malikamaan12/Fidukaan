@@ -17,6 +17,14 @@ const giftDefault = () => ({ product: 'gift-box', material:'board', message: '',
 const giftLabel = (key, code) => giftOptions[key]?.[code]?.[lang === 'ar' ? 1 : 0];
 const giftLogoEvents = new EventTarget();
 const giftLogoVersions = new WeakMap();
+function studioGiftListing(code){
+  const template=Object.keys(ServiceQuotes.shopItems).find(key=>{
+    const item=ServiceQuotes.shopItems[key];
+    return item.group==='gifts'&&item.code===code;
+  });
+  const product=shopListing(template);
+  return product?.template===template?product:null;
+}
 async function setGiftLogo(file,state=giftState) {
   const version=(giftLogoVersions.get(state)||0)+1;giftLogoVersions.set(state,version);
   const notify = () => giftLogoEvents.dispatchEvent(new Event('change'));
@@ -124,8 +132,9 @@ function giftBuilderPage(shop) {
           ${tiles('finish', tr('Print finish','تشطيب الطباعة'), (code, name) => `<i class="gift-finish-swatch" data-finish="${code}"></i>${name}`, 'gift-finishes')}
           <p class="gift-finish-note" data-finish-note>${giftFinishNotes[s.finish][i]}</p>
         </section>
-        <section class="gift-block gift-order" id="gift-order"><label>${tr('Quantity','الكمية')}<input id="qty" name="quantity" ${shop?'type="text" inputmode="numeric" maxlength="5"':'type="number" min="1" max="100000" step="1"'} required value="${esc(s.quantity)}"></label>
-          ${shop?shop.priceMarkup():''}<button type="submit" id="gift-next" class="gift-submit">${shop?shop.action():tr('Request a quote','طلب عرض سعر')}</button>
+        <section class="gift-block gift-order" id="gift-order"><label>${tr('Quantity','الكمية')}<input id="qty" name="quantity" type="text" inputmode="numeric" maxlength="${shop?5:6}" required value="${esc(s.quantity)}"></label>
+          ${shop?shop.priceMarkup():`<div class="shop-editor-price"><small>${tr('Sample total including setup','السعر التقديري شاملاً التجهيز')}</small><strong data-shop-price>—</strong></div><p class="shop-editor-status" data-shop-issue role="status"></p>`}
+          <div class="studio-order-actions">${shop?'':studioBagButton()}<button type="submit" id="gift-next" class="gift-submit${shop?'':' studio-single-quote'}">${shop?shop.action():tr('Quote this gift only','عرض سعر لهذه الهدية فقط')}</button></div>
           <p>${tr('These are sample products. We’ll confirm the artwork, finish and price before production.', 'هذه منتجات تجريبية. سنؤكد التصميم والتشطيب والسعر معك قبل الإنتاج.')}</p>
           <button type="button" class="gift-text-button" id="gift-reset">${tr('Start a new design','بدء تصميم جديد')}</button></section>
       </form>
@@ -138,7 +147,8 @@ function bindGiftBuilder(shop) {
   const editor = root.querySelector('#gift-editor'), status = editor.querySelector('#art-status');
   const picker = editor.querySelector('#art'), remove = editor.querySelector('#remove-art');
   const next = editor.querySelector('#gift-next'), i = lang === 'ar' ? 1 : 0;
-  let alive = true, viewer = null;
+  const add=editor.querySelector('[data-studio-bag]'),bagIssue=editor.querySelector('[data-shop-issue]');
+  let alive = true, viewer = null, savingBag=false, displayedGift=null;
   function refresh() {
     const s = state, special = s.finish === 'engraved' || s.finish === 'foil';
     host.dataset.product = s.product;
@@ -156,12 +166,20 @@ function bindGiftBuilder(shop) {
     const overlay = host.querySelector('.gift-photo-art');
     Object.assign(overlay.dataset, { placement: s.placement, ink: s.ink, size: s.textSize, finish: s.finish });
     remove.hidden = !s.artFile;
+    const quantity=shopCount(s.quantity,shop?10000:100000);
+    editor.elements.quantity.setCustomValidity(quantity?'':studioText('Enter a valid quantity.','أدخل كمية صحيحة.'));
     if(shop)shop.price(shopGiftSpec(s),s.quantity);
+    else{
+      displayedGift=studioGiftListing(s.product);
+      const rates=displayedGift&&quantity?ServiceQuotes.shopLineRates(shopListingLine(displayedGift,{quantity,spec:shopGiftSpec(s)})):null;
+      editor.querySelector('[data-shop-price]').textContent=rates?shopMoney(shopLineTotalMinor(rates,quantity)/100):'—';
+    }
     viewer?.update();
   }
   function showLogoStatus() {
     const s = state, name = s.artFile?.name || '';
     next.disabled = s.readingLogo;
+    if(add)add.disabled=s.readingLogo;
     if (s.readingLogo) status.textContent = studioText('Reading logo…', 'جارٍ فتح الشعار…');
     else if (s.artError) {
       const invalid = studioText('Choose a PNG, JPG or WebP image up to 10 MB.', 'اختر صورة PNG أو JPG أو WebP بحجم لا يتجاوز ١٠ ميجابايت.');
@@ -187,6 +205,28 @@ function bindGiftBuilder(shop) {
   };
   editor.addEventListener('input', change); editor.addEventListener('change', change);
   giftLogoEvents.addEventListener('change', showLogoStatus); showLogoStatus();
+  if(add){
+    ensureShopCatalogue(false,{revalidate:true}).then(()=>{if(alive)refresh();}).catch(()=>{
+      if(alive)bagIssue.textContent=shopFailure(Error('catalogue'));
+    });
+    add.onclick=async()=>{
+      if(!alive||savingBag||state.readingLogo||!editor.reportValidity())return;
+      const previous=displayedGift,code=state.product,spec=shopGiftSpec(state),quantity=state.quantity,file=state.artFile;
+      savingBag=true;editor.inert=true;editor.setAttribute('aria-busy','true');bagIssue.textContent='';
+      try{
+        await ensureShopCatalogue(false,{revalidate:true}).catch(()=>{throw Error('catalogue');});
+        if(!alive)return;
+        refresh();
+        if(!displayedGift)throw Error('unavailable');
+        if(state.product!==code||previous&&previous.revision!==displayedGift.revision){
+          bagIssue.textContent=studioText('The price or item details changed. Review the estimate before adding your design.','تغيّر السعر أو تفاصيل القطعة. راجع التقدير قبل إضافة تصميمك.');return;
+        }
+        await addStudioDesign(displayedGift,spec,quantity,file);
+        if(alive)location.hash='#/shop/bag';
+      }catch(err){if(alive)bagIssue.textContent=shopFailure(err);}
+      finally{savingBag=false;editor.inert=false;editor.removeAttribute('aria-busy');}
+    };
+  }
   import('./interactive/gift.js').then(module => {
     if (alive) viewer = module.mountGiftStudio(host, state, lang);
   }).catch(() => {
@@ -211,7 +251,7 @@ function bindGiftBuilder(shop) {
     render();
   };
   editor.onsubmit = async event => {
-    event.preventDefault(); if (next.disabled || !editor.reportValidity()) return;
+    event.preventDefault(); if (savingBag || next.disabled || !editor.reportValidity()) return;
     if(shop){if(!shopCount(state.quantity)){shop.issue('quantity');return;}await shop.save(shopGiftSpec(state),state.quantity,state.artFile);return;}
     const s = state, method = s.finish === 'engraved' ? 'engrave' : s.finish === 'foil' ? 'foil' : 'uv';
     draft = { kind:'gift', serviceCode:'gifts', materialCode:s.material, material:ServiceQuotes.giftMaterials(s.product)[s.material][i] };
@@ -220,7 +260,7 @@ function bindGiftBuilder(shop) {
     if (s.message) { draft.message = s.message; if (method === 'uv') add('ink', s.ink); add('textSize', s.textSize); }
     if (s.message || s.artFile) add('placement', s.placement);
     if (s.artFile) draft.filename = s.artFile.name;
-    s.artError = false; draft.quantity = s.quantity; pendingFile = s.artFile; location.hash = '#/contact/gifts';
+    s.artError = false; draft.quantity = shopCount(s.quantity,100000); pendingFile = s.artFile; location.hash = '#/contact/gifts';
   };
   return () => { alive = false; giftLogoEvents.removeEventListener('change', showLogoStatus); viewer?.dispose(); };
 }

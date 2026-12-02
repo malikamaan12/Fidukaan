@@ -1,5 +1,12 @@
 const shopContact={name:'',email:'',details:''};
-let shopSending=false,shopConfirmation='',shopSearch='',shopSort='featured';
+let shopSending=false,shopSearch='',shopSort='featured';
+function shopReceiptMarkup(receipt,latest=false){
+  const t=studioText;
+  const heading=latest?t('Last quote request','آخر طلب عرض سعر'):t('Quote requested','تم طلب عرض السعر');
+  return `<div class="shop-receipt" data-bag-receipt><h2 tabindex="-1" data-bag-receipt-heading>${heading}</h2>
+    <p>${t('Your enquiry reference','الرقم المرجعي لطلبك')} <bdi dir="ltr" data-bag-reference>${esc(receipt.id)}</bdi></p>
+    <p>${t('Quantity','الكمية')} ${shopNumber(receipt.pieces)} · ${t('Sample total','الإجمالي التقديري')} <span>${shopMoney(receipt.totalMinor/100)}</span></p></div>`;
+}
 let shopFeaturedOnly=false,shopSaleOnly=false,shopClearanceOnly=false,shopMaxPrice='';
 let shopCategory=null,shopSubcategory=null,shopFilterCollection;
 function shopDesignSummary(line){
@@ -343,7 +350,7 @@ function mountShop(host,parts){
   if(buy){
     const displayedProduct=shopListing(slug);
     buy.onsubmit=async e=>{e.preventDefault();const quantity=shopCount(buy.quantity.value),status=buy.querySelector('[role=status]'),button=buy.querySelector('button');button.disabled=true;
-      try{if(!quantity)throw Error('quantity');await saveShopLine(shopListingLine(displayedProduct,{quantity,note:buy.note.value}));shopConfirmation='';if(!dead){status.innerHTML=`${t('Added to your bag.','أضيفت إلى سلّتك.')} <a href="#/shop/bag">${t('View quote bag','اعرض سلّة عرض السعر')}</a>`;}}
+      try{if(!quantity)throw Error('quantity');await saveShopLine(shopListingLine(displayedProduct,{quantity,note:buy.note.value}));if(!dead){status.innerHTML=`${t('Added to your bag.','أضيفت إلى سلّتك.')} <a href="#/shop/bag">${t('View quote bag','اعرض سلّة عرض السعر')}</a>`;}}
       catch(err){if(!dead)status.textContent=shopFailure(err);}finally{if(!dead)button.disabled=false;}
     };
   }
@@ -352,11 +359,11 @@ function mountShop(host,parts){
   const bagPrices=holder?watchNecklaceCatalogue(()=>bagPricesChanged(),()=>!!bag?.lines.some(l=>l.sku==='name-necklace')):null;
   function drawBag(message=''){
     if(dead||!holder)return;
-    if(!bag.lines.length){holder.innerHTML=`<section class="shop-empty"><div>${shopConfirmation?`<h2>${t('Quote requested','تم طلب عرض السعر')}</h2><p>${t('Your enquiry reference','الرقم المرجعي لطلبك')} <bdi>${esc(shopConfirmation)}</bdi></p>`:`<h2>${t('Your bag is empty','سلّتك فارغة')}</h2><p>${t('Choose products to collect them in one quote.','اختر منتجات واجمعها في عرض سعر واحد.')}</p>`}<a class="shop-btn" href="#/shop">${t('Explore products','تصفّح المنتجات')}</a></div><img src="shop-media/box-cobalt.webp" alt="" width="540" height="360"></section>`;return;}
+    if(!bag.lines.length){holder.innerHTML=`<section class="shop-empty"><div>${bag.receipt?shopReceiptMarkup(bag.receipt):`<h2>${t('Your bag is empty','سلّتك فارغة')}</h2><p>${t('Choose products to collect them in one quote.','اختر منتجات واجمعها في عرض سعر واحد.')}</p>`}<a class="shop-btn" href="#/shop">${t('Explore products','تصفّح المنتجات')}</a></div><img src="shop-media/box-cobalt.webp" alt="" width="540" height="360"></section>`;return;}
     let totalMinor=0;
     const states=bag.lines.map(shopLineListingState),needsReview=states.some(s=>s!=='current');
     const noPrice=s=>s==='combination_unavailable' || s==='option_removed';
-    const rows=bag.lines.map((original,i)=>{const l=shopPricedNecklace(original),p=shopLineProduct(l),rates=Q.shopLineRates(l),price=rates.unit,subtotalMinor=Math.round(price*100)*l.quantity+Math.round(rates.setup*100);totalMinor+=subtotalMinor;
+    const rows=bag.lines.map((original,i)=>{const l=shopPricedNecklace(original),p=shopLineProduct(l),rates=Q.shopLineRates(l),price=rates.unit,subtotalMinor=shopLineTotalMinor(rates,l.quantity);totalMinor+=subtotalMinor;
       const available=states[i]!=='unavailable',editable=available&&states[i]!=='replaced',name=esc(shopPair(p.name)),href=shopDesignPath(p.sku,l.id);
       const offer=states[i]==='current'?shopListing(p.sku):null;
       const regular=l.product?.regularUnit??(shopOnSale(offer)?offer.regularUnit:null);
@@ -370,6 +377,7 @@ function mountShop(host,parts){
       <p class="chain-inventory" data-bag-stock-issue role="status" hidden></p>
       ${states.includes('changed')?`<button type="button" class="shop-btn light" data-shop-catalogue-review>${t('Update item details and prices','حدّث تفاصيل القطع وأسعارها')}</button>`:''}
       <label>${L().name}<input name="name" autocomplete="name" maxlength="150" dir="auto" value="${esc(shopContact.name)}" required></label><label>${L().email}<input name="email" type="email" autocomplete="email" dir="ltr" maxlength="254" value="${esc(shopContact.email)}" required></label>${shopPartnerField()}<label>${t('Order notes (optional)','ملاحظات الطلب (اختياري)')}<textarea name="details" maxlength="5000" dir="auto">${esc(shopContact.details)}</textarea></label><button type="submit" class="shop-btn" ${shopSending||needsReview?'disabled':''}>${t('Request quote','اطلب عرض سعر')}</button><p class="shop-status" role="status">${esc(message|| (needsReview?shopFailure(Error('catalogue_changed')):''))}</p></section></form>`;
+    if(bag.receipt)holder.insertAdjacentHTML('beforeend',shopReceiptMarkup(bag.receipt,true));
     const form=holder.querySelector('form'),rowsEls=[...form.querySelectorAll('[data-line]')];
     const status=form.querySelector('.bag-checkout .shop-status');let writes=Promise.resolve(),problem=null;
     function snapshot(){return rowsEls.map(row=>({id:row.dataset.line,quantity:shopCount(row.querySelector('[data-qty]').value),note:row.querySelector('[data-note]').value.trim()}));}
@@ -381,7 +389,7 @@ function mountShop(host,parts){
         const trouble=!l.quantity?shopFailure(Error('quantity')):shopChainStockExceeded(stock)?shopChainStockMessage(stock):'';
         qty.setCustomValidity(trouble);qty.setAttribute('aria-invalid',String(Boolean(trouble)));
         showShopChainStock(el.querySelector('[data-bag-chain-stock]'),stock);
-        const r=Q.shopLineRates(shopPricedNecklace(old)),line=l.quantity==null||noPrice(states[i])?null:l.quantity*Math.round(r.unit*100)+Math.round(r.setup*100);
+        const r=Q.shopLineRates(shopPricedNecklace(old)),line=l.quantity==null||noPrice(states[i])?null:shopLineTotalMinor(r,l.quantity);
         el.querySelector('[data-line-total]').textContent=line==null?'—':shopMoney(line/100);if(line===null)valid=false;else subtotal+=line;
       });form.querySelector('[data-bag-total]').textContent=valid?shopMoney(subtotal/100):'—';
       const shortage=[...stocks.values()].find(shopChainStockExceeded);
@@ -436,17 +444,20 @@ function mountShop(host,parts){
     };
     form.onsubmit=async e=>{
       e.preventDefault();if(shopSending||needsReview||!form.reportValidity())return;await saveEdits();if(problem||shopSending||shopChainStockBlocked(bag.lines))return;
-      const order=bag,language=lang;shopSending=true;form.querySelector('[type=submit]').disabled=true;
+      const order=bag,language=lang,requestedAt=Date.now();shopSending=true;form.querySelector('[type=submit]').disabled=true;
       let submitted='';
       try{
         const current=await getShopBag(),shown=rowsEls.map(row=>row.dataset.line);
         if(current.revision!==order.revision||current.lines.length!==shown.length||current.lines.some((l,i)=>l.id!==shown[i])){
           bag=current;drawBag(t('Your bag changed on this device. Review the items and submit again.','تغيّرت سلّتك على هذا الجهاز. راجع القطع ثم أرسل الطلب مجدداً.'));return;
         }
-        submitted=await postShopOrder(order,{...shopContact,partnerCode:form.elements.partnerCode.value},language);shopConfirmation=submitted;
-        bag=await changeShopBag(lines=>{for(const l of order.lines){const i=lines.findIndex(x=>x.id===l.id&&x.stamp===l.stamp);if(i>=0)lines.splice(i,1);}});
+        submitted=await postShopOrder(order,{...shopContact,partnerCode:form.elements.partnerCode.value},language);
+        bag=await finishShopBag(order,submitted,requestedAt);
         Object.assign(shopContact,{name:'',email:'',details:''});
-        if(!dead)drawBag(bag.lines.length?t('Quote requested','تم طلب عرض السعر')+' · '+submitted:'');
+        if(!dead){
+          drawBag(bag.receipt?.id===submitted?'':t('Quote requested','تم طلب عرض السعر')+' · '+submitted);
+          holder.querySelector('[data-bag-receipt-heading]')?.focus({preventScroll:true});
+        }
       }catch(err){if(!dead){
         if(err.message==='chain_stock')drawBag(shopChainStockBlocked(bag.lines)?'':shopFailure(err));
         else if(err.message==='catalogue_changed')drawBag(shopFailure(err));

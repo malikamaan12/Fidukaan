@@ -82,6 +82,10 @@
 .gift-submit { border:0; border-radius:99px; background:#195bf2; color:white; padding:11px 20px; min-height:44px; cursor:pointer; font:inherit; font-weight:700; }
 .gift-submit:hover { background:#164ac7; }
 .gift-submit:disabled { opacity:.55; }
+.gift-order .studio-order-actions { grid-column:1 / -1; display:flex; flex-wrap:wrap; gap:8px; }
+.studio-order-actions .gift-submit { flex:1 1 auto; padding-inline:16px; }
+.gift-studio .studio-order-actions .studio-single-quote { background:transparent; border:1px solid currentColor; color:var(--piece-ink,#252d49); }
+.gift-studio .studio-order-actions .studio-single-quote:hover { background:#fff; }
 .gift-studio [hidden] { display:none!important; }
 .gift-photo-fallback { position:absolute; top:50%; left:50%; width:min(76%,260px); transform:translate(-50%,-50%); }
 .gift-photo-fallback > img { width:100%; display:block; border-radius:8px; }

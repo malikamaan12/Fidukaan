@@ -212,7 +212,8 @@ function jewelleryPage(shop) {
         <section class="gift-block gift-order" id="necklace-order"><label>${tr('Quantity','الكمية')}
           <input id="necklace-qty" name="quantity" type="text" inputmode="numeric" maxlength="${shop?5:6}" aria-describedby="necklace-stock" required value="${esc(s.quantity)}"></label>
           <p class="necklace-hint chain-inventory" data-necklace-stock id="necklace-stock" role="status" hidden></p>
-          <div class="shop-editor-price"><small>${tr('Total including setup','المجموع شاملاً التجهيز')}</small><strong data-shop-price>—</strong></div><p class="shop-editor-status" data-shop-issue role="status"></p><button class="gift-submit" type="submit">${shop?shop.action():tr('Request a quote','طلب عرض سعر')}</button>
+          <div class="shop-editor-price"><small>${tr('Total including setup','المجموع شاملاً التجهيز')}</small><strong data-shop-price>—</strong></div><p class="shop-editor-status" data-shop-issue role="status"></p>
+          <div class="studio-order-actions">${shop?'':studioBagButton()}<button class="gift-submit${shop?'':' studio-single-quote'}" type="submit">${shop?shop.action():tr('Quote this necklace only','عرض سعر لهذه القلادة فقط')}</button></div>
           <p>${tr('This is a design preview. We’ll confirm the material, dimensions and price for your necklace.','هذه معاينة للتصميم. سنؤكد معك خامة القلادة ومقاسها وسعرها.')}</p>
         </section>
       </form>
@@ -223,6 +224,7 @@ function bindJewelleryBuilder(shop) {
   const host=document.querySelector('#necklace-stage'), form=document.querySelector('#necklace-editor');
   const s=shop?.state||jewelleryState, tr=studioText, sample=tr('Noor','نور'), input=form.elements.inscription;
   const measurement=form.elements.neckCircumference;
+  const add=form.querySelector('[data-studio-bag]');
   let alive=true, viewer, lastFit, photo, camera, drawChain, drawModel, stockPhoto, tileObserver;
   let tileJobs=0,tileQueue=[];
   const stockLayer=host.querySelector('[data-stock-layer]');
@@ -376,6 +378,7 @@ function bindJewelleryBuilder(shop) {
     if(missing)status.textContent=shopCatalogueNotice(missing);
     else if(['option_removed','combination_unavailable'].some(code=>status.textContent===shopCatalogueNotice(code)))status.textContent='';
     form.querySelector('button[type=submit]').disabled=!product || !!missing || !!over;
+    if(add)add.disabled=!product||!!missing||!!over;
     for(const node of form.querySelectorAll('[data-style-price]')) {
       const minor=product?.necklaceRatesMinor?.[node.dataset.stylePrice]?.[node.dataset.priceCode]??0;
       const rows=node.dataset.stylePrice==='chainStyle'?ServiceQuotes.availableChainCombinations(product?.necklaceOptions,node.dataset.priceCode):null;
@@ -542,16 +545,29 @@ function bindJewelleryBuilder(shop) {
     syncStockPreview();
   });
   let checking=false;
-  form.onsubmit=async event=>{
-    event.preventDefault();
+  async function submitDesign(toBag){
     if(checking||!form.reportValidity()||!product)return;
     checking=true;
     const revision=product.revision;
-    try{await priceWatch.refresh();}
-    catch{if(alive)form.querySelector('[data-shop-issue]').textContent=shopFailure(Error('catalogue'));return;}
-    finally{checking=false;}
-    if(!alive||!product||product.revision!==revision||!form.reportValidity()||necklaceHasMissingChoice(shopNecklaceSpec(s),product.necklaceOptions))return;
-    if(shop){if(!shopCount(s.quantity)){shop.issue('quantity');return;}await shop.save(shopNecklaceSpec(s),s.quantity,null,product);return;}
+    form.inert=true;form.setAttribute('aria-busy','true');
+    try{
+      await priceWatch.refresh().catch(()=>{throw Error('catalogue');});
+      if(!alive||!product||product.revision!==revision)return;
+      form.inert=false;
+      const spec=shopNecklaceSpec(s);
+      if(!form.reportValidity()||necklaceHasMissingChoice(spec,product.necklaceOptions))return;
+      if(shop){await shop.save(spec,s.quantity,null,product);return;}
+      if(toBag){
+        form.inert=true;
+        await addStudioDesign(product,spec,s.quantity);
+        if(alive)location.hash='#/shop/bag';
+      }else requestNecklaceQuote();
+    }catch(err){if(alive)form.querySelector('[data-shop-issue]').textContent=shopFailure(err);}
+    finally{checking=false;form.inert=false;form.removeAttribute('aria-busy');}
+  }
+  form.onsubmit=event=>{event.preventDefault();submitDesign(false);};
+  if(add)add.onclick=()=>submitDesign(true);
+  function requestNecklaceQuote(){
     draft={ kind:'jewellery', serviceCode:'gifts', materialCode:s.material, material:jewelleryLabel('material',s.material), product:jewelleryLabel('product','name-necklace'), productCode:'name-necklace',
       inscription:s.name.trim(), metal:jewelleryLabel('metal',s.metal), metalCode:s.metal,
       finish:jewelleryLabel('finish',s.finish), finishCode:s.finish,
@@ -565,6 +581,6 @@ function bindJewelleryBuilder(shop) {
       draft.neckCircumferenceCode=s.neckCm;
     }
     pendingFile=null; location.hash='#/contact/gifts';
-  };
+  }
   return ()=>{alive=false;tileQueue=[];tileObserver?.disconnect();modelObserver.disconnect();stockPhoto?.dispose();priceWatch.dispose();camera.dispose();photo.dispose();viewer?.dispose();};
 }
