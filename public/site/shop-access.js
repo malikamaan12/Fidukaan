@@ -1,0 +1,113 @@
+const studioAccess=(()=>{
+  const loaded=new Set();
+  window.dukaanShopEvent=metric=>{
+    if(navigator.globalPrivacyControl||navigator.doNotTrack==='1')return;
+    fetch('/api/shop-activity',{method:'POST',headers:{'Content-Type':'application/json'},keepalive:true,
+      body:JSON.stringify({language:lang,metric})}).catch(()=>{});
+  };
+  let designRoute='';
+  function designStart(){
+    const route=location.hash;
+    if(designRoute===route)return;
+    designRoute=route;
+    if(/^#\/(builder|jewellery)$|^#\/service\/(3d-printing\/model|uv-printing\/studio)(?:\/|$)|^#\/shop\/(?:build-a-box(?:\/design\/[^/]+)?|[^/]+\/(?:customise|studio))(?:\/|$)/.test(route))window.dukaanShopEvent('design');
+  }
+  window.addEventListener('load',designStart,{once:true});
+  window.addEventListener('hashchange',designStart);
+  if(typeof PerformanceObserver==='function'&&PerformanceObserver.supportedEntryTypes?.includes('largest-contentful-paint')&&!/^#\/(admin|partners)/.test(location.hash)){
+    let last=0;
+    const observer=new PerformanceObserver(list=>{for(const e of list.getEntries())last=e.startTime;});
+    observer.observe({type:'largest-contentful-paint',buffered:true});
+    const report=()=>{
+      if(!last)return;
+      observer.disconnect();
+      window.dukaanShopEvent(last<=2500?'lcp_under_2500':last<=4000?'lcp_2500_4000':'lcp_over_4000');last=0;
+      document.removeEventListener('visibilitychange',visibility);window.removeEventListener('pagehide',report);
+    };
+    const visibility=()=>{if(document.hidden)report();};
+    document.addEventListener('visibilitychange',visibility);window.addEventListener('pagehide',report);
+  }
+  let loading,ready=false,focusTarget='',questionDraft={},questionStatus=null,sending=false;
+  function asset(node){
+    const script=node.tagName==='SCRIPT',url=script?node.src:node.href;
+    if(loaded.has(url))return Promise.resolve();
+    return new Promise((resolve,reject)=>{
+      const el=document.createElement(script?'script':'link');
+      el.onload=()=>{loaded.add(url);resolve();};
+      el.onerror=()=>{el.remove();reject(new Error('asset'));};
+      if(script){el.async=false;el.src=url;}else{el.rel='stylesheet';el.href=url;}
+      document.head.append(el);
+    });
+  }
+  function loadWorkspace(){
+    if(!loading)loading=(async()=>{
+      const nodes=document.querySelector('#staff-assets').content;
+      await Promise.all([...nodes.querySelectorAll('link')].map(asset));
+      for(const script of nodes.querySelectorAll('script'))await asset(script);
+      ready=true;
+    })().catch(error=>{loading=null;throw error;});
+    return loading;
+  }
+  const privacy=(t=studioText)=>'<a href="/site/?lang='+lang+'#/privacy" target="_blank" rel="noopener">'+t('How we use your details and artwork','كيف نستخدم بياناتك وملفات التصميم')+'</a>';
+  function heading(){
+    const route=location.hash;
+    if(route==='#/services'||route==='#/approach')return document.querySelector(route==='#/services'?'#services h2':'#approach h2');
+    return document.querySelector('#app h1:not([hidden])')||document.querySelector('#app main:not([role="status"])');
+  }
+  function focusOn(element,scroll=false){
+    if(!element)return false;
+    if(!element.matches('button,a,summary,input,select,textarea'))element.tabIndex=-1;
+    element.focus({preventScroll:!scroll});return document.activeElement===element;
+  }
+  function updateFocus(){
+    const skip=document.querySelector('.skip-main');
+    skip.textContent=studioText('Skip to main content','انتقل إلى المحتوى الرئيسي');
+    if(focusTarget==='language'&&focusOn(document.getElementById('language')))focusTarget='';
+    if(focusTarget==='page'&&focusOn(heading()))focusTarget='';
+  }
+  window.addEventListener('hashchange',()=>{focusTarget='page';requestAnimationFrame(updateFocus);});
+  document.addEventListener('click',e=>{
+    if(e.target.closest('#language')){focusTarget='language';requestAnimationFrame(updateFocus);}
+    if(e.target.closest('.skip-main')){e.preventDefault();focusOn(heading(),true);}
+  },true);
+  new MutationObserver(()=>{if(typeof studioText==='function')updateFocus();}).observe(document.getElementById('app'),{childList:true});
+  function page(kind){
+    const t=studioText,help=kind==='help';
+    const title=help?t('Ask the studio','اسأل الاستوديو'):t('Your details and artwork','بياناتك وملفات التصميم');
+    const submitText=t('Send question','أرسل سؤالك');
+    const section=(heading,copy)=>'<section><h2>'+heading+'</h2><p>'+copy+'</p></section>';
+    const contents=help?'<p>'+t('Ask about pickup, delivery, timing, a change to your order or a return. Include your reference if you have one. We reply to the email you enter.','اسأل عن الاستلام أو التوصيل أو المواعيد أو تعديل طلب أو إرجاعه. أضف رقمك المرجعي إن توفر. سنردّ على بريدك الإلكتروني.')+'</p>'+
+      '<form id="studio-question" class="form"><label>'+L().name+'<input name="name" maxlength="150" required autocomplete="name" dir="auto"></label>'+
+      '<label>'+L().email+'<input name="email" type="email" required maxlength="254" autocomplete="email" dir="ltr"></label>'+
+      '<label>'+t('Your question','سؤالك')+'<textarea name="details" required maxlength="5000" dir="auto"></textarea></label><button class="shop-btn" type="submit">'+submitText+'</button><p role="status"></p></form>':
+      section(t('When you design','أثناء التصميم'),t('Your browser keeps your bag and saved designs on this device. Clearing site data removes local copies. Camera try-on uses your camera on this device. The studio does not receive the camera feed.','يحفظ المتصفح سلّتك وتصاميمك المحفوظة على هذا الجهاز. يؤدي مسح بيانات الموقع إلى حذف النسخ المحلية. تستخدم تجربة القلادة الكاميرا على جهازك ولا يتلقى الاستوديو بث الكاميرا.'))+
+      section(t('When you send an enquiry','عند إرسال استفسار'),t('Dukaan stores your name, email, order notes, selected options and any original files you submit. The studio uses these to review your artwork, prepare the quote and make approved items. Your quote may contain a private approval link. Share it only with the person who should decide.','يحفظ دكان اسمك وبريدك وملاحظات الطلب والخيارات التي اخترتها والملفات الأصلية التي ترسلها. يستخدم الاستوديو هذه البيانات لمراجعة التصميم وإعداد عرض السعر وتنفيذ القطع المعتمدة. قد يتضمن العرض رابطاً خاصاً للاعتماد. شاركه مع الشخص المخوّل باتخاذ القرار فقط.'))+
+      section(t('Questions or removal requests','الاستفسارات وطلبات الحذف'),t('Use the studio form with your enquiry reference to ask for a copy, correction or removal of artwork. We verify the request and check whether a quote or production job still needs the files. The studio confirms availability, pickup or delivery and timing for each order.','استخدم نموذج الاستوديو وأضف مرجع استفسارك لطلب نسخة أو تصحيح بياناتك أو حذف ملف تصميم. نتحقق من الطلب ومن حاجة عرض السعر أو عملية الإنتاج إلى الملفات. يؤكد الاستوديو توافر القطع وطريقة الاستلام أو التوصيل وموعد كل طلب.'))+
+      section(t('Shop activity','نشاط المتجر'),t('We count design starts, bag additions and page loading times by language. These counters contain no names, artwork, notes or visitor IDs. Browser privacy signals turn off these browser measurements.','نحصي مرات بدء التصميم والإضافة إلى السلّة وزمن تحميل الصفحة حسب اللغة. لا تحتوي العدّادات على أسماء أو تصاميم أو ملاحظات أو معرّفات للزوّار. تؤدي إشارات الخصوصية في المتصفح إلى إيقاف هذه القياسات.'))+
+      '<a class="shop-btn" href="#/help">'+t('Contact the studio','تواصل مع الاستوديو')+'</a>';
+    return studioNavigation()+'<main class="studio-help"><a href="#/shop">'+t('Back to the shop','العودة إلى المتجر')+'</a><h1>'+title+'</h1>'+contents+'</main>'+makerFooter();
+  }
+  function bindQuestion(){
+    const form=document.getElementById('studio-question');if(!form)return;
+    for(const k of ['name','email','details'])form.elements[k].value=questionDraft[k]||'';
+    const update=()=>{
+      const current=document.getElementById('studio-question');if(!current)return;
+      current.querySelector('button').disabled=sending;
+      current.querySelector('[role=status]').textContent=questionStatus?.id?L().sent+' '+questionStatus.id:questionStatus?.error?L().error:'';
+    };
+    update();
+    form.oninput=()=>{questionDraft=Object.fromEntries(new FormData(form));questionStatus=null;update();};
+    form.onsubmit=async event=>{
+      event.preventDefault();if(sending||!form.reportValidity())return;
+      const data=new FormData(form);
+      data.set('service','studio-question');data.set('language',lang);sending=true;update();
+      try{
+        const received=await enquiryAttempt(data,null,null);
+        const response=await fetch('/api/enquiries',{method:'POST',body:data}),result=await response.json();
+        if(!response.ok||!result.id)throw new Error();
+        received();questionStatus=result;questionDraft={};document.getElementById('studio-question')?.reset();
+      }catch{questionStatus={error:true};}finally{sending=false;update();}
+    };
+  }
+  return {get ready(){return ready;},loadWorkspace,privacy,page,bindQuestion};
+})();

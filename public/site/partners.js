@@ -7,7 +7,7 @@ const dukaanPartners = (() => {
   const accountStates = {pending:['Under review','قيد المراجعة'], active:['Active','نشط'], paused:['Paused','موقوف مؤقتاً'], declined:['Declined','مرفوض']};
   const referralStates = {open:['Enquiry received','تم استلام الطلب'], quoted:['Quote sent','أُرسل عرض السعر'], changes_requested:['Changes requested','طُلب تعديل العرض'], declined:['Declined','رُفض العرض'], expired:['Expired','انتهت صلاحية العرض'], approved:['Approved','تمت الموافقة'], credited:['Earning recorded','سُجّل الربح']};
   const tabNames = {rates:['Product rates','أسعار المنتجات'], referrals:['Referrals','الإحالات'], entries:['Transactions','المعاملات'], payouts:['Payouts','طلبات الصرف'], profile:['Profile','الملف الشخصي']};
-  const earningsLabels = {available:['Available to request','المتاح للصرف'], reserved:['Held for payout','محجوز لطلبات الصرف'], balance:['Total unpaid','إجمالي الرصيد المستحق'], pending:['Pending estimates','الأرباح التقديرية المعلّقة'], earned:['Total earned','إجمالي الأرباح'], paid:['Total paid','إجمالي المدفوعات']};
+  const earningsLabels = {recoverable:['Overpayment offset against future earnings','دفعة زائدة تُخصم من الأرباح القادمة'], available:['Available to request','المتاح للصرف'], reserved:['Held for payout','محجوز لطلبات الصرف'], balance:['Net balance','صافي الرصيد'], pending:['Pending estimates','الأرباح التقديرية المعلّقة'], earned:['Total earned','إجمالي الأرباح'], paid:['Total paid','إجمالي المدفوعات']};
   const payoutStates = {requested:['Requested','طُلب الصرف'],approved:['Approved','معتمد'],paid:['Paid','مدفوع'],declined:['Declined','مرفوض']};
   const profileFields = ['name','company','phone','website','locale','payoutMethod','payoutContact'];
   const pair = value => Array.isArray(value) ? String(value[lang === 'ar' ? 1 : 0] ?? '') : '';
@@ -145,6 +145,7 @@ const dukaanPartners = (() => {
   function earnings(data) {
     const {account,summary}=data;
     const metrics = [['available',summary?.availableMinor],['reserved',summary?.reservedMinor],['balance',summary?.balanceMinor],['pending',summary?.pendingMinor],['earned',summary?.earnedMinor],['paid',summary?.paidMinor]];
+    if(summary?.recoverableMinor)metrics.push(['recoverable',summary.recoverableMinor]);
     return `<dl class="partner-metrics">${metrics.map(([key,value])=>`<div><dt>${key==='available'?`<button class="partner-metric-link" type="button" data-partner-open-payouts>${esc(textFor(earningsLabels,key))} <span aria-hidden="true">↗</span></button>`:esc(textFor(earningsLabels,key))}</dt><dd data-partner-metric="${key}">${bdi(cash(value))}</dd></div>`).join('')}</dl>
       ${share(account)}`;
   }
@@ -196,11 +197,13 @@ const dukaanPartners = (() => {
       <div><strong>${esc(textFor(referralStates,row.status))}</strong><small>${date(row.createdAt)}</small></div>
       <div class="partner-history-value"><small>${row.earnedMinor==null?t('Estimated earning','الربح التقديري'):t('Recorded earning','الربح المسجّل')}</small><strong>${bdi(cash(row.earnedMinor??row.estimatedMinor))}</strong></div></summary>
       <div class="partner-history-detail"><p>${t('Enquiry','طلب عرض السعر')} ${bdi(row.id)}</p>${lineDetails(row.lines)}</div></details>`;
-    const earning=row.kind==='earning';
+    const earning=row.kind==='earning',adjustment=row.kind==='adjustment';
     return `<details class="partner-history-item" data-partner-entry="${esc(row.id)}"><summary>
-      <div><strong>${earning?t('Referral earning','ربح الإحالة'):t('Payout','دفعة مستحقات')}</strong><small>${date(row.createdAt)}</small></div>
+      <div><strong>${earning?t('Referral earning','ربح الإحالة'):adjustment?t('Commission adjustment','تعديل العمولة'):t('Payout','دفعة مستحقات')}</strong><small>${date(row.createdAt)}</small></div>
       <div class="partner-history-value"><strong>${bdi(cash(row.amountMinor))}</strong></div></summary><div class="partner-history-detail">
       <p>${t('Transaction','المعاملة')} ${bdi(row.id)}</p>
+      ${adjustment?`<p>${t('Reason from Dukaan','السبب من دكان')} · ${bdi(row.reason)}</p><p>${t('Revised referral earnings','أرباح الإحالة بعد التعديل')} · ${bdi(cash(row.afterMinor))}</p>`:''}
+      ${earning&&row.correctedMinor!==row.amountMinor?`<p>${t('Current referral earnings','أرباح الإحالة الحالية')} · ${bdi(cash(row.correctedMinor))}</p>`:''}
       ${row.reference?`<p>${t('Reference','المرجع')} ${bdi(row.reference)}</p>`:''}${row.enquiryId?`<p>${t('Enquiry','طلب عرض السعر')} ${bdi(row.enquiryId)}</p>`:''}
       ${row.quoteId?`<p>${t('Quote','عرض السعر')} ${bdi(row.quoteId)}</p>`:''}${lineDetails(row.lines)}</div></details>`;
   }

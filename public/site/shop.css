@@ -680,3 +680,9 @@ html:has(.shop-gallery-dialog[open]) {
 .print-restore-side legend { font-weight:700; }
 .print-restore-side input[type=file] { display:block; max-width:100%; margin-block-start:.5rem; }
 .print-restore form .shop-btn { justify-self:start; }
+.shop-single-price,.shop-price-breakdown,.shop-draft-status { display:block; }
+.shop-single-price { font-weight:700; }
+.shop-price-breakdown { margin-block-start:.25rem; }
+.shop-draft-status:not(:empty) { margin-block:.45rem; }
+.bag-box-actions { display:flex; flex-wrap:wrap; gap:.4rem .9rem; margin-block:.6rem; }
+.bag-box-actions button { min-height:2.75rem; padding-inline:.65rem; }

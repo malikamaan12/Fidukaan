@@ -11,8 +11,7 @@ export const quoteSources = 'FROM quote_deliveries d JOIN quotes q ON q.id=d.quo
 export const openQuote = `d.status='sent' AND d.sent_at IS NOT NULL AND d.responded_at IS NULL
   AND q.status='issued' AND e.status IN ('new','reviewing','quoted')
   AND NOT EXISTS (SELECT 1 FROM quotes other JOIN quote_deliveries sibling ON sibling.quote_id=other.id
-    WHERE other.enquiry_id=e.id AND (sibling.status='accepted' OR
-      (other.revision_of IS NOT NULL AND sibling.status IN ('sending','uncertain'))))`;
+    WHERE other.enquiry_id=e.id AND sibling.status IN ('accepted','sending','uncertain'))`;
 const due = `${openQuote} AND d.expires_at>? AND d.expires_at<=?`;
 const unclaimed = 'NOT EXISTS (SELECT 1 FROM quote_reminders r WHERE r.quote_id=q.id)';
 const mailKey = (id:string) => 'quote-reminder/' + id;

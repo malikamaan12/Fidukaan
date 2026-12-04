@@ -23,7 +23,7 @@ contact=function(id) {
     <label><span data-notes-label>${c.details}</span><textarea name="details" maxlength="5000" placeholder="${l.placeholder}"></textarea></label>
     <label>${l.file}<input type="file" id="attachment" accept=".stl,.obj,.glb,.png,.jpg,.jpeg,.webp,.pdf"></label>
     ${showDraft&&pendingFile?`<small id="pending-attachment">${ar?'الملف المرفق من التصميم':'Attached from your design'}: ${esc(pendingFile.name)}. ${ar?'اختيار ملف آخر يستبدله.':'Choosing another file replaces it.'}</small>`:''}
-    <button class="pill" type="submit">${ar?'إرسال الاستفسار':'Send enquiry'}</button><div id="form-message" role="status"></div></form>`;
+    <small>${studioAccess.privacy()}</small><button class="pill" type="submit">${ar?'إرسال الاستفسار':'Send enquiry'}</button><div id="form-message" role="status"></div><a href="#/help">${studioText('Just have a question? Ask the studio','هل لديك سؤال؟ تواصل مع الاستوديو')}</a></form>`;
   return serviceEnquiryLayout(service,form,showDraft&&draft.kind==='service'?summary:'');
 };
 builder=giftBuilderPage;
@@ -39,7 +39,18 @@ servicePage=function(service){
 };
 function adminPage(){let c=t(),l=L();return `${subHeader(l.admin,l.enquiries,'',' #4d4743')}<section class="section"><div class="wrap"><div id="admin-root" class="panel">${l.loading}</div></div></section>${footer()}`}
 const pendingEnquirySends = new Set();
-const uvIntakeKeys=new WeakMap();
+const enquiryKeys=new Map();
+async function enquiryAttempt(data,design,file){
+  const digest=async value=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',value)),n=>n.toString(16).padStart(2,'0')).join('');
+  const payload=ServiceQuotes.directRequestPayload(data.get('service'),data.get('name'),data.get('email'),data.get('details'),design,file?.name,file?.size?await digest(await file.arrayBuffer()):'');
+  const slot='dukaan:pending-enquiry:'+await digest(new TextEncoder().encode(payload));
+  let key=enquiryKeys.get(slot);
+  try{key||=sessionStorage.getItem(slot);}catch{}
+  key||=crypto.randomUUID();enquiryKeys.set(slot,key);
+  try{sessionStorage.setItem(slot,key);}catch{}
+  data.set('requestKey',key);
+  return ()=>{enquiryKeys.delete(slot);try{sessionStorage.removeItem(slot);}catch{}};
+}
 
 async function submitStudioEnquiry(event) {
   event.preventDefault();
@@ -70,10 +81,6 @@ async function submitStudioEnquiry(event) {
   if(necklace)design.necklaceRevision=form.necklaceRevision;
   for(const key of Object.keys(design.quoteScope))data.delete(key);
   data.set('language',lang);
-  if(matches&&selected==='uv-printing'&&design.quoteScope?.uvPlan){
-    if(!uvIntakeKeys.has(sourceDesign))uvIntakeKeys.set(sourceDesign,crypto.randomUUID());
-    data.set('requestKey',uvIntakeKeys.get(sourceDesign));
-  }
   data.set('design',JSON.stringify(design));
   const file = enquiryAttachment(form,matches ? sourceDesign : null);
   if (file) data.set('file',file);
@@ -84,6 +91,7 @@ async function submitStudioEnquiry(event) {
     return active?.dataset.contactRoute===route && active.elements.service.value===selected ? active : form;
   }
   try {
+    const received=await enquiryAttempt(data,design,file);
     const response = await fetch('/api/enquiries',{method:'POST',body:data});
     const result = await response.json();
     if (!response.ok) {
@@ -100,10 +108,12 @@ async function submitStudioEnquiry(event) {
         if (control) { control.setCustomValidity(message);control.reportValidity(); }
         throw new Error(message);
       }
-      throw new Error(result.error);
+      throw new Error(result.error||L().error);
     }
+    if(!result.id)throw new TypeError();
     const target = currentForm();
     target.querySelector('#form-message').textContent = L().sent+' '+result.id;
+    received();
     target.reset();
     const columns = target.closest('.columns');
     const summary = columns?.querySelector('#draft-summary');
@@ -115,7 +125,9 @@ async function submitStudioEnquiry(event) {
       draft=null;pendingFile=null;
     }
   } catch (error) {
-    currentForm().querySelector('#form-message').textContent = L().error+' '+(error.message || '');
+    currentForm().querySelector('#form-message').textContent = error instanceof TypeError||error instanceof SyntaxError
+      ?studioText('Receipt could not be confirmed. Retry with the same details to retrieve your reference.','تعذّر تأكيد الاستلام. أعد المحاولة بالبيانات نفسها لاسترجاع مرجعك.')
+      :(error.message||L().error);
   } finally {
     pendingEnquirySends.delete(route);
     submit.disabled=Boolean(form.necklaceStockIssue);form.elements.service.disabled=false;
@@ -132,6 +144,7 @@ const originalRender=render;render=function(){releaseProductStudio();releaseProd
     const section=location.hash.split('/')[2];
     const inventory=location.hash==='#/admin/inventory/report'?window.DukInventoryReport:staffChainInventory;
     if(page==='partners')app.innerHTML=partnersPage();
+    else if(section==='activity')app.innerHTML=shopActivityPage();
     else if(section==='partners')app.innerHTML=adminPartnersPage();
     else if(section==='catalogue')app.innerHTML=adminCataloguePage();
     else if(section==='inventory')app.innerHTML=inventory.page();
@@ -141,6 +154,7 @@ const originalRender=render;render=function(){releaseProductStudio();releaseProd
       const cleanup=page==='partners'?mountPartners():mountAdminPartners();
       if(typeof cleanup==='function')releaseProductStudio=cleanup;
     }
+    else if(section==='activity')mountShopActivity();
     else if(section==='catalogue')mountAdminCatalogue();
     else if(section==='inventory')releaseProductStudio=inventory.mount();
     else if(section==='enquiry' && /^#\/admin\/enquiry\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(location.hash)){

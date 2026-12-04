@@ -124,7 +124,7 @@ function giftBuilderPage(shop) {
           <div class="gift-upload-row"><label class="gift-upload"><strong>${tr('Upload a logo', 'رفع شعار')}</strong>
             <span>PNG, JPG, WebP · ${tr('up to 10 MB', 'حتى ١٠ م.ب.')}</span><input id="art" type="file" accept="image/png,image/jpeg,image/webp"></label>
             <button type="button" class="gift-text-button" id="remove-art" ${s.artFile ? '' : 'hidden'}>${tr('Remove logo','إزالة الشعار')}</button></div>
-          <div class="gift-upload-status" id="art-status" role="status" dir="auto">${esc(s.artFile?.name || '')}</div>
+          <small>${studioAccess.privacy()}</small><div class="gift-upload-status" id="art-status" role="status" dir="auto">${esc(s.artFile?.name || '')}</div>
           <div class="gift-more"><div class="gift-control-grid">${select('placement','placement',tr('Placement','موضع التصميم'))}
             ${select('textSize','text-size',tr('Text size','حجم النص'))}${select('ink','ink',tr('Text colour','لون النص'))}</div></div>
         </section>
@@ -168,7 +168,7 @@ function bindGiftBuilder(shop) {
     remove.hidden = !s.artFile;
     const quantity=shopCount(s.quantity,shop?10000:100000);
     editor.elements.quantity.setCustomValidity(quantity?'':studioText('Enter a valid quantity.','أدخل كمية صحيحة.'));
-    if(shop)shop.price(shopGiftSpec(s),s.quantity);
+    if(shop){shop.price(shopGiftSpec(s),s.quantity);shop.saveDraft();}
     else{
       displayedGift=studioGiftListing(s.product);
       const rates=displayedGift&&quantity?ServiceQuotes.shopLineRates(shopListingLine(displayedGift,{quantity,spec:shopGiftSpec(s)})):null;

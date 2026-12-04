@@ -115,9 +115,9 @@ function makerOpening(){
 function makerFooter(){
   const tr=studioText;
   return `<footer class="footer maker-footer"><div class="wrap">
-    <div class="footer-grid"><div>${studioHomeLink('brand')}<p>${t().footer}</p><p class="studio-social-handle">${tr('Find us on social','تابعنا على منصات التواصل')} <bdi lang="en" dir="ltr">@fidukaan</bdi></p></div>
-    <div><strong>${tr('Shop','تسوّق')}</strong><a href="#/shop">${tr('All products','كل المنتجات')}</a><a href="${boxPath}">${tr('Build a gift box','كوّن صندوق هدايا')}</a><a href="#/shop/bag">${tr('Your quote bag','سلّة عرض السعر')}</a></div>
-    <div><strong>${tr('Dukaan studio','استوديو دكان')}</strong><a href="#/services">${tr('Making studios','استوديوهات التصميم')}</a><a href="#/contact">${tr('Contact the studio','تواصل مع الاستوديو')}</a><a href="#/partners">${tr('Partner account','حساب الشريك')}</a>
+    <div class="footer-grid"><div>${studioHomeLink('brand')}<p>${t().footer}</p><p class="studio-social-handle"><a href="https://www.instagram.com/fidukaan/"><span>Instagram</span> <bdi lang="en" dir="ltr">@fidukaan</bdi></a></p></div>
+    <div><strong>${tr('Shop','تسوّق')}</strong><a href="/${lang}/shop">${tr('All products','كل المنتجات')}</a><a href="${boxPath}">${tr('Build a gift box','كوّن صندوق هدايا')}</a><a href="#/shop/bag">${tr('Your quote bag','سلّة عرض السعر')}</a></div>
+    <div><strong>${tr('Dukaan studio','استوديو دكان')}</strong><a href="#/services">${tr('Making studios','استوديوهات التصميم')}</a><a href="#/help">${tr('Contact the studio','تواصل مع الاستوديو')}</a><a href="#/privacy">${tr('Your details and artwork','بياناتك وملفات التصميم')}</a><a href="#/partners">${tr('Partner account','حساب الشريك')}</a>
       <a href="brand/dukaan-brand-guidelines-${lang}.pdf" hreflang="${lang}" type="application/pdf">${tr('Brand guidelines (PDF)','دليل الهوية (PDF)')}</a></div></div>
     <div class="footer-bottom"><span>© ${tr('Dukaan','دكان')}</span><bdi lang="en" dir="ltr">fidukaan.com</bdi><span>${tr('Qatar','قطر')}</span></div>
   </div></footer>`;

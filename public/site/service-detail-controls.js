@@ -102,6 +102,25 @@ render=function() {
     history.replaceState(history.state,'',idRequested==='storefront'?'#/shop/bag':'#/shop');
   }
   const hash=location.hash,[page,id,slug]=hash.replace(/^#\/?/,'').split('/');
+  if((page==='admin'||page==='partners')&&!studioAccess.ready){
+    releaseProductStudio();releaseProductStudio=()=>{};
+    document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';
+    app.innerHTML=studioNavigation()+'<main class="studio-help" role="status">'+L().loading+'</main>';
+    document.getElementById('language').onclick=toggleStudioLanguage;
+    studioAccess.loadWorkspace().then(()=>{if(ticket===catalogueRender)render();}).catch(()=>{
+      if(ticket!==catalogueRender)return;
+      const main=app.querySelector('main');main.textContent=studioText('The workspace could not load. ','تعذّر تحميل مساحة العمل. ');
+      const retry=document.createElement('button');retry.textContent=studioText('Try again','أعد المحاولة');retry.onclick=render;main.append(retry);
+    });return;
+  }
+  if(page==='privacy'||page==='help'){
+    releaseProductStudio();releaseProductStudio=()=>{};
+    document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';
+    app.innerHTML=studioAccess.page(page);
+    document.title=app.querySelector('h1').textContent+' | '+studioText('Dukaan Qatar','دكان قطر');
+    document.getElementById('language').onclick=toggleStudioLanguage;studioAccess.bindQuestion();
+    window.scrollTo({top:0,behavior:'instant'});return;
+  }
   if(!['admin','partners','contact'].includes(page) && !shopCatalogueReady()){
     if(!['','services','approach'].includes(page) || typeof refreshMakerProducts!=='function'){
       waitForCatalogue(ticket);return;

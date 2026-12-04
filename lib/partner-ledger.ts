@@ -1,8 +1,9 @@
-import { accountById, accountDto, integer, object, pageNumber, pageSize, reject, uuid, type AccountRow, type Input } from './partner-data';
-import { accountPayoutStatements, payoutPage, reservedTotal } from './partner-payouts';
+import { accountById, accountDto, integer, object, pageNumber, pageSize, reject, stringField, uuid, type AccountRow, type Input } from './partner-data';
+import { accountPayoutStatements, ledgerBalance, payoutPage, reservedTotal } from './partner-payouts';
 import { partnerAmounts, partnerOffers, type ReferralLine } from './partner-pricing';
 
-type Entry={id:string;kind:'earning'|'payout';amount_minor:number;enquiry_id:string|null;quote_id:string|null;reference:string;reference_key:string|null;request_key:string|null;payout_request_id:string|null;lines:string|null;created_at:number};
+type Entry={id:string;kind:'earning'|'payout'|'adjustment';amount_minor:number;enquiry_id:string|null;quote_id:string|null;reference:string;reference_key:string|null;request_key:string|null;payout_request_id:string|null;lines:string|null;created_at:number;
+  corrected_minor:number|null;adjusts_entry_id:string|null;adjustment_after_minor:number|null;adjustment_reason:string|null;actor_id:string|null};
 type Referral={id:string;created_at:number;status:string;partner_estimate_minor:number;partner_terms:string;
   quote_id:string|null;quote_items:string|null;earned_minor:number|null;delivery_status:string|null;expires_at:number|null};
 const acceptedQuery=`SELECT q.id FROM quotes q JOIN quote_deliveries d ON d.quote_id=q.id
@@ -31,36 +32,41 @@ function referralDto(row:Referral,staff:boolean) {
   return {id:row.id,createdAt:row.created_at,status,estimatedMinor:row.partner_estimate_minor,earnedMinor:row.earned_minor,
     lines:JSON.parse(row.partner_terms) as ReferralLine[],...(staff?{quoteId:row.quote_id,approvedSubtotalMinor:row.quote_items?subtotal(row.quote_items):null}:{})};
 }
-function entryDto(row:Entry) {
+const correctedEarning='l.amount_minor+COALESCE((SELECT SUM(c.amount_minor) FROM partner_entries c WHERE c.adjusts_entry_id=l.id),0)';
+function entryDto(row:Entry,staff:boolean) {
   return {id:row.id,kind:row.kind,amountMinor:row.amount_minor,reference:row.reference,enquiryId:row.enquiry_id,
-    quoteId:row.quote_id,payoutRequestId:row.payout_request_id,createdAt:row.created_at,lines:row.lines?JSON.parse(row.lines):[]};
+    quoteId:row.quote_id,payoutRequestId:row.payout_request_id,createdAt:row.created_at,lines:row.lines?JSON.parse(row.lines):[],
+    ...(row.kind==='earning'?{correctedMinor:row.corrected_minor}:{}),
+    ...(row.kind==='adjustment'?{originalEntryId:row.adjusts_entry_id,afterMinor:row.adjustment_after_minor,
+      reason:row.adjustment_reason,...(staff?{actor:row.actor_id}:{})}:{})};
 }
 async function history(db:D1Database,id:string,url:URL,staff:boolean) {
   const refPage=pageNumber(url,'refPage'),entryPage=pageNumber(url,'entryPage'),requestPage=pageNumber(url,'payoutPage');
   const [money,pipeline,referrals,entries,requestsTotal,requests]=await db.batch([
-    db.prepare(`SELECT COUNT(*) AS count,COALESCE(SUM(CASE WHEN kind='earning' THEN amount_minor ELSE 0 END),0) AS earned,
+    db.prepare(`SELECT COUNT(*) AS count,COALESCE(SUM(CASE WHEN kind IN ('earning','adjustment') THEN amount_minor ELSE 0 END),0) AS earned,
       COALESCE(SUM(CASE WHEN kind='payout' THEN amount_minor ELSE 0 END),0) AS paid, ${reservedTotal} AS reserved
       FROM partner_entries WHERE partner_id=?`).bind(id,id),
     db.prepare(`SELECT COUNT(*) AS count,COALESCE(SUM(CASE WHEN l.id IS NULL AND EXISTS (${acceptedQuery}) THEN e.partner_estimate_minor ELSE 0 END),0) AS pending
       FROM enquiries e LEFT JOIN partner_entries l ON l.enquiry_id=e.id WHERE e.partner_id=?`).bind(id),
     db.prepare(`SELECT e.id,e.created_at,e.status,e.partner_estimate_minor,e.partner_terms,
-        a.id AS quote_id,a.items AS quote_items,l.amount_minor AS earned_minor,last.status AS delivery_status,last.expires_at
+        a.id AS quote_id,a.items AS quote_items,${correctedEarning} AS earned_minor,last.status AS delivery_status,last.expires_at
       FROM enquiries e LEFT JOIN quotes a ON a.id=(${acceptedQuery}) LEFT JOIN partner_entries l ON l.enquiry_id=e.id
       LEFT JOIN quote_deliveries last ON last.id=(SELECT d.id FROM quotes q JOIN quote_deliveries d ON d.quote_id=q.id
         WHERE q.enquiry_id=e.id AND d.status IN ('sent','accepted','declined','changes_requested','expired') ORDER BY q.created_at DESC,q.id LIMIT 1)
       WHERE e.partner_id=? ORDER BY e.created_at DESC,e.id LIMIT ? OFFSET ?`).bind(id,pageSize,refPage*pageSize),
-    db.prepare('SELECT * FROM partner_entries WHERE partner_id=? ORDER BY created_at DESC,id LIMIT ? OFFSET ?').bind(id,pageSize,entryPage*pageSize),
+    db.prepare(`SELECT l.*,CASE WHEN l.kind='earning' THEN ${correctedEarning} END AS corrected_minor
+      FROM partner_entries l WHERE l.partner_id=? ORDER BY l.created_at DESC,l.rowid DESC LIMIT ? OFFSET ?`).bind(id,pageSize,entryPage*pageSize),
     ...accountPayoutStatements(db,id,requestPage)
   ]);
   const totals=money.results[0] as {count:number;earned:number;paid:number;reserved:number};
   const flow=pipeline.results[0] as {count:number;pending:number};
   const earned=Number(totals.earned),paid=Number(totals.paid);
   const reserved=Number(totals.reserved),balance=earned-paid;
-  return {summary:{earnedMinor:earned,paidMinor:paid,balanceMinor:balance,reservedMinor:reserved,availableMinor:balance-reserved,
+  return {summary:{earnedMinor:earned,paidMinor:paid,balanceMinor:balance,reservedMinor:reserved,availableMinor:Math.max(0,balance-reserved),recoverableMinor:Math.max(0,-balance),
       pendingMinor:Number(flow.pending),referralCount:Number(flow.count)},
     payoutRequests:payoutPage(requestPage,requestsTotal,requests),
     referrals:{page:refPage,pageSize,total:Number(flow.count),items:(referrals.results as Referral[]).map(r=>referralDto(r,staff))},
-    entries:{page:entryPage,pageSize,total:Number(totals.count),items:(entries.results as Entry[]).map(entryDto)}};
+    entries:{page:entryPage,pageSize,total:Number(totals.count),items:(entries.results as Entry[]).map(row=>entryDto(row,staff))}};
 }
 export async function partnerDashboard(db:D1Database,account:AccountRow,url:URL,staff:boolean) {
   const ledger=history(db,account.id,url,staff);
@@ -104,4 +110,37 @@ export async function confirmSale(db:D1Database,id:string,input:Input) {
   const previous=await db.prepare('SELECT id,quote_id,lines FROM partner_entries WHERE partner_id=? AND enquiry_id=?').bind(id,enquiryId).first<Entry>();
   if(previous?.quote_id===quoteId && previous.lines===detail)return {id:previous.id,created:false};
   return reject(previous?'already_confirmed':'not_approved',409);
+}
+
+// An immutable correction can refund or reinstate previously verified earnings. The original sale and paid transfers are permanent.
+export async function adjustEarning(db:D1Database,partner:string,input:Input,actor:string){
+  const source=uuid(input.entryId,'entryId'),key=uuid(input.requestKey,'requestKey');
+  const expected=integer(input.expectedMinor,'expectedMinor',Number.MAX_SAFE_INTEGER);
+  const target=integer(input.targetMinor,'targetMinor',Number.MAX_SAFE_INTEGER);
+  const reason=stringField(input.reason,'reason',280),id=crypto.randomUUID();
+  const delta=target-expected;
+  if(!delta)return reject('unchanged_earning',400,'targetMinor');
+  // The expected total, payout holds, and ledger are all read inside the same write statement.
+  const result=await db.prepare(`WITH source AS (
+    SELECT l.id,l.quote_id,l.amount_minor,${correctedEarning} AS current FROM partner_entries l
+    WHERE l.partner_id=? AND l.id=? AND l.kind='earning'), account AS (
+    SELECT ${ledgerBalance} AS balance,${reservedTotal} AS held FROM partner_entries WHERE partner_id=?)
+    INSERT OR IGNORE INTO partner_entries(id,partner_id,kind,amount_minor,quote_id,reference,request_key,created_at,
+      adjusts_entry_id,adjustment_after_minor,adjustment_reason,actor_id)
+    SELECT ?,?,'adjustment',?,s.quote_id,s.id,?,?,s.id,?,?,? FROM source s,account a
+    WHERE s.current=? AND ?<=s.amount_minor AND (a.held=0 OR a.balance+?>=a.held)`)
+    .bind(partner,source,partner,partner,id,partner,delta,key,Date.now(),target,reason,actor,expected,target,delta).run();
+  if(result.meta.changes)return {id,created:true};
+  const prior=await db.prepare('SELECT * FROM partner_entries WHERE partner_id=? AND request_key=?').bind(partner,key).first<Entry>();
+  if(prior){
+    if(prior.adjusts_entry_id===source&&prior.amount_minor===delta&&prior.adjustment_after_minor===target&&prior.adjustment_reason===reason)
+      return {id:prior.id,created:false};
+    return reject('request_conflict',409,'requestKey');
+  }
+  const original=await db.prepare(`SELECT l.amount_minor,${correctedEarning} AS current FROM partner_entries l WHERE l.id=? AND l.partner_id=? AND l.kind='earning'`)
+    .bind(source,partner).first<{amount_minor:number;current:number}>();
+  if(!original)return reject('not_found',404);
+  if(target>original.amount_minor)return reject('exceeds_original',400,'targetMinor');
+  if(expected!==original.current)return reject('correction_conflict',409);
+  return reject('payout_hold',409);
 }

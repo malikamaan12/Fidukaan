@@ -1,5 +1,7 @@
 import {env} from 'cloudflare:workers';
-import {activeProduct,sellingPrice} from '../../../lib/catalogue-store';
+import {activeProduct,customerProduct} from '../../../lib/catalogue-store';
+import {shopListingSample} from '../../../lib/shop-bag';
+import {alternateShopLinks} from '../../../lib/shop-index';
 import {validSku} from '../../../lib/shop-product';
 
 const escape=(value:string)=>value.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]!);
@@ -24,25 +26,26 @@ export async function GET(request:Request,{params}:{params:Promise<{sku:string}>
   try{
     const p=await activeProduct(env.DB,sku);
     if(!p)return unavailable(404);
-    const index=ar?1:0, name=p.name[index], description=p.description[index], price=sellingPrice(p);
+    const index=ar?1:0, name=p.name[index], description=p.description[index], sample=shopListingSample(customerProduct(p),lang);
+    const price=sample?sample.unit+sample.setup:null;
     const format=new Intl.NumberFormat(ar?'ar-QA-u-nu-arab':'en-QA',{style:'currency',currency:'QAR'});
     const label=p.clearance?t('Clearance','تصفية'):p.salePrice!==null?t('Sale','تخفيض'):'';
-    const priceText=t('From ','ابتداءً من ')+format.format(price);
+    const priceText=price===null?t('Ask about availability','استفسر عن التوافر'):t('One piece, including setup · ','قطعة واحدة شاملة التجهيز · ')+format.format(price);
     const title=name+' · '+t('Dukaan','دكان');
     const summary=[label,priceText,description].filter(Boolean).join(' · ');
     const canonical=new URL('/p/'+encodeURIComponent(p.sku),url.origin);
     canonical.searchParams.set('lang',lang);
     const image=new URL(p.image,new URL('/site/',url.origin)).href;
     const meta=(key:string,value:string,attribute='property')=>'<meta '+attribute+'="'+key+'" content="'+escape(value)+'">';
-    const head='<title>'+escape(title)+'</title><link rel="canonical" href="'+escape(canonical.href)+'">'+
+    const head='<title>'+escape(title)+'</title><link rel="canonical" href="'+escape(canonical.href)+'">'+alternateShopLinks(url.origin,l=>canonical.pathname+'?lang='+l)+
       meta('description',summary,'name')+meta('og:type','product')+meta('og:site_name',t('Dukaan','دكان'))+
       meta('og:title',title)+meta('og:description',summary)+meta('og:url',canonical.href)+meta('og:locale',locale)+
-      meta('og:image',image)+meta('og:image:alt',name)+meta('product:price:amount',price.toFixed(2))+meta('product:price:currency','QAR')+
+      meta('og:image',image)+meta('og:image:alt',name)+(price===null?'':meta('product:price:amount',price.toFixed(2))+meta('product:price:currency','QAR'))+
       meta('twitter:card','summary_large_image','name');
     const target=shop+'/'+encodeURIComponent(p.sku);
     const body='<article class="shared-edition"><img src="'+escape(image)+'" alt="'+escape(name)+'"><div><h1>'+escape(name)+'</h1><p>'+escape(description)+'</p>'+
       '<p>'+escape(label?label+' · ':'')+'<strong><bdi>'+escape(priceText)+'</bdi></strong>'+
-      (p.salePrice===null?'':' <del><bdi>'+escape(format.format(p.unit))+'</bdi></del>')+'</p>'+
+      (p.salePrice===null||price===null?'':' <del><bdi>'+escape(format.format(price+p.unit-p.salePrice))+'</bdi></del>')+'</p>'+
       '<a data-shared-product href="'+escape(target)+'">'+t('View product','عرض المنتج')+'</a></div></article><script src="/site/product-link.js" defer></script>';
     return page(head,body);
   }catch{return unavailable(503);}

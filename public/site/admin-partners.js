@@ -65,6 +65,10 @@ const dukaanStaffPartners = (() => {
       invalid_settlement:['Check each eligible quantity and paid unit price.','تحقّق من الكمية المؤهلة وسعر القطعة المدفوع لكل بند.'],
       exceeds_quote:['The eligible goods total exceeds the approved quote subtotal.','إجمالي المنتجات المؤهلة يتجاوز المجموع الفرعي لعرض السعر المعتمد.'],
       insufficient_balance:['The recorded payout must fit the available balance.','يجب ألا تتجاوز الدفعة المسجّلة الرصيد المتاح.'],
+      exceeds_original:['The revised earnings exceed the original confirmed amount.','الأرباح المعدّلة تتجاوز المبلغ المؤكّد الأصلي.'],
+      unchanged_earning:['Enter a different revised amount.','أدخل مبلغاً معدّلاً مختلفاً.'],
+      payout_hold:['Open payout requests reserve these earnings. Review the requests before recording the correction.','هذه الأرباح محجوزة لطلبات صرف مفتوحة. راجع الطلبات قبل تسجيل التصحيح.'],
+      correction_conflict:['Another correction changed this earning. Refresh the account and review the new total.','غيّر تصحيح آخر مبلغ هذه الإحالة. حدّث الحساب وراجع المجموع الجديد.'],
       payout_state:['The request status has changed. Review its current status before taking another action.','تغيّرت حالة الطلب. راجع حالته الحالية قبل اتخاذ إجراء آخر.'],
       duplicate_reference:['This payout reference has already been recorded. Check the transaction history.','سُجّل مرجع الدفعة هذا بالفعل. راجع سجل المعاملات.'],
       request_conflict:['This transaction request is already associated with another record. Refresh the account and check its history.','طلب المعاملة مرتبط بسجل آخر. حدّث الحساب وراجع سجلّه.'],
@@ -168,7 +172,8 @@ const dukaanStaffPartners = (() => {
         <button class="cat-text-link" type="button" data-pa-jump="payout">${t('Payouts','الدفعات')}</button>
         <button class="cat-text-link pa-back-list" type="button" data-pa-jump="accounts">${t('Accounts','الحسابات')}</button></nav>
       <div class="pa-metrics">${[[t('Approved quotes awaiting payment confirmation','عروض معتمدة بانتظار تأكيد الدفع'),summary.pendingMinor],[t('Recorded earnings','الأرباح المسجّلة'),summary.earnedMinor],
-        [t('Payouts recorded','الدفعات المسجّلة'),summary.paidMinor],[t('Unpaid earnings','الأرباح غير المدفوعة'),summary.balanceMinor],
+        [t('Payouts recorded','الدفعات المسجّلة'),summary.paidMinor],[t('Net balance','صافي الرصيد'),summary.balanceMinor],
+        ...(summary.recoverableMinor?[[t('Overpayment carried forward','دفعة زائدة تُخصم من الأرباح القادمة'),summary.recoverableMinor,'data-pa-recoverable']]:[]),
         [t('Held for payout requests','المبلغ المحجوز للطلبات'),summary.reservedMinor,'data-pa-reserved'],[t('Available to withdraw','المبلغ المتاح للسحب'),summary.availableMinor,'data-pa-available']].map(([label,v,attr])=>
         `<div><span>${label}</span><strong ${attr||''}>${Number.isSafeInteger(v)?cash(v):'—'}</strong></div>`).join('')}</div>
       <h3>${t('Partner profile','بيانات الشريك')}</h3>
@@ -293,13 +298,22 @@ const dukaanStaffPartners = (() => {
     const entries = data.entries, balance = data.summary.availableMinor;
     const rows = entries.items.map(entry=>{
       const lines = Array.isArray(entry.lines) ? entry.lines : [];
-      const caption = entry.kind==='payout' ? t('External payout','دفعة خارجية') : t('Confirmed earnings','أرباح مؤكدة');
-      const summary = `<span>${caption} · ${escape(date(entry.createdAt))}</span><strong>${cash(entry.amountMinor)}</strong>`;
+      const caption = entry.kind==='payout' ? t('External payout','دفعة خارجية') : entry.kind==='adjustment'?t('Commission adjustment','تعديل العمولة'):t('Confirmed earnings','أرباح مؤكدة');
+      const summary = `<span>${caption} · ${escape(requestDate(entry.createdAt))}</span><strong>${cash(entry.amountMinor)}</strong>`;
+      const adjustment=entry.kind==='adjustment'?facts([[t('Reason shared with the partner','السبب المبيّن للشريك'),entry.reason],
+        [t('Recorded by','سجّله'),entry.actor],[t('Revised referral earnings','أرباح الإحالة بعد التعديل'),money(entry.afterMinor)]]):'';
+      const correct=entry.kind==='earning'&&entry.amountMinor>0?`<form data-pa-adjust="${escape(entry.id)}" class="pa-transfer">
+        <h4>${t('Adjust this referral’s commission','تعديل عمولة هذه الإحالة')}</h4>
+        <p class="cat-help">${t('Current commission','العمولة الحالية')} ${cash(entry.correctedMinor)} · ${t('Original confirmed maximum','الحد الأقصى المؤكّد أصلاً')} ${cash(entry.amountMinor)}</p>
+        <label class="cat-field">${t('Revised total commission (QAR)','إجمالي العمولة بعد التعديل (ر.ق.)')}<input name="target" dir="ltr" inputmode="decimal" required></label>
+        <label class="cat-field">${t('Reason shared with the partner','السبب المبيّن للشريك')}<input name="reason" dir="auto" maxlength="280" required></label>
+        <p class="cat-help">${t('A zero total reverses the commission. Any amount already paid above the revised balance is offset against future earnings.','المجموع صفر يعكس العمولة بالكامل. يُخصم أي مبلغ زائد سبق دفعه من الأرباح القادمة.')}</p>
+        <button type="submit" class="cat-button">${t('Record adjustment','تسجيل التعديل')}</button><p class="cat-message" data-pa-form-message role="status"></p></form>`:'';
       return `<details class="pa-entry"><summary>${summary}</summary>
         ${facts([[t('Reference','المرجع'),entry.reference],[t('Enquiry','الاستفسار'),entry.enquiryId],[t('Quote','عرض السعر'),entry.quoteId]])}
         ${lines.map(line=>`<div class="pa-ledger-line"><strong dir="auto">${escape(local(line.name) || line.sku)}</strong> · <bdi>${escape(line.sku)}</bdi>
           ${Number.isSafeInteger(line.quantity)&&Number.isSafeInteger(line.unitMinor)?` · ${number(line.quantity)} × ${cash(line.unitMinor)}`:''}
-          ${Number.isSafeInteger(line.amountMinor)?` · ${t('Earnings','الأرباح')} ${cash(line.amountMinor)}`:''}</div>`).join('')}</details>`;
+          ${Number.isSafeInteger(line.amountMinor)?` · ${t('Earnings','الأرباح')} ${cash(line.amountMinor)}`:''}</div>`).join('')}${adjustment}${correct}</details>`;
     }).join('');
     return `<section class="cat-panel" aria-labelledby="pa-payout-title"><h2 id="pa-payout-title" tabindex="-1">${t('Payouts and earnings history','سجل الدفعات والأرباح')}</h2>
       <div class="pa-partner-requests"><h3>${t('Partner payout requests','طلبات دفع الشريك')}</h3>
@@ -584,6 +598,17 @@ const dukaanStaffPartners = (() => {
         if(result.message || !f.paymentConfirmed.checked)return null;
         return {action:'confirm',id,enquiryId:ref.id,quoteId:ref.quoteId,lines:result.lines};
       }
+      if(form.hasAttribute('data-pa-adjust')){
+        const entry=detail.entries.items.find(row=>row.id===form.dataset.paAdjust&&row.kind==='earning');
+        if(!entry)return null;
+        const targetMinor=amount(f.target.value),reason=f.reason.value.trim();
+        if(targetMinor===null||targetMinor>entry.amountMinor)return fail(form,'target',t('Enter a total between zero and the original commission.','أدخل مجموعاً بين الصفر والعمولة الأصلية.'));
+        if(targetMinor===entry.correctedMinor)return fail(form,'target',errorMessage(new Error('unchanged_earning')));
+        if(!reason)return fail(form,'reason',t('Enter a reason for the partner.','اكتب سبب التعديل ليطّلع عليه الشريك.'));
+        const intent=JSON.stringify([targetMinor,reason,entry.correctedMinor]);
+        if(intent!==form.dataset.intent){form.dataset.intent=intent;form.dataset.key=crypto.randomUUID();}
+        return {action:'adjustEarning',id,entryId:entry.id,expectedMinor:entry.correctedMinor,targetMinor,reason,requestKey:form.dataset.key};
+      }
       if(form.hasAttribute('data-pa-payout')){
         const amountMinor=amount(f.amount.value),reference=f.reference.value.trim(),available=detail.summary.availableMinor;
         if(amountMinor===null || amountMinor<1 || !Number.isSafeInteger(available) || amountMinor>available)return fail(form,'amount',t('Enter a positive amount within the balance available to withdraw.','أدخل مبلغاً موجباً ضمن الرصيد المتاح للسحب.'));
@@ -615,7 +640,7 @@ const dukaanStaffPartners = (() => {
         else if(payload.action==='offer')delete state.forms.offer;
         else if(payload.action==='payout')delete state.forms.payout;
         else if(payload.action==='confirm')state.forms.refs[payload.enquiryId]={open:true};
-        const messages={invite:['Invitation saved.','تم حفظ الدعوة.'],terms:['Account terms saved.','تم حفظ شروط الحساب.'],
+        const messages={adjustEarning:['Commission adjustment recorded.','سُجّل تعديل العمولة.'],invite:['Invitation saved.','تم حفظ الدعوة.'],terms:['Account terms saved.','تم حفظ شروط الحساب.'],
           offer:['Product terms saved.','تم حفظ شروط المنتج.'],confirm:['Referral earnings recorded.','تم تسجيل أرباح الإحالة.'],payout:['Completed payout recorded.','تم تسجيل الدفعة المكتملة.']};
         notice(message,local(messages[payload.action]));
         if(id && id!==state.id) {

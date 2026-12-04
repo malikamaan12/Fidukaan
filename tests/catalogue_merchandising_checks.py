@@ -45,6 +45,8 @@ def check_shopper_gallery(browser, base, language, locale, product, hidden_sku):
         flags = cards.evaluate_all("cards => cards.map(card => card.dataset.shopFeatured === 'true')")
         assert True in flags and False in flags and flags == sorted(flags, reverse=True)
         only = page.locator('#shop-featured-only')
+        filters = page.locator('.shop-filter-toggle')
+        if filters.is_visible() and filters.get_attribute('aria-expanded')=='false':filters.click()
         only.check()
         expect(featured_card).to_be_visible()
         assert cards.evaluate_all("cards => cards.every(card => card.dataset.shopFeatured === 'true')")

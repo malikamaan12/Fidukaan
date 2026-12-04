@@ -94,7 +94,7 @@ def mailbox(port):
                 if not messages.on_reminder(key):
                     self.send_error(502)
                     return
-            outcome=messages.outcome(key,attempt) if key.startswith(('quote-reminder/','payout/','chain-stock/')) and messages.outcome else 'ok'
+            outcome=messages.outcome(key,attempt) if key.startswith(('quote/','quote-reminder/','payout/','chain-stock/')) and messages.outcome else 'ok'
             with messages.lock:
                 if key in messages:
                     return self.reply(dict(status='accepted',message_id='fixture-'+key,idempotency_key=key))
@@ -121,7 +121,7 @@ def mailbox(port):
 
 
 @contextmanager
-def local_worker(gateway_port,*,include_state=False,mail_enabled=True,customer_access_ready=True):
+def local_worker(gateway_port,*,include_state=False,mail_enabled=True,customer_access_ready=True,restore_state=None,before_upgrade=None):
     with tempfile.TemporaryDirectory(prefix='dukaan-tide-') as temp:
         folder=Path(temp)
         with socket.socket() as sock:
@@ -133,12 +133,25 @@ def local_worker(gateway_port,*,include_state=False,mail_enabled=True,customer_a
         config=folder/'dist/server/wrangler.json'
         db=json.loads(config.read_text())['d1_databases'][0]
         migration_config=folder/'migrations.json'
-        migration_config.write_text(json.dumps({'name':'dukaan-tide-test','compatibility_date':'2026-05-15',
-            'd1_databases':[{**db,'migrations_dir':str(ROOT/'drizzle')}]}))
+        if restore_state is not None:
+            shutil.copytree(restore_state,folder/'state')
         state=['--local','--persist-to',str(folder/'state')]
         local_env={**os.environ,'WRANGLER_SEND_METRICS':'false','CI':'true','SITES_RUNTIME_ROOT':str(folder/'runtime'),
                    'WRANGLER_REGISTRY_PATH':str(folder/'runtime/dev-registry'),'MINIFLARE_REGISTRY_PATH':str(folder/'runtime/registry')}
-        subprocess.run([*WRANGLER,'d1','migrations','apply','DB','--config',str(migration_config),*state],cwd=ROOT,check=True,stdout=subprocess.DEVNULL,env=local_env)
+        def migrate(directory):
+            migration_config.write_text(json.dumps({'name':'dukaan-tide-test','compatibility_date':'2026-05-15',
+                'd1_databases':[{**db,'migrations_dir':str(directory)}]}))
+            subprocess.run([*WRANGLER,'d1','migrations','apply','DB','--config',str(migration_config),*state],cwd=ROOT,check=True,stdout=subprocess.DEVNULL,env=local_env)
+        if before_upgrade:
+            version,seed=before_upgrade
+            previous=folder/'previous-schema'
+            previous.mkdir()
+            for migration in (ROOT/'drizzle').glob('*.sql'):
+                if int(migration.name.split('_',1)[0])<version:
+                    shutil.copy2(migration,previous/migration.name)
+            migrate(previous)
+            seed(folder/'state')
+        migrate(ROOT/'drizzle')
         variables={'ADMIN_EMAIL':OWNER,'QUOTE_DELIVERY_ENABLED':'true' if mail_enabled else 'false',
             'QUOTE_CUSTOMER_ACCESS_READY':'true' if customer_access_ready else 'false',
             'QUOTE_DELIVERY_TEST_MODE':'true','QUOTE_EMAIL_GATEWAY_URL':f'http://127.0.0.1:{gateway_port}/test-mail',
@@ -160,7 +173,17 @@ def local_worker(gateway_port,*,include_state=False,mail_enabled=True,customer_a
             finally:
                 if process.poll() is None:
                     if os.name=='nt':
-                        subprocess.run(['taskkill','/PID',str(process.pid),'/T','/F'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+                        stopped=subprocess.run(['taskkill','/PID',str(process.pid),'/T','/F'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+                        if stopped.returncode and process.poll() is None:
+                            # AppContainer can launch the local workers while taskkill cannot authenticate to enumerate them.
+                            import psutil
+                            worker=psutil.Process(process.pid)
+                            children=worker.children(recursive=True)
+                            for child in reversed(children):
+                                try: child.terminate()
+                                except psutil.NoSuchProcess: pass
+                            process.terminate()
+                            psutil.wait_procs(children,timeout=5)
                     else:
                         os.killpg(process.pid,signal.SIGTERM)
                 process.wait(timeout=20)

@@ -1,4 +1,46 @@
 const shopStudioSessions=new Map();
+const shopDraftFields={
+  gifts:['quantity','material','colour','finish','message','textSize','placement','ink'],
+  jewellery:['quantity','name','material','metal','finish','latinFont','arabicFont','chainStyle','chainLength','pendantSize','neckEntry','neckCm','chainChoiceReady'],
+  print:['shape','settings','side','qrScans','qrDrafts','tab','view','slice'],
+  decor:['quantity','spec']
+};
+function shopDraftData(group,state){
+  const data=Object.fromEntries(shopDraftFields[group].map(field=>[field,state[field]]));
+  if(group==='jewellery')data.view=['neck','whole'].includes(state.view)?state.view:'pendant';
+  return data;
+}
+function newShopDraft(key,group,sku,line,saved){
+  const state=shopBuilderState(sku,line);
+  const compatible=saved?.version===1&&saved.template===sku&&saved.stamp===(line?.stamp||null)&&saved.data;
+  if(compatible){
+    for(const field of shopDraftFields[group])if(Object.hasOwn(saved.data,field))state[field]=saved.data[field];
+    if(group==='print')state.shape=ServiceQuotes.restorePrintShape(state.shape)||ServiceQuotes.defaultShape(ServiceQuotes.shopItems[sku].code);
+    if(group==='jewellery')state.view=['neck','whole'].includes(saved.data.view)?saved.data.view:'pendant';
+  }
+  if(group==='gifts')state.artFile=compatible?saved.file:line?.file||null;
+  const session={state,template:sku,stamp:line?.stamp,revision:saved?.revision,last:JSON.stringify(shopDraftData(group,state)),
+    file:state.artFile||null,writing:Promise.resolve(),saved:Boolean(compatible),failed:false,sequence:0,notify:()=>{}};
+  session.capture=(retry=false)=>{
+    const json=JSON.stringify(shopDraftData(group,state)),file=state.artFile||null;
+    if(json===session.last&&file===session.file&&!(retry&&session.failed))return session.writing;
+    session.last=json;session.file=file;session.failed=false;
+    const sequence=++session.sequence;session.notify('saving');
+    const record={version:1,template:sku,stamp:line?.stamp||null,data:JSON.parse(json),file,revision:crypto.randomUUID()};
+    session.writing=session.writing.then(async()=>{
+      try{
+        await shopRecord(key,previous=>{
+          if(previous?.revision!==session.revision)throw Error('draft_changed');
+          return record;
+        });
+        session.revision=record.revision;session.saved=true;
+        if(sequence===session.sequence)session.notify('saved');
+      }catch(error){if(sequence===session.sequence){session.failed=true;session.notify(error.message==='draft_changed'?'changed':'failed');}}
+    });
+    return session.writing;
+  };
+  return session;
+}
 function shopDesignPath(sku,id,destination='bag'){
   const product=shopListing(sku),key=encodeURIComponent(product?.sku||sku),suffix=id?'/'+encodeURIComponent(id):'';
   if(destination==='box')return boxPath+'/design/'+key+suffix;
@@ -98,27 +140,46 @@ function mountPrintLogoRecovery(host,state,line,destination,missing){
   return ()=>{active=false;if(original)URL.revokeObjectURL(original);};
 }
 function mountShopDesigner(host,listingSku,id,destination='bag'){
-  const Q=ServiceQuotes,product=shopListing(listingSku),sku=product.template,p=Q.shopItems[sku],key=shopDesignPath(product.sku,id,destination),t=studioText;
+  const Q=ServiceQuotes,product=shopListing(listingSku),sku=product.template,p=Q.shopItems[sku],t=studioText;
+  const key=['product-draft',destination,encodeURIComponent(product.sku),id||'new'].join('/');
   const backPath=shopDestinationPath(destination),backLabel=shopDestinationLabel(destination);
-  let alive=true,dispose=()=>{},pending=false,releaseLogo=null;
+  let alive=true,dispose=()=>{},pending=false,session,draftReady=false,completed=false;
+  function capture(){if(draftReady&&!completed)session.capture();}
+  function draftStatus(status){
+    if(!alive)return;
+    const label=host.querySelector('[data-shop-draft-status]');if(!label)return;
+    const text=status==='saving'?t('Saving draft…','جارٍ حفظ المسودة…'):status==='saved'?t('Draft saved on this device','تم حفظ المسودة على هذا الجهاز'):
+      status==='changed'?t('A newer draft was saved in another tab. Reopen this editor to load it.','حُفظت مسودة أحدث في علامة تبويب أخرى. أعد فتح المحرّر لاستعادتها.'):
+      t('Draft could not be saved on this device. Keep this page open and try again.','تعذّر حفظ المسودة على هذا الجهاز. أبقِ الصفحة مفتوحة وحاول مجدداً.');
+    if(label.dataset.state===status)return;
+    label.textContent=text;
+    if(status==='failed'){
+      const retry=document.createElement('button');retry.type='button';retry.className='shop-inline';
+      retry.textContent=t('Retry saving draft','أعد محاولة حفظ المسودة');retry.onclick=()=>session.capture(true);label.append(' ',retry);
+    }
+    label.dataset.state=status;
+  }
   async function start(){
     const stored=id||sku==='name-necklace'?await getShopBag(destination):null;
     const line=id?stored.lines.find(l=>l.id===id&&l.sku===sku&&shopLineSku(l)===product.sku):null;
     if(!alive)return;
     if(id&&!line)throw Error('stale');
-    let session=shopStudioSessions.get(key);
+    session=shopStudioSessions.get(key);
     const fresh=!session||session.template!==sku||session.stamp!==line?.stamp;
     if(fresh){
       if(session?.state.artUrl)URL.revokeObjectURL(session.state.artUrl);
-      session={state:shopBuilderState(sku,line),template:sku,stamp:line?.stamp};shopStudioSessions.set(key,session);
+      const saved=await shopRecord(key).catch(()=>null);
+      if(!alive)return;
+      session=newShopDraft(key,p.group,sku,line,saved);shopStudioSessions.set(key,session);
     }
+    session.notify=draftStatus;
     const state=session.state;
     if(line&&p.group==='print'){
       const missing=[['front',state.shape],['back',state.shape.back]].filter(([,face])=>face?.logo&&!Q.hasEditableLogo(face.logo));
       if(missing.length){dispose=mountPrintLogoRecovery(host,state,line,destination,missing);return;}
     }
     const otherChains=lines=>lines.filter(l=>l.sku==='name-necklace'&&l.id!==id);
-    const shop={sku,product,state,editing:Boolean(id),otherChainLines:otherChains(stored?.lines||[]),
+    const shop={sku,product,state,editing:Boolean(id),saveDraft:capture,otherChainLines:otherChains(stored?.lines||[]),
       async refreshChainLines(){const latest=await getShopBag(destination);if(alive)shop.otherChainLines=otherChains(latest.lines);},
       navigation:()=>studioNavigation(backPath,backLabel),
       back:()=>`<a class="shop-studio-back" href="${destination==='box'?boxPath:'#/shop/'+encodeURIComponent(product.sku)}">${destination==='box'?backLabel:esc(shopPair(product.name))} <span aria-hidden="true">↗</span></a>`,
@@ -134,8 +195,9 @@ function mountShopDesigner(host,listingSku,id,destination='bag'){
         if(pending||!alive)return;const qty=shopCount(raw);if(!qty){shop.issue('quantity');return;}
         pending=true;host.setAttribute('aria-busy','true');
         try{
-          await saveShopLine(shopListingLine(quotedProduct,{quantity:qty,note:line?.note||'',spec,file}),id,line?.stamp,destination);
-          if(state.artUrl)releaseLogo=state.artUrl;
+          await session.capture(true);
+          await saveShopLine(shopListingLine(quotedProduct,{quantity:qty,note:line?.note||'',spec,file}),id,line?.stamp,destination,undefined,{key,revision:session.revision});
+          completed=true;
           shopStudioSessions.delete(key);
           if(alive){if(destination==='box')boxReviewOnReturn=true;location.hash=backPath;}
         }catch(err){if(alive)shop.issue(err);}
@@ -144,7 +206,7 @@ function mountShopDesigner(host,listingSku,id,destination='bag'){
     };
     if(p.group==='gifts'){
       host.innerHTML=giftBuilderPage(shop);dispose=bindGiftBuilder(shop);
-      if(fresh&&line?.file)setGiftLogo(line.file,state);
+      if(fresh&&state.artFile)setGiftLogo(state.artFile,state);
     }else if(p.group==='jewellery'){
       host.innerHTML=jewelleryPage(shop);dispose=bindJewelleryBuilder(shop);
     }else if(p.group==='print'){
@@ -154,10 +216,21 @@ function mountShopDesigner(host,listingSku,id,destination='bag'){
     }else{
       host.innerHTML=shopDecorPage(shop);bindShopDecor(host,shop);
     }
+    const issue=host.querySelector('[data-shop-issue]');
+    if(issue){const label=document.createElement('small');label.className='shop-draft-status';label.dataset.shopDraftStatus='';label.setAttribute('role','status');issue.before(label);}
+    draftReady=true;if(session.saved)draftStatus('saved');
     const language=host.querySelector('#language');
     language.onclick=toggleStudioLanguage;
     refreshShopBadge();
   }
   start().catch(err=>{if(!alive)return;host.innerHTML=`<main class="shop-shell">${studioNavigation(backPath,backLabel)}<div class="shop-wrap"><p role="status">${esc(shopFailure(err))}</p><a class="shop-btn" href="${backPath}">${backLabel}</a></div></main>`;const language=host.querySelector('#language');if(language)language.onclick=toggleStudioLanguage;});
-  return ()=>{alive=false;dispose();if(releaseLogo)URL.revokeObjectURL(releaseLogo);};
+  return ()=>{
+    alive=false;dispose();capture();draftReady=false;
+    if(!session)return;
+    session.writing.then(()=>{
+      if(session.notify!==draftStatus || session.failed&&!completed)return;
+      if(session.state.artUrl){URL.revokeObjectURL(session.state.artUrl);session.state.artUrl='';}
+      if(shopStudioSessions.get(key)===session)shopStudioSessions.delete(key);
+    });
+  };
 }

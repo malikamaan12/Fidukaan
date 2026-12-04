@@ -352,6 +352,7 @@ function bindJewelleryBuilder(shop) {
     show();
   });
   function updatePrice() {
+    shop?.saveDraft();
     const qty=necklaceQuantity(s.quantity,shop?10000:100000),spec=shopNecklaceSpec(s);
     const amount=necklaceEstimate(spec,product,qty),value=amount?shopMoney(amount.total):'—';
     const total=form.querySelector('[data-necklace-total] bdi'),detail=form.querySelector('[data-necklace-calculation]');

@@ -11,7 +11,7 @@ async function quoteRequest(action,note,line) {
   if (!response.ok) {
     const error=new Error('Quote unavailable');
     error.status=response.status;
-    if (response.status===410) error.quoteLanguage=(await response.json()).language;
+    if (response.status===410) {const detail=await response.json();error.quoteLanguage=detail.language;error.quoteState=detail.code==='withdrawn'?'withdrawn':'expired';}
     if(response.status===409){
       const detail=await response.json().catch(()=>null);
       if(['chain_stock','chain_units_review'].includes(detail?.code))error.stockIssue=detail;
@@ -26,8 +26,8 @@ async function quoteAction(action,note) {
   return (await response.json()).quote;
 }
 
-function closeExpiredQuote() {
-  clearTimeout(expiryTimer);quote=null;pending=null;changeNote='';pageState='expired';
+function closeExpiredQuote(state='expired') {
+  clearTimeout(expiryTimer);quote=null;pending=null;changeNote='';pageState=state;
   draw();
 }
 function checkDeadline() {
@@ -70,12 +70,12 @@ function draw(){
   homeLink.setAttribute('aria-label',language==='ar'?'صفحة دكان الرئيسية':'Dukaan home');
   const title=quote
     ? (quote.fresh?a.fresh:quote.revisionOf?a.revised:a.title)
-    : ({loading:a.title,expired:a.expiredTitle}[pageState]||a.unavailableTitle);
+    : ({loading:a.title,expired:a.expiredTitle,withdrawn:language==='ar'?'سُحب عرض السعر':'Quote withdrawn'}[pageState]||a.unavailableTitle);
   document.title=title+' | '+(language==='ar'?'دكان':'Dukaan');
   document.getElementById('language').textContent=language==='en'?'العربية':'English';
   if (!quote) {
     if (pageState==='loading') {content.textContent=a.loading;return;}
-    const message=pageState==='expired'?a.expired:pageState==='unavailable'?a.unavailable:a.error;
+    const message=pageState==='withdrawn'?(language==='ar'?'سُحب هذا العرض. تواصل مع الاستوديو إذا كنت ترغب في عرض جديد.':'This offer has been withdrawn. Contact the studio if you would like a new quote.'):pageState==='expired'?a.expired:pageState==='unavailable'?a.unavailable:a.error;
     content.innerHTML=`<article class="panel quote-unavailable"><div class="heading"><h1>${title}</h1></div><p class="muted" role="status">${message}</p></article>`;
     return;
   }
@@ -88,7 +88,8 @@ function draw(){
     <td role="cell"><span class="q-cell-label" aria-hidden="true">${a.quantity}</span>${number.format(item.quantity)}</td>
     <td role="cell"><span class="q-cell-label" aria-hidden="true">${a.price}</span><bdi>${money(Math.round(Number(item.price)*100))}</bdi></td>
     <td role="cell"><span class="q-cell-label" aria-hidden="true">${a.line}</span><bdi>${money(itemMinor(item))}</bdi></td></tr>`).join('');
-  const decision={accepted:a.approved,declined:a.declined,changes_requested:a.requestSent,superseded:a.superseded}[quote.status];
+  const decision=quote.decisionPending?(language==='ar'?'يتحقّق الفريق من إرسال عرض آخر لهذا الطلب. حدّث الحالة قبل الرد.':'The team is checking another offer for this enquiry. Refresh its status before responding.'):
+    {accepted:quote.respondedBy==='staff'?(language==='ar'?'سجّل الفريق موافقتك على هذا العرض.':'The team recorded your approval of this quote.'):a.approved,declined:a.declined,changes_requested:a.requestSent,superseded:a.superseded}[quote.status];
   const note=quote.changeRequest||quote.previousChangeRequest;
   const ar=language==='ar',issue=quote.stockIssue;
   const necklaces=(quote.necklaceUnits||[]).map(d=>`<li><span><strong dir="auto">${esc(d.name)}</strong> <small>${esc(d.labels[ar?1:0])}</small></span><bdi>× ${number.format(d.quantity)}</bdi></li>`).join('');
@@ -129,11 +130,16 @@ function draw(){
       setTimeout(()=>URL.revokeObjectURL(url),60000);
     } catch (error) {
       if (token!==current) return;
-      if (error.status===410) {closeExpiredQuote();return;}
+      if (error.status===410) {closeExpiredQuote(error.quoteState);return;}
       const status=document.getElementById('design-download-status');
       if (status) status.textContent=language==='ar'?'تعذّر تنزيل الملف. يُرجى المحاولة مجدداً.':'The file could not be downloaded. Please try again.';
     } finally { download.disabled=false; }
   };
+  if(quote.decisionPending){
+    const refresh=document.createElement('button');refresh.type='button';refresh.className='secondary';refresh.id='refresh-offer';
+    refresh.textContent=ar?'تحديث حالة العرض':'Refresh quote status';refresh.onclick=openQuote;
+    content.querySelector('.notice').after(refresh);
+  }
   if (decision) return;
   document.getElementById('approve').onclick=()=>confirmChoice('approve');
   document.getElementById('decline').onclick=()=>confirmChoice('decline');
@@ -144,7 +150,7 @@ function draw(){
     try{
       const latest=await quoteAction('view');
       if(token===current){useQuote(latest);pending=null;draw();}
-    }catch(error){if(token===current){if(error.status===410)closeExpiredQuote();else refresh.disabled=false;}}
+    }catch(error){if(token===current){if(error.status===410)closeExpiredQuote(error.quoteState);else refresh.disabled=false;}}
   };
   if (pending) confirmChoice(pending,false);
 }
@@ -187,13 +193,13 @@ function confirmChoice(action,focus=true){
       }
     } catch (error) {
       if (token!==current) return;
-      if (error.status===410) {closeExpiredQuote();return;}
+      if (error.status===410) {closeExpiredQuote(error.quoteState);return;}
       if(error.stockIssue){quote.stockIssue=error.stockIssue;pending=null;}
       // Another tab may already have recorded a response to this version.
       try {
         const latest=await quoteAction('view');
-        if(token===current && (latest.status!=='sent'||latest.stockIssue||error.stockIssue)){useQuote(latest);pending=null;if(latest.status!=='sent')changeNote='';}
-      } catch (error) {if (token===current && error.status===410) closeExpiredQuote();}
+        if(token===current && (latest.status!=='sent'||latest.stockIssue||latest.decisionPending||error.stockIssue)){useQuote(latest);pending=null;if(latest.status!=='sent')changeNote='';}
+      } catch (error) {if (token===current && error.status===410) closeExpiredQuote(error.quoteState);}
     } finally {
       if (token===current) {
         responding=false;draw();
@@ -222,7 +228,7 @@ async function openQuote() {
     language=result.language==='ar'?'ar':'en';useQuote(result);
   } catch (error) {
     if (token!==current) return;
-    if (error.status===410) {pageState='expired';language=error.quoteLanguage==='ar'?'ar':'en';}
+    if (error.status===410) {pageState=error.quoteState;language=error.quoteLanguage==='ar'?'ar':'en';}
     else pageState=[404,409].includes(error.status)?'unavailable':'error';
   }
   if (token===current) draw();

@@ -2,7 +2,8 @@ import {env} from 'cloudflare:workers';
 import {isStudioAdmin} from '../../../../lib/admin-access';
 import {accountById,createPartner,editTerms,listPartners,uuid} from '../../../../lib/partner-data';
 import {editOffer} from '../../../../lib/partner-pricing';
-import {confirmSale,partnerDashboard} from '../../../../lib/partner-ledger';
+import {adjustEarning,confirmSale,partnerDashboard} from '../../../../lib/partner-ledger';
+import {getChatGPTUser} from '../../../chatgpt-auth';
 import {payRequest,payoutQueue,recordPayout,reviewPayout} from '../../../../lib/partner-payouts';
 import {listPayoutNotices,readPayoutNotice} from '../../../../lib/payout-notices';
 import {notifyAfterPayout} from '../../../../lib/payout-notice-delivery';
@@ -35,6 +36,12 @@ export async function POST(request:Request){
       return partnerJson({id:result.id},201);
     }
     const id=uuid(body.id,'id');
+    if(body.action==='adjustEarning'){
+      const user=await getChatGPTUser();
+      if(!user)return denied();
+      const result=await adjustEarning(env.DB,id,body,user.userId);
+      return partnerJson({id:result.id},result.created?201:200);
+    }
     if(body.action==='approvePayout'||body.action==='declinePayout'||body.action==='payPayout'){
       const result=body.action==='payPayout'?await payRequest(env.DB,id,body):
         await reviewPayout(env.DB,id,body,body.action==='approvePayout'?'approved':'declined');

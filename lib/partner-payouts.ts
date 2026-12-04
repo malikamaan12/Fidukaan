@@ -8,7 +8,7 @@ export type PayoutRow = {
   payout_method:string; payout_contact:string; partner_name:string; role:string
 };
 
-const ledgerBalance = "COALESCE(SUM(CASE kind WHEN 'earning' THEN amount_minor WHEN 'payout' THEN -amount_minor ELSE 0 END),0)";
+export const ledgerBalance = "COALESCE(SUM(CASE kind WHEN 'earning' THEN amount_minor WHEN 'adjustment' THEN amount_minor WHEN 'payout' THEN -amount_minor ELSE 0 END),0)";
 const requestsAndPayments = 'partner_payout_requests r LEFT JOIN partner_entries p ON p.payout_request_id=r.id';
 const held = "r.status IN ('requested','approved') AND p.id IS NULL";
 
@@ -73,7 +73,7 @@ async function recordChange(db:D1Database,change:D1PreparedStatement,requestId:s
   const reason=event==='declined'?'r.decline_reason':"''",reference=event==='paid'?'p.reference':"''";
   const notice=db.prepare(`INSERT INTO payout_notifications
     (request_id,event,partner_id,partner_name,recipient,locale,amount_minor,available_minor,reserved_minor,paid_minor,reason,reference,created_at)
-    SELECT r.id,?,a.id,a.name,${recipient},${locale},r.amount_minor,${available},${heldTotal('a.id')},
+    SELECT r.id,?,a.id,a.name,${recipient},${locale},r.amount_minor,MAX(0,${available}),${heldTotal('a.id')},
       (SELECT COALESCE(SUM(amount_minor),0) FROM partner_entries WHERE partner_id=a.id AND kind='payout'),
       ${reason},${reference},${timestamp} FROM ${accountJoin} WHERE r.id=? AND changes()=1`)
     .bind(event,...(toAdmin?[adminEmail]:[]),requestId);

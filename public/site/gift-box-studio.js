@@ -46,6 +46,7 @@ function giftBoxPage(){
           <section class="box-catalogue" id="box-catalogue" aria-labelledby="box-catalogue-title" tabindex="-1">
             <div class="box-section-bar"><h2 id="box-catalogue-title">${t('Fill your box','اختر محتويات الصندوق')}</h2>
               <button type="button" class="box-jump" data-box-jump="box-review">${t('Review box','راجع الصندوق')} <bdi data-box-jump-count></bdi> <span aria-hidden="true">↓</span></button></div>
+            <p><a class="box-personalise" href="#/shop/bag">${t('Choose a saved design from your quote bag','اختر تصميماً محفوظاً من سلّة عرض السعر')}</a></p>
             <div class="box-filters" role="group" aria-label="${t('Filter items by collection','تصفية القطع حسب المجموعة')}">
               ${filters.map(([key,label])=>`<button type="button" data-box-filter="${key}" aria-pressed="${!key}">${label}</button>`).join('')}
             </div>
@@ -88,7 +89,7 @@ function giftBoxCard(sku){
   return `<article class="box-item" data-box-sku="${sku}">
     <a class="box-item-image" href="${path}" aria-label="${esc(t('Personalise ','خصّص ')+name)}"><img src="${esc(shopListingImage(p))}" alt="" loading="lazy" width="400" height="280"></a>
     <div class="box-item-info"><small>${shopPair(Q.shopGroups[p.group])} ${shopOfferLabel(p)}</small><h3>${esc(name)}</h3>
-    <p>${t('From','من')} ${shopListingPrices(p)} ${t('per piece','للقطعة')}</p>
+    <div class="box-item-price">${shopListingPrices(p)}</div>
     <div class="box-item-actions">${p.group==='jewellery'
       ?`<a class="box-add" href="${path}">${t('Add a name','أضف اسماً')} <span aria-hidden="true">+</span></a>`
       :`<button class="box-add" type="button" data-box-add="${sku}" aria-label="${esc(t('Add ','أضف ')+name)}"><span aria-hidden="true">+</span> ${t('Add','أضف')}</button>
@@ -100,7 +101,7 @@ function giftBoxLine(line){
   const detail=line.uvPlan?[line.uvPlan.text,shopPair(Q.uvFinishes[line.uvPlan.finish])].filter(Boolean).join(' · '):shopDesignSummary(priced);
   return `<article class="box-line" data-box-line="${esc(line.id)}">
     <img src="${esc(shopListingImage(p))}" width="64" height="64" alt="">
-    <div><strong>${esc(name)}</strong>${detail?`<small dir="auto">${esc(detail)}</small>`:''}
+    <div><strong>${esc(name)}</strong>${detail?`<small dir="auto">${esc(detail)}</small>`:''}${line.note?`<small>${t('Delivery or packing note','ملاحظة التوصيل أو التغليف')} · <bdi dir="auto">${esc(line.note)}</bdi></small>`:''}
     ${state==='unavailable'?'':state==='replaced'?`<a href="${shopDesignPath(p.sku,null,'box')}">${t('Customise the updated product','خصّص المنتج المحدّث')}</a>`:`<a href="${shopDesignPath(p.sku,line.id,'box')}">${t('Edit design','عدّل التصميم')}</a>`}
     ${state==='current'?'':`<small>${shopCatalogueNotice(state)}</small>`}
     ${line.sku==='name-necklace'?'<small class="chain-inventory" data-box-chain-stock role="status" hidden></small>':''}

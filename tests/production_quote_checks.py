@@ -149,6 +149,8 @@ def production_flow(browser,base,messages,language,headers,artifacts,world,local
         assert created.value.status==201,created.value.text()
         enquiry=created.value.json()['id']
         expected={**spec}
+        if world=='jewellery':
+            expected.update(latinFont='allura',arabicFont='ruqaa',chainStyle='cable')
         if filename: expected['designFile']=filename
         record=owner.request.get(base+'/api/admin?id='+enquiry).json()
         if world=='3d-printing':

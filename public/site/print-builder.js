@@ -30,6 +30,7 @@ function initPrintMaker(){
   pmState.settings=q;
 }
 function rememberPrintMaker(){
+  if(pmState.shop){pmState.saveDraft?.();return;}
   if(pmState.mode==='design'&&!pmState.shop)try{localStorage.setItem('dukaan-print-maker-v1',JSON.stringify({shape:pmState.shape,side:pmState.side,settings:pmState.settings,qrScans:pmState.qrScans,qrDrafts:pmState.qrDrafts}));}catch{}
 }
 function printStudioPage(shop){
@@ -73,7 +74,7 @@ function pmSideFinish(face){
 function pmDesignControls(){
   const t=pmText,s=pmState.shape,upload=pmState.mode==='upload';
   const sources=pmState.shop?'':`<div class="pm-source" role="group" aria-label="${t('Model source','مصدر النموذج')}"><button type="button" data-pm-source="design" aria-pressed="${!upload}">${t('Create a design','إنشاء تصميم')}</button><button type="button" data-pm-source="upload" aria-pressed="${upload}">${t('Upload a model','رفع نموذج')}</button></div>`;
-  if(upload)return sources+`<div id="pm-drop" class="pm-drop"><label>${t('Choose a model or drop it here','اختر نموذجاً أو اسحبه إلى هنا')}<span class="pm-browse">${t('Browse files','تصفّح الملفات')}</span><input id="model-file" type="file" accept=".stl,.obj,.glb"></label><small>${t('STL, OBJ or self-contained GLB · Up to 10 MB','‏STL أو OBJ أو GLB مضمّن بالكامل · حتى ١٠ م.ب.')}</small></div>
+  if(upload)return sources+`<div id="pm-drop" class="pm-drop"><label>${t('Choose a model or drop it here','اختر نموذجاً أو اسحبه إلى هنا')}<span class="pm-browse">${t('Browse files','تصفّح الملفات')}</span><input id="model-file" type="file" accept=".stl,.obj,.glb"></label><small>${t('STL, OBJ or self-contained GLB · Up to 10 MB','‏STL أو OBJ أو GLB مضمّن بالكامل · حتى ١٠ م.ب.')}</small><small>${studioAccess.privacy()}</small></div>
     <p class="pm-file" dir="auto" id="pm-file-name">${esc(pmState.upload?.name||'')}</p><p class="pm-note">${t('Files stay on this device until you send an enquiry. Set the file units and size in Print settings.','يبقى الملف على جهازك حتى إرسال الاستفسار. حدّد وحدة الملف وحجمه في إعدادات الطباعة.')}</p>`;
   const face=pmFace(),isTag=s.kind==='keytag';
   const knob=([key,[min,max]])=>{
@@ -114,6 +115,7 @@ function pmSettingsControls(){
 }
 function mountPrintBuilder(host,shop){
   const state=pmState,q=state.settings,t=pmText,$=s=>host.querySelector(s),controls=$('#pm-controls');
+  if(shop)state.saveDraft=shop.saveDraft;
   let engine,stage,prepared,plan,items=[],generation=0,abort,dead=false,queued=0,fitted='',error='',validScale=true,validQuantity=true;
   let committed=JSON.stringify(state.shape),geometricKey='';
   const enDigits=value=>String(value).trim().replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-0x660)).replace(/[۰-۹]/g,c=>String(c.charCodeAt(0)-0x6f0)).replace(/[٫,]/g,'.');
@@ -220,6 +222,7 @@ function mountPrintBuilder(host,shop){
     stage?.style({mode:state.view,slice:state.slice/100,colour:q.colour,finish:q.finish});
   }
   function refresh(){
+    shop?.saveDraft();
     const loaded=state.loaded,invalidSize=controls.querySelector('[data-mm][aria-invalid=true]');
     const ready=!!(engine&&stage&&loaded&&state.key===modelKey()&&validScale&&!invalidSize&&!logoEditor.busy());
     $('#pm-model-name').textContent=state.mode==='design'?pmLabel(pmShapes()[state.shape.kind]):state.upload?.name||t('Your model','نموذجك');

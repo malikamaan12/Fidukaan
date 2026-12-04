@@ -83,6 +83,7 @@ function bindShopDecor(host,shop){
     shop.state.quantity=form.quantity.value;
     s.material=form.material.value;s.finish=form.finish.value;s.designNote=form.designNote.value;
     d.colour=form.colour.value;d.display=form.display.value;d.text=form.inscription.value;
+    shop.saveDraft();
     drawDecorPiece(host.querySelector('[data-decor-canvas]'),shop.sku,s,lang,shop.product);
     host.querySelector('[data-decor-caption]').textContent=t('Design preview','معاينة التصميم')+' · '+d.size.map(shopNumber).join(' × ')+t(' mm',' مم');
     if(valid)shop.price(s,qty);else host.querySelector('[data-shop-price]').textContent='—';

@@ -13,14 +13,16 @@ test('a fresh link lasts up to 30 days, with a selected date valid through the l
   assert.ok(quoteExpiry('2028-02-25',sent)<=sent);
 });
 
-test('recorded decisions survive link expiry and fresh offers follow only declined or expired versions',()=>{
-  for (const status of ['accepted','declined','changes_requested','superseded','uncertain']) {
+test('recorded decisions survive link expiry and closed offers can be replaced',()=>{
+  for (const status of ['accepted','declined','withdrawn','changes_requested','superseded','uncertain']) {
     assert.equal(deliveryState(status,100,200),status);
   }
   assert.ok(isFreshOffer('issued','sent',100,100));
   assert.ok(isFreshOffer('expired','expired',100,200));
   assert.ok(isFreshOffer('declined','declined',200,100));
   assert.ok(isFreshOffer('declined',null,null,100));
+  assert.ok(isFreshOffer('withdrawn','withdrawn',200,100));
+  assert.ok(isFreshOffer('withdrawn',null,null,100));
   assert.equal(isFreshOffer('issued','sent',200,100),false);
   assert.equal(isFreshOffer('changes_requested','changes_requested',100,200),false);
   assert.equal(isFreshOffer(null,null,null,200),false);

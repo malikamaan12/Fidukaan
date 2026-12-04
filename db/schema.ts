@@ -1,5 +1,8 @@
 import {sql} from 'drizzle-orm';
 import { sqliteTable, text, integer, index, primaryKey, uniqueIndex, check } from 'drizzle-orm/sqlite-core';
+export const shopActivity = sqliteTable('shop_activity', {
+ day:text('day').notNull(),language:text('language').notNull(),metric:text('metric').notNull(),count:integer('count').notNull()
+},t=>[primaryKey({columns:[t.day,t.language,t.metric]})]);
 export const shopProductVersions = sqliteTable('shop_product_versions', {
   skuKey: text('sku_key').notNull(),
   revision: integer('revision').notNull(),
@@ -202,10 +205,15 @@ export const partnerEntries = sqliteTable('partner_entries', {
   referenceKey: text('reference_key'),
   requestKey: text('request_key'),
   payoutRequestId: text('payout_request_id'),
+  adjustsEntryId: text('adjusts_entry_id'),
+  adjustmentAfterMinor: integer('adjustment_after_minor'),
+  adjustmentReason: text('adjustment_reason'),
+  actorId: text('actor_id'),
   lines: text('lines'),
   createdAt: integer('created_at').notNull()
 }, t=>[
   index('partner_entry_account_date').on(t.partnerId,t.createdAt),
+  index('partner_entry_adjustments').on(t.adjustsEntryId),
   uniqueIndex('partner_entry_payout_request').on(t.payoutRequestId),
   uniqueIndex('partner_payout_reference').on(t.partnerId,t.referenceKey),
   uniqueIndex('partner_payout_request').on(t.partnerId,t.requestKey)
@@ -213,8 +221,17 @@ export const partnerEntries = sqliteTable('partner_entries', {
 
 export const enquiries = sqliteTable('enquiries', {
  id: text('id').primaryKey(), name: text('name').notNull(), email: text('email').notNull(), service: text('service').notNull(), details: text('details').notNull(), language: text('language').notNull(), design: text('design').notNull().default(''), fileKey: text('file_key'), fileName: text('file_name'), status: text('status').notNull().default('new'), notes: text('notes').notNull().default(''), createdAt: integer('created_at').notNull(),
- partnerId: text('partner_id'), partnerCode: text('partner_code'), partnerTerms: text('partner_terms'), partnerEstimateMinor: integer('partner_estimate_minor')
-}, t=>[index('enquiries_partner_date').on(t.partnerId,t.createdAt)]);
+ partnerId: text('partner_id'), partnerCode: text('partner_code'), partnerTerms: text('partner_terms'), partnerEstimateMinor: integer('partner_estimate_minor'),
+ directRequestKey: text('direct_request_key'), directRequestHash: text('direct_request_hash')
+}, t=>[index('enquiries_partner_date').on(t.partnerId,t.createdAt),uniqueIndex('enquiries_direct_request').on(t.directRequestKey),index('enquiries_created_id').on(t.createdAt,t.id)]);
+export const enquiryArtworkErasures = sqliteTable('enquiry_artwork_erasures', {
+  enquiryId: text('enquiry_id').primaryKey(),
+  storageKey: text('storage_key'),
+  bundle: integer('bundle').notNull(),
+  actorId: text('actor_id').notNull(),
+  requestedAt: integer('requested_at').notNull(),
+  erasedAt: integer('erased_at')
+});
 export const quotes = sqliteTable('quotes', {
  id: text('id').primaryKey(), enquiryId: text('enquiry_id').notNull(), currency: text('currency').notNull().default('QAR'), items: text('items').notNull(), terms: text('terms').notNull().default(''), status: text('status').notNull().default('draft'), createdAt: integer('created_at').notNull(), language: text('language').notNull().default('en'), validUntil: text('valid_until').notNull().default(''), deliveryMinor: integer('delivery_minor').notNull().default(0), revisionOf: text('revision_of'),
  chainRequirements:text('chain_requirements'),
@@ -224,7 +241,12 @@ export const quotes = sqliteTable('quotes', {
 
 export const quoteDeliveries = sqliteTable('quote_deliveries', {
  id: text('id').primaryKey(), quoteId: text('quote_id').notNull().unique(), tokenHash: text('token_hash').notNull().unique(), status: text('status').notNull(), createdAt: integer('created_at').notNull(), expiresAt: integer('expires_at').notNull(), sentAt: integer('sent_at'), respondedAt: integer('responded_at'), providerId: text('provider_id').notNull().default(''),
- changeRequest: text('change_request')
+ changeRequest: text('change_request'),
+ attempts: integer('attempts').notNull().default(1),
+ attemptedAt: integer('attempted_at'),
+ gatewayScope: text('gateway_scope'),
+ mailTemplate: text('mail_template'),
+ responseSource: text('response_source')
 }, table => [index('quote_deliveries_status_expiry').on(table.status, table.expiresAt)]);
 
 export const quoteReminders = sqliteTable('quote_reminders', {

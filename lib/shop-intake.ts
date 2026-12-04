@@ -3,7 +3,7 @@ import { PartnerError } from './partner-data';
 import {chainQuoteDesigns} from './chain-quote-demand';
 import {stockShortageQuery,stockShortageResponse,firstStockShortage} from './chain-inventory';
 import { catalogueChanged, newerCatalogueVersions, type CatalogueGuard } from './catalogue-store';
-import { uvMatchesOriginals } from './uv-assets';
+import { artworkHash,shopArtworkDigest } from './shop-bag';
 import {artworkPixels} from './uv-file';
 import {sourceStlVertices,scanQrFace} from './print-qr-proof';
 import {inspectTriangles} from './print-mesh';
@@ -12,16 +12,12 @@ import { tokenHash } from './quote-mail';
 
 
 const fail=(status:number)=>Response.json({error:'Check the bag and its artwork.'},{status});
-export async function artworkHash(bytes:ArrayBuffer){
-  const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
-  return Array.from(hash,b=>b.toString(16).padStart(2,'0')).join('');
-}
+export {artworkHash};
 export async function enquiryId(key:string,name:string,email:string,details:string,design:string,hashes:string[]){
   const digest=await tokenHash(JSON.stringify([key,name,email,details,design,hashes]));
   return [digest.slice(0,8),digest.slice(8,12),digest.slice(12,16),digest.slice(16,20),digest.slice(20,32)].join('-');
 }
 async function matchesShopFile(line:NonNullable<ReturnType<typeof normalizeBag>>[number],bytes:ArrayBuffer){
-  if(line.uvPlan)return uvMatchesOriginals(bytes,line.uvPlan);
   if(shopService(line.sku)==='gifts')return !!artworkPixels(bytes,line.spec.designFile);
   const plan=line.spec.printPlan,points=sourceStlVertices(bytes);
   if(!plan||!points||points.length!==plan.mesh.triangles*9)return false;
@@ -54,7 +50,11 @@ export async function saveShopEnquiry(db:D1Database,bucket:R2Bucket,data:FormDat
   if(data.getAll('partnerCode').length>1 || (referral!==null && typeof referral!=='string'))return referralIssue('partner_code',language);
   const code=codeText(referral||'');
   if(code && !validPartnerCode(code))return referralIssue('partner_code',language);
-  const {lines:submittedLines,giftBox}=JSON.parse(design).quoteScope;
+  const submission=JSON.parse(design),{lines:submittedLines,giftBox}=submission.quoteScope;
+  // Keep the existing receipt key stable. The server derives production identity from the actual files.
+  delete submission.quoteScope.setupPricing;
+  for(const line of submittedLines)delete line.artworkDigest;
+  const receiptDesign=JSON.stringify(submission);
   const lines=normalizeBag(submittedLines);
   if(!lines)return fail(400);
   const originals:{index:number;file:File}[]=[];
@@ -72,12 +72,19 @@ export async function saveShopEnquiry(db:D1Database,bucket:R2Bucket,data:FormDat
   const hashes:string[]=[];
   for(const {index,file} of originals){
     const bytes=await file.arrayBuffer();
-    try{if(!await matchesShopFile(lines[index],bytes))return fail(400);}catch{return fail(400);}
-    hashes.push(await artworkHash(bytes));
+    const line=lines[index];
+    try{
+      if(!line.uvPlan&&!await matchesShopFile(line,bytes))return fail(400);
+      const digest=await shopArtworkDigest(line,bytes);
+      submittedLines[index].artworkDigest=digest;
+      hashes.push(line.uvPlan?await artworkHash(bytes):digest);
+    }catch{return fail(400);}
   }
-  const id=await enquiryId(key,name,email,details,design,hashes);
+  const id=await enquiryId(key,name,email,details,receiptDesign,hashes);
   const receipt=await existingReceipt(db,id,code,language);
   if(receipt)return receipt;
+  submission.quoteScope.setupPricing='per-design';
+  design=JSON.stringify(submission);
   if(catalogue.stale.length)return catalogueChanged(catalogue.stale,language);
   const requirements=chainQuoteDesigns({service:'storefront',scope:{lines}}).map(({sku,key,quantity})=>({sku,key,quantity}));
   const stock=requirements.length?JSON.stringify(requirements):null;
@@ -94,18 +101,19 @@ export async function saveShopEnquiry(db:D1Database,bucket:R2Bucket,data:FormDat
   try{partner=await capturePartnerTerms(db,code,lines);}
   catch(error){if(error instanceof PartnerError&&error.code==='partner_code')return referralIssue('partner_code',language);throw error;}
   const prefix='shop/'+crypto.randomUUID(),written:string[]=[];
-  let keep=false;
+  let keep=false,writing=false;
   try{
     for(const {index,file} of originals){const path=prefix+'/'+index;await bucket.put(path,await file.arrayBuffer());written.push(path);}
     // Read current revisions in the same statement as the insert, including edits made during artwork validation.
     const guard=JSON.stringify(catalogue.references);
     const termsGuard=partner?" AND EXISTS (SELECT 1 FROM partner_accounts WHERE id=? AND revision=? AND status='active' AND user_id IS NOT NULL)":"";
     const stockGuard=stock?' AND NOT EXISTS ('+stockShortageQuery+')':'';
+    writing=true;
     const result=await db.prepare('INSERT OR IGNORE INTO enquiries (id,name,email,service,details,language,design,file_key,file_name,status,notes,created_at,partner_id,partner_code,partner_terms,partner_estimate_minor) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE NOT EXISTS ('+newerCatalogueVersions+')'+termsGuard+stockGuard)
       .bind(id,name,email,'storefront',details,language,design,written.length?prefix:null,null,'new','',Date.now(),
         partner?.id??null,partner?.code??null,partner?JSON.stringify(partner.terms):null,partner?.estimate??null,guard,
         ...(partner?[partner.id,partner.revision]:[]),...(stock?[stock]:[])).run();
-    keep=!!result.meta.changes;
+    writing=false;keep=!!result.meta.changes;
     if(keep)return Response.json({id},{status:201});
     const duplicate=await existingReceipt(db,id,code,language);
     if(duplicate)return duplicate;
@@ -114,5 +122,11 @@ export async function saveShopEnquiry(db:D1Database,bucket:R2Bucket,data:FormDat
     const changed=await db.prepare(newerCatalogueVersions).bind(guard).all<{sku:string}>();
     if(!changed.results.length && partner)return referralIssue('partner_changed',language);
     return catalogueChanged(changed.results.map(row=>row.sku),language);
-  }finally{if(!keep&&written.length)await bucket.delete(written);}
+  }finally{
+    if(!keep&&written.length){
+      // The database may have committed while its acknowledgement was in transit.
+      const owned=writing&&await db.prepare('SELECT id FROM enquiries WHERE id=? AND file_key=?').bind(id,prefix).first();
+      if(!owned)await bucket.delete(written);
+    }
+  }
 }

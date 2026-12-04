@@ -7,12 +7,21 @@ function openShopDB(){
   }).catch(e=>{shopDB=null;throw e;});
   return shopDB;
 }
-async function shopRecord(key,change){
+async function shopRecord(key,change,completedDraft){
   const db=await openShopDB();
   return new Promise((resolve,reject)=>{
     const tx=db.transaction('records',change?'readwrite':'readonly'),store=tx.objectStore('records'),req=store.get(key);
     let value,problem;
-    req.onsuccess=()=>{try{value=change?change(req.result):req.result;if(change){if(value===undefined)store.delete(key);else store.put(value,key);}}catch(e){problem=e;tx.abort();}};
+    req.onsuccess=()=>{try{
+      value=change?change(req.result):req.result;
+      if(change){
+        if(value===undefined)store.delete(key);else store.put(value,key);
+        if(completedDraft){
+          const draft=store.get(completedDraft.key);
+          draft.onsuccess=()=>{if(draft.result?.revision===completedDraft.revision)store.delete(completedDraft.key);};
+        }
+      }
+    }catch(e){problem=e;tx.abort();}};
     tx.oncomplete=()=>resolve(value);tx.onabort=tx.onerror=()=>reject(problem||tx.error||Error('storage'));
   });
 }
@@ -27,7 +36,26 @@ function shopSaveLabel(destination,editing){
 const shopEmptyBag=key=>({lines:[],revision:crypto.randomUUID(),...(key==='box'?{giftBox:{packaging:'kraft',size:'small',message:''}}:{})});
 async function getShopBag(key='bag'){
   const saved=await shopRecord(key);
-  if(saved)return saved;
+  if(saved){
+    const missing=saved.lines.filter(line=>line.file&&!line.artworkDigest);
+    if(missing.length){
+      const digests=new Map();
+      for(const line of missing){
+        try{digests.set(line,await ServiceQuotes.shopArtworkDigest(line,await line.file.arrayBuffer()));}
+        catch{/* Earlier artwork that cannot be verified remains eligible for a separate setup. */}
+      }
+      if(digests.size)return shopRecord(key,current=>{
+        const latest=current||shopEmptyBag(key);
+        for(const [previous,digest] of digests){
+          const line=latest.revision===saved.revision?latest.lines[saved.lines.indexOf(previous)]:
+            previous.id&&previous.stamp&&latest.lines.find(value=>value.id===previous.id&&value.stamp===previous.stamp);
+          if(line)line.artworkDigest=digest;
+        }
+        return latest;
+      });
+    }
+    return saved;
+  }
   return key==='box'?shopRecord(key,old=>old||shopEmptyBag(key)):shopEmptyBag(key);
 }
 function shopSplitInputs(bag){
@@ -57,8 +85,7 @@ function refitShopSplit(bag,oldIds){
     if(larger)giftBox.size=larger;
   }
 }
-async function changeShopBag(fn,expectedRevision,key='bag'){
-  const bag=await shopRecord(key,old=>{
+function updateShopContents(old,fn,expectedRevision,key){
     const bag=old||shopEmptyBag(key);
     if(expectedRevision&&bag.revision!==expectedRevision)throw Error('stale');
     if(key==='box')delete bag.receipt;
@@ -70,16 +97,49 @@ async function changeShopBag(fn,expectedRevision,key='bag'){
     if(bag.lines.reduce((sum,l)=>sum+(l.file?.size||0),0)>20000000)throw Error('bytes');
     if(oldSplit&&bag.giftBox.split===oldSplit&&shopSplitInputs(bag)!==oldSplitInputs)refitShopSplit(bag,before);
     bag.revision=crypto.randomUUID();return bag;
-  });
+}
+async function changeShopBag(fn,expectedRevision,key='bag',completedDraft){
+  const bag=await shopRecord(key,old=>updateShopContents(old,fn,expectedRevision,key),completedDraft);
   if(key==='bag')window.dispatchEvent(new Event('dukaan-bag'));
   return bag;
+}
+async function sendBagLineToBox(id,sourceRevision,boxRevision,mode){
+  if(!['move','copy'].includes(mode))throw Error('design');
+  const db=await openShopDB();
+  const moved=await new Promise((resolve,reject)=>{
+    const tx=db.transaction('records','readwrite'),store=tx.objectStore('records');
+    const bagRequest=store.get('bag'),boxRequest=store.get('box');
+    let problem;
+    boxRequest.onsuccess=()=>{
+      try{
+        const bag=bagRequest.result,source=bag?.lines.find(line=>line.id===id);
+        if(!source||bag.revision!==sourceRevision)throw Error('stale');
+        if(shopLineListingState(source)!=='current')throw Error('catalogue_changed');
+        if(source.sku==='name-necklace'&&!source.spec?.inscription)throw Error('design');
+        const box=updateShopContents(boxRequest.result,lines=>{
+          const fresh={...source,id:crypto.randomUUID(),stamp:crypto.randomUUID()};
+          if(fresh.sku==='name-necklace'){
+            const stock=shopChainStockRows([...lines,fresh]).get(fresh.id);
+            if(shopChainStockExceeded(stock))throw Object.assign(Error('chain_stock'),stock);
+          }
+          lines.push(fresh);
+        },boxRevision,'box');
+        store.put(box,'box');
+        if(mode==='move')store.put(updateShopContents(bag,lines=>lines.splice(lines.findIndex(line=>line.id===id),1),sourceRevision,'bag'),'bag');
+      }catch(error){problem=error;tx.abort();}
+    };
+    tx.oncomplete=()=>resolve(mode==='move');
+    tx.onabort=tx.onerror=()=>reject(problem||tx.error||Error('storage'));
+  });
+  if(moved)window.dispatchEvent(new Event('dukaan-bag'));
 }
 function shopLinePayload(line){
   return {sku:line.sku,quantity:line.quantity,note:line.note||'',...(line.product?{product:line.product}:{}),...(line.uvPlan?{uvPlan:line.uvPlan}:{}),...(line.spec?{spec:line.spec}:{})};
 }
-async function saveShopLine(input,editId,stamp,key='bag',expectedRevision){
+async function saveShopLine(input,editId,stamp,key='bag',expectedRevision,completedDraft){
   const normalized=ServiceQuotes.normalizeBag([shopLinePayload(input)])?.[0];
   if(!normalized||(input.file?.name||'')!==ServiceQuotes.shopAttachment(normalized))throw Error('design');
+  if(input.file)normalized.artworkDigest=await ServiceQuotes.shopArtworkDigest(normalized,await input.file.arrayBuffer());
   const shape=input.spec?.printPlan?.shape;
   const printLogoMasks={};
   for(const [side,logo] of [['front',shape?.logo],['back',shape?.back?.logo]]){
@@ -100,7 +160,10 @@ async function saveShopLine(input,editId,stamp,key='bag',expectedRevision){
       (l.product?.revision||0)===(fresh.product?.revision||0)&&l.note===fresh.note&&JSON.stringify(l.uvPlan)===JSON.stringify(fresh.uvPlan)&&JSON.stringify(l.spec)===JSON.stringify(fresh.spec));
     if(existing){if(existing.quantity+fresh.quantity>10000)throw Error('quantity');existing.quantity+=fresh.quantity;existing.stamp=fresh.stamp;}
     else lines.push(fresh);
-  },expectedRevision,key);
+  },expectedRevision,key,completedDraft).then(bag=>{
+    if(!editId)window.dukaanShopEvent?.('bag');
+    return bag;
+  });
 }
 function shopLineTotalMinor(rates,quantity){
   return Math.round(rates.setup*100)+quantity*Math.round(rates.unit*100);
@@ -108,9 +171,10 @@ function shopLineTotalMinor(rates,quantity){
 async function finishShopBag(order,id,requestedAt){
   const sent=new Map(order.lines.map(line=>[line.id,line.stamp]));
   const receipt={id,requestedAt,pieces:0,totalMinor:0};
-  for(const line of order.lines){
+  const charges=ServiceQuotes.shopSetupCharges(order.lines);
+  for(const [i,line] of order.lines.entries()){
     receipt.pieces+=line.quantity;
-    receipt.totalMinor+=shopLineTotalMinor(ServiceQuotes.shopLineRates(line),line.quantity);
+    receipt.totalMinor+=shopLineTotalMinor(charges[i],line.quantity);
   }
   const bag=await shopRecord('bag',current=>{
     const latest=current||shopEmptyBag('bag');
