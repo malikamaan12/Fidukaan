@@ -146,7 +146,7 @@ home = function studioHome(){
         <div class="opening-foot"><span>${tr('Dukaan · Qatar','دكان · قطر')}</span><a href="#/services">${tr('Explore the product studios','استكشف استوديوهات التصميم')}</a></div>
       </div>
     </section>
-    <section class="studio-invitation"><div class="studio-shell"><img src="brand/dukaan-field.svg?v=3f24ff8c5c31" width="512" height="512" alt="Dukaan · دكان" loading="lazy"><div><h2 data-rise>${tr('Have a piece in mind?','هل لديك فكرة لقطعة خاصة؟')}</h2><a class="studio-action" href="#/contact">${tr('Request a custom piece','اطلب قطعة حسب رغبتك')}</a></div></div></section>
+    <section class="studio-invitation"><div class="studio-shell"><img src="brand/dukaan-field.svg?v=2fc2c35fe3e6" width="512" height="512" alt="Dukaan · دكان" loading="lazy"><div><h2 data-rise>${tr('Have a piece in mind?','هل لديك فكرة لقطعة خاصة؟')}</h2><a class="studio-action" href="#/contact">${tr('Request a custom piece','اطلب قطعة حسب رغبتك')}</a></div></div></section>
     ${makerFooter()}
   </main>`;
 };

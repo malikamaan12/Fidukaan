@@ -28,7 +28,7 @@ function packingPreviewMarkup(locale,editable){
         <div class="packing-actions"><button type="button" data-packing-turn>${t('Turn piece 90°','دوّر القطعة ٩٠°')}</button>
         <button type="button" data-packing-auto>${t('Auto-arrange','ترتيب تلقائي')}</button></div></div>`:''}
       <div class="packing-notes">
-        <details data-packing-read hidden><summary>${t('Read gift card','اقرأ بطاقة الهدية')}</summary><div class="packing-paper"><img class="packing-signature" src="brand/dukaan-signature.svg?v=0a3693ba44b0" alt="${t('Dukaan','دكان')}"><span data-packing-card-to hidden></span><p data-packing-message dir="auto"></p></div></details>
+        <details data-packing-read hidden><summary>${t('Read gift card','اقرأ بطاقة الهدية')}</summary><div class="packing-paper"><img class="packing-signature" src="brand/dukaan-signature.svg?v=59faf2ecb543" alt="${t('Dukaan','دكان')}"><span data-packing-card-to hidden></span><p data-packing-message dir="auto"></p></div></details>
         <details data-packing-list hidden><summary>${t('Packing list','قائمة ترتيب القطع')}</summary><ol></ol></details>
       </div>
       <small data-packing-asset-warning hidden></small>

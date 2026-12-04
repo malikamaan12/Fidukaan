@@ -20,9 +20,9 @@ function studioBackdrop(id) {
 }
 
 function studioHomeLink(className, onDark = false) {
-  const signature = onDark ? 'dukaan-signature-reverse.svg?v=20b18db2e079' : 'dukaan-signature.svg?v=0a3693ba44b0';
+  const signature = onDark ? 'dukaan-signature-reverse.svg?v=5d6585729b1b' : 'dukaan-signature.svg?v=59faf2ecb543';
   const wide = `<img class="dukaan-signature" src="brand/${signature}" alt="">`;
-  const compact = onDark ? 'dukaan-logo-reverse.svg?v=f871c52951c3' : 'dukaan-logo.svg?v=617d471327dd';
+  const compact = onDark ? 'dukaan-logo-reverse.svg?v=8c9117c6386d' : 'dukaan-logo.svg?v=9009061c4543';
   const artwork = className === 'studio-wordmark'
     ? `<picture class="dukaan-identity"><source media="(max-width: 420px)" srcset="brand/${compact}">${wide}</picture>`
     : wide;
