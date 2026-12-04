@@ -26,7 +26,6 @@
   align-items: center;
   border-bottom: 1px solid #ffffff57;
 }
-.maker-opening .studio-wordmark .dukaan-signature { inline-size: clamp(7rem, 36vw, 11.5rem); }
 .maker-opening .studio-nav-actions { gap: clamp(4px, .5vw, 9px); }
 .maker-opening .shop-nav-link { color: var(--home-ivory); }
 .maker-opening :is(.studio-lang,.studio-menu summary) {

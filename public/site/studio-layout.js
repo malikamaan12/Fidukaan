@@ -19,22 +19,16 @@ function studioBackdrop(id) {
   return `--world-paper:${paper};--world-shade:${shade}`;
 }
 
-function studioHomeLink(className, onDark = false) {
-  const signature = onDark ? 'dukaan-signature-reverse.svg?v=5d6585729b1b' : 'dukaan-signature.svg?v=59faf2ecb543';
-  const wide = `<img class="dukaan-signature" src="brand/${signature}" alt="">`;
-  const compact = onDark ? 'dukaan-logo-reverse.svg?v=8c9117c6386d' : 'dukaan-logo.svg?v=9009061c4543';
-  const artwork = className === 'studio-wordmark'
-    ? `<picture class="dukaan-identity"><source media="(max-width: 420px)" srcset="brand/${compact}">${wide}</picture>`
-    : wide;
+function studioHomeLink(className) {
   return `<a class="${className}" href="#/" aria-label="${studioText('Dukaan home', 'صفحة دكان الرئيسية')}">
-    ${artwork}
+    <img class="dukaan-signature" src="brand/dukaan-header.svg?v=d49b4e5ec216" width="472" height="286" alt="">
   </a>`;
 }
 
-function studioNavigation(projectHref='#/contact',projectLabel=t().navContact,onDark=false) {
+function studioNavigation(projectHref='#/contact',projectLabel=t().navContact) {
   const labels = t();
   return `<nav class="studio-nav" aria-label="${studioText('Main navigation', 'التنقل الرئيسي')}">
-    ${studioHomeLink('studio-wordmark', onDark)}
+    ${studioHomeLink('studio-wordmark')}
     <div class="studio-nav-actions"><a class="shop-nav-link" href="#/shop">${studioText('Shop','المتجر')}</a>
       <button type="button" class="studio-lang" id="language" lang="${lang === 'ar' ? 'en' : 'ar'}">${studioText('العربية','English')}</button>
       <a class="studio-project" href="${projectHref}" aria-label="${projectLabel}">${projectHref==='#/shop/bag'?`<span class="bag-full-label">${projectLabel}</span><span class="bag-short-label">${studioText('Bag','السلّة')}</span><span data-shop-badge></span>`:projectLabel}</a>

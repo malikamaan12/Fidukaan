@@ -8,41 +8,21 @@ const folder = new URL('../public/site/brand/', import.meta.url);
 // The four outlines come from Dukaan’s supplied Arabic artwork, including
 // the original connections, the full bowl of noon and its separate dot.
 const arabic = JSON.parse(await readFile(new URL('./dukaan-lettering.json', import.meta.url), 'utf8')).arabic;
+// The approved paw is traced from the brass D. Its four toes and central
+// pad are unprinted openings in every size and colour of the mark.
+const paw = JSON.parse(await readFile(new URL('./dukaan-paw.json', import.meta.url), 'utf8')).join('');
 const phi = (1 + Math.sqrt(5)) / 2;
 const cap = 89;
 const part = n => cap / phi ** n;
 const ink = '#101B35', blue = '#1455F5', lime = '#EAF615';
-const pink = '#FFABCC', berry = '#C72970', paper = '#F6F5EF';
+const paper = '#F6F5EF';
 const f = value => Number(value.toFixed(6));
 const xy = (x,y) => f(x)+' '+f(y);
 const name = 'Dukaan · دكان';
 
-const dWidth = cap;
-const center = cap / 2;
-const petalRadius = part(1) / 2;
 const dOutline = 'M5.5 0H42C70.4 0 89 16.1 89 43.6C89 71.4 70.4 89 42.3 89H5.5Q0 89 0 83.5V5.5Q0 0 5.5 0Z';
-
-// All five petals form one knockout, so a stamp or etching carries the
-// same silhouette as the colour mark. All five tips lie on a Ø89/φ circle.
-function flowerCounter() {
-  const halfSector = Math.PI / 5;
-  const notchX = .56 * Math.sin(halfSector), notchY = -.56 * Math.cos(halfSector);
-  function point(petal, x, y) {
-    const angle = petal * 2 * halfSector - 8 * Math.PI / 180;
-    const cos = Math.cos(angle), sin = Math.sin(angle);
-    return xy(center + petalRadius * (x*cos-y*sin), center + petalRadius * (x*sin+y*cos));
-  }
-  let path = 'M'+point(0,-notchX,notchY);
-  for (let petal=0; petal<5; petal++) {
-    path += 'C'+point(petal,-.51,-.72)+' '+point(petal,-.34,-1)+' '+point(petal,0,-1);
-    path += 'C'+point(petal,.34,-1)+' '+point(petal,.51,-.72)+' '+point(petal,notchX,notchY);
-  }
-  return path+'Z';
-}
-const counter = flowerCounter();
-function initial(main, pollen, small=false) {
-  const centerDot = small ? '' : '<circle cx="'+center+'" cy="'+center+'" r="4" fill="'+(pollen || main)+'"/>';
-  return '<path fill="'+main+'" fill-rule="evenodd" d="'+dOutline+counter+'"/>'+centerDot;
+function initial(main) {
+  return '<path fill="'+main+'" fill-rule="evenodd" d="'+dOutline+paw+'"/>';
 }
 
 // Upright, individually drawn letters. The open hooks and generous lower
@@ -55,10 +35,10 @@ const lowercase = {
 };
 const opticallySpaced=[['u',95],['k',163],['a',228],['a',292],['n',356]];
 const englishWidth=420, bottom=90.2;
-function english(main,pollen) {
+function english(main) {
   const letters = opticallySpaced.map(([key,x]) =>
     '<path transform="translate('+x+' 0)" d="'+lowercase[key]+'"/>').join('');
-  return initial(main,pollen)+'<g fill="'+main+'" fill-rule="evenodd">'+letters+'</g>';
+  return initial(main)+'<g fill="'+main+'" fill-rule="evenodd">'+letters+'</g>';
 }
 function group(x,y,scale,art) {
   return '<g transform="translate('+xy(x,y)+') scale('+f(scale)+')">'+art+'</g>';
@@ -76,37 +56,40 @@ function svg(w,h,title,body,description='') {
 // complete Arabic drawing uniformly, preserving its original proportions.
 const primaryH=englishWidth/phi, lineGap=part(3), secondY=bottom+lineGap;
 const secondH=primaryH-secondY;
-function stacked(main,pollen) {
-  return english(main,pollen)+arabicWord((englishWidth-arabicRatio*secondH)/2,secondY,secondH,main);
+function stacked(main) {
+  return english(main)+arabicWord((englishWidth-arabicRatio*secondH)/2,secondY,secondH,main);
 }
-function wide(main,pollen) {
+function wide(main) {
   const arH=cap*1.06, y=(arH-bottom)/2, x=englishWidth+part(2);
-  return svg(x+arabicRatio*arH,arH,name,group(0,y,1,english(main,pollen))+arabicWord(x,0,arH,main));
+  return svg(x+arabicRatio*arH,arH,name,group(0,y,1,english(main))+arabicWord(x,0,arH,main));
 }
 
 function construction() {
   const x=46, y=86, scale=.96, w=englishWidth*scale, h=primaryH*scale;
-  const left=group(x,y,scale,stacked(ink,berry));
+  const left=group(x,y,scale,stacked(ink));
   const frame='<g fill="none" stroke="#8C98AF" stroke-width=".8"><rect x="'+x+'" y="'+y+'" width="'+f(w)+'" height="'+f(h)+'"/><path stroke-dasharray="3 5" d="M'+xy(x+h,y)+'v'+f(h)+'"/></g>';
   const measure='<g fill="none" stroke="#596783"><path d="M'+xy(x,y-14)+'h'+f(w)+'m0-3v6M'+xy(x,y-17)+'v6M'+xy(x-13,y)+'v'+f(h)+'m-3 0h6M'+xy(x-16,y)+'h6"/></g>';
   const labels='<g fill="'+ink+'" font-family="Arial,sans-serif" font-size="13" text-anchor="middle"><text x="'+f(x+w/2)+'" y="'+(y-24)+'">420</text><text transform="translate('+xy(x-22,y+h/2)+') rotate(-90)">259.574</text></g>';
-  const stamp=group(501,109,2,'<path fill="'+ink+'" fill-opacity=".13" fill-rule="evenodd" d="'+dOutline+counter+'"/><g fill="none" stroke-width=".65"><path d="'+dOutline+'" stroke="'+ink+'"/><circle cx="'+center+'" cy="'+center+'" r="'+f(petalRadius)+'" stroke="'+blue+'" stroke-dasharray="2 2"/><path stroke="'+berry+'" d="'+counter+'"/><path stroke="'+ink+'" stroke-width=".3" d="M0 '+center+'h89M'+center+' 0v89"/></g><circle cx="'+center+'" cy="'+center+'" r="4" fill="'+berry+'"/>');
-  const notes='<g fill="'+ink+'" font-family="Arial,sans-serif" font-size="17" text-anchor="middle"><text x="'+f(x+w/2)+'" y="379">420 ÷ 259.574 ≈ 1.618</text><text x="590" y="379">89 ÷ '+part(1).toFixed(3)+' ≈ 1.618</text></g>';
+  const stamp=group(501,109,2,'<rect width="89" height="89" fill="none" stroke="#8C98AF" stroke-width=".5" stroke-dasharray="2 2"/>'+initial(ink));
+  const notes='<g fill="'+ink+'" font-family="Arial,sans-serif" font-size="17" text-anchor="middle"><text x="'+f(x+w/2)+'" y="379">420 ÷ 259.574 ≈ 1.618</text><text x="590" y="379">89 × 89</text></g>';
   return svg(735,403,'Dukaan · دكان · φ','<rect width="735" height="403" fill="'+paper+'"/>'+left+frame+measure+labels+stamp+notes,
-    'Stacked wordmark and the circle through the five petal tips. الشعار الثنائي ودائرة تمرّ بأطراف البتلات الخمس.');
+    'Bilingual wordmark and the four toes and pad cut into the D. الشعار الثنائي وطبعة كفّ القطة المفرّغة داخل حرف D.');
 }
-const emblem=(main,pollen)=>svg(dWidth,cap,name,initial(main,pollen));
-const master=(main,pollen)=>svg(englishWidth,primaryH,name,stacked(main,pollen));
-const primary=master(ink,berry);
-const iconScale=84/dWidth;
-const icon=svg(100,100,name,'<rect width="100" height="100" rx="20" fill="'+blue+'"/>'+group(8,8,iconScale,initial(lime,null,true)));
+const emblem=main=>svg(cap,cap,name,initial(main));
+const master=main=>svg(englishWidth,primaryH,name,stacked(main));
+const primary=master(ink);
+function cobaltField(w,h,content) {
+  return svg(w,h,name,'<rect width="'+f(w)+'" height="'+f(h)+'" fill="'+blue+'"/>'+content);
+}
+const header=cobaltField(englishWidth+52,primaryH+26.4,group(26,13.2,1,stacked(lime)));
+const icon=cobaltField(100,100,group(8,8,Number((84/cap).toFixed(4)),initial(lime)));
 const fieldWidth=490;
-const field=svg(610,610,name,'<rect width="610" height="610" fill="'+blue+'"/>'+group((610-fieldWidth)/2,(610-fieldWidth/phi)/2,fieldWidth/englishWidth,stacked(lime,pink)));
+const field=cobaltField(610,610,group((610-fieldWidth)/2,(610-fieldWidth/phi)/2,fieldWidth/englishWidth,stacked(lime)));
 const assets={
-  'dukaan-symbol.svg':emblem(ink,berry),'dukaan-symbol-reverse.svg':emblem(lime,pink),'dukaan-symbol-one-ink.svg':emblem('#000000',null),
-  'dukaan-signature.svg':wide(ink,berry),'dukaan-signature-reverse.svg':wide(lime,pink),'dukaan-signature-one-ink.svg':wide('#000000',null),
-  'dukaan-logo.svg':primary,'dukaan-logo-reverse.svg':master(lime,pink),'dukaan-logo-one-ink.svg':master('#000000',null),
-  'dukaan-field.svg':field,'dukaan-icon.svg':icon,'dukaan-construction.svg':construction(),
+  'dukaan-symbol.svg':emblem(ink),'dukaan-symbol-reverse.svg':emblem(lime),'dukaan-symbol-one-ink.svg':emblem('#000000'),
+  'dukaan-signature.svg':wide(ink),'dukaan-signature-reverse.svg':wide(lime),'dukaan-signature-one-ink.svg':wide('#000000'),
+  'dukaan-logo.svg':primary,'dukaan-logo-reverse.svg':master(lime),'dukaan-logo-one-ink.svg':master('#000000'),
+  'dukaan-header.svg':header,'dukaan-field.svg':field,'dukaan-icon.svg':icon,'dukaan-construction.svg':construction(),
 };
 await mkdir(folder,{recursive:true});
 for(const [file,art] of Object.entries(assets)) await writeFile(new URL(file,folder),art);
@@ -116,8 +99,28 @@ async function png(art,w,name){
 }
 await png(primary,1800,'dukaan-logo.png');
 await png(icon,180,'dukaan-touch.png');
+await sharp(Buffer.from(field)).resize(1600,1566,{fit:'cover'}).png().toFile(fileURLToPath(new URL('../dukaan-brand.png',folder)));
+// ICO directories can point to PNG-encoded bitmaps at native tab sizes.
+const iconSizes=[16,32,48];
+const bitmaps=await Promise.all(iconSizes.map(size=>sharp(Buffer.from(icon)).resize(size,size).png().toBuffer()));
+const directory=Buffer.alloc(6+16*iconSizes.length);
+directory.writeUInt16LE(1,2);
+directory.writeUInt16LE(iconSizes.length,4);
+let offset=directory.length;
+for (const [index,bitmap] of bitmaps.entries()) {
+  const entry=6+16*index;
+  directory[entry]=directory[entry+1]=iconSizes[index];
+  directory.writeUInt16LE(1,entry+4);
+  directory.writeUInt16LE(32,entry+6);
+  directory.writeUInt32LE(bitmap.length,entry+8);
+  directory.writeUInt32LE(offset,entry+12);
+  offset+=bitmap.length;
+}
+const favicon=Buffer.concat([directory,...bitmaps]);
+await writeFile(new URL('../public/favicon.ico',import.meta.url),favicon);
 const files=[...Object.keys(assets),'dukaan-logo.png','dukaan-touch.png'];
 const entries=await Promise.all(files.map(async name=>[name,await readFile(new URL(name,folder))]));
+entries.push(['favicon.ico',favicon]);
 await writeFile(new URL('dukaan-logo-kit.zip',folder),zipSync(Object.fromEntries(entries),{level:6,mtime:new Date(2000,0,1)}));
 
 // Preserve the download filenames while making the browser request new artwork
@@ -128,12 +131,12 @@ const revisions = new Map(entries.map(([name, bytes]) => [
 const placements = [
   'public/site/index.html', 'public/site/quote.html', 'public/site/print-status.html',
   'public/site/studio-layout.js', 'public/site/editorial-home.js', 'public/site/gift-packing-ui.js',
-  'experience/packed-packaging.js', 'app/p/[sku]/route.ts',
+  'experience/packed-packaging.js', 'app/p/[sku]/route.ts', 'app/layout.tsx',
 ];
 for (const path of placements) {
   const url = new URL('../' + path, import.meta.url);
   const current = await readFile(url, 'utf8');
-  const updated = current.replace(/(dukaan-[a-z-]+\.(?:svg|png))(?:\?v=[a-f0-9]+)?/g, (original, file) =>
+  const updated = current.replace(/(dukaan-[a-z-]+\.(?:svg|png)|favicon\.ico)(?:\?v=[a-f0-9]+)?/g, (original, file) =>
     revisions.has(file) ? file+'?v='+revisions.get(file) : original);
   if (updated !== current) await writeFile(url, updated);
 }

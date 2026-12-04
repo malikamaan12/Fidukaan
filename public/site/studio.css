@@ -18,12 +18,14 @@ html.lenis, html.lenis body { height: auto; }
 }
 .studio-wordmark { display: inline-flex; align-items: center; min-inline-size: 0; min-block-size: 44px; }
 .dukaan-signature { display: block; inline-size: clamp(6.5rem, 27vw, 10.75rem); max-inline-size: 100%; block-size: auto; }
-.studio-wordmark .dukaan-signature { inline-size: clamp(6.75rem, 34vw, 10.75rem); }
-.dukaan-identity { display: block; max-inline-size: 100%; }
-@media (max-width: 420px) {
-  .studio-nav .studio-wordmark .dukaan-identity .dukaan-signature { inline-size: clamp(5.75rem, 25vw, 6.6rem); }
+.studio-nav .studio-wordmark .dukaan-signature { inline-size: clamp(7.4rem, 11vw, 8.4rem); }
+@media (min-width: 421px) and (max-width: 650px) {
+  .studio-nav .studio-wordmark .dukaan-signature { inline-size: 7rem; }
 }
-.footer .brand .dukaan-signature { inline-size: clamp(9rem, 19vw, 13rem); }
+@media (max-width: 420px) {
+  .studio-nav .studio-wordmark .dukaan-signature { inline-size: clamp(6.15rem, 26vw, 6.9rem); }
+}
+.footer .brand .dukaan-signature { inline-size: clamp(8.25rem, 12vw, 10.5rem); }
 .studio-nav-actions { display: flex; align-items: center; gap: 7px; }
 .studio-lang,.studio-project,.studio-menu summary,.studio-action {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px;

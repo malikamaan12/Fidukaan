@@ -32,6 +32,7 @@
 }
 :is(.storefront-pages,.catalogue-wait,.team-page,.cat-page,.partner-shell,.box-shell,.gift-studio,.uv-page,.print-maker,.decor-studio,.product-enquiry,.service-world) .studio-nav .studio-wordmark { color:#143fbe; }
 .studio-nav .studio-wordmark { text-decoration:none; }
+.shop-shell .studio-nav { padding-block:clamp(7px,1.25vw,12px); }
 :is(.storefront-pages,.catalogue-wait,.team-page,.cat-page,.partner-shell,.box-shell,.gift-studio,.uv-page,.print-maker,.decor-studio,.product-enquiry,.service-world) .studio-nav :is(.studio-lang,.studio-menu summary) {
   border:1px solid #85869a; color:var(--du-ink); background:transparent;
 }
