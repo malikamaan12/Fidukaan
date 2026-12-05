@@ -98,7 +98,7 @@
 .collection-cover h1 { color:inherit; max-width:14ch; }
 .collection-photo { position:relative; display:grid; place-items:center; margin:0; align-self:stretch; min-width:0; overflow:hidden; background:var(--piece-ink); }
 .collection-photo img { width:100%; height:100%; min-height:0; max-height:clamp(260px,32vw,460px); aspect-ratio:1.56; object-fit:cover; display:block; }
-.collection-cover[data-edition="jewellery"] .collection-photo { background:#202944; }
+.collection-cover[data-edition="jewellery"] .collection-photo { background:#e8e1d6; }
 .collection-cover[data-edition="jewellery"] .collection-photo img { object-fit:contain; }
 .collection-cover[data-edition="decor"] .collection-photo img { object-position:50% 57%; }
 .shop-collection { scroll-margin-block-start:18px; }
@@ -109,6 +109,12 @@
 .storefront-pages .shop-count { margin-block:14px; font-weight:650; }
 .shop-card-picture { display:block; position:relative; overflow:hidden; border-radius:12px; background:#eae8e3; }
 .shop-card-picture img { border-radius:0; }
+.shop-card-picture img[srcset] { object-fit:cover; }
+.shop-gallery-open:has(.shop-detail-image[srcset]), .shop-gallery .shop-detail-image[srcset] { aspect-ratio:auto; height:auto; }
+.shop-card .shop-card-description { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; margin:6px 0 9px; color:#4c5060; font-size:clamp(.86rem,1vw,.96rem); line-height:1.5; }
+[dir=rtl] .shop-card .shop-card-description { line-height:1.7; }
+.shop-photo-caption { display:block; margin-block:7px 2px; color:#545563; font-size:.78rem; line-height:1.45; }
+.shop-photo-caption[hidden] { display:none; }
 .shop-card-picture > i { position:absolute; inset-inline-end:10px; inset-block-end:10px; display:grid; place-items:center; width:34px; height:34px; border-radius:100%; background:#fffaf0; color:#191b2b; font-style:normal; font-size:1rem; }
 .shop-card a:focus-visible { outline-offset:4px; border-radius:12px; }
 .storefront-pages .shop-grid,.uv-samples .shop-grid { gap:clamp(14px,2vw,32px); }

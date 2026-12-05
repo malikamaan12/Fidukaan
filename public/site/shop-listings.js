@@ -170,6 +170,11 @@ function shopListingImage(product) {
   return shopPhotoAllowed(product.template, product.image) ? product.image : ServiceQuotes.shopImage(product.template);
 }
 
+function shopPhotoAttrs(product, source, sizes) {
+  const photo = ServiceQuotes.shopSamplePhoto(product.template, source, lang);
+  return 'src="' + esc(source) + '"' + (photo ? ' srcset="' + esc(photo.srcset) + '" sizes="' + esc(sizes) + '"' : '');
+}
+
 function shopListingSnapshot(product) {
   return ServiceQuotes.catalogueSnapshot(product, product.template);
 }

@@ -10,7 +10,8 @@ function quoteScopeMarkup(brief,locale) {
 
 function serviceCard(id,source) {
   const group={'3d-printing':'print','uv-printing':'uv',decor:'decor',gifts:'gifts'}[id];
-  let href='#/service/'+id,photo=collectionEditions[group]?.image||'objects/'+id+'.webp',label=studioText('Explore the service','استكشف الخدمة');
+  const edition=collectionEditions[group], coverSku=edition?.coverSku;
+  let href='#/service/'+id,photo=coverSku?ServiceQuotes.shopImage(coverSku):edition?.image||'objects/'+id+'.webp',label=studioText('Explore the service','استكشف الخدمة');
   if (id==='3d-printing') {href+='/model';label=studioText('Open the 3D print studio','افتح استوديو الطباعة ثلاثية الأبعاد');}
   if (id==='uv-printing') {href=uvPath(source?.uvPlan?.sku||'acrylic-plaque');photo='shop-media/uv-collection.webp';label=studioText('Open the UV print studio','افتح استوديو طباعة UV');}
   if (id==='gifts') {href='#/builder';label=studioText('Open the gift studio','افتح استوديو الهدايا');}
@@ -22,7 +23,8 @@ function serviceCard(id,source) {
     const scope={...ServiceQuotes.productionSeed(id,source),designFile:source.filename};
     return `<div id="draft-summary" class="production-card">${designPreview({service:id,scope},lang)}<a class="edit-production" href="${href}">${label}</a></div>`;
   }
-  return `<div class="production-card" ${studio?'id="draft-summary"':''}><a class="service-world-link" href="${href}"><img src="${photo}" alt="" width="640" height="420"><span>${label}</span></a>
+  const attrs=coverSku?shopPhotoAttrs({template:coverSku},photo,'(max-width: 680px) 100vw, 480px'):'src="'+esc(photo)+'"';
+  return `<div class="production-card" ${studio?'id="draft-summary"':''}><a class="service-world-link" href="${href}"><img ${attrs} alt="" width="640" height="420"><span>${label}</span></a>
     ${id==='gifts'&&!studio?`<a class="production-studio-link" href="#/jewellery">${studioText('Design a name necklace','صمّم قلادة باسمك')}</a>`:''}</div>`;
 }
 

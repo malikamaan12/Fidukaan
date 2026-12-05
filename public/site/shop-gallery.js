@@ -1,4 +1,5 @@
 let shopGallerySelection = null;
+const shopGalleryImageSizes = '(max-width: 760px) 100vw, (max-width: 1280px) 53vw, 700px';
 
 function shopPhotoPosition(index, total) {
   const n = shopNumber(index + 1), count = shopNumber(total);
@@ -8,19 +9,22 @@ function shopPhotoPosition(index, total) {
 function shopProductGallery(product) {
   const t = studioText, photos = product.gallery, name = shopPair(product.name);
   const selected = shopGallerySelection?.sku === product.sku ? Math.max(0, photos.indexOf(shopGallerySelection.src)) : 0;
+  const example = ServiceQuotes.shopSamplePhoto(product.template, photos[selected], lang);
+  const photoAlt = example?.alt || name;
   const position = shopPhotoPosition(selected, photos.length);
   const enlarge = t('Enlarge photo', 'تكبير الصورة');
   const photosLabel = t('Product photos', 'صور المنتج');
   const thumbnail = (src, index) => {
     const label = shopPhotoPosition(index, photos.length);
     return `<button type="button" class="shop-gallery-thumb" data-shop-gallery-thumb="${index}" aria-label="${esc(label)}" aria-pressed="${index === selected}" tabindex="${index === selected ? 0 : -1}">
-      <img src="${esc(src)}" alt="" width="80" height="64" loading="lazy"></button>`;
+      <img ${shopPhotoAttrs(product, src, '80px')} alt="" width="80" height="64" loading="lazy"></button>`;
   };
   return `<div class="shop-gallery" data-shop-gallery data-index="${selected}" role="group" aria-label="${photosLabel}">
-    <button type="button" class="shop-gallery-open" data-shop-gallery-open aria-haspopup="dialog" aria-label="${esc(enlarge + ' · ' + name + ' · ' + position)}">
-      <img class="shop-detail-image" src="${esc(photos[selected])}" alt="${esc(name)}" width="920" height="690" fetchpriority="high">
+    <button type="button" class="shop-gallery-open" data-shop-gallery-open aria-haspopup="dialog" aria-label="${esc(enlarge + ' · ' + photoAlt + ' · ' + position)}">
+      <img class="shop-detail-image" ${shopPhotoAttrs(product, photos[selected], shopGalleryImageSizes)} alt="${esc(photoAlt)}" width="${example?.width || 920}" height="${example?.height || 690}" fetchpriority="high">
       <span class="shop-gallery-zoom" aria-hidden="true"><i></i>${enlarge}</span>
     </button>
+    <small class="shop-photo-caption" data-shop-sample-caption${example ? '' : ' hidden'}>${t('AI-generated sample design','تصميم توضيحي مولّد بالذكاء الاصطناعي')}</small>
     ${photos.length > 1 ? `<div class="shop-gallery-strip">
       <div class="shop-gallery-thumbs" role="group" aria-label="${t('Choose a photo','اختر صورة')}">${photos.map(thumbnail).join('')}</div>
       <span class="shop-gallery-counter" data-shop-gallery-current aria-live="polite" aria-atomic="true">${position}</span></div>` : ''}
@@ -42,6 +46,7 @@ function mountShopGallery(root, product) {
   const dialog = root.querySelector('dialog'), opener = root.querySelector('[data-shop-gallery-open]');
   const main = opener.querySelector('img'), full = dialog.querySelector('[data-shop-gallery-full]');
   const stage = dialog.querySelector('[data-shop-gallery-stage]');
+  const caption = root.querySelector('[data-shop-sample-caption]');
   const thumbs = Array.from(root.querySelectorAll('[data-shop-gallery-thumb]'));
   const labels = root.querySelectorAll('[data-shop-gallery-current],[data-shop-gallery-index]');
   const direction = lang === 'ar' ? -1 : 1, route = location.hash;
@@ -51,9 +56,26 @@ function mountShopGallery(root, product) {
     selected = (index + photos.length) % photos.length;
     root.dataset.index = String(selected);
     const src = photos[selected], label = shopPhotoPosition(selected, photos.length);
-    if (main.getAttribute('src') !== src) main.src = src;
-    if (dialog.open && full.getAttribute('src') !== src) full.src = src;
-    opener.setAttribute('aria-label', studioText('Enlarge photo', 'تكبير الصورة') + ' · ' + name + ' · ' + label);
+    const example = ServiceQuotes.shopSamplePhoto(product.template, src, lang);
+    const alt = example?.alt || name;
+    function show(img, enlarged) {
+      if (example) {
+        if (enlarged) img.removeAttribute('sizes');
+        else img.sizes = shopGalleryImageSizes;
+        img.srcset = enlarged ? example.full : example.srcset;
+      } else {
+        img.removeAttribute('sizes');
+        img.removeAttribute('srcset');
+      }
+      if (img.getAttribute('src') !== src) img.src = src;
+      img.alt = alt;
+    }
+    main.width = example?.width || 920;
+    main.height = example?.height || 690;
+    show(main, false);
+    if (dialog.open) show(full, true);
+    caption.hidden = !example;
+    opener.setAttribute('aria-label', studioText('Enlarge photo', 'تكبير الصورة') + ' · ' + alt + ' · ' + label);
     for (const text of labels) text.textContent = label;
     thumbs.forEach((thumb, i) => {
       thumb.setAttribute('aria-pressed', String(i === selected));
@@ -61,8 +83,8 @@ function mountShopGallery(root, product) {
     });
   }
   opener.onclick = () => {
-    full.src = photos[selected];
     dialog.showModal();
+    select(selected);
   };
   dialog.querySelector('[data-shop-gallery-close]').onclick = () => dialog.close();
   dialog.onclick = event => { if (event.target === dialog) dialog.close(); };

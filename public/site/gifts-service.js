@@ -2,15 +2,15 @@
 const atelierGifts = {
   'gift-box': {
     description:['Personalise the lid for a welcome gift or a celebration.','أضف لمستك إلى الغطاء لهدية ترحيب أو مناسبة خاصة.'],
-    lettering:['For you','لك']
+    template:'gift-box'
   },
   keychain: {
     description:['Fit initials, a short name or a logo onto the round face.','زيّن الوجه الدائري بحرف أو اسم قصير أو شعار.'],
-    lettering:['N','ن']
+    template:'gift-keyring'
   },
   acrylic: {
     description:['Add a dedication to a piece for a desk or an award presentation.','أضف إهداءً إلى لوحة تُعرض على المكتب أو تُقدّم للتكريم.'],
-    lettering:['Thank you','شكراً']
+    template:'gift-award'
   }
 };
 
@@ -28,8 +28,7 @@ const atelierQuestions = [
 function giftsServicePage() {
   const tr=studioText, ar=lang==='ar', state=serviceBriefState.gifts||{choices:[],notes:'',timeline:'exploring'};
   const card=(code,product)=>`<a class="atelier-product" href="#/builder/${code}">
-    <div class="atelier-product-image"><img src="products/catalogue-${code}.webp" width="600" height="600" loading="lazy" alt="">
-      <span aria-hidden="true" class="atelier-print atelier-print-${code}">${tr(...product.lettering)}</span></div>
+    <div class="atelier-product-image"><img ${shopPhotoAttrs(product,ServiceQuotes.shopImage(product.template),'(max-width:680px) 90vw, 33vw')} width="600" height="450" loading="lazy" alt=""></div>
     <h3>${giftLabel('product',code)}</h3><p>${tr(...product.description)}</p>
     <span class="atelier-link">${tr('Customise this gift','خصّص هذه الهدية')}</span></a>`;
   const sample=tr('Noor','نور'), name=jewelleryState.name;

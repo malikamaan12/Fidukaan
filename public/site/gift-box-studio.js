@@ -87,7 +87,7 @@ function giftBoxCard(sku){
   const t=studioText,Q=ServiceQuotes,p=shopListing(sku),name=giftBoxProductName(p);
   const path=shopDesignPath(sku,null,'box');
   return `<article class="box-item" data-box-sku="${sku}">
-    <a class="box-item-image" href="${path}" aria-label="${esc(t('Personalise ','خصّص ')+name)}"><img src="${esc(shopListingImage(p))}" alt="" loading="lazy" width="400" height="280"></a>
+  <a class="box-item-image" href="${path}" aria-label="${esc(t('Personalise ','خصّص ')+name)}"><img ${shopPhotoAttrs(p, shopListingImage(p), '(max-width: 680px) 45vw, 250px')} alt="" loading="lazy" width="400" height="280"></a>
     <div class="box-item-info"><small>${shopPair(Q.shopGroups[p.group])} ${shopOfferLabel(p)}</small><h3>${esc(name)}</h3>
     <div class="box-item-price">${shopListingPrices(p)}</div>
     <div class="box-item-actions">${p.group==='jewellery'
@@ -100,7 +100,7 @@ function giftBoxLine(line){
   const t=studioText,Q=ServiceQuotes,p=shopLineProduct(line),name=giftBoxProductName(p),priced=shopPricedNecklace(line),rate=Q.shopLineRates(priced),state=shopLineListingState(line);
   const detail=line.uvPlan?[line.uvPlan.text,shopPair(Q.uvFinishes[line.uvPlan.finish])].filter(Boolean).join(' · '):shopDesignSummary(priced);
   return `<article class="box-line" data-box-line="${esc(line.id)}">
-    <img src="${esc(shopListingImage(p))}" width="64" height="64" alt="">
+    <img ${shopPhotoAttrs(p, shopListingImage(p), '64px')} width="64" height="64" alt="">
     <div><strong>${esc(name)}</strong>${detail?`<small dir="auto">${esc(detail)}</small>`:''}${line.note?`<small>${t('Delivery or packing note','ملاحظة التوصيل أو التغليف')} · <bdi dir="auto">${esc(line.note)}</bdi></small>`:''}
     ${state==='unavailable'?'':state==='replaced'?`<a href="${shopDesignPath(p.sku,null,'box')}">${t('Customise the updated product','خصّص المنتج المحدّث')}</a>`:`<a href="${shopDesignPath(p.sku,line.id,'box')}">${t('Edit design','عدّل التصميم')}</a>`}
     ${state==='current'?'':`<small>${shopCatalogueNotice(state)}</small>`}

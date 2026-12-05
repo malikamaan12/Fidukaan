@@ -60,12 +60,8 @@
 .atelier-section-head p { color:#624c58; max-width:42ch; justify-self:end; }
 .atelier-catalogue { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:clamp(17px,2.1vw,35px); }
 .atelier-product { display:block; min-width:0; color:var(--ink); }
-.atelier-product-image { overflow:hidden; position:relative; isolation:isolate; background:#d6b9ac; border-radius:12px; aspect-ratio:1.12; }
+.atelier-product-image { overflow:hidden; position:relative; isolation:isolate; background:#e8e1d6; border-radius:12px; aspect-ratio:1.45; }
 .atelier-product-image img { display:block; width:100%; height:100%; object-fit:cover; transform:scale(1.005); transition:transform .45s cubic-bezier(.22,.65,.3,1); }
-.atelier-print { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); pointer-events:none; white-space:nowrap; color:#685342;
-  font:400 clamp(22px,3.3vw,59px)/1 'Dukaan Names',Georgia,serif; mix-blend-mode:multiply; transition:scale .45s; }
-.atelier-print-keychain { top:62%; font-size:clamp(28px,4.5vw,69px); }
-.atelier-print-acrylic { top:47%; }
 .atelier-product:is(:hover,:focus-visible) .atelier-product-image img { transform:scale(1.045); }
 .atelier-product h3 { font-size:clamp(24px,2.15vw,39px); margin-top:19px; }
 .atelier-product p { color:#654f5a; margin:8px 0 12px; max-width:36ch; font-size:16px; }
@@ -159,7 +155,6 @@
   .atelier-product { display:grid; grid-template-columns:minmax(100px,.7fr) minmax(0,1fr); grid-template-rows:auto auto auto; align-content:center; align-items:center; column-gap:19px; }
   .atelier-product-image { grid-row:1/4; align-self:stretch; aspect-ratio:1; }
   .atelier-product h3 { margin-top:0; align-self:end; }.atelier-product p { margin:4px 0 5px; }.atelier-product .atelier-link { align-self:start; }
-  .atelier-print { font-size:clamp(20px,4.2vw,39px); }.atelier-print-keychain { font-size:clamp(22px,5.3vw,43px); }
   .atelier-neck-stage { aspect-ratio:1.62; }.atelier-neck-tools { bottom:9px; }
   .atelier-neck-editor>p { margin:11px 0 16px; }
   .atelier-brief-pair { grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr); }

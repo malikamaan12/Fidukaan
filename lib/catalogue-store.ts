@@ -1,7 +1,7 @@
 import {CatalogueError} from './catalogue-error';
 import {assignedPath,defaultCategoryPath,readTaxonomy,storedCategoryPath,taxonomyQuery,type CategoryPath,type Taxonomy,type TaxonomyRow} from './catalogue-categories';
 export {CatalogueError} from './catalogue-error';
-import {isShopItem,shopImage,shopItems} from './shop-catalogue';
+import {currentShopDescription,isShopItem,shopImage,shopItems} from './shop-catalogue';
 import {normalizeNecklaceOptions, type NecklaceOptions} from './necklace-custom';
 import {chainStyles} from './necklace-options';
 import {catalogueChainCounts,parseStockEdits,parseThresholdEdits,recordStockDrops,stockWrites,thresholdWrite,type ThresholdEdit} from './chain-inventory';
@@ -52,11 +52,12 @@ export const customerProduct = (p:Product) => {
   const visible=options===p.necklaceOptions?publicFields:{...publicFields,necklaceOptions:options};
   return p.salePrice===null?visible:{...visible,regularUnit:p.unit,unit:sellingPrice(p)};
 };
-function storedProduct(row:Row):Product {
+function storedProduct(row:Row, current=false):Product {
   const path=(key:string|null)=>key?cataloguePhotoPrefix+key:shopImage(row.template);
   const image=path(row.image_key), extra:(string|null)[]=JSON.parse(row.extra_images||'[]');
+  const saved=[row.description_en,row.description_ar];
   return {sku:row.sku,template:row.template,group:shopItems[row.template].group,...storedCategoryPath(row.template,row.category_path),
-    name:[row.name_en,row.name_ar],description:[row.description_en,row.description_ar],
+    name:[row.name_en,row.name_ar],description:current?currentShopDescription(row.sku,row.template,saved):saved,
     unit:row.unit_minor/100,salePrice:row.sale_price_minor==null?null:row.sale_price_minor/100,clearance:!!row.clearance,
     setup:row.setup_minor/100,active:!!row.active,
     ...(row.chain_thresholds?{chainAlertThresholds:JSON.parse(row.chain_thresholds)}:{}),
@@ -66,7 +67,7 @@ function storedProduct(row:Row):Product {
 }
 function productMap(rows:Row[]) {
   const list = new Map(templateProducts().map(p=>[p.sku,p]));
-  for (const row of rows) list.set(row.sku_key,storedProduct(row));
+  for (const row of rows) list.set(row.sku_key,storedProduct(row,true));
   return list;
 }
 export async function currentCatalogue(db:D1Database,admin=false) {
@@ -81,7 +82,7 @@ export async function catalogueWithTaxonomy(db:D1Database,admin=false) {
 export async function activeProduct(db:D1Database,sku:string) {
   const key=sku.toLowerCase();
   const row=await db.prepare('SELECT * FROM shop_product_versions WHERE sku_key=? ORDER BY revision DESC LIMIT 1').bind(key).first<Row>();
-  const product=row ? storedProduct(row) : templateProduct(key);
+  const product=row ? storedProduct(row,true) : templateProduct(key);
   return product?.active ? product : null;
 }
 

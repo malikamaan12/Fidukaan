@@ -69,7 +69,7 @@ function refreshMakerProducts(root){
 
 function makerOpening(){
   const tr=studioText,pieces=makerPieces();
-  const covers={gifts:'shop-media/box-cobalt.webp',jewellery:'products/name-necklace.webp',decor:'shop-media/wall-piece.webp',uv:'shop-media/uv-collection.webp',print:'shop-media/desk-organiser.webp'};
+  const covers={gifts:'shop-media/box-cobalt.webp',jewellery:'name-necklace',decor:'wall-piece',uv:'shop-media/uv-collection.webp',print:'desk-organiser'};
   const first=pieces[0], number=n=>new Intl.NumberFormat(lang==='ar'?'ar-QA-u-nu-arab':'en').format(n);
   return `<header class="maker-opening" data-maker-opening>
     ${studioNavigation('#/shop/bag',tr('Quote bag','سلّة عرض السعر'))}
@@ -107,7 +107,10 @@ function makerOpening(){
   <section class="maker-collections" aria-labelledby="maker-collections-title"><div class="studio-shell">
     <h2 id="maker-collections-title">${tr('Shop by collection','تسوّق حسب المجموعة')}</h2>
     <nav class="maker-collection-links" aria-labelledby="maker-collections-title">
-      ${Object.entries(covers).map(([group,cover])=>`<a href="#/shop/collection/${group}"><span class="maker-collection-cover"><img src="${cover}" width="112" height="112" alt="" loading="lazy"></span><strong>${studioPair(ServiceQuotes.shopGroups[group])}</strong><span class="maker-diagonal" aria-hidden="true">↗</span></a>`).join('')}
+      ${Object.entries(covers).map(([group,cover])=>{
+        const attrs=ServiceQuotes.isShopItem(cover)?shopPhotoAttrs({template:cover},ServiceQuotes.shopImage(cover),'112px'):'src="'+esc(cover)+'"';
+        return `<a href="#/shop/collection/${group}"><span class="maker-collection-cover"><img ${attrs} width="112" height="112" alt="" loading="lazy"></span><strong>${studioPair(ServiceQuotes.shopGroups[group])}</strong><span class="maker-diagonal" aria-hidden="true">↗</span></a>`;
+      }).join('')}
     </nav>
   </div></section></header>`;
 }

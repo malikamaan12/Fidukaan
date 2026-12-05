@@ -1,5 +1,5 @@
 import {currentCatalogue,customerProduct} from './catalogue-store';
-import {shopGroups} from './shop-catalogue';
+import {shopCardDescription,shopGroups,shopSamplePhoto} from './shop-catalogue';
 import {shopListingSample} from './shop-bag';
 import shell from '../public/site/index.html?raw';
 
@@ -23,7 +23,9 @@ export async function shopIndex(request:Request,db:D1Database|undefined,locale:s
   const pieces=products.filter(p=>!group||p.group===group).map(p=>{
     const amount=shopListingSample(p,locale);
     const url='/p/'+encodeURIComponent(p.sku)+'?lang='+locale;
-    return '<article class="shop-card"><a href="'+url+'"><img width="310" height="227" loading="lazy" src="'+htmlEscape(new URL(p.image,origin+'/site/').href)+'" alt=""><h2>'+htmlEscape(p.name[i])+'</h2><p>'+htmlEscape(p.description[i])+'</p>'+(amount?'<bdi>'+format.format(amount.unit+amount.setup)+'</bdi>':'')+'</a></article>';
+    const photo=shopSamplePhoto(p.template,p.image,locale);
+    const responsive=photo?' srcset="'+htmlEscape(photo.srcset)+'" sizes="(max-width:850px) 48vw, (max-width:1500px) 31vw, 460px"':'';
+    return '<article class="shop-card"><a href="'+url+'"><img width="310" height="227" loading="lazy" src="'+htmlEscape(new URL(p.image,origin+'/site/').href)+'"'+responsive+' alt=""><h2>'+htmlEscape(p.name[i])+'</h2><p class="shop-card-description">'+htmlEscape(shopCardDescription(p,locale))+'</p>'+(amount?'<bdi>'+format.format(amount.unit+amount.setup)+'</bdi>':'')+'</a></article>';
   });
   const nav=Object.entries(groups).map(([key,value])=>'<a href="/'+locale+'/shop/collection/'+key+'">'+htmlEscape(value[i])+'</a>').join(' ');
   const fallback='<main class="shop-wrap" id="main-content"><a href="/'+locale+'/shop">'+t('All products','كل المنتجات')+'</a><h1>'+htmlEscape(title)+'</h1><p>'+description+'</p><nav class="shop-filter">'+nav+'</nav><div class="shop-grid">'+pieces.join('')+'</div></main>';

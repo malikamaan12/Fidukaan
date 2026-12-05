@@ -7,9 +7,8 @@ const collectionEditions = {
     studio: '#/service/uv-printing', link: ['Explore UV printing','استكشف طباعة UV']
   },
   print: {
-    image: 'shop-media/desk-organiser.webp',
+    coverSku: 'desk-organiser',
     description: ['Shape a desk organiser, engrave a nameplate or put a design on both sides of a key tag. Check the dimensions in 3D.', 'صمّم منظّم مكتب أو احفر اسماً على لوحة أو زيّن وجهَي ميدالية مفاتيح. عاين الأبعاد ثلاثية الأبعاد قبل الطلب.'],
-    alt: ['A terracotta fluted pen holder on a gridded print bed', 'حامل أقلام طينيّ اللون ذو أخاديد على منصّة طباعة مدرّجة'],
     studio: '#/service/3d-printing/model', link: ['Open the 3D builder','افتح المصمّم ثلاثي الأبعاد']
   },
   gifts: {
@@ -19,15 +18,13 @@ const collectionEditions = {
     studio: '#/builder', link: ['Open the gift studio','افتح استوديو الهدايا']
   },
   jewellery: {
-    image: 'products/name-necklace.webp',
+    coverSku: 'name-necklace',
     description: ['Design your name in English, Arabic or both. Compare lettering and chains in 3D, then try the necklace on.', 'صمّم اسمك بالعربية أو الإنجليزية أو باللغتين معاً. قارن الخطوط والسلاسل في المعاينة ثلاثية الأبعاد ثم جرّب القلادة.'],
-    alt: ['Gold name pendant with its chain on midnight blue', 'تعليقة اسم ذهبية مع سلسلتها على خلفية زرقاء داكنة'],
     studio: '#/jewellery', link: ['Design a name necklace','صمّم قلادة باسمك']
   },
   decor: {
-    image: 'shop-media/wall-piece.webp',
+    coverSku: 'wall-piece',
     description: ['Choose a sculptural piece for a shelf, wall or desk. Set the dimensions and finish to suit your space.', 'اختر قطعة فنيّة للرف أو الجدار أو المكتب. حدّد أبعادها وتشطيبها بما يلائم مساحتك.'],
-    alt: ['An oak sculptural loop against warm plaster', 'قطعة منحوتة من خشب البلّوط أمام جدار بلون دافئ'],
     studio: '#/service/decor', link: ['Explore the decor studio','استكشف استوديو الديكور']
   }
 };
@@ -78,12 +75,15 @@ function collectionOpening(group) {
   const browse=label=>`<button class="shop-btn edition-browse" type="button" data-shop-browse>${label}<span aria-hidden="true">↓</span></button>`;
   if(edition) {
     const name=shopPair(ServiceQuotes.shopGroups[group]);
+    const source=edition.coverSku?ServiceQuotes.shopImage(edition.coverSku):edition.image;
+    const cover=edition.coverSku?ServiceQuotes.shopSamplePhoto(edition.coverSku,source,lang):null;
+    const attrs=cover?shopPhotoAttrs({template:edition.coverSku},source,'(max-width:680px) 100vw, 55vw'):'src="'+esc(source)+'"';
     return `${shopBreadcrumbs([['#/shop',tr('All products','كل المنتجات')]])}
       <header class="collection-cover shop-collection-head" data-edition="${group}">
         <div class="collection-copy"><h1>${esc(name)}</h1><p>${studioPair(edition.description)}</p>
           <div class="edition-actions">${browse(tr('Browse pieces','تصفّح القطع'))}
             <a class="edition-link" href="${edition.studio}">${studioPair(edition.link)} <span aria-hidden="true">↗</span></a></div></div>
-        <figure class="collection-photo" data-collection-photo><img src="${edition.image}" alt="${studioPair(edition.alt)}" width="900" height="650" fetchpriority="high"></figure>
+        <figure class="collection-photo" data-collection-photo><img ${attrs} alt="${esc(cover?cover.alt:studioPair(edition.alt))}" width="900" height="650" fetchpriority="high"></figure>
       </header>`;
   }
   // Two live pieces give the shop a different entry from the shoppable home photograph.
@@ -100,7 +100,7 @@ function collectionOpening(group) {
         <a class="edition-link" href="${boxPath}">${tr('Build a gift box','كوّن صندوق هدايا')} <span aria-hidden="true">↗</span></a></div></div>
     <div class="shop-edition-pieces">${features.length?features.map(product=>`
       <a class="edition-piece" href="#/shop/${encodeURIComponent(product.sku)}" data-edition="${product.group}">
-        <img src="${esc(shopListingImage(product))}" alt="" width="520" height="460" decoding="async">
+        <img ${shopPhotoAttrs(product,shopListingImage(product),'(max-width:680px) 45vw, 370px')} alt="" width="520" height="460" decoding="async">
         <span><bdi>${esc(shopPair(product.name))}</bdi><i aria-hidden="true">↗</i></span>
       </a>`).join(''):'<img src="shop-media/storefront-collection.webp" alt="" width="800" height="600">'}</div>
   </header>`;
