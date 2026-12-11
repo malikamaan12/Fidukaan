@@ -25,11 +25,11 @@ function studioHomeLink(className) {
   </a>`;
 }
 
-function studioNavigation(projectHref='#/contact',projectLabel=t().navContact) {
+function studioNavigation(projectHref='#/contact',projectLabel=t().navContact,search='') {
   const labels = t();
   return `<nav class="studio-nav" aria-label="${studioText('Main navigation', 'التنقل الرئيسي')}">
-    ${studioHomeLink('studio-wordmark')}
-    <div class="studio-nav-actions"><a class="shop-nav-link" href="#/shop">${studioText('Shop','المتجر')}</a>
+    ${studioHomeLink('studio-wordmark')}${search}
+    <div class="studio-nav-actions">${search?'':`<a class="shop-nav-link" href="#/shop">${studioText('Shop','المتجر')}</a>`}
       <button type="button" class="studio-lang" id="language" lang="${lang === 'ar' ? 'en' : 'ar'}">${studioText('العربية','English')}</button>
       <a class="studio-project" href="${projectHref}" aria-label="${projectLabel}">${projectHref==='#/shop/bag'?`<span class="bag-full-label">${projectLabel}</span><span class="bag-short-label">${studioText('Bag','السلّة')}</span><span data-shop-badge></span>`:projectLabel}</a>
       <details class="studio-menu">

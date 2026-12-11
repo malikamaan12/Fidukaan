@@ -52,7 +52,7 @@ const studioAccess=(()=>{
   function heading(){
     const route=location.hash;
     if(route==='#/services'||route==='#/approach')return document.querySelector(route==='#/services'?'#services h2':'#approach h2');
-    return document.querySelector('#app h1:not([hidden])')||document.querySelector('#app main:not([role="status"])');
+    return document.querySelector('#app .market-results-title[aria-level="1"]')||document.querySelector('#app h1:not([hidden])')||document.querySelector('#app main:not([role="status"])');
   }
   function focusOn(element,scroll=false){
     if(!element)return false;

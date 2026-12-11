@@ -36,7 +36,7 @@ def mixed(browser,base,messages,language,headers,artifacts,locale):
         p.locator('[data-shop-browse]').click()
         p.locator('#shop-search').fill('خَشَب' if ar else 'wood');assert 0<p.locator('.shop-card').count()<19
         p.locator('#shop-search').fill('')
-        filters=p.get_by_role('button',name='التصفية والترتيب' if ar else 'Filters and sort')
+        filters=p.locator('.shop-filter-toggle')
         if filters.is_visible() and filters.get_attribute('aria-expanded')=='false':filters.click()
         p.locator('#shop-sort').select_option('high')
         order=p.locator('.shop-card a').evaluate_all("a=>a.map(x=>ServiceQuotes.shopItems[x.hash.split('/').pop()].unit)")

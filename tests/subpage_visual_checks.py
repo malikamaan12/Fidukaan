@@ -93,6 +93,21 @@ def partner_dashboard(page, base, locale, folder):
     expect(page.locator('[data-partner-tab=payouts]')).to_have_attribute('aria-selected','true')
 
 
+def marketplace_preview(page):
+    card=page.locator('.shop-card[data-shop-sku="name-necklace"]')
+    button=card.locator('[data-market-quick]')
+    button.click()
+    dialog=page.locator('dialog.market-preview')
+    expect(dialog).to_be_visible()
+    expect(dialog.locator('h2')).to_have_text(card.locator('h3').inner_text())
+    expect(dialog.locator('[data-shop-one-piece]')).to_have_text(card.locator('[data-shop-one-piece]').inner_text())
+    expect(dialog.locator('.market-primary')).to_have_attribute('href','#/shop/name-necklace/customise')
+    dialog.locator('img').evaluate('img => img.decode()')
+    page.keyboard.press('Escape')
+    expect(dialog).to_be_hidden()
+    expect(button).to_be_focused()
+
+
 def shopping(browser, base, locale, width, folder, full):
     context=browser.new_context(viewport={'width':width,'height':860},locale='ar-QA' if locale=='ar' else 'en-GB',
         is_mobile=width<700,has_touch=width<700,reduced_motion='reduce' if width<700 else 'no-preference')
@@ -108,6 +123,7 @@ def shopping(browser, base, locale, width, folder, full):
         page.locator('#shop-search').fill('acrylic')
         assert 0 < page.locator('.shop-card').count() < 19
         page.locator('#shop-search').fill('')
+        marketplace_preview(page)
         for group in (COLLECTIONS if full else ['decor']):
             retrieve(page,base,locale,'shop/collection/'+group,'.collection-cover h1',folder)
             expect(page.locator('.collection-photo img')).to_be_visible()

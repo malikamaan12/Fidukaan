@@ -72,36 +72,31 @@ function bindCollectionPhoto(frame) {
 
 function collectionOpening(group) {
   const tr=studioText, edition=collectionEditions[group];
-  const browse=label=>`<button class="shop-btn edition-browse" type="button" data-shop-browse>${label}<span aria-hidden="true">↓</span></button>`;
+  const browse=label=>`<button class="edition-browse" type="button" data-shop-browse>${label}</button>`;
   if(edition) {
     const name=shopPair(ServiceQuotes.shopGroups[group]);
     const source=edition.coverSku?ServiceQuotes.shopImage(edition.coverSku):edition.image;
     const cover=edition.coverSku?ServiceQuotes.shopSamplePhoto(edition.coverSku,source,lang):null;
     const attrs=cover?shopPhotoAttrs({template:edition.coverSku},source,'(max-width:680px) 100vw, 55vw'):'src="'+esc(source)+'"';
-    return `${shopBreadcrumbs([['#/shop',tr('All products','كل المنتجات')]])}
-      <header class="collection-cover shop-collection-head" data-edition="${group}">
-        <div class="collection-copy"><h1>${esc(name)}</h1><p>${studioPair(edition.description)}</p>
-          <div class="edition-actions">${browse(tr('Browse pieces','تصفّح القطع'))}
-            <a class="edition-link" href="${edition.studio}">${studioPair(edition.link)} <span aria-hidden="true">↗</span></a></div></div>
-        <figure class="collection-photo" data-collection-photo><img ${attrs} alt="${esc(cover?cover.alt:studioPair(edition.alt))}" width="900" height="650" fetchpriority="high"></figure>
-      </header>`;
+    return `<header class="collection-cover shop-collection-head market-collection-cover" data-edition="${group}">
+      <div class="collection-copy"><h1>${esc(name)}</h1><p>${studioPair(edition.description)}</p>
+        <div class="edition-actions">${browse(tr('Browse pieces','تصفّح القطع'))}
+          <a class="edition-link" href="${edition.studio}">${studioPair(edition.link)}</a></div></div>
+      <figure class="collection-photo" data-collection-photo><img ${attrs} alt="${esc(cover?cover.alt:studioPair(edition.alt))}" width="900" height="650" fetchpriority="high"></figure>
+    </header>`;
   }
-  // Two live pieces give the shop a different entry from the shoppable home photograph.
-  const available=shopFeatured().map(shopListing),features=[];
-  for(const group of ['print','jewellery','decor','gifts','uv']){
-    const product=available.find(item=>item.group===group);
-    if(product)features.push(product);
-    if(features.length===2)break;
-  }
-  return `<header class="shop-hero shop-cover shop-edition">
-    <div class="shop-edition-copy"><h1>${tr('The Dukaan','متجر')} <em>${tr('shop','دكان')}</em></h1>
-      <p>${tr('Personalise gifts, prints and decor in Qatar. Collect your designs in one bag and request a single quote.','خصّص هدايا ومطبوعات وقطع ديكور في قطر. اجمع تصاميمك في سلّة واحدة واطلب لها عرض سعر واحداً.')}</p>
-      <div class="edition-actions">${browse(tr('Browse the collections','تصفّح المجموعات'))}
-        <a class="edition-link" href="${boxPath}">${tr('Build a gift box','كوّن صندوق هدايا')} <span aria-hidden="true">↗</span></a></div></div>
-    <div class="shop-edition-pieces">${features.length?features.map(product=>`
-      <a class="edition-piece" href="#/shop/${encodeURIComponent(product.sku)}" data-edition="${product.group}">
-        <img ${shopPhotoAttrs(product,shopListingImage(product),'(max-width:680px) 45vw, 370px')} alt="" width="520" height="460" decoding="async">
-        <span><bdi>${esc(shopPair(product.name))}</bdi><i aria-hidden="true">↗</i></span>
-      </a>`).join(''):'<img src="shop-media/storefront-collection.webp" alt="" width="800" height="600">'}</div>
+  return `<header class="shop-cover market-display">
+    <div class="market-banner" data-market-banner>
+      <div class="market-banner-copy">
+        <h1>${tr('Gifts, made','هدايا من')} <em>${tr('personal.','تصميمك.')}</em></h1>
+        <p>${tr('Choose your pieces and preview your gift box in 3D.','اختر قطعك وعاين صندوق هداياك بالأبعاد الثلاثة.')}</p>
+      </div>
+      <div class="market-banner-actions"><a class="market-primary" href="${boxPath}">${tr('Build a gift box','كوّن صندوق هدايا')}</a>
+        ${browse(tr('Shop all products','تصفّح كل المنتجات'))}</div>
+      <div class="market-stage" aria-hidden="true"><span class="market-orbit"></span><span class="market-shadow"></span>
+        <img src="shop-media/marketplace/gift-box-studio-900.webp" srcset="shop-media/marketplace/gift-box-studio-480.webp 480w, shop-media/marketplace/gift-box-studio-900.webp 900w" sizes="(max-width:650px) 47vw, (max-width:1100px) 43vw, 535px" width="900" height="675" alt="" fetchpriority="high" draggable="false">
+      </div>
+    </div>
+    <div class="market-features" data-market-features>${marketFeatureCards()}</div>
   </header>`;
 }

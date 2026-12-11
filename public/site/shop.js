@@ -135,13 +135,18 @@ function mountShopShare(root,listing){
     }
   };
 }
-function shopCard(sku){
+function shopCard(sku, mode='standard'){
   const Q=ServiceQuotes,p=shopListing(sku),t=studioText;
   if(!p)return '';
-  return `<article class="shop-card" data-shop-sku="${esc(p.sku)}" data-shop-featured="${p.featured}" data-shop-sale="${shopOnSale(p)}" data-shop-clearance="${p.clearance===true}"><a href="#/shop/${encodeURIComponent(p.sku)}">
-    <span class="shop-card-picture"><img ${shopPhotoAttrs(p, shopListingImage(p), '(max-width: 850px) 48vw, (max-width: 1500px) 31vw, 460px')} alt="" loading="lazy" width="620" height="454"><i aria-hidden="true">↗</i></span>
-    <div><small class="shop-card-meta">${shopPair(Q.shopGroups[p.group])}${p.featured?`<span class="shop-card-pick">${t('Featured','مختارات دكان')}</span>`:''}${shopOfferLabel(p)}</small>
-      <h3>${esc(shopPair(p.name))}</h3><p class="shop-card-description">${esc(Q.shopCardDescription(p,lang))}</p>${shopListingPrices(p)}</div></a></article>`;
+  const browse=mode==='browse', name=shopPair(p.name), image=shopListingImage(p);
+  const quick=browse?`<button type="button" class="market-quick" data-market-quick="${esc(p.sku)}" aria-haspopup="dialog" aria-label="${esc(t('Quick view','معاينة سريعة')+' · '+name)}"><i class="market-eye" aria-hidden="true"></i></button>`:'';
+  const sizes=browse?'(max-width: 680px) 46vw, (max-width: 1050px) 31vw, (max-width: 1430px) 26vw, 320px':'(max-width: 850px) 48vw, 31vw';
+  return `<article class="shop-card" ${browse?'data-market-tilt ':''}data-shop-sku="${esc(p.sku)}" data-shop-featured="${p.featured}" data-shop-sale="${shopOnSale(p)}" data-shop-clearance="${p.clearance===true}"><div class="shop-card-face">
+    <a href="#/shop/${encodeURIComponent(p.sku)}">
+      <span class="shop-card-picture"><img ${shopPhotoAttrs(p,image,sizes)} alt="" loading="lazy" width="620" height="454">${browse?'':'<i aria-hidden="true">↗</i>'}</span>
+      <div><small class="shop-card-meta">${shopPair(Q.shopGroups[p.group])}${p.featured?`<span class="shop-card-pick">${t('Featured','مختارات دكان')}</span>`:''}${shopOfferLabel(p)}</small>
+        <h3>${esc(name)}</h3><p class="shop-card-description">${esc(Q.shopCardDescription(p,lang))}</p>${shopListingPrices(p)}</div>
+    </a>${quick}</div></article>`;
 }
 function shopClassificationDetails(listing){
   const t=studioText;
@@ -161,29 +166,41 @@ function shopProduct(sku){
     ${p.group==='jewellery'?'':`<form class="shop-buy"><h2>${t('Request the catalogue version','اطلب نسخة الكتالوج')}</h2><label>${t('Quantity','الكمية')}<input name="quantity" inputmode="numeric" value="1" maxlength="5" required></label><label>${t('Delivery or packing notes (optional)','ملاحظات التوصيل أو التغليف (اختياري)')}<input name="note" dir="auto" maxlength="240"></label><button class="shop-btn light" type="submit">${t('Add to quote bag','أضف إلى سلّة عرض السعر')}</button><p class="shop-status" role="status"></p></form>`}</div></section>${relatedPieces(listing)}`;
 }
 function shopCatalogue(group){
-  const Q=ServiceQuotes,t=studioText;
-  const collection=shopListings().filter(p=>!group||p.group===group);
-  const canFilter=shopFeaturedOnly||collection.some(p=>p.featured);
-  return `${collectionOpening(group)}
-    <section id="shop-collections" class="shop-collection" tabindex="-1"><nav class="shop-filter" aria-label="${t('Product collections','مجموعات المنتجات')}">${[['',t('All products','كل المنتجات')],...shopGroupOrder.map(k=>[k,shopPair(Q.shopGroups[k])])].map(([k,v])=>`<a ${k===(group||'')?'aria-current="page"':''} href="#/shop${k?'/collection/'+k:''}">${v}</a>`).join('')}</nav>
-    <button type="button" class="shop-filter-toggle" aria-expanded="false" aria-controls="catalogue-tools">${t('Filters and sort','التصفية والترتيب')}</button>
-    <div id="catalogue-tools" class="shop-tools${canFilter?' shop-tools-featured':''}"><label class="shop-search-field">${t('Find a product','ابحث عن منتج')}<input type="search" id="shop-search" value="${esc(shopSearch)}" placeholder="${t('Name, material or product type','الاسم أو الخامة أو نوع المنتج')}"></label>
-      <div class="shop-price-filter"><label for="shop-max-price">${t('Max. base price per piece (QAR)','أقصى سعر أساسي للقطعة (ر.ق)')}</label><div class="shop-price-control"><input id="shop-max-price" type="text" inputmode="decimal" autocomplete="off" maxlength="24" dir="auto" value="${esc(shopMaxPrice)}" placeholder="${t('Any price','أي سعر')}"><button type="button" data-shop-price-clear aria-label="${t('Clear maximum price','مسح الحد الأقصى للسعر')}" hidden>×</button></div></div>
-      <label>${t('Sort by','الترتيب حسب')}<select id="shop-sort">${shopOption({featured:['Featured','مختارات'],price:['Price, low to high','السعر من الأقل'],high:['Price, high to low','السعر من الأعلى'],name:['Product name','اسم المنتج']},shopSort)}</select></label>
-      <template data-shop-category-controls><div class="shop-category-filters">
-        <label for="shop-category">${t('Category','الفئة')}<select id="shop-category" data-shop-category></select></label>
-        <label for="shop-subcategory">${t('Subcategory','الفئة الفرعية')}<select id="shop-subcategory" data-shop-subcategory disabled></select></label>
-      </div></template>
-      <div class="shop-offer-filters" role="group" aria-label="${t('Filter products','تصفية المنتجات')}">
-        ${canFilter?`<label class="shop-picks-filter"><input type="checkbox" id="shop-featured-only" ${shopFeaturedOnly?'checked':''}>${t('Featured only','مختارات دكان فقط')}</label>`:''}
-        <label class="shop-picks-filter"><input type="checkbox" id="shop-sale-only" ${shopSaleOnly?'checked':''}>${t('Sale','التخفيضات')}</label>
-        <label class="shop-picks-filter"><input type="checkbox" id="shop-clearance-only" ${shopClearanceOnly?'checked':''}>${t('Clearance','التصفية')}</label>
-      </div></div>
-    <p class="shop-count" role="status" aria-atomic="true"></p><button type="button" class="shop-results-reset" data-shop-results-reset hidden></button><div class="shop-grid"></div></section>
-    <div class="shop-bespoke"><h2>${t('Have your own design?','لديك تصميم خاص؟')}</h2><a href="#/service/3d-printing/model">${t('Upload a 3D model','ارفع نموذجاً ثلاثي الأبعاد')} ↗</a><a href="#/contact/uv-printing">${t('Request a custom UV format','اطلب مقاساً خاصاً لطباعة UV')} ↗</a><a href="#/service/gifts">${t('Explore bespoke gifts','استكشف الهدايا المخصّصة')} ↗</a></div>`;
+  const t=studioText;
+  const title=group?t('Products in this collection','منتجات المجموعة'):t('All products','كل المنتجات');
+  return `<nav class="shop-filter market-categories" aria-label="${t('Product collections','مجموعات المنتجات')}">${marketCategoryLinks(group)}</nav>
+    ${collectionOpening(group)}
+    <section id="shop-collections" class="shop-collection market-catalogue" tabindex="-1" aria-labelledby="market-results-title">
+      <div class="market-toolbar">
+        <div class="market-heading"><h2 class="market-results-title" id="market-results-title" tabindex="-1">${title}</h2><p class="shop-count" role="status" aria-atomic="true"></p></div>
+        <div class="market-result-controls">
+          <button type="button" class="shop-filter-toggle" aria-expanded="false" aria-controls="catalogue-tools">${t('Filters','التصفية')}</button>
+          <label class="market-sort">${t('Sort by','الترتيب حسب')}<select id="shop-sort">${shopOption({featured:['Featured','مختارات'],price:['Base price, low to high','السعر الأساسي تصاعدياً'],high:['Base price, high to low','السعر الأساسي تنازلياً'],name:['Product name','اسم المنتج']},shopSort)}</select></label>
+        </div>
+      </div>
+      <div class="market-results-layout">
+        <aside id="catalogue-tools" class="shop-tools market-facets" aria-label="${t('Product filters','تصفية المنتجات')}">
+          <h3>${t('Filters','التصفية')}</h3>
+          <template data-shop-category-controls><div class="shop-category-filters">
+            <label for="shop-category">${t('Category','الفئة')}<select id="shop-category" data-shop-category></select></label>
+            <label for="shop-subcategory">${t('Subcategory','الفئة الفرعية')}<select id="shop-subcategory" data-shop-subcategory disabled></select></label>
+          </div></template>
+          <div class="shop-price-filter"><label for="shop-max-price">${t('Max. base price per piece (QAR)','أقصى سعر أساسي للقطعة (ر.ق)')}</label><div class="shop-price-control"><input id="shop-max-price" type="text" inputmode="decimal" autocomplete="off" maxlength="24" dir="auto" value="${esc(shopMaxPrice)}" placeholder="${t('Any price','أي سعر')}"><button type="button" data-shop-price-clear aria-label="${t('Clear maximum price','مسح الحد الأقصى للسعر')}" hidden>×</button></div></div>
+          <div class="shop-offer-filters" role="group" aria-label="${t('Filter products','تصفية المنتجات')}">
+            <label class="shop-picks-filter"><input type="checkbox" id="shop-featured-only" ${shopFeaturedOnly?'checked':''}>${t('Featured only','مختارات دكان فقط')}</label>
+            <label class="shop-picks-filter"><input type="checkbox" id="shop-sale-only" ${shopSaleOnly?'checked':''}>${t('Sale','التخفيضات')}</label>
+            <label class="shop-picks-filter"><input type="checkbox" id="shop-clearance-only" ${shopClearanceOnly?'checked':''}>${t('Clearance','التصفية')}</label>
+          </div>
+        </aside>
+        <div class="market-products"><button type="button" class="shop-results-reset" data-shop-results-reset hidden></button><div class="shop-grid"></div></div>
+      </div>
+      <dialog class="market-preview" aria-labelledby="market-preview-title"></dialog>
+    </section>
+    <div class="shop-bespoke"><h2>${t('Have your own design?','لديك تصميم خاص؟')}</h2><a href="#/service/3d-printing/model">${t('Upload a 3D model','ارفع نموذجاً ثلاثي الأبعاد')}</a><a href="#/contact/uv-printing">${t('Request a custom UV format','اطلب مقاساً خاصاً لطباعة UV')}</a><a href="#/service/gifts">${t('Explore bespoke gifts','استكشف الهدايا المخصّصة')}</a></div>`;
 }
 function shopPage(parts){
   const Q=ServiceQuotes,t=studioText,slug=parts[0],group=parts[1];
+  const browse=!slug||slug==='collection'&&Object.hasOwn(Q.shopGroups,group);
   let main;
   if(slug==='build-a-box'){
     if(parts[1]==='design'&&shopListing(parts[2])){
@@ -195,10 +212,10 @@ function shopPage(parts){
   const listing=shopListing(slug);
   if(listing&&parts[1]==='customise'&&listing.group!=='uv')return `<div data-shop data-shop-designer>${studioNavigation('#/shop/bag',t('Quote bag','سلّة عرض السعر'))}<p class="shop-wrap" role="status">${t('Opening your design…','جارٍ فتح تصميمك…')}</p></div>`;
   if(slug==='bag')main=`${shopBreadcrumbs([['#/shop',t('Continue shopping','متابعة التسوّق')]])}<header class="shop-collection-head bag-heading"><h1>${t('Your quote bag','سلّة عرض السعر')}</h1></header><div data-bag-body aria-live="polite"></div>`;
-  else if(!slug||slug==='collection'&&Object.hasOwn(Q.shopGroups,group))main=shopCatalogue(group);
+  else if(browse)main=shopCatalogue(group);
   else if(listing)main=shopProduct(slug);
   else main=`<h1>${t('Product unavailable','المنتج غير متاح')}</h1><a class="shop-btn" href="#/shop">${t('Browse the shop','تصفّح المتجر')}</a>`;
-  return `<main class="shop-shell storefront-pages" data-shop>${studioNavigation('#/shop/bag',t('Quote bag','سلّة عرض السعر'))}<div class="shop-wrap">${main}</div>${footer()}</main>`;
+  return `<main class="shop-shell storefront-pages${browse?' marketplace':''}" data-shop>${studioNavigation('#/shop/bag',t('Quote bag','سلّة عرض السعر'),browse?marketSearch(group):'')}<div class="shop-wrap">${main}</div>${footer()}</main>`;
 }
 function mountShop(host,parts){
   const Q=ServiceQuotes,t=studioText,[slug,group]=parts;
@@ -213,6 +230,9 @@ function mountShop(host,parts){
   const releaseGallery=gallery?mountShopGallery(gallery,shopListing(slug)):null;
   const share=$('[data-shop-share]');if(share)mountShopShare(share,shopListing(slug));
   const grid=$('#shop-collections .shop-grid'),cards=new Map();
+  const titleslot=$('.market-results-title'), browseTitle=titleslot?.textContent;
+  const preview=grid?mountMarketPreview(host):null;
+  const releaseDepth=grid?mountMarketDepth(host):null;
   function updateCards(shown){
     const wanted=new Set(shown);
     for(const [sku,card] of cards){
@@ -220,7 +240,7 @@ function mountShop(host,parts){
     }
     let previous=null;
     for(const sku of shown){
-      const html=shopCard(sku);
+      const html=shopCard(sku,'browse');
       let card=cards.get(sku);
       if(!card||card.html!==html){
         const template=document.createElement('template');
@@ -237,7 +257,13 @@ function mountShop(host,parts){
   function catalogue(){
     const ceiling=shopPriceCeiling(shopMaxPrice),invalidPrice=Number.isNaN(ceiling);
     const query=shopSearchText(shopSearch).split(/\s+/).filter(Boolean);
+    const searching=query.length>0;
+    $('.market-display,.market-collection-cover').hidden=searching;
+    titleslot.setAttribute('aria-level',searching?'1':'2');
+    const title=searching?t('Search results','نتائج البحث'):browseTitle;
+    if(titleslot.textContent!==title)titleslot.textContent=title;
     const collection=shopFeatured().map(shopListing).filter(p=>!group||group===p.group);
+    $('#shop-featured-only').parentElement.hidden=!shopFeaturedOnly&&!collection.some(p=>p.featured);
     if(shopFilterCollection!==(group||'')){
       if(shopCategory&&!collection.some(p=>p.categoryId===shopCategory.id))shopCategory=null;
       if(shopSubcategory&&!collection.some(p=>p.categoryId===shopCategory?.id&&p.subcategoryId===shopSubcategory.id))shopSubcategory=null;
@@ -278,7 +304,7 @@ function mountShop(host,parts){
     const position=focused?Array.prototype.indexOf.call(grid.children,focused):-1;
     updateCards(shown);
     const filters=Number(!!query.length)+Number(shopFeaturedOnly)+Number(shopSaleOnly)+Number(shopClearanceOnly)+Number(ceiling!==null)+Number(!!shopCategoryId);
-    const hideReset=!filters||(!!shown.length&&!shopCategoryId);
+    const hideReset=!filters;
     if(hideReset&&document.activeElement===reset)$('#shop-search').focus({preventScroll:true});
     reset.hidden=hideReset;
     const limit=$('#shop-max-price'),priceError=t('Enter a price of zero or more with up to two decimal places.','أدخل سعراً يساوي صفراً أو أكثر وبمنزلتين عشريتين كحد أقصى.');
@@ -319,8 +345,14 @@ function mountShop(host,parts){
   }
   if($('#shop-search')){
     const filterToggle=$('.shop-filter-toggle');
-    filterToggle.onclick=()=>filterToggle.setAttribute('aria-expanded',String(filterToggle.getAttribute('aria-expanded')!=='true'));
-    if(shopMaxPrice||shopCategory||shopSaleOnly||shopClearanceOnly||shopFeaturedOnly||shopSort!=='featured')filterToggle.setAttribute('aria-expanded','true');
+    const section=$('#shop-collections');
+    function showFilters(open){
+      filterToggle.setAttribute('aria-expanded',String(open));
+      section.toggleAttribute('data-filters-open',open);
+    }
+    filterToggle.onclick=()=>showFilters(filterToggle.getAttribute('aria-expanded')!=='true');
+    showFilters(!!(shopMaxPrice||shopCategory||shopSaleOnly||shopClearanceOnly||shopFeaturedOnly));
+    $('.market-search').onsubmit=event=>{event.preventDefault();jumpToWorkspace('shop-collections');};
     $('#shop-search').oninput=e=>{shopSearch=e.target.value;catalogue();};
     const limit=$('#shop-max-price');
     limit.oninput=()=>{shopMaxPrice=limit.value;catalogue();};
@@ -345,7 +377,24 @@ function mountShop(host,parts){
       catalogue();$('#shop-search').focus({preventScroll:true});
     };
     catalogue();
-    releaseBrowse=watchShopBrowseCatalogue(catalogue);
+    const rail=$('.market-categories');
+    function revealCollection(){
+      const active=rail.querySelector('[aria-current]');
+      if(!active||rail.scrollWidth<=rail.clientWidth)return;
+      const outer=rail.getBoundingClientRect(),rect=active.getBoundingClientRect();
+      const delta=rect.left<outer.left?rect.left-outer.left:Math.max(0,rect.right-outer.right);
+      if(delta)rail.scrollBy({left:delta,behavior:'instant'});
+    }
+    revealCollection();
+    releaseBrowse=watchShopBrowseCatalogue(()=>{
+      const focused=document.activeElement, link=focused?.closest('.market-categories a,.market-features a');
+      rail.innerHTML=marketCategoryLinks(group);
+      const features=$('[data-market-features]');
+      if(features)features.innerHTML=marketFeatureCards();
+      if(link){const replacement=Array.from((link.matches('.market-feature')?features:rail)?.querySelectorAll('a')||[]).find(a=>a.hash===link.hash);
+        (replacement||$('#shop-search')).focus({preventScroll:true});}
+      revealCollection();catalogue();preview.refresh();
+    });
   }
   const detailClass=$('[data-shop-classification-slot]');
   if(detailClass){
@@ -357,7 +406,7 @@ function mountShop(host,parts){
       if(next!==last){detailClass.innerHTML=next;detailClass.hidden=!next;last=next;}
     });
   }
-  const browse=$('[data-shop-browse]');if(browse)browse.onclick=()=>{const section=$('#shop-collections');section.focus({preventScroll:true});section.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});};
+  const browse=$('[data-shop-browse]');if(browse)browse.onclick=()=>jumpToWorkspace('shop-collections');
   const buy=$('.shop-buy');
   if(buy){
     const displayedProduct=shopListing(slug);
@@ -498,5 +547,5 @@ function mountShop(host,parts){
     };
   }
   if(holder)getShopBag().then(v=>{bag=v;drawBag();bagPrices.refresh().catch(()=>{});}).catch(e=>{if(!dead)holder.textContent=shopFailure(e);});
-  return ()=>{dead=true;releaseBrowse?.();bagPrices?.dispose();releasePhoto?.();releaseGallery?.();};
+  return ()=>{dead=true;releaseBrowse?.();bagPrices?.dispose();releasePhoto?.();releaseGallery?.();releaseDepth?.();preview?.dispose();};
 }
