@@ -1,6 +1,6 @@
 function cataloguePrintFacts(product) {
   const t=studioText,Q=ServiceQuotes,d=product.printDetails;
-  return `<dl class="uv-facts"><div><dt>${t('Standard dimensions','الأبعاد القياسية')}</dt><dd><bdi>${d.size.map(shopNumber).join(' × ')} ${t('mm','مم')}</bdi></dd></div>${['materials','finishes'].map(key=>`<div><dt>${shopPair(Q.printChoiceGroups[key])}</dt><dd>${d[key].map(v=>esc(shopPair(v.label))).join(' / ')}</dd></div>`).join('')}</dl><p class="catalogue-care">${esc(shopPair(d.care))}</p><p class="catalogue-lead">${esc(shopPair(d.leadTime))}</p>`;
+  return `<dl class="uv-facts">${d.process?`<div><dt>${t('Making process','طريقة الصنع')}</dt><dd>${esc(shopPair(d.process))}</dd></div>`:''}<div><dt>${t('Standard dimensions','الأبعاد القياسية')}</dt><dd><bdi>${d.size.map(shopNumber).join(' × ')} ${t('mm','مم')}</bdi></dd></div>${['materials','finishes'].map(key=>`<div><dt>${esc(shopPair(Q.printChoiceLabels(d)[key]))}</dt><dd>${d[key].map(v=>esc(shopPair(v.label))).join(' / ')}</dd></div>`).join('')}</dl><p class="catalogue-care">${esc(shopPair(d.care))}</p><p class="catalogue-lead">${esc(shopPair(d.leadTime))}</p>`;
 }
 function mountCataloguePrintDesigner(host,listingSku,id,destination='bag') {
   const Q=ServiceQuotes,t=studioText,product=shopListing(listingSku),details=product.printDetails;
@@ -22,7 +22,7 @@ function mountCataloguePrintDesigner(host,listingSku,id,destination='bag') {
       ${shopBreadcrumbs([['#/shop',t('Shop','المتجر')],['#/shop/'+encodeURIComponent(product.sku),shopPair(product.name)]])}
       <section class="catalogue-customiser"><div class="catalogue-customiser-photo">${shopProductGallery(product)}<div class="catalogue-selected" data-print-selection></div></div>
       <form class="catalogue-customiser-form"><p class="catalogue-eyebrow">${t('Made for your space','صُمّمت لمساحتك')}</p><h1 tabindex="-1">${esc(shopPair(product.name))}</h1><p>${esc(shopPair(product.description))}</p>
-      ${Object.entries(Q.printChoiceGroups).map(([key,label])=>`<label>${esc(shopPair(label))}<select name="${key}">${details[key].map(v=>`<option value="${esc(v.id)}" ${selection[key]===v.id?'selected':''}>${esc(shopPair(v.label))}${v.extra?' + '+shopMoney(v.extra):''}</option>`).join('')}</select></label>`).join('')}
+      ${Object.entries(Q.printChoiceLabels(details)).map(([key,label])=>`<label>${esc(shopPair(label))}<select name="${key}">${details[key].map(v=>`<option value="${esc(v.id)}" ${selection[key]===v.id?'selected':''}>${esc(shopPair(v.label))}${v.extra?' + '+shopMoney(v.extra):''}</option>`).join('')}</select></label>`).join('')}
       ${details.personalisation?`<label>${t('Name or short message','اسم أو رسالة قصيرة')}<input name="text" dir="auto" maxlength="40" value="${esc(selection.text)}" placeholder="${t('English or Arabic','بالعربية أو الإنجليزية')}"><small>${t('We confirm lettering placement with your quote.','نؤكّد موضع الكتابة مع عرض السعر.')}</small></label>`:''}
       <label>${t('Quantity','الكمية')}<input name="quantity" inputmode="numeric" value="${quantity}" maxlength="5" required></label>
       <div class="catalogue-live-price"><span>${t('Sample total including setup','الإجمالي التقديري شاملاً التجهيز')}</span><strong data-print-total></strong><small data-print-breakdown></small></div>

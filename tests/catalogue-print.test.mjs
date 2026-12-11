@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {defaultPrintDetails,normalizePrintDetails,printSelection,printDimensions,productPromotion,normalizeMerchandising} from '../lib/catalogue-print.js';
+import {defaultPrintDetails,normalizePrintDetails,printSelection,printDimensions,productPromotion,normalizeMerchandising,catalogueCollections,printSelectionRows} from '../lib/catalogue-print.js';
 import {catalogueSnapshot} from '../lib/shop-product.js';
 import {normalizeBag,shopLineRates,shopSetupCharges,shopQuoteItems,shopRows,giftProductDimensions} from '../lib/service-quotes.js';
 
@@ -35,6 +35,7 @@ test('unknown choices, missing product data, invalid prices and fabricated attac
 });
 test('catalogue images are constrained to local assets and promotions expire in Qatar time',()=>{
   assert.ok(catalogueSnapshot(product,'catalogue-print'));
+  assert.ok(catalogueSnapshot({...product,image:'/site/shop-media/edition-03/souq-courtyard-miniature.webp'},'catalogue-print'));
   assert.equal(catalogueSnapshot({...product,image:'https://untrusted.invalid/p.jpg'},'catalogue-print'),null);
   assert.equal(catalogueSnapshot({...product,image:'/site/shop-media/edition-02/../private.webp'},'catalogue-print'),null);
   const item={merchandising:{newUntil:'2027-01-11',trendingUntil:''}};
@@ -42,4 +43,16 @@ test('catalogue images are constrained to local assets and promotions expire in 
   assert.equal(productPromotion(item,'newUntil',Date.parse('2027-01-11T21:00:00Z')),false);
   assert.equal(normalizeMerchandising({newUntil:'2027-02-30'}),null);
   assert.deepEqual(printDimensions(product),[100,100,120]);
+});
+
+test('mixed-media listings retain collection membership and bilingual option headings in quote summaries',()=>{
+  const options={...defaultPrintDetails(),collections:['print','uv','decor','gifts'],process:['UV + 3D relief','طباعة UV ومجسّم بارز'],labels:{colours:['Frame finish','تشطيب الإطار']}};
+  const frame={...product,image:'/site/shop-media/edition-04/doha-skyline-relief-frame.webp',printDetails:normalizePrintDetails(options)};
+  assert.deepEqual(catalogueCollections(frame),['print','uv','decor','gifts']);
+  assert.deepEqual(catalogueCollections({group:'uv'}),['uv']);
+  const saved=catalogueSnapshot(frame,'catalogue-print');assert.ok(saved);
+  assert.equal(printSelectionRows(saved,printSelection(options),'en')[0][0],'Frame finish');
+  assert.equal(printSelectionRows(saved,printSelection(options),'ar')[0][0],'تشطيب الإطار');
+  for(const collections of [[],['invented'],['uv','uv'],['jewellery']])assert.equal(normalizePrintDetails({...options,collections}),null);
+  assert.equal(normalizePrintDetails({...options,labels:{colours:['Frame','']}}),null);
 });

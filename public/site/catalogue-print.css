@@ -24,5 +24,6 @@ body:has(.catalogue-customiser) .skip-main:not(:focus){clip-path:inset(50%);opac
 .cat-print-options{border:1px solid #d9e0ea;border-radius:14px;padding:20px;margin-block:20px;min-width:0}
 .cat-print-options legend{font-weight:700}.cat-print-options .cat-help{line-height:1.7}
 .cat-print-options textarea{min-height:110px;resize:vertical}
+.cat-print-collections{border:1px solid #d9e0ea;border-radius:10px;padding:16px;margin-block:16px}.cat-print-collections legend{font-size:15px}.cat-print-options details{margin-block:18px}.cat-print-options details summary{cursor:pointer;font-weight:650;padding-block:10px}
 .cat-merchandising{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding-block:15px}
 @media(max-width:720px){.catalogue-customiser{grid-template-columns:minmax(0,1fr);gap:22px}.catalogue-customiser-photo{display:contents;position:static}.catalogue-customiser-form{order:1}.catalogue-selected{order:2}.catalogue-customiser-form h1{font-size:34px}.cat-merchandising{grid-template-columns:1fr}}

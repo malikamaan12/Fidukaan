@@ -146,7 +146,7 @@ function shopCard(sku, mode='standard'){
   return `<article class="shop-card${p.printDetails?' shop-sculptural':''}" ${browse?'data-market-tilt ':''}data-shop-sku="${esc(p.sku)}" data-shop-featured="${p.featured}" data-shop-sale="${shopOnSale(p)}" data-shop-clearance="${p.clearance===true}"><div class="shop-card-face">
     <a href="#/shop/${encodeURIComponent(p.sku)}">
       <span class="shop-card-picture"><img ${shopPhotoAttrs(p,image,sizes)} alt="" loading="lazy" width="620" height="454">${browse?'':'<i aria-hidden="true">↗</i>'}</span>
-      <div><small class="shop-card-meta">${shopPair(Q.shopGroups[p.group])}${Q.productPromotion(p,'newUntil')?`<span class="shop-card-pick" data-product-new>${t('New','جديد')}</span>`:''}${Q.productPromotion(p,'trendingUntil')?`<span class="shop-card-pick" data-product-trending>${t('Trending pick','اختيار رائج')}</span>`:p.featured?`<span class="shop-card-pick">${t('Featured','مختارات دكان')}</span>`:''}${shopOfferLabel(p)}</small>
+      <div><small class="shop-card-meta">${esc(shopPair(p.printDetails?.process||Q.shopGroups[p.group]))}${Q.productPromotion(p,'newUntil')?`<span class="shop-card-pick" data-product-new>${t('New','جديد')}</span>`:''}${Q.productPromotion(p,'trendingUntil')?`<span class="shop-card-pick" data-product-trending>${t('Trending pick','اختيار رائج')}</span>`:p.featured?`<span class="shop-card-pick">${t('Featured','مختارات دكان')}</span>`:''}${shopOfferLabel(p)}</small>
         <h3>${esc(name)}</h3><p class="shop-card-description">${esc(Q.shopCardDescription(p,lang))}</p>${shopListingPrices(p)}</div>
     </a>${quick}</div></article>`;
 }
@@ -265,7 +265,7 @@ function mountShop(host,parts){
     titleslot.setAttribute('aria-level',searching?'1':'2');
     const title=searching?t('Search results','نتائج البحث'):browseTitle;
     if(titleslot.textContent!==title)titleslot.textContent=title;
-    const collection=shopFeatured().map(shopListing).filter(p=>!group||group===p.group);
+    const collection=shopFeatured().map(shopListing).filter(p=>!group||Q.catalogueCollections(p).includes(group));
     $('#shop-featured-only').parentElement.hidden=!shopFeaturedOnly&&!collection.some(p=>p.featured);
     if(shopFilterCollection!==(group||'')){
       if(shopCategory&&!collection.some(p=>p.categoryId===shopCategory.id))shopCategory=null;
