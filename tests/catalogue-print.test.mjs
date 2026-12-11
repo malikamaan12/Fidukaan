@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {defaultPrintDetails,normalizePrintDetails,printSelection,printDimensions,productPromotion,normalizeMerchandising,catalogueCollections,printSelectionRows} from '../lib/catalogue-print.js';
 import {catalogueSnapshot} from '../lib/shop-product.js';
-import {normalizeBag,shopLineRates,shopSetupCharges,shopQuoteItems,shopRows,giftProductDimensions} from '../lib/service-quotes.js';
+import {normalizeBag,shopLineRates,shopSetupCharges,shopQuoteItems,shopRows,giftProductDimensions,shopArtworkDigest,shopAttachment} from '../lib/service-quotes.js';
 
 const product={sku:'test-studio-print',template:'catalogue-print',name:['Test print','مطبوعة تجريبية'],description:['An original sample print.','قطعة مطبوعة تجريبية.'],unit:65,setup:20,image:'/site/shop-media/edition-02/coat-pen-cup.webp',revision:1,printDetails:defaultPrintDetails()};
 const line=(text='Noor')=>({sku:'catalogue-print',product,quantity:2,note:'',spec:{cataloguePrint:{...printSelection(product.printDetails),text}}});
@@ -55,4 +55,31 @@ test('mixed-media listings retain collection membership and bilingual option hea
   assert.equal(printSelectionRows(saved,printSelection(options),'ar')[0][0],'تشطيب الإطار');
   for(const collections of [[],['invented'],['uv','uv'],['jewellery']])assert.equal(normalizePrintDetails({...options,collections}),null);
   assert.equal(normalizePrintDetails({...options,labels:{colours:['Frame','']}}),null);
+});
+
+test('artwork-enabled catalogue items retain attachment identity and only share setup for identical artwork',async()=>{
+  const item=line();
+  item.product={...product,image:'/site/shop-media/edition-05/qatar-ceramic-mug.webp',printDetails:{...defaultPrintDetails(),artwork:true,collections:['uv','gifts']}};
+  item.spec.designFile='my-logo.png';
+  const saved=normalizeBag([item])?.[0];assert.ok(saved);
+  assert.equal(shopAttachment(saved),'my-logo.png');
+  assert.ok(shopRows([saved],'ar').some(([label,value])=>label==='ملف التصميم'&&value==='my-logo.png'));
+  const first={...saved,artworkDigest:await shopArtworkDigest(saved,new Uint8Array([1,2,3]))};
+  const same={...saved,artworkDigest:first.artworkDigest,spec:{...saved.spec,designFile:'renamed.png'}};
+  const different={...saved,artworkDigest:await shopArtworkDigest(saved,new Uint8Array([3,2,1]))};
+  assert.deepEqual(shopSetupCharges([first,same,different]).map(v=>v.setup),[20,0,20]);
+  for(const name of ['file.stl','file.svg','file.exe','../file.png','']){
+    assert.equal(normalizeBag([{...item,spec:{...item.spec,designFile:name}}]),null);
+  }
+  assert.equal(normalizeBag([{...item,product:{...item.product,printDetails:defaultPrintDetails()}}]),null);
+  assert.equal(normalizePrintDetails({...defaultPrintDetails(),artwork:'yes'}),null);
+});
+
+test('garment sizes preserve folded packing dimensions and custom labels without claiming geometric scaling',()=>{
+  const details=normalizePrintDetails({...defaultPrintDetails(),dimensionLabel:['Folded dimensions','الأبعاد عند الطي'],process:['Textile print','طباعة نسيجية'],sizes:[{id:'s',label:['Adult S','للبالغين S'],scale:100,extra:0},{id:'xl',label:['Adult XL','للبالغين XL'],scale:100,extra:10}]});
+  const garment={...product,printDetails:details},selection={...printSelection(details),sizes:'xl'};
+  assert.deepEqual(printDimensions(garment,selection),details.size);
+  assert.ok(printSelectionRows(garment,selection,'ar').some(([label])=>label==='الأبعاد عند الطي'));
+  assert.equal(catalogueSnapshot(garment,'catalogue-print').printDetails.process[0],'Textile print');
+  assert.equal(normalizePrintDetails({...details,dimensionLabel:['','']}),null);
 });

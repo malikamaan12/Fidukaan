@@ -157,8 +157,8 @@ function shopClassificationDetails(listing){
 }
 function shopProduct(sku){
   const Q=ServiceQuotes,listing=shopListing(sku),p=Q.shopItems[listing.template],uv=Q.isUV(listing.template),t=studioText;
-  const classification=shopClassificationDetails(listing);
-  return `${shopBreadcrumbs([['#/shop',t('Shop','المتجر')],['#/shop/collection/'+p.group,shopPair(Q.shopGroups[p.group])]])}<section class="shop-detail" data-edition="${p.group}">${shopProductGallery(listing)}<div class="piece-information"><h1>${esc(shopPair(listing.name))}</h1><small>${t('SKU','رمز المنتج')} <bdi>${esc(listing.sku)}</bdi></small>
+  const classification=shopClassificationDetails(listing),collection=Q.catalogueCollections(listing)[0];
+  return `${shopBreadcrumbs([['#/shop',t('Shop','المتجر')],['#/shop/collection/'+collection,shopPair(Q.shopGroups[collection])]])}<section class="shop-detail" data-edition="${collection}">${shopProductGallery(listing)}<div class="piece-information"><h1>${esc(shopPair(listing.name))}</h1><small>${t('SKU','رمز المنتج')} <bdi>${esc(listing.sku)}</bdi></small>
     <div data-shop-classification-slot ${classification?'':'hidden'}>${classification}</div><p>${esc(shopPair(listing.description))}</p>
     <div class="shop-price">${shopOfferLabel(listing)}${shopListingPrices(listing)}</div>
     <a class="shop-btn" href="${shopDesignPath(listing.sku)}" data-customise>${uv?t('Design this print','صمّم هذه المطبوعة'):listing.template==='gift-box'?t('Personalise the lid','خصّص الغطاء'):t('Personalise this item','خصّص هذه القطعة')}</a>

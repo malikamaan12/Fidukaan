@@ -18,7 +18,7 @@ export async function enquiryId(key:string,name:string,email:string,details:stri
   return [digest.slice(0,8),digest.slice(8,12),digest.slice(12,16),digest.slice(16,20),digest.slice(20,32)].join('-');
 }
 async function matchesShopFile(line:NonNullable<ReturnType<typeof normalizeBag>>[number],bytes:ArrayBuffer){
-  if(shopService(line.sku)==='gifts')return !!artworkPixels(bytes,line.spec.designFile);
+  if(shopService(line.sku)==='gifts'||line.sku==='catalogue-print')return !!artworkPixels(bytes,line.spec.designFile);
   const plan=line.spec.printPlan,points=sourceStlVertices(bytes);
   if(!plan||!points||points.length!==plan.mesh.triangles*9)return false;
   const mesh=inspectTriangles(points);

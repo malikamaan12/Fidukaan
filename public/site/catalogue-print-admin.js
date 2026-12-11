@@ -15,6 +15,8 @@ const cataloguePrintAdmin=(()=>{
       <fieldset class="cat-print-collections"><legend>${t('Show in shop collections','إظهار ضمن مجموعات المتجر')}</legend>${['print','uv','decor','gifts'].map(group=>`<label class="cat-publish"><input type="checkbox" name="print-collection-${group}" ${(input['print-collection-'+group]??q.catalogueCollections({...draft,printDetails:details}).includes(group))?'checked':''}>${h(q.shopGroups[group][lang==='ar'?1:0])}</label>`).join('')}<small>${t('Choose at least one. Mixed-media pieces can appear in several collections.','اختر مجموعة واحدة على الأقل. يمكن عرض القطع متعددة التقنيات في أكثر من مجموعة.')}</small></fieldset>
       <details><summary>${t('Customer option headings and making process','عناوين خيارات العميل وطريقة الصنع')}</summary><div class="cat-language-grid">${Object.entries(q.printChoiceLabels(details)).map(([key,label])=>['en','ar'].map((language,i)=>textField('print-label-'+key+'-'+language,label[i]+' · '+language,label[i],`maxlength="80" dir="${i?'rtl':'ltr'}"`)).join('')).join('')}${['en','ar'].map((language,i)=>textField('print-process-'+language,t('Making process · '+language,'طريقة الصنع · '+language),details.process?.[i]||'',`maxlength="160" dir="${i?'rtl':'ltr'}"`)).join('')}</div></details>
       <label class="cat-publish"><input type="checkbox" name="print-personalisation" ${(input['print-personalisation']??details.personalisation)?'checked':''}>${t('Allow an English or Arabic name or message','السماح بإضافة اسم أو رسالة بالعربية أو الإنجليزية')}</label>
+      <label class="cat-publish"><input type="checkbox" name="print-artwork" ${(input['print-artwork']??details.artwork)?'checked':''}>${t('Allow an artwork or reference photo upload','السماح برفع تصميم أو صورة مرجعية')}</label>
+      <div class="cat-language-grid">${['en','ar'].map((language,i)=>textField('print-dimension-label-'+language,t('Dimension label · '+language,'عنوان الأبعاد · '+language),details.dimensionLabel?.[i]||['Dimensions (W × D × H)','الأبعاد (العرض × العمق × الارتفاع)'][i],`maxlength="80" dir="${i?'rtl':'ltr'}"`)).join('')}</div>
       <div class="cat-language-grid">${['en','ar'].map((language,i)=>textField('print-care-'+language,t('Care instructions · '+language,'تعليمات العناية · '+language),details.care[i],`maxlength="600" dir="${i?'rtl':'ltr'}"`)+textField('print-lead-'+language,t('Production timing · '+language,'مدة الإنتاج · '+language),details.leadTime[i],`maxlength="160" dir="${i?'rtl':'ltr'}"`)).join('')}</div></fieldset>`;
   }
   function read(form,draft){
@@ -31,6 +33,8 @@ const cataloguePrintAdmin=(()=>{
     if(!input)return q.normalizePrintDetails(draft.printDetails||q.defaultPrintDetails());
     const previous=draft.printDetails||q.defaultPrintDetails();
     const details={version:1,size:['width','depth','height'].map(v=>Number(input['print-'+v])),personalisation:input['print-personalisation'],care:['en','ar'].map(v=>input['print-care-'+v]),leadTime:['en','ar'].map(v=>input['print-lead-'+v])};
+    details.artwork=input['print-artwork']===true;
+    details.dimensionLabel=['en','ar'].map(v=>input['print-dimension-label-'+v]);
     details.collections=['print','uv','decor','gifts'].filter(group=>input['print-collection-'+group]);
     details.labels=Object.fromEntries(Object.keys(q.printChoiceGroups).map(key=>[key,['en','ar'].map(language=>input['print-label-'+key+'-'+language])]));
     const process=['en','ar'].map(language=>String(input['print-process-'+language]||'').trim());

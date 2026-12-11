@@ -9,8 +9,10 @@ body:has(.catalogue-customiser) .skip-main:not(:focus){clip-path:inset(50%);opac
 .marketplace .shop-sculptural .shop-card-picture img{aspect-ratio:1;object-fit:contain}
 .catalogue-customiser-form>p{line-height:1.7;margin:0;color:#545b69}
 .catalogue-customiser-form label{display:grid;gap:7px;font-weight:650}
-.catalogue-customiser-form select,.catalogue-customiser-form input{width:100%;border:1px solid #d8dce5;background:#fff;color:#1a2234;padding:13px 15px;border-radius:10px;font:inherit}
-.catalogue-customiser-form small{font-size:12px;font-weight:400;line-height:1.6}
+.catalogue-customiser-form select,.catalogue-customiser-form input,.catalogue-customiser-form textarea{width:100%;max-width:100%;border:1px solid #d8dce5;background:#fff;color:#1a2234;padding:13px 15px;border-radius:10px;font:inherit}
+.catalogue-customiser-form textarea{resize:vertical}
+.catalogue-customiser-form small{font-size:14px;font-weight:400;line-height:1.6}
+.catalogue-artwork{min-width:0;border:1px solid #d8dce5;border-radius:14px;padding:18px}.catalogue-artwork legend{font-weight:650}.catalogue-artwork [data-print-artwork]{overflow-wrap:anywhere}.catalogue-artwork img{display:block;max-width:100%;width:180px;height:140px;object-fit:contain;margin-top:16px;border:1px solid #e3e6ed;border-radius:10px}.catalogue-artwork p{font-size:14px;line-height:1.6}
 .catalogue-eyebrow{color:#1553ed!important;font-size:12px;font-weight:750;letter-spacing:.06em}
 .catalogue-live-price{display:grid;gap:7px;padding:24px;background:#eef3ff;border-radius:16px;color:#173b84}
 .catalogue-live-price strong{font-size:34px}

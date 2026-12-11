@@ -26,7 +26,7 @@ function marketFeatureCards() {
     const rate=ServiceQuotes.shopListingSample(product,lang);
     const price=rate?`<span class="market-feature-price"><bdi>${shopMoney(shopLineTotalMinor(rate,1)/100)}</bdi> ${t('incl. setup','شامل التجهيز')}</span>`:'';
     return `<a class="edition-piece market-feature" data-market-tilt data-edition="${product.group}" href="#/shop/${encodeURIComponent(product.sku)}">
-      <div class="market-feature-face"><div class="market-feature-copy"><small>${shopPair(ServiceQuotes.shopGroups[product.group])}</small>
+      <div class="market-feature-face"><div class="market-feature-copy"><small>${shopPair(product.printDetails?.process||ServiceQuotes.shopGroups[product.group])}</small>
         <strong><bdi>${esc(shopPair(product.name))}</bdi></strong>${price}</div>
         <span class="market-feature-picture"><img ${shopPhotoAttrs(product,shopListingImage(product),'(max-width:650px) 90px, 175px')} alt="" width="300" height="220" decoding="async"></span></div>
     </a>`;
@@ -40,7 +40,7 @@ function marketQuickContent(product) {
     <button type="button" class="market-preview-close" data-preview-close aria-label="${t('Close quick view','إغلاق المعاينة السريعة')}" autofocus>×</button>
     <figure><img ${shopPhotoAttrs(product,src,'(max-width:650px) 90vw, 470px')} alt="${esc(sample?.alt||name)}" width="${sample?.width||640}" height="${sample?.height||480}">
       ${sample?`<figcaption>${t('AI-generated sample design','تصميم توضيحي مولّد بالذكاء الاصطناعي')}</figcaption>`:''}</figure>
-    <div class="market-preview-copy"><small>${shopPair(ServiceQuotes.shopGroups[product.group])}</small><h2 id="market-preview-title">${esc(name)}</h2>
+    <div class="market-preview-copy"><small>${shopPair(product.printDetails?.process||ServiceQuotes.shopGroups[product.group])}</small><h2 id="market-preview-title">${esc(name)}</h2>
       <p>${esc(shopPair(product.description))}</p><div class="market-preview-price">${shopOfferLabel(product)}${shopListingPrices(product)}</div>
       <div class="market-preview-actions"><a class="market-primary" href="${shopDesignPath(product.sku)}">${t('Personalise this item','خصّص هذه القطعة')}</a>
       <a class="market-text-link" href="#/shop/${encodeURIComponent(product.sku)}">${t('Full product details','تفاصيل المنتج كاملة')}</a></div>

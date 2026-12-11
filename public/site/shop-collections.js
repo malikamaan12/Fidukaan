@@ -2,7 +2,7 @@
 const collectionEditions = {
   uv: {
     image: 'shop-media/uv-collection.webp',
-    description: ['Print your artwork on acrylic, glass, metal or wood. Compare white ink, colour and varnish in the UV studio.', 'اطبع تصميمك على الأكريليك أو الزجاج أو المعدن أو الخشب. قارن بين الحبر الأبيض والألوان والورنيش في استوديو طباعة UV.'],
+    description: ['Make it yours: frames, Qatar souvenirs, keychains, phone cases, bottles and cups. Explore colour, texture and foil for hard surfaces, plus garment prints for T-shirts and totes. Upload your artwork and choose the details; we confirm a proof before production.', 'اجعلها تعبّر عنك: إطارات وتذكارات قطرية وميداليات وأغطية هواتف وزجاجات وأكواب. استكشف الألوان والملمس والرقائق للأسطح الصلبة، وطباعة الأقمشة للتيشيرتات والحقائب. ارفع تصميمك واختر التفاصيل؛ نؤكّد المعاينة قبل الإنتاج.'],
     alt: ['Colourful printed samples on acrylic, metal and a coaster', 'عيّنات ملوّنة مطبوعة على الأكريليك والمعدن وقاعدة كوب'],
     studio: '#/service/uv-printing', link: ['Explore UV printing','استكشف طباعة UV']
   },
@@ -47,11 +47,11 @@ function shopBreadcrumbs(links) {
 }
 
 function relatedPieces(listing) {
-  const tr=studioText, more=shopFeatured().filter(sku=>sku!==listing.sku && shopListing(sku).group===listing.group).slice(0,3);
+  const tr=studioText,collection=ServiceQuotes.catalogueCollections(listing)[0],more=shopFeatured().filter(sku=>sku!==listing.sku && ServiceQuotes.catalogueCollections(shopListing(sku)).includes(collection)).slice(0,3);
   if(!more.length)return '';
   return `<section class="piece-related" aria-labelledby="related-title"><header>
     <h2 id="related-title">${tr('More from this collection','قطع أخرى من المجموعة')}</h2>
-    <a href="#/shop/collection/${listing.group}">${tr('View collection','عرض المجموعة')} <span aria-hidden="true">↗</span></a></header>
+    <a href="#/shop/collection/${collection}">${tr('View collection','عرض المجموعة')}</a></header>
     <div class="shop-grid">${more.map(shopCard).join('')}</div></section>`;
 }
 

@@ -204,6 +204,13 @@
       "when": 1797112800001,
       "tag": "0028_premium_collection",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "6",
+      "when": 1797112800002,
+      "tag": "0029_uv_fabric_collection",
+      "breakpoints": true
     }
   ]
 }

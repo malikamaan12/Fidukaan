@@ -1,11 +1,11 @@
 function cataloguePrintFacts(product) {
   const t=studioText,Q=ServiceQuotes,d=product.printDetails;
-  return `<dl class="uv-facts">${d.process?`<div><dt>${t('Making process','طريقة الصنع')}</dt><dd>${esc(shopPair(d.process))}</dd></div>`:''}<div><dt>${t('Standard dimensions','الأبعاد القياسية')}</dt><dd><bdi>${d.size.map(shopNumber).join(' × ')} ${t('mm','مم')}</bdi></dd></div>${['materials','finishes'].map(key=>`<div><dt>${esc(shopPair(Q.printChoiceLabels(d)[key]))}</dt><dd>${d[key].map(v=>esc(shopPair(v.label))).join(' / ')}</dd></div>`).join('')}</dl><p class="catalogue-care">${esc(shopPair(d.care))}</p><p class="catalogue-lead">${esc(shopPair(d.leadTime))}</p>`;
+  return `<dl class="uv-facts">${d.process?`<div><dt>${t('Making process','طريقة الصنع')}</dt><dd>${esc(shopPair(d.process))}</dd></div>`:''}<div><dt>${d.dimensionLabel?esc(shopPair(d.dimensionLabel)):t('Standard dimensions','الأبعاد القياسية')}</dt><dd><bdi>${d.size.map(shopNumber).join(' × ')} ${t('mm','مم')}</bdi></dd></div>${['materials','finishes'].map(key=>`<div><dt>${esc(shopPair(Q.printChoiceLabels(d)[key]))}</dt><dd>${d[key].map(v=>esc(shopPair(v.label))).join(' / ')}</dd></div>`).join('')}</dl><p class="catalogue-care">${esc(shopPair(d.care))}</p><p class="catalogue-lead">${esc(shopPair(d.leadTime))}</p>`;
 }
 function mountCataloguePrintDesigner(host,listingSku,id,destination='bag') {
   const Q=ServiceQuotes,t=studioText,product=shopListing(listingSku),details=product.printDetails;
   const back=shopDestinationPath(destination),draftKey=['sculptural-draft',destination,product.sku,id||'new'].join('/');
-  let alive=true,pending=false,line,selection,quantity=1,draftRevision,write=Promise.resolve();
+  let alive=true,pending=false,reading=false,line,selection,quantity=1,draftRevision,file=null,note='',previewUrl='',write=Promise.resolve();
   async function start(){
     const [bag,draft]=await Promise.all([getShopBag(destination),shopRecord(draftKey).catch(()=>null)]);
     if(!alive)return;
@@ -13,22 +13,38 @@ function mountCataloguePrintDesigner(host,listingSku,id,destination='bag') {
     if(id&&!line)throw Error('stale');
     selection=Q.printSelection(details,line?.spec?.cataloguePrint)||Q.printSelection(details);
     quantity=line?.quantity||1;
+    file=details.artwork?line?.file||null:null;note=line?.note||'';
     if(draft?.stamp===(line?.stamp||null)&&draft.productRevision===product.revision){
       selection=Q.printSelection(details,draft.selection)||selection;
       quantity=shopCount(draft.quantity)||quantity;
+      file=details.artwork?draft.file||null:null;note=typeof draft.note==='string'?draft.note.slice(0,240):note;
     }
     draftRevision=draft?.revision;
     host.innerHTML=`<main class="shop-shell">${studioNavigation(back,shopDestinationLabel(destination))}<div class="shop-wrap">
       ${shopBreadcrumbs([['#/shop',t('Shop','المتجر')],['#/shop/'+encodeURIComponent(product.sku),shopPair(product.name)]])}
       <section class="catalogue-customiser"><div class="catalogue-customiser-photo">${shopProductGallery(product)}<div class="catalogue-selected" data-print-selection></div></div>
-      <form class="catalogue-customiser-form"><p class="catalogue-eyebrow">${t('Made for your space','صُمّمت لمساحتك')}</p><h1 tabindex="-1">${esc(shopPair(product.name))}</h1><p>${esc(shopPair(product.description))}</p>
+      <form class="catalogue-customiser-form"><p class="catalogue-eyebrow">${t('Made for you','صُنعت لك')}</p><h1 tabindex="-1">${esc(shopPair(product.name))}</h1><p>${esc(shopPair(product.description))}</p>
       ${Object.entries(Q.printChoiceLabels(details)).map(([key,label])=>`<label>${esc(shopPair(label))}<select name="${key}">${details[key].map(v=>`<option value="${esc(v.id)}" ${selection[key]===v.id?'selected':''}>${esc(shopPair(v.label))}${v.extra?' + '+shopMoney(v.extra):''}</option>`).join('')}</select></label>`).join('')}
       ${details.personalisation?`<label>${t('Name or short message','اسم أو رسالة قصيرة')}<input name="text" dir="auto" maxlength="40" value="${esc(selection.text)}" placeholder="${t('English or Arabic','بالعربية أو الإنجليزية')}"><small>${t('We confirm lettering placement with your quote.','نؤكّد موضع الكتابة مع عرض السعر.')}</small></label>`:''}
+      <small>${t('The product photo shows a design example. Your selected colours, artwork and details are confirmed in the proof.','تعرض صورة المنتج مثالاً للتصميم. تُؤكّد ألوانك وتصميمك وتفاصيلك المختارة في المعاينة.')}</small>
+      ${details.artwork?`<fieldset class="catalogue-artwork"><legend>${t('Your artwork or reference photo','تصميمك أو صورتك المرجعية')}</legend><label>${t('Upload an image (optional)','ارفع صورة (اختياري)')}<input type="file" name="artwork" accept=".png,.jpg,.jpeg,.webp"><small>${t('PNG, JPG or WebP · up to 10 MB. The studio confirms the crop, colours and placement before production.','PNG أو JPG أو WebP · حتى 10 ميجابايت. يؤكّد الاستوديو القص والألوان والموضع قبل الإنتاج.')}</small></label><div data-print-artwork></div><button type="button" class="shop-inline" data-print-remove hidden>${t('Remove image','إزالة الصورة')}</button><p role="status" data-print-artwork-status></p></fieldset>`:''}
+      <label>${t('Design notes (optional)','ملاحظات التصميم (اختياري)')}<textarea name="note" dir="auto" maxlength="240" rows="3" placeholder="${t('Phone model, artwork changes or other details','طراز الهاتف أو تعديلات التصميم أو تفاصيل أخرى')}">${esc(note)}</textarea></label>
       <label>${t('Quantity','الكمية')}<input name="quantity" inputmode="numeric" value="${quantity}" maxlength="5" required></label>
       <div class="catalogue-live-price"><span>${t('Sample total including setup','الإجمالي التقديري شاملاً التجهيز')}</span><strong data-print-total></strong><small data-print-breakdown></small></div>
       <button type="submit" class="shop-btn">${shopSaveLabel(destination,id)}</button><p data-print-status role="status"></p><small data-print-draft role="status"></small>
       ${cataloguePrintFacts(product)}</form></section></div></main>`;
     const form=host.querySelector('form'),status=host.querySelector('[data-print-status]');
+    function showArtwork(){
+      if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl='';
+      if(!details.artwork)return;
+      const slot=host.querySelector('[data-print-artwork]');slot.replaceChildren();
+      host.querySelector('[data-print-remove]').hidden=!file;
+      if(file){
+        previewUrl=URL.createObjectURL(file);
+        const img=document.createElement('img');img.src=previewUrl;img.alt=t('Uploaded reference','الصورة المرجعية المرفوعة');
+        const caption=document.createElement('p');caption.textContent=file.name;caption.dir='auto';slot.append(img,caption);
+      }
+    }
     const galleryRelease=mountShopGallery(host.querySelector('[data-shop-gallery]'),product);
     release=typeof galleryRelease==='function'?galleryRelease:()=>{};
     host.querySelector('#language').onclick=async()=>{await write;if(alive)toggleStudioLanguage();};
@@ -37,6 +53,7 @@ function mountCataloguePrintDesigner(host,listingSku,id,destination='bag') {
       const values=Object.fromEntries(new FormData(form));
       selection=Q.printSelection(details,values);
       quantity=shopCount(values.quantity);
+      note=String(values.note||'').slice(0,240);
     }
     function render(){
       const rate=Q.printListingRates(product,selection);
@@ -46,15 +63,31 @@ function mountCataloguePrintDesigner(host,listingSku,id,destination='bag') {
       host.querySelector('[data-print-selection]').innerHTML=`<h2>${t('Your choices','اختياراتك')}</h2><dl>${rows.map(([label,value])=>`<div><dt>${esc(label)}</dt><dd dir="auto">${esc(value)}</dd></div>`).join('')}</dl>`;
     }
     function saveDraft(){
-      const record={selection,quantity,stamp:line?.stamp||null,productRevision:product.revision,revision:crypto.randomUUID()};
+      const record={selection,quantity,note,file,stamp:line?.stamp||null,productRevision:product.revision,revision:crypto.randomUUID()};
       write=write.then(()=>shopRecord(draftKey,previous=>{
         if(previous?.revision!==draftRevision)throw Error('draft_changed');
         return record;
       })).then(()=>{draftRevision=record.revision;if(alive)host.querySelector('[data-print-draft]').textContent=t('Draft saved on this device','تم حفظ المسودة على هذا الجهاز');}).catch(()=>{if(alive)host.querySelector('[data-print-draft]').textContent=t('Keep this page open to retain your choices.','أبقِ الصفحة مفتوحة للاحتفاظ باختياراتك.');});
     }
-    form.oninput=()=>{read();render();saveDraft();};
+    form.oninput=event=>{if(event.target.type==='file')return;read();render();saveDraft();};
+    if(details.artwork){
+      const upload=form.elements.artwork,uploadStatus=host.querySelector('[data-print-artwork-status]');
+      upload.onchange=async()=>{
+        const next=upload.files[0];if(!next||reading)return;
+        reading=true;form.querySelector('button[type=submit]').disabled=true;uploadStatus.textContent='';
+        try{
+          if(!Q.uvRasterName(next.name)||!next.size||next.size>10000000)throw Error('image');
+          if(!Q.uvImagePixels(await next.arrayBuffer(),next.name))throw Error('image');
+          const img=await createImageBitmap(next),valid=img.width<=16000&&img.height<=16000&&img.width*img.height<=40000000;img.close();
+          if(!valid)throw Error('image');
+          if(alive){file=next;showArtwork();saveDraft();uploadStatus.textContent=t('Reference attached. A proof is confirmed before production.','تم إرفاق المرجع. تُؤكّد المعاينة قبل الإنتاج.');}
+        }catch{if(alive)uploadStatus.textContent=t('Choose a valid PNG, JPG or WebP up to 10 MB and 40 megapixels.','اختر صورة PNG أو JPG أو WebP صالحة حتى 10 ميجابايت و40 ميجابكسل.');}
+        finally{reading=false;upload.value='';if(alive)form.querySelector('button[type=submit]').disabled=false;}
+      };
+      host.querySelector('[data-print-remove]').onclick=()=>{file=null;showArtwork();saveDraft();uploadStatus.textContent='';};
+    }
     form.onsubmit=async event=>{
-      event.preventDefault();if(pending)return;read();
+      event.preventDefault();if(pending||reading)return;read();
       if(!quantity||!selection){status.textContent=shopFailure(Error('quantity'));return;}
       pending=true;form.querySelector('button[type=submit]').disabled=true;status.textContent='';
       try{
@@ -62,14 +95,14 @@ function mountCataloguePrintDesigner(host,listingSku,id,destination='bag') {
         await ensureShopCatalogue(true);
         const current=shopListing(product.sku);
         if(!current||current.revision!==product.revision)throw Error('catalogue_changed');
-        await saveShopLine(shopListingLine(current,{quantity,note:line?.note||'',spec:{cataloguePrint:selection}}),id,line?.stamp,destination,undefined,{key:draftKey,revision:draftRevision});
+        await saveShopLine(shopListingLine(current,{quantity,note,file,spec:{cataloguePrint:selection,...(file?{designFile:file.name}:{})}}),id,line?.stamp,destination,undefined,{key:draftKey,revision:draftRevision});
         if(alive){if(destination==='box')boxReviewOnReturn=true;location.hash=back;}
       }catch(error){if(alive)status.textContent=shopFailure(error);}
       finally{pending=false;if(alive)form.querySelector('button[type=submit]').disabled=false;}
     };
-    render();host.querySelector('h1').focus({preventScroll:true});
+    showArtwork();render();host.querySelector('h1').focus({preventScroll:true});
   }
   let release=()=>{};
   start().catch(error=>{if(alive)host.innerHTML=`<main class="shop-shell"><div class="shop-wrap"><p role="alert">${esc(shopFailure(error))}</p><a href="${back}">${shopDestinationLabel(destination)}</a></div></main>`;});
-  return ()=>{alive=false;release();};
+  return ()=>{alive=false;release();if(previewUrl)URL.revokeObjectURL(previewUrl);};
 }
