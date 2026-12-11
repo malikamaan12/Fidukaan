@@ -3,6 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { shopItems, uvArea, uvDefaults, uvOriginals, uvWindowOrigin } from '../lib/shop-catalogue.js';
 import { decorDefaults } from '../lib/shop-bag.js';
 import { defaultShape } from '../lib/print-plan.js';
+import {printDimensions as catalogueDimensions} from '../lib/catalogue-print.js';
 import { printColours, reliefPlanes } from '../lib/print-faces.js';
 import { qrPanel, qrTriangle, sourceStlVertices } from '../lib/print-qr-proof.js';
 import { designTriangles } from './print-geometry.js';
@@ -354,11 +355,27 @@ function decor(line){
 }
 
 /** Produce one independent prototype per design; copies may share its geometry and maps. */
+async function packedCatalogueEnvelope(line,signal){
+  const group=new T.Group(),selection=line.spec?.cataloguePrint,details=line.product.printDetails;
+  const [w,h,d]=catalogueDimensions(line.product,selection).map(value=>value*.025);
+  const colour=details.colours.find(v=>v.id===selection?.colours)?.hex||details.colours[0].hex;
+  block(group,w,h,d,.08,material(colour,.8));
+  try{
+    const photo=await new T.TextureLoader().loadAsync(new URL(line.product.image,document.baseURI).href);
+    photo.colorSpace=T.SRGBColorSpace;
+    if(signal?.aborted){photo.dispose();checkActive(signal);}
+    const size=Math.min(w,h)*.88;
+    mesh(group,new T.PlaneGeometry(size,size),new T.MeshStandardMaterial({map:photo,roughness:.8}),0,0,d/2+.005);
+  }catch(error){if(signal?.aborted)throw error;group.userData.artworkUnavailable=true;}
+  return group;
+}
+
 export async function makePackedProduct(line,{locale='en',loadFile,signal}={}){
   checkActive(signal);
   const collection=shopItems[line.sku]?.group;
   let model;
-  if(collection==='uv')model=await uvProduct(line,{loadFile,signal});
+  if(line.sku==='catalogue-print')model=await packedCatalogueEnvelope(line,signal);
+  else if(collection==='uv')model=await uvProduct(line,{loadFile,signal});
   else if(collection==='gifts')model=await gift(line,{locale,loadFile,signal});
   else if(collection==='print')model=await printedPart(line,{locale,loadFile,signal});
   else if(collection==='jewellery')model=await necklace(line,{locale,signal});

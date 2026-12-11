@@ -281,7 +281,7 @@ const dukaanCatalogueAdmin = (() => {
           <label class="cat-field">${fieldTitle('categoryId')}<select data-catalogue-category-filter></select></label>
           <label class="cat-field">${fieldTitle('subcategoryId')}<select data-catalogue-subcategory-filter></select></label>
           <label class="cat-field cat-promotion-filter">${t('Promotion','العروض')}<select data-catalogue-promotion>
-            ${option('',t('All prices','كل الأسعار'),'')}${option('sale',t('On sale','عليها خصم'),'')}${option('clearance',t('Clearance','تصفية'),'')}${option('regular',t('Regular price only','بالسعر الأصلي فقط'),'')}</select></label>
+            ${option('',t('All products','كل المنتجات'),'')}${option('newUntil',t('New arrivals','وصل حديثاً'),'')}${option('trendingUntil',t('Trending picks','مختارات رائجة'),'')}${option('sale',t('On sale','عليها خصم'),'')}${option('clearance',t('Clearance','تصفية'),'')}${option('regular',t('Regular price only','بالسعر الأصلي فقط'),'')}</select></label>
         </div><div class="cat-export-tools">
           <label class="cat-field" data-catalogue-export-range hidden>${t('CSV batch','دفعة التصدير')}<select data-catalogue-export-batch></select></label>
           <button type="button" class="cat-page-button" data-catalogue-export>${t('Export filtered products (CSV)','تصدير نتائج التصفية (CSV)')}</button>
@@ -424,6 +424,8 @@ const dukaanCatalogueAdmin = (() => {
           <button type="button" class="cat-text-link" data-catalogue-remove-discount hidden>${t('Remove discount','إلغاء الخصم')}</button></div>
         </fieldset></div>
         <div data-catalogue-necklace-prices>${necklacePrices(draft)}</div>
+        <div data-catalogue-print-options>${cataloguePrintAdmin.markup(draft)}</div>
+        <div class="cat-merchandising">${[['newUntil',t('Show as new until','إظهار كمنتج جديد حتى')],['trendingUntil',t('Show in trending picks until','إظهار ضمن مختارات رائجة حتى')]].map(([key,label])=>`<label class="cat-field">${label}<input type="date" name="${key}" value="${html(draft.merchandising?.[key]||'')}"></label>`).join('')}</div>
         <fieldset class="cat-gallery-controls" data-catalogue-gallery-controls>
           <legend>${t('Product photos','صور المنتج')}</legend>
           <p class="cat-help" id="cat-photo-help">${galleryHelp()} ${imageHelp()}</p>
@@ -859,6 +861,7 @@ const dukaanCatalogueAdmin = (() => {
     }
 
     function readFields() {
+      cataloguePrintAdmin.read(getForm(),draft);
       const f = getForm().elements;
       const categoryId=f.categoryId.value||null;
       const child=f.subcategoryId.value;
@@ -888,7 +891,7 @@ const dukaanCatalogueAdmin = (() => {
         && (!status.value || item.active === (status.value === 'visible'))
         && (!categoryFilter.value || (categoryFilter.value===noCategoryFilter?!item.categoryId:item.categoryId===categoryFilter.value))
         && (!subcategoryFilter.value || (subcategoryFilter.value===noCategoryFilter?!item.subcategoryId:item.subcategoryId===subcategoryFilter.value))
-        && (!promotion.value || (promotion.value==='regular' ? !onSale(item) : onSale(item) && (promotion.value!=='clearance' || item.clearance)))
+        && (!promotion.value || (['newUntil','trendingUntil'].includes(promotion.value)?ServiceQuotes.productPromotion(item,promotion.value):promotion.value==='regular' ? !onSale(item) : onSale(item) && (promotion.value!=='clearance' || item.clearance)))
         && (!needle || [item.sku,...item.name].some(value=>shopSearchText(value).includes(needle))));
     }
 
@@ -1210,6 +1213,7 @@ const dukaanCatalogueAdmin = (() => {
         f.template.innerHTML = options.map(item=>option(item.sku,pair(item.name),options[0].sku)).join('');
       }
       draft.template = f.template.value;
+      find('[data-catalogue-print-options]').innerHTML=cataloguePrintAdmin.markup(draft);
       find('[data-catalogue-necklace-prices]').innerHTML=necklacePrices(draft);
       bindOptions();
       find('[data-catalogue-template-code]').textContent = draft.template;
@@ -1234,9 +1238,14 @@ const dukaanCatalogueAdmin = (() => {
       if (!validDraft()) return;
       const {sale}=draftOffer(draft);
       const product = {sku:draft.sku, template:draft.template, name:draft.name.map(s=>s.trim()),
+        merchandising:draft.merchandising,
         categoryId:draft.categoryId,subcategoryId:draft.subcategoryId,
         description:draft.description.map(s=>s.trim()), unit:decimal(draft.unit), setup:decimal(draft.setup),
         salePrice:sale==null?null:sale/100,clearance:sale!=null&&draft.clearance===true,active:draft.active, featured:draft.featured};
+      if(draft.template==='catalogue-print'){
+        product.printDetails=cataloguePrintAdmin.value(draft);
+        if(!product.printDetails)return invalid('print-materials',t('Check each option line, the extra QAR price and the standard dimensions. The first option must have zero extra cost and the first size must be 100%.','راجع أسطر الخيارات والسعر الإضافي والأبعاد القياسية. يجب أن تكون تكلفة الخيار الأول صفراً والمقاس الأول 100%.'));
+      }
       if(draft.template==='name-necklace') {
         product.chainMediaVersion=1;
         product.chainCombinationVersion=1;

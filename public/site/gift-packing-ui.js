@@ -137,6 +137,7 @@ function mountPackingPreview(host,locale,{saveLayout,loadArtwork,memory,chooseSi
     const splitButton=$('[data-fit-split]');splitButton.hidden=!!split||!splitOffer||!saveSplit;splitButton.textContent=splitAction;
     fitChanged?.({mode:split&&!validSplit?'over':mode,name,heading,details,advice,action,offer,costs,size:box.size,packaging:box.packaging,split,splitOffer:split?null:splitOffer,splitAction,boxCount,index:parcelIndex,detailsForBox,visibleSize:size});
     $('.packing-scale').textContent=t('Sample product and box dimensions. The fit check allows space for tissue and the lid.','الأبعاد تقديرية للقطع والصندوق، ويشمل فحص المقاس مساحة لورق التغليف وإغلاق الغطاء.');
+    if(lines.some(line=>line.sku==='catalogue-print'))$('.packing-scale').textContent+=' '+t('Sculptural catalogue items appear as photo blocks sized to their selected dimensions.','تظهر القطع المنحوتة من الكتالوج ككتل مصوّرة بالأبعاد المختارة.');
   }
   function positionLabel(slot){
     const row=count(Math.floor(slot/latest.plan.columns)+1),col=count(slot%latest.plan.columns+1);

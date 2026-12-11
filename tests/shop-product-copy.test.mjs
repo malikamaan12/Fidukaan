@@ -6,7 +6,8 @@ import {baseProduct, catalogueSnapshot} from '../lib/shop-product.js';
 
 test('each catalogue sample has distinct English and Arabic copy and three real photo sizes', () => {
   const descriptions = [new Set(), new Set()];
-  for (const [sku, item] of Object.entries(shopItems)) {
+  const visibleTemplates=Object.entries(shopItems).filter(([,item])=>item.listing!==false);
+  for (const [sku, item] of visibleTemplates) {
     const product = baseProduct(sku);
     for (const [index, locale] of ['en', 'ar'].entries()) {
       assert.ok(item.description[index].length > 50);
@@ -24,7 +25,7 @@ test('each catalogue sample has distinct English and Arabic copy and three real 
     assert.equal(catalogueSnapshot({...product, revision:1}, sku).image, shopImage(sku));
     assert.equal(shopSamplePhoto(sku, '/api/catalogue/photo?id=' + 'a'.repeat(64)), null);
   }
-  for (const seen of descriptions) assert.equal(seen.size, Object.keys(shopItems).length);
+  for (const seen of descriptions) assert.equal(seen.size, visibleTemplates.length);
 });
 
 test('only inherited template descriptions are refreshed, independently in each language', () => {

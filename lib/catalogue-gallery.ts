@@ -2,6 +2,7 @@ import {CatalogueError,type Product} from './catalogue-store';
 import {cataloguePhotoPrefix,photoKey} from './shop-product';
 import {shopImage} from './shop-catalogue';
 import {artworkPixels} from './uv-file';
+import {bundledCatalogueImage} from './catalogue-print.js';
 
 export const photoLimit=5*1024*1024;
 async function photoType(file:File) {
@@ -42,7 +43,7 @@ export async function prepareGallery(product:Product,prior:Product|undefined,slo
     const referenced=new Set<number>();
     gallery=slots.map(slot=>{
       if(slot==='template')return fallback;
-      if(typeof slot==='string' && photoKey(slot) && prior?.gallery.includes(slot))return slot;
+      if(typeof slot==='string' && (photoKey(slot)||bundledCatalogueImage(slot)) && prior?.gallery.includes(slot))return slot;
       if(!slot || typeof slot!=='object' || Array.isArray(slot) || Object.keys(slot).length!==1)invalidGallery();
       const i=slot.upload;
       if(!Number.isInteger(i)||i<0||i>=uploads.length || referenced.has(i))invalidGallery();

@@ -140,6 +140,7 @@ function mountPrintLogoRecovery(host,state,line,destination,missing){
   return ()=>{active=false;if(original)URL.revokeObjectURL(original);};
 }
 function mountShopDesigner(host,listingSku,id,destination='bag'){
+  if(shopListing(listingSku)?.template==='catalogue-print')return mountCataloguePrintDesigner(host,listingSku,id,destination);
   const Q=ServiceQuotes,product=shopListing(listingSku),sku=product.template,p=Q.shopItems[sku],t=studioText;
   const key=['product-draft',destination,encodeURIComponent(product.sku),id||'new'].join('/');
   const backPath=shopDestinationPath(destination),backLabel=shopDestinationLabel(destination);

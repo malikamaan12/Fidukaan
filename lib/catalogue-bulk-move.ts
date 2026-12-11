@@ -65,7 +65,7 @@ const copyRows = insertProductRevision + `
     COALESCE(p.description_en,json_extract(c.seed,'$.descriptions[0]')),COALESCE(p.description_ar,json_extract(c.seed,'$.descriptions[1]')),
     COALESCE(p.unit_minor,json_extract(c.seed,'$.unit')),COALESCE(p.setup_minor,json_extract(c.seed,'$.setup')),
     COALESCE(p.active,1),p.image_key,?2,COALESCE(p.featured,0),COALESCE(p.quote_revision,p.revision,0),
-    p.sale_price_minor,COALESCE(p.clearance,0),p.necklace_rates_minor,p.necklace_options,c.target
+    p.sale_price_minor,COALESCE(p.clearance,0),p.necklace_rates_minor,p.necklace_options,c.target,p.print_details,p.merchandising,p.gallery_json
   FROM chosen c LEFT JOIN shop_product_versions p ON p.sku_key=c.sku_key AND p.revision=c.revision
   WHERE c.moving=1 AND (SELECT ok FROM verified)`;
 

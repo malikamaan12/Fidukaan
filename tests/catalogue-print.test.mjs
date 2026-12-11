@@ -1,0 +1,45 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {defaultPrintDetails,normalizePrintDetails,printSelection,printDimensions,productPromotion,normalizeMerchandising} from '../lib/catalogue-print.js';
+import {catalogueSnapshot} from '../lib/shop-product.js';
+import {normalizeBag,shopLineRates,shopSetupCharges,shopQuoteItems,shopRows,giftProductDimensions} from '../lib/service-quotes.js';
+
+const product={sku:'test-studio-print',template:'catalogue-print',name:['Test print','مطبوعة تجريبية'],description:['An original sample print.','قطعة مطبوعة تجريبية.'],unit:65,setup:20,image:'/site/shop-media/edition-02/coat-pen-cup.webp',revision:1,printDetails:defaultPrintDetails()};
+const line=(text='Noor')=>({sku:'catalogue-print',product,quantity:2,note:'',spec:{cataloguePrint:{...printSelection(product.printDetails),text}}});
+
+test('selected print options determine bag, quote and packing dimensions in both languages',()=>{
+  for(const locale of ['en','ar']){
+    const item=line(locale==='ar'?'نور':'Noor');
+    Object.assign(item.spec.cataloguePrint,{sizes:'large',finishes:'painted',materials:'petg'});
+    const bag=normalizeBag([item]);assert.ok(bag);
+    assert.deepEqual(shopLineRates(bag[0]),{unit:125,setup:20,review:false});
+    assert.equal(shopQuoteItems(bag).reduce((sum,row)=>sum+row.quantity*row.price,0),270);
+    assert.deepEqual(giftProductDimensions(bag[0]),[125,125,150]);
+    assert.ok(shopRows(bag,locale).some(([,value])=>value===item.spec.cataloguePrint.text));
+  }
+});
+test('identical print designs share one setup charge and different personalisations retain theirs',()=>{
+  const lines=normalizeBag([line(),line(),line('Mariam')]);
+  assert.deepEqual(shopSetupCharges(lines).map(v=>v.setup),[20,0,20]);
+});
+test('unknown choices, missing product data, invalid prices and fabricated attachments are rejected',()=>{
+  assert.equal(normalizeBag([{...line(),product:undefined}]),null);
+  const bad=line();bad.spec.cataloguePrint.sizes='free-large';assert.equal(normalizeBag([bad]),null);
+  assert.equal(normalizeBag([{...line(),spec:{...line().spec,designFile:'injected.stl'}}]),null);
+  for(const extra of [-1,Infinity,.001]){
+    const options=defaultPrintDetails();options.finishes[1].extra=extra;assert.equal(normalizePrintDetails(options),null);
+  }
+  const options=defaultPrintDetails();options.colours[0]=null;assert.equal(normalizePrintDetails(options),null);
+  options.colours=[];assert.equal(normalizePrintDetails(options),null);
+  assert.equal(catalogueSnapshot({...product,printDetails:undefined},'catalogue-print'),null);
+});
+test('catalogue images are constrained to local assets and promotions expire in Qatar time',()=>{
+  assert.ok(catalogueSnapshot(product,'catalogue-print'));
+  assert.equal(catalogueSnapshot({...product,image:'https://untrusted.invalid/p.jpg'},'catalogue-print'),null);
+  assert.equal(catalogueSnapshot({...product,image:'/site/shop-media/edition-02/../private.webp'},'catalogue-print'),null);
+  const item={merchandising:{newUntil:'2027-01-11',trendingUntil:''}};
+  assert.equal(productPromotion(item,'newUntil',Date.parse('2027-01-11T20:59:59Z')),true);
+  assert.equal(productPromotion(item,'newUntil',Date.parse('2027-01-11T21:00:00Z')),false);
+  assert.equal(normalizeMerchandising({newUntil:'2027-02-30'}),null);
+  assert.deepEqual(printDimensions(product),[100,100,120]);
+});

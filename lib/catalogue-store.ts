@@ -7,9 +7,12 @@ import {chainStyles} from './necklace-options';
 import {catalogueChainCounts,parseStockEdits,parseThresholdEdits,recordStockDrops,stockWrites,thresholdWrite,type ThresholdEdit} from './chain-inventory';
 import {normalizeNecklaceRates} from './necklace-pricing';
 import {baseProduct,cataloguePhotoPrefix,photoKey,validPair,validRate,validSku} from './shop-product';
+import {bundledCatalogueImage,normalizePrintDetails,normalizeMerchandising} from './catalogue-print.js';
 
 type Template = keyof typeof shopItems;
 export type Product = CategoryPath & {
+  printDetails?:NonNullable<ReturnType<typeof normalizePrintDetails>>;
+  merchandising?:NonNullable<ReturnType<typeof normalizeMerchandising>>;
   sku:string; template:string; group:string; name:string[]; description:string[];
   necklaceOptions?:NecklaceOptions;
   chainAlertThresholds?:Record<string,number>;
@@ -17,6 +20,7 @@ export type Product = CategoryPath & {
   unit:number; salePrice:number|null; clearance:boolean; setup:number; active:boolean; image:string; gallery:string[]; featured:boolean; revision:number; quoteRevision:number;
 };
 type Row = {
+  print_details?:string|null; merchandising?:string|null; gallery_json?:string|null;
   sku_key:string; revision:number; sku:string; template:Template; name_en:string; name_ar:string;
   description_en:string; description_ar:string; unit_minor:number; sale_price_minor:number|null; clearance:number; setup_minor:number; active:number; image_key:string|null;
   category_path?:string|null;
@@ -54,16 +58,20 @@ export const customerProduct = (p:Product) => {
 };
 function storedProduct(row:Row, current=false):Product {
   const path=(key:string|null)=>key?cataloguePhotoPrefix+key:shopImage(row.template);
-  const image=path(row.image_key), extra:(string|null)[]=JSON.parse(row.extra_images||'[]');
+  const extra:(string|null)[]=JSON.parse(row.extra_images||'[]');
+  const gallery:string[]=row.gallery_json?JSON.parse(row.gallery_json):[path(row.image_key),...extra.map(path)];
+  const image=gallery[0];
   const saved=[row.description_en,row.description_ar];
   return {sku:row.sku,template:row.template,group:shopItems[row.template].group,...storedCategoryPath(row.template,row.category_path),
     name:[row.name_en,row.name_ar],description:current?currentShopDescription(row.sku,row.template,saved):saved,
     unit:row.unit_minor/100,salePrice:row.sale_price_minor==null?null:row.sale_price_minor/100,clearance:!!row.clearance,
     setup:row.setup_minor/100,active:!!row.active,
+    ...(row.print_details?{printDetails:JSON.parse(row.print_details)}:{}),
+    merchandising:normalizeMerchandising(row.merchandising?JSON.parse(row.merchandising):null)!,
     ...(row.chain_thresholds?{chainAlertThresholds:JSON.parse(row.chain_thresholds)}:{}),
     ...(row.necklace_options?{necklaceOptions:catalogueChainCounts(JSON.parse(row.necklace_options),JSON.parse(row.chain_counts||'{}'))}:{}),
     ...(row.necklace_rates_minor?{necklaceRatesMinor:JSON.parse(row.necklace_rates_minor)}:{}),
-    image,gallery:[image,...extra.map(path)],featured:!!row.featured,revision:row.revision,quoteRevision:row.quote_revision??row.revision};
+    image,gallery,featured:!!row.featured,revision:row.revision,quoteRevision:row.quote_revision??row.revision};
 }
 function productMap(rows:Row[]) {
   const list = new Map(templateProducts().map(p=>[p.sku,p]));
@@ -172,10 +180,15 @@ export function prepareEdits(edits:Edit[],current:Map<string,Product>,taxonomy:T
     }
     if(rates===null)return fail('invalid_field','necklaceRatesMinor');
     const fallback=shopImage(template);
-    const gallery=prior?prior.gallery.map(src=>photoKey(src)?src:fallback):[fallback];
+    const gallery=prior?prior.gallery.map(src=>photoKey(src)||bundledCatalogueImage(src)?src:fallback):[fallback];
+    const printDetails=template==='catalogue-print'?normalizePrintDetails(data.printDetails===undefined?prior?.printDetails:data.printDetails):undefined;
+    if(printDetails===null || template!=='catalogue-print'&&data.printDetails!=null)return fail('invalid_field','printDetails');
+    const merchandising=normalizeMerchandising(data.merchandising===undefined?prior?.merchandising:data.merchandising);
+    if(!merchandising)return fail('invalid_field','merchandising');
     const path=assignedPath(data,prior??defaultCategoryPath(template),taxonomy,row);
     const next:Product={sku:prior?.sku||sku,template,group:shopItems[template as Template].group,categoryId:path.categoryId,subcategoryId:path.subcategoryId,
       name:names,description:descriptions,unit:Math.round(unit*100)/100,salePrice:salePrice===null?null:Math.round(salePrice*100)/100,
+      ...(printDetails?{printDetails}:{}),merchandising,
       ...(options&&Object.keys(options).length?{necklaceOptions:catalogueChainCounts(options)}:{}),
       ...(rates&&Object.keys(rates).length?{necklaceRatesMinor:rates}:{}),
       clearance,setup:Math.round(setup*100)/100,active,
@@ -186,7 +199,7 @@ export function prepareEdits(edits:Edit[],current:Map<string,Product>,taxonomy:T
 
 // Only an edit to what the customer is buying requires a new basket review.
 function sameQuoteDetails(p:Product,prior:Product) {
-  return p.template===prior.template && p.active===prior.active && p.unit===prior.unit && p.salePrice===prior.salePrice && p.setup===prior.setup &&
+  return JSON.stringify(p.printDetails??null)===JSON.stringify(prior.printDetails??null) && p.template===prior.template && p.active===prior.active && p.unit===prior.unit && p.salePrice===prior.salePrice && p.setup===prior.setup &&
     JSON.stringify(publicNecklaceOptions(p.necklaceOptions)??{})===JSON.stringify(publicNecklaceOptions(catalogueChainCounts(prior.necklaceOptions))??{}) &&
     JSON.stringify(p.necklaceRatesMinor??{})===JSON.stringify(prior.necklaceRatesMinor??{}) && p.image===prior.image && p.name.every((v,i)=>v===prior.name[i]) && p.description.every((v,i)=>v===prior.description[i]);
 }
@@ -205,7 +218,7 @@ export async function photoPublication(db:D1Database,key:string) {
   )`).bind(key,key).first<{published:number|null}>();
   return row?.published??null;
 }
-export const insertProductRevision='INSERT INTO shop_product_versions (sku_key,revision,sku,template,name_en,name_ar,description_en,description_ar,unit_minor,setup_minor,active,image_key,updated_at,featured,quote_revision,sale_price_minor,clearance,necklace_rates_minor,necklace_options,category_path)';
+export const insertProductRevision='INSERT INTO shop_product_versions (sku_key,revision,sku,template,name_en,name_ar,description_en,description_ar,unit_minor,setup_minor,active,image_key,updated_at,featured,quote_revision,sale_price_minor,clearance,necklace_rates_minor,necklace_options,category_path,print_details,merchandising,gallery_json)';
 export async function writeEdits(db:D1Database,pending:Pending[]) {
   const now=Date.now(),galleryRows:{sku:string;revision:number;position:number;image:string|null}[]=[];
   const versions=pending.map(({product:p,prior})=>{
@@ -213,12 +226,12 @@ export async function writeEdits(db:D1Database,pending:Pending[]) {
     const key=p.sku.toLowerCase();
     p.gallery.slice(1).forEach((image,index)=>galleryRows.push({sku:key,revision:p.revision,position:index+1,image:photoKey(image)}));
     return [key,p.revision,p.sku,p.template,...p.name,...p.description,Math.round(p.unit*100),Math.round(p.setup*100),
-      Number(p.active),photoKey(p.image),now,Number(p.featured),p.quoteRevision,p.salePrice===null?null:Math.round(p.salePrice*100),Number(p.clearance),p.necklaceRatesMinor?JSON.stringify(p.necklaceRatesMinor):null,p.necklaceOptions?JSON.stringify(p.necklaceOptions):null,JSON.stringify([p.categoryId,p.subcategoryId])];
+      Number(p.active),photoKey(p.image),now,Number(p.featured),p.quoteRevision,p.salePrice===null?null:Math.round(p.salePrice*100),Number(p.clearance),p.necklaceRatesMinor?JSON.stringify(p.necklaceRatesMinor):null,p.necklaceOptions?JSON.stringify(p.necklaceOptions):null,JSON.stringify([p.categoryId,p.subcategoryId]),p.printDetails?JSON.stringify(p.printDetails):null,JSON.stringify(p.merchandising??{}),JSON.stringify(p.gallery)];
   });
   const writes:D1PreparedStatement[]=[];
-  // Twenty values per version fit five versions within D1's 100-parameter limit.
-  for(let start=0;start<versions.length;start+=5){
-    const group=versions.slice(start,start+5);
+  // Four complete versions fit within D1's 100-parameter limit.
+  for(let start=0;start<versions.length;start+=4){
+    const group=versions.slice(start,start+4);
     const values=group.map(version=>'('+version.map(()=>'?').join(',')+')').join(',');
     writes.push(db.prepare(insertProductRevision+' VALUES '+values).bind(...group.flat()));
   }

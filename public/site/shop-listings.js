@@ -78,7 +78,7 @@ async function ensureShopCatalogue(force = false, {revalidate = false} = {}) {
       const subcategory = category?.subcategories.get(product.subcategoryId);
       next.set(key, {...saved, group: template.group, categoryId:category?.id??null, subcategoryId:subcategory?.id??null,
         regularUnit:product.regularUnit??saved.unit,
-        salePrice:product.salePrice??null,clearance:product.clearance===true,featured:product.featured===true,gallery});
+        salePrice:product.salePrice??null,clearance:product.clearance===true,featured:product.featured===true,merchandising:product.merchandising,gallery});
     }
     publicShopListings = next;
     publicShopCategories = categories;
@@ -163,6 +163,7 @@ function shopListingForTemplate(template) {
 
 function shopPhotoAllowed(template, photo) {
   return typeof photo === 'string' && (photo === ServiceQuotes.shopImage(template) ||
+    ServiceQuotes.bundledCatalogueImage(photo) ||
     /^\/api\/catalogue\/photo\?id=[a-f0-9]{64}$/.test(photo));
 }
 
