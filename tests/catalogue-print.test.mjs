@@ -155,3 +155,35 @@ test('packaging quotes price individual stickers and preserve company details an
   }
   assert.equal(normalizePrintDetails({...details,collections:[...details.collections,'packaging']}),null);
 });
+
+test('QR signage validates web destinations, preserves eleven memberships and keeps links in quote rows',()=>{
+  const details=normalizePrintDetails({...defaultPrintDetails(),qr:true,collections:['signage','packaging','office','corporate','fabric','qatar','jewellery','print','uv','decor','gifts']});
+  assert.ok(details);
+  assert.equal(normalizePrintDetails({...details,qr:'yes'}),null);
+  const sign={...product,sku:'signage-acrylic-qr-stand',image:'/site/shop-media/edition-13/signage-acrylic-qr-stand.webp',printDetails:details};
+  assert.equal(catalogueSnapshot(sign,'catalogue-print').printDetails.qr,true);
+  assert.deepEqual(catalogueCollections(catalogueSnapshot(sign,'catalogue-print')),details.collections);
+  for(const [locale,text,destination] of [['en','Noor Trading','studio.example/menu?branch=doha#menu'],['ar','شركة نور','https://مثال.قطر/قائمة']]){
+    const selected=printSelection(details,{...printSelection(details),text,qrUrl:destination});
+    assert.ok(selected);
+    const canonical=new URL(destination.startsWith('https:')?destination:'https://'+destination).href;
+    assert.equal(selected.qrUrl,canonical);
+    const bag=normalizeBag([{...line(),product:sign,spec:{cataloguePrint:selected}}]);assert.ok(bag);
+    assert.equal(bag[0].spec.cataloguePrint.qrUrl,canonical);
+    assert.ok(printSelectionRows(sign,selected,locale).some(([label,value])=>label===(locale==='ar'?'الرابط المستهدف لرمز QR':'QR destination link')&&value===canonical));
+  }
+  for(const qrUrl of ['javascript:alert(1)','file:///C:/secret','https://user:pass@example.com','not a url','https://example.com/'+ 'a'.repeat(512),12]){
+    assert.equal(printSelection(details,{...printSelection(details),qrUrl}),null);
+    assert.equal(normalizeBag([{...line(),product:sign,spec:{cataloguePrint:{...printSelection(details),qrUrl}}}]),null);
+  }
+  assert.equal(printSelection(defaultPrintDetails(),{...printSelection(defaultPrintDetails()),qrUrl:'https://example.com'}),null);
+  assert.equal(printSelection(details).qrUrl,'');
+});
+
+test('different QR destinations get separate setup charges while identical signage shares setup',()=>{
+  const details=normalizePrintDetails({...defaultPrintDetails(),qr:true}),sign={...product,printDetails:details};
+  const make=url=>({...line(),product:sign,spec:{cataloguePrint:{...printSelection(details),qrUrl:url}}});
+  const bag=normalizeBag([make('https://studio.example/menu'),make('https://studio.example/menu'),make('https://studio.example/reviews')]);
+  assert.ok(bag);
+  assert.deepEqual(shopSetupCharges(bag).map(row=>row.setup),[20,0,20]);
+});

@@ -1,5 +1,11 @@
 /* Each collection opens with its own material and a route into its designer. */
 const collectionEditions = {
+  signage: {
+    image: 'shop-media/edition-13/signage-acrylic-logo-sign.webp',
+    description: ['Make your business easy to find. Explore acrylic logo signs, door nameplates, room signs, QR stands and desk displays. Add your company logo, choose the sign text and print position, or enter a destination link for a QR preview. We confirm the layout, dimensions and mounting details with your quote.', 'اجعل الوصول إلى شركتك سهلاً. اكتشف لافتات الأكريليك بالشعار ولوحات الأبواب والغرف وحوامل QR واللافتات المكتبية. أضف شعار الشركة واختر النص وموضع الطباعة، أو أدخل رابطاً مستهدفاً لمعاينة رمز QR. نؤكّد التصميم والأبعاد وتفاصيل التثبيت مع عرض السعر.'],
+    alt: ['Illustrative clear acrylic company logo sign with four silver standoff mounts', 'تصوّر للافتة أكريليك شفافة بشعار شركة وأربع قواعد تثبيت فضية'],
+    studio: '#/shop/signage-acrylic-qr-stand/customise', link: ['Customise a QR stand','خصّص حامل QR']
+  },
   packaging: {
     image: 'shop-media/edition-12/packaging-rope-handle-bag.webp',
     description: ['Give every order your company signature. Explore gift boxes, paper bags, stickers, labels and thank-you cards, plus hang tags and printed tissue. Upload your logo, choose the print placement and order the quantity you need. We confirm materials, dimensions and artwork before production.', 'امنح كل طلب بصمة شركتك. اكتشف علب الهدايا والأكياس الورقية والملصقات وبطاقات الشكر، مع بطاقات التعليق وورق التغليف الرقيق المطبوع. ارفع شعارك واختر موضع الطباعة والكمية المطلوبة. نؤكّد الخامات والأبعاد والتصميم قبل الإنتاج.'],

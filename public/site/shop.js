@@ -30,7 +30,7 @@ function shopChoices(sku){
   const finishes=p.group==='print'?vals('finish',['raw','sanded','painted']):p.group==='decor'?vals('finish',['natural','painted','polished']):Object.values(p.group==='jewellery'?Q.necklaceFinishes:Q.giftFinishes);
   return [['Materials','الخامات',stocks],['Finishes','التشطيبات',finishes]];
 }
-const shopGroupOrder=['qatar','corporate','office','packaging','uv','fabric','print','gifts','jewellery','decor'];
+const shopGroupOrder=['qatar','corporate','office','packaging','signage','uv','fabric','print','gifts','jewellery','decor'];
 function resetShopFilters(){
   shopSearch='';shopSort='featured';shopDiscovery='';shopMaxPrice='';
   shopFeaturedOnly=false;shopSaleOnly=false;shopClearanceOnly=false;shopCategory=null;shopSubcategory=null;

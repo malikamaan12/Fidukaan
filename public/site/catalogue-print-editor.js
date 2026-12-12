@@ -3,19 +3,21 @@ function cataloguePrintFacts(product) {
   return `<dl class="uv-facts">${d.process?`<div><dt>${t('Making process','طريقة الصنع')}</dt><dd>${esc(shopPair(d.process))}</dd></div>`:''}<div><dt>${d.dimensionLabel?esc(shopPair(d.dimensionLabel)):t('Standard dimensions','الأبعاد القياسية')}</dt><dd><bdi>${d.size.map(shopNumber).join(' × ')} ${t('mm','مم')}</bdi></dd></div>${['materials','finishes'].map(key=>`<div><dt>${esc(shopPair(Q.printChoiceLabels(d)[key]))}</dt><dd>${d[key].map(v=>esc(shopPair(v.label))).join(' / ')}</dd></div>`).join('')}</dl><p class="catalogue-care">${esc(shopPair(d.care))}</p><p class="catalogue-lead">${esc(shopPair(d.leadTime))}</p>`;
 }
 function mountCataloguePrintDesigner(host,listingSku,id,destination='bag') {
-  const Q=ServiceQuotes,t=studioText,product=shopListing(listingSku),details=product.printDetails,corporate=details.collections?.includes('corporate'),office=details.collections?.includes('office'),packaging=details.collections?.includes('packaging');
+  const Q=ServiceQuotes,t=studioText,product=shopListing(listingSku),details=product.printDetails,corporate=details.collections?.includes('corporate'),office=details.collections?.includes('office'),packaging=details.collections?.includes('packaging'),signage=details.collections?.includes('signage');
   const back=shopDestinationPath(destination),draftKey=['sculptural-draft',destination,product.sku,id||'new'].join('/');
-  let alive=true,pending=false,reading=false,line,selection,quantity=1,draftRevision,file=null,note='',previewUrl='',write=Promise.resolve();
+  let alive=true,pending=false,reading=false,line,selection,quantity=1,draftRevision,file=null,note='',previewUrl='',qrDraft='',qrInvalid=false,write=Promise.resolve();
   async function start(){
     const [bag,draft]=await Promise.all([getShopBag(destination),shopRecord(draftKey).catch(()=>null)]);
     if(!alive)return;
     line=id?bag.lines.find(v=>v.id===id&&shopLineSku(v)===product.sku):null;
     if(id&&!line)throw Error('stale');
     selection=Q.printSelection(details,line?.spec?.cataloguePrint)||Q.printSelection(details);
+    qrDraft=selection.qrUrl||'';
     quantity=line?.quantity||1;
     file=details.artwork?line?.file||null:null;note=line?.note||'';
     if(draft?.stamp===(line?.stamp||null)&&draft.productRevision===product.revision){
       selection=Q.printSelection(details,draft.selection)||selection;
+      qrDraft=details.qr&&typeof draft.qrDraft==='string'?draft.qrDraft.slice(0,512):selection.qrUrl||'';
       quantity=shopCount(draft.quantity)||quantity;
       file=details.artwork?draft.file||null:null;note=typeof draft.note==='string'?draft.note.slice(0,240):note;
     }
@@ -25,10 +27,11 @@ function mountCataloguePrintDesigner(host,listingSku,id,destination='bag') {
       <section class="catalogue-customiser"><div class="catalogue-customiser-photo">${shopProductGallery(product)}<div class="catalogue-selected" data-print-selection></div></div>
       <form class="catalogue-customiser-form"><p class="catalogue-eyebrow">${t('Made for you','صُنعت لك')}</p><h1 tabindex="-1">${esc(shopPair(product.name))}</h1><p>${esc(shopPair(product.description))}</p>
       ${Object.entries(Q.printChoiceLabels(details)).map(([key,label])=>`<label>${esc(shopPair(label))}<select name="${key}">${details[key].map(v=>`<option value="${esc(v.id)}" ${selection[key]===v.id?'selected':''}>${esc(shopPair(v.label))}${v.extra?' + '+shopMoney(v.extra):''}</option>`).join('')}</select></label>`).join('')}
-      ${details.personalisation?`<label>${packaging?t('Company name or short message','اسم الشركة أو رسالة قصيرة'):office?t('Name, company or title','الاسم أو الشركة أو المسمّى'):corporate?t('Company name or slogan','اسم الشركة أو شعارها النصي'):t('Name or short message','اسم أو رسالة قصيرة')}<input name="text" dir="auto" maxlength="40" value="${esc(selection.text)}" placeholder="${t('English or Arabic','بالعربية أو الإنجليزية')}"><small>${t('We confirm lettering placement with your quote.','نؤكّد موضع الكتابة مع عرض السعر.')}</small></label>`:''}
+      ${details.personalisation?`<label>${signage?t('Company name or sign text','اسم الشركة أو نص اللافتة'):packaging?t('Company name or short message','اسم الشركة أو رسالة قصيرة'):office?t('Name, company or title','الاسم أو الشركة أو المسمّى'):corporate?t('Company name or slogan','اسم الشركة أو شعارها النصي'):t('Name or short message','اسم أو رسالة قصيرة')}<input name="text" dir="auto" maxlength="40" value="${esc(selection.text)}" placeholder="${t('English or Arabic','بالعربية أو الإنجليزية')}"><small>${t('We confirm lettering placement with your quote.','نؤكّد موضع الكتابة مع عرض السعر.')}</small></label>`:''}
       <small>${t('The product photo shows a design example. Your selected colours, artwork and details are confirmed in the proof.','تعرض صورة المنتج مثالاً للتصميم. تُؤكّد ألوانك وتصميمك وتفاصيلك المختارة في المعاينة.')}</small>
-      ${details.artwork?`<fieldset class="catalogue-artwork"><legend>${packaging?t('Company logo or packaging artwork','شعار الشركة أو تصميم التغليف'):office?t('Logo, artwork or card layout','الشعار أو التصميم أو مخطّط البطاقة'):corporate?t('Company logo','شعار الشركة'):t('Your artwork or reference photo','تصميمك أو صورتك المرجعية')}</legend><label>${packaging?t('Upload your logo or artwork (optional)','ارفع شعارك أو تصميمك (اختياري)'):office?t('Upload your artwork (optional)','ارفع تصميمك (اختياري)'):corporate?t('Upload your logo (optional)','ارفع شعارك (اختياري)'):t('Upload an image (optional)','ارفع صورة (اختياري)')}<input type="file" name="artwork" accept=".png,.jpg,.jpeg,.webp"><small>${t('PNG, JPG or WebP · up to 10 MB. The studio confirms the crop, colours and placement before production.','PNG أو JPG أو WebP · حتى 10 ميجابايت. يؤكّد الاستوديو القص والألوان والموضع قبل الإنتاج.')}</small></label><div data-print-artwork></div><button type="button" class="shop-inline" data-print-remove hidden>${t('Remove image','إزالة الصورة')}</button><p role="status" data-print-artwork-status></p></fieldset>`:''}
-      <label>${t('Design notes (optional)','ملاحظات التصميم (اختياري)')}<textarea name="note" dir="auto" maxlength="240" rows="3" placeholder="${packaging?t('Brand colours, logo placement, print dimensions or thank-you message','ألوان الهوية أو موضع الشعار أو أبعاد الطباعة أو رسالة الشكر'):office?t('Job title, contact details, print colours or layout instructions','المسمّى الوظيفي أو بيانات التواصل أو ألوان الطباعة أو تعليمات التصميم'):corporate?t('Brand colours, logo position, event date or recipient names','ألوان الهوية أو موضع الشعار أو تاريخ الفعالية أو أسماء المستلمين'):details.collections?.includes('fabric')?t('Print position, garment measurements or team names','موضع الطباعة أو قياسات القطعة أو أسماء الفريق'):details.collections?.includes('jewellery')?t('Preferred fit, engraving placement or other details','المقاس المفضّل أو موضع الحفر أو تفاصيل أخرى'):details.collections?.[0]==='gifts'?t('Occasion, gift message, logo placement or recipient details','المناسبة أو رسالة الهدية أو موضع الشعار أو تفاصيل المستلم'):t('Phone model, artwork changes or other details','طراز الهاتف أو تعديلات التصميم أو تفاصيل أخرى')}">${esc(note)}</textarea></label>
+      ${details.qr?`<fieldset class="catalogue-qr"><legend>${t('Your QR code','رمز QR الخاص بك')}</legend><label>${t('Destination link (optional)','الرابط المستهدف (اختياري)')}<input name="qrUrl" type="text" inputmode="url" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="512" value="${esc(qrDraft)}" placeholder="https://example.com/menu" aria-describedby="catalogue-qr-help catalogue-qr-status"></label><small id="catalogue-qr-help">${t('Add a website, menu or review link to generate a scannable preview. You can also supply existing QR artwork below.','أضف رابط موقع أو قائمة أو تقييم لإنشاء معاينة قابلة للمسح. يمكنك أيضاً رفع تصميم QR جاهز أدناه.')}</small><p id="catalogue-qr-status" role="status"></p><div data-print-qr-preview hidden><canvas aria-label="${t('QR preview for your destination link','معاينة رمز QR للرابط المستهدف')}"></canvas><bdi dir="ltr" data-print-qr-destination></bdi><small>${t('Scan the preview with your phone. Final placement, print size and scan quality are checked with the production proof.','امسح المعاينة بهاتفك. تُراجَع المواضع ومقاس الطباعة وجودة المسح مع معاينة الإنتاج.')}</small></div></fieldset>`:''}
+      ${details.artwork?`<fieldset class="catalogue-artwork"><legend>${signage?t('Company logo or sign artwork','شعار الشركة أو تصميم اللافتة'):packaging?t('Company logo or packaging artwork','شعار الشركة أو تصميم التغليف'):office?t('Logo, artwork or card layout','الشعار أو التصميم أو مخطّط البطاقة'):corporate?t('Company logo','شعار الشركة'):t('Your artwork or reference photo','تصميمك أو صورتك المرجعية')}</legend><label>${(signage||packaging)?t('Upload your logo or artwork (optional)','ارفع شعارك أو تصميمك (اختياري)'):office?t('Upload your artwork (optional)','ارفع تصميمك (اختياري)'):corporate?t('Upload your logo (optional)','ارفع شعارك (اختياري)'):t('Upload an image (optional)','ارفع صورة (اختياري)')}<input type="file" name="artwork" accept=".png,.jpg,.jpeg,.webp"><small>${t('PNG, JPG or WebP · up to 10 MB. The studio confirms the crop, colours and placement before production.','PNG أو JPG أو WebP · حتى 10 ميجابايت. يؤكّد الاستوديو القص والألوان والموضع قبل الإنتاج.')}</small></label><div data-print-artwork></div><button type="button" class="shop-inline" data-print-remove hidden>${t('Remove image','إزالة الصورة')}</button><p role="status" data-print-artwork-status></p></fieldset>`:''}
+      <label>${t('Design notes (optional)','ملاحظات التصميم (اختياري)')}<textarea name="note" dir="auto" maxlength="240" rows="3" placeholder="${signage?t('Logo placement, room name, mounting surface or sign dimensions','موضع الشعار أو اسم الغرفة أو سطح التثبيت أو أبعاد اللافتة'):packaging?t('Brand colours, logo placement, print dimensions or thank-you message','ألوان الهوية أو موضع الشعار أو أبعاد الطباعة أو رسالة الشكر'):office?t('Job title, contact details, print colours or layout instructions','المسمّى الوظيفي أو بيانات التواصل أو ألوان الطباعة أو تعليمات التصميم'):corporate?t('Brand colours, logo position, event date or recipient names','ألوان الهوية أو موضع الشعار أو تاريخ الفعالية أو أسماء المستلمين'):details.collections?.includes('fabric')?t('Print position, garment measurements or team names','موضع الطباعة أو قياسات القطعة أو أسماء الفريق'):details.collections?.includes('jewellery')?t('Preferred fit, engraving placement or other details','المقاس المفضّل أو موضع الحفر أو تفاصيل أخرى'):details.collections?.[0]==='gifts'?t('Occasion, gift message, logo placement or recipient details','المناسبة أو رسالة الهدية أو موضع الشعار أو تفاصيل المستلم'):t('Phone model, artwork changes or other details','طراز الهاتف أو تعديلات التصميم أو تفاصيل أخرى')}">${esc(note)}</textarea></label>
       <label>${packaging?t('Quantity (individual pieces)','الكمية (قطع فردية)'):t('Quantity','الكمية')}<input name="quantity" inputmode="numeric" value="${quantity}" maxlength="5" required></label>
       <div class="catalogue-live-price"><span>${t('Sample total including setup','الإجمالي التقديري شاملاً التجهيز')}</span><strong data-print-total></strong><small data-print-breakdown></small></div>
       <button type="submit" class="shop-btn">${shopSaveLabel(destination,id)}</button><p data-print-status role="status"></p><small data-print-draft role="status"></small>
@@ -51,6 +54,13 @@ function mountCataloguePrintDesigner(host,listingSku,id,destination='bag') {
     refreshShopBadge();
     function read(){
       const values=Object.fromEntries(new FormData(form));
+      if(details.qr){
+        qrDraft=String(values.qrUrl||'');const url=qrDraft.trim()?Q.qrUrl(qrDraft):'';
+        qrInvalid=url===null;
+        values.qrUrl=qrInvalid?'':url;
+        form.elements.qrUrl.setCustomValidity(qrInvalid?t('Enter a valid http or https link, up to 512 characters.','أدخل رابط http أو https صالحاً حتى 512 حرفاً.'):'');
+        form.elements.qrUrl.setAttribute('aria-invalid',String(qrInvalid));
+      }
       selection=Q.printSelection(details,values);
       quantity=shopCount(values.quantity);
       note=String(values.note||'').slice(0,240);
@@ -61,9 +71,21 @@ function mountCataloguePrintDesigner(host,listingSku,id,destination='bag') {
       host.querySelector('[data-print-breakdown]').textContent=shopMoney(rate.unit)+' '+t('per piece','للقطعة')+' + '+shopMoney(rate.setup)+' '+t('setup','للتجهيز');
       const rows=Q.printSelectionRows(product,selection,lang);
       host.querySelector('[data-print-selection]').innerHTML=`<h2>${t('Your choices','اختياراتك')}</h2><dl>${rows.map(([label,value])=>`<div><dt>${esc(label)}</dt><dd dir="auto">${esc(value)}</dd></div>`).join('')}</dl>`;
+      if(details.qr){
+        host.querySelector('#catalogue-qr-status').textContent=qrInvalid?t('Enter a valid http or https link, up to 512 characters.','أدخل رابط http أو https صالحاً حتى 512 حرفاً.'):'';
+        const preview=host.querySelector('[data-print-qr-preview]'),url=selection?.qrUrl;
+        preview.hidden=qrInvalid||!url;preview.dataset.url=preview.hidden?'':url;
+        if(!preview.hidden){
+          const {rows,total}=Q.uvQrSymbol(url),pitch=Math.max(3,Math.floor(340/total)),canvas=preview.querySelector('canvas');
+          canvas.width=canvas.height=total*pitch;
+          const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#000';
+          rows.forEach((runs,y)=>runs.forEach(([left,right])=>ctx.fillRect(left*pitch,(y+4)*pitch,(right-left)*pitch,pitch)));
+          preview.querySelector('[data-print-qr-destination]').textContent=url;
+        }
+      }
     }
     function saveDraft(){
-      const record={selection,quantity,note,file,stamp:line?.stamp||null,productRevision:product.revision,revision:crypto.randomUUID()};
+      const record={selection,quantity,note,file,...(details.qr?{qrDraft}:{}),stamp:line?.stamp||null,productRevision:product.revision,revision:crypto.randomUUID()};
       write=write.then(()=>shopRecord(draftKey,previous=>{
         if(previous?.revision!==draftRevision)throw Error('draft_changed');
         return record;
@@ -88,6 +110,7 @@ function mountCataloguePrintDesigner(host,listingSku,id,destination='bag') {
     }
     form.onsubmit=async event=>{
       event.preventDefault();if(pending||reading)return;read();
+      if(qrInvalid){form.elements.qrUrl.reportValidity();form.elements.qrUrl.focus();return;}
       if(!quantity||!selection){status.textContent=shopFailure(Error('quantity'));return;}
       pending=true;form.querySelector('button[type=submit]').disabled=true;status.textContent='';
       try{
@@ -100,7 +123,7 @@ function mountCataloguePrintDesigner(host,listingSku,id,destination='bag') {
       }catch(error){if(alive)status.textContent=shopFailure(error);}
       finally{pending=false;if(alive)form.querySelector('button[type=submit]').disabled=false;}
     };
-    showArtwork();render();host.querySelector('h1').focus({preventScroll:true});
+    read();showArtwork();render();host.querySelector('h1').focus({preventScroll:true});
   }
   let release=()=>{};
   start().catch(error=>{if(alive)host.innerHTML=`<main class="shop-shell"><div class="shop-wrap"><p role="alert">${esc(shopFailure(error))}</p><a href="${back}">${shopDestinationLabel(destination)}</a></div></main>`;});
