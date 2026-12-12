@@ -187,3 +187,19 @@ test('different QR destinations get separate setup charges while identical signa
   assert.ok(bag);
   assert.deepEqual(shopSetupCharges(bag).map(row=>row.setup),[20,0,20]);
 });
+
+test('award quotes retain recipient names, finishes and twelve collection memberships',()=>{
+  const details=normalizePrintDetails({...defaultPrintDetails(),artwork:true,collections:['awards','signage','packaging','office','corporate','fabric','qatar','jewellery','print','uv','decor','gifts']});
+  assert.ok(details);
+  const award={...product,sku:'award-acrylic-arch',image:'/site/shop-media/edition-14/award-acrylic-arch.webp',unit:95,setup:35,printDetails:details};
+  assert.deepEqual(catalogueCollections(catalogueSnapshot(award,'catalogue-print')),details.collections);
+  for(const [locale,text,label] of [['en','Noor Ahmed','Recipient name'],['ar','نور أحمد','اسم المكرَّم']]){
+    const selection={...printSelection(details),finishes:'sanded',text};
+    const bag=normalizeBag([{...line(),product:award,quantity:10,spec:{cataloguePrint:selection}}]);
+    assert.ok(bag);
+    assert.equal(shopQuoteItems(bag).reduce((sum,row)=>sum+row.quantity*row.price,0),1135);
+    assert.ok(printSelectionRows(award,selection,locale).some(([key,value])=>key===label&&value===text));
+    assert.equal(bag[0].spec.cataloguePrint.text,text);
+  }
+  assert.equal(normalizePrintDetails({...details,collections:[...details.collections,'awards']}),null);
+});

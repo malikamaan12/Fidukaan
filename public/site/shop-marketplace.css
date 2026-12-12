@@ -104,7 +104,9 @@
 .market-collection-cover[data-edition="packaging"] .collection-photo { height:clamp(300px,27vw,410px); max-height:none; background:#f0e7dd; }
 .market-collection-cover[data-edition="packaging"] .collection-photo img { max-height:none; object-fit:contain; }
 .market-collection-cover[data-edition="signage"] .collection-photo { height:clamp(300px,27vw,410px); max-height:none; background:#f0e7dd; }
+.market-collection-cover[data-edition="awards"] .collection-photo { height:clamp(300px,27vw,410px); max-height:none; background:#f0e7dd; }
 .market-collection-cover[data-edition="signage"] .collection-photo img { max-height:none; object-fit:contain; }
+.market-collection-cover[data-edition="awards"] .collection-photo img { max-height:none; object-fit:contain; }
 .market-collection-cover .edition-browse { display:inline-flex; align-items:center; padding:8px 15px; border-radius:8px; background:var(--piece-ink); color:white; text-decoration:none; }
 
 .market-catalogue { scroll-margin-block-start:95px; }
@@ -302,8 +304,11 @@ html.motion-paused :is(.market-stage img,.market-shadow) { transform:none; }
 .shop-price-filter>small { display:block;margin-block-start:7px;font-size:14px;line-height:1.4;color:#535e70; }
 @media(max-width:650px) {
   .marketplace .market-collection-cover[data-edition="signage"] { grid-template-columns:minmax(0,1fr); }
+  .marketplace .market-collection-cover[data-edition="awards"] { grid-template-columns:minmax(0,1fr); }
   .market-collection-cover[data-edition="signage"] .collection-copy { padding:18px; }
+  .market-collection-cover[data-edition="awards"] .collection-copy { padding:18px; }
   .market-collection-cover[data-edition="signage"] .collection-photo { height:230px; }
+  .market-collection-cover[data-edition="awards"] .collection-photo { height:230px; }
   .marketplace .market-collection-cover[data-edition="packaging"] { grid-template-columns:minmax(0,1fr); }
   .market-collection-cover[data-edition="packaging"] .collection-copy { padding:18px; }
   .market-collection-cover[data-edition="packaging"] .collection-photo { height:240px; }

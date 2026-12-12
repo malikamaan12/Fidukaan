@@ -1,5 +1,11 @@
 /* Each collection opens with its own material and a route into its designer. */
 const collectionEditions = {
+  awards: {
+    image: 'shop-media/edition-14/award-crystal-diamond.webp',
+    description: ['Celebrate achievement with a personal touch. Explore acrylic awards, crystal trophies, medals and presentation plaques. Add a recipient name, upload your company logo and choose the finish. Include the award title, event and date in your design notes; we confirm the artwork and presentation with your quote.', 'احتفِ بالإنجاز بلمسة شخصية. اكتشف دروع الأكريليك والجوائز الكريستالية والميداليات ولوحات التكريم. أضف اسم المكرَّم وارفع شعار شركتك واختر التشطيب. اكتب عنوان الجائزة والمناسبة والتاريخ في ملاحظات التصميم؛ نؤكّد التصميم والتغليف مع عرض السعر.'],
+    alt: ['Illustrative faceted crystal recognition trophy with a black presentation base', 'تصوّر لجائزة تكريم كريستالية متعددة الأوجه على قاعدة سوداء'],
+    studio: '#/shop/award-acrylic-arch/customise', link: ['Add a name and logo','أضف الاسم والشعار']
+  },
   signage: {
     image: 'shop-media/edition-13/signage-acrylic-logo-sign.webp',
     description: ['Make your business easy to find. Explore acrylic logo signs, door nameplates, room signs, QR stands and desk displays. Add your company logo, choose the sign text and print position, or enter a destination link for a QR preview. We confirm the layout, dimensions and mounting details with your quote.', 'اجعل الوصول إلى شركتك سهلاً. اكتشف لافتات الأكريليك بالشعار ولوحات الأبواب والغرف وحوامل QR واللافتات المكتبية. أضف شعار الشركة واختر النص وموضع الطباعة، أو أدخل رابطاً مستهدفاً لمعاينة رمز QR. نؤكّد التصميم والأبعاد وتفاصيل التثبيت مع عرض السعر.'],

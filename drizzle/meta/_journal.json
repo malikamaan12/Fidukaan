@@ -267,6 +267,13 @@
       "when": 1797112800010,
       "tag": "0037_signage_display",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "6",
+      "when": 1797112800011,
+      "tag": "0038_awards_trophies",
+      "breakpoints": true
     }
   ]
 }
