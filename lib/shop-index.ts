@@ -1,6 +1,7 @@
 import {currentCatalogue,customerProduct} from './catalogue-store';
 import {shopCardDescription,shopGroups,shopSamplePhoto} from './shop-catalogue';
 import {shopListingSample} from './shop-bag';
+import {catalogueCollections} from './catalogue-print';
 import shell from '../public/site/index.html?raw';
 
 export const htmlEscape=(value:string)=>value.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]!);
@@ -20,7 +21,7 @@ export async function shopIndex(request:Request,db:D1Database|undefined,locale:s
   const description=t('Personalise a piece, choose its finish and request one quote from Dukaan in Qatar.','خصّص قطعتك واختر التشطيب واطلب عرض سعر واحداً من دكان في قطر.');
   const format=new Intl.NumberFormat(ar?'ar-QA-u-nu-arab':'en-QA',{style:'currency',currency:'QAR'});
   const products=await livePieces(db);
-  const pieces=products.filter(p=>!group||p.group===group).map(p=>{
+  const pieces=products.filter(p=>!group||catalogueCollections(p).includes(group)).map(p=>{
     const amount=shopListingSample(p,locale);
     const url='/p/'+encodeURIComponent(p.sku)+'?lang='+locale;
     const photo=shopSamplePhoto(p.template,p.image,locale);

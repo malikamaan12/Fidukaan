@@ -10,10 +10,10 @@ function marketSearch(group) {
 
 function marketCategoryLinks(group) {
   const t=studioText, products=shopFeatured().map(shopListing);
-  const short={'':t('All','الكل'),uv:t('UV prints','طباعة UV'),print:t('3D prints','طباعة 3D'),gifts:t('Gifts','هدايا'),jewellery:t('Jewellery','مجوهرات'),decor:t('Decor','ديكور')};
+  const short={'':t('All','الكل'),qatar:t('Qatar','قطر'),uv:t('UV prints','طباعة UV'),print:t('3D prints','طباعة 3D'),gifts:t('Gifts','هدايا'),jewellery:t('Jewellery','مجوهرات'),decor:t('Decor','ديكور')};
   return ['',...shopGroupOrder].map(key=>{
     const label=key?shopPair(ServiceQuotes.shopGroups[key]):t('All products','كل المنتجات');
-    const piece=key&&products.find(p=>p.group===key);
+    const piece=key&&(products.find(p=>p.group===key)||products.find(p=>ServiceQuotes.catalogueCollections(p).includes(key)));
     const cover=piece?`<img ${shopPhotoAttrs(piece,shopListingImage(piece),'44px')} width="44" height="44" alt="">`:'<i class="market-grid-icon" aria-hidden="true"></i>';
     return `<a href="#/shop${key?'/collection/'+key:''}" aria-label="${esc(label)}"${key===(group||'')?' aria-current="page"':''}><span class="market-category-picture">${cover}</span><span class="market-category-label">${esc(label)}</span><span class="market-category-short">${short[key]}</span></a>`;
   }).join('');

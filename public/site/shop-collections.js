@@ -1,5 +1,11 @@
 /* Each collection opens with its own material and a route into its designer. */
 const collectionEditions = {
+  qatar: {
+    image: 'shop-media/edition-05/doha-relief-art-frame.webp',
+    description: ['A little of Qatar, made personal. Discover Doha skylines, souq arches, dhows and desert motifs across frames, keychains, magnets, bottles, cups, T-shirts and phone cases. Add a name, a message or your company logo for a keepsake to give or keep.', 'قطعة من قطر تحمل لمستك. اكتشف أفق الدوحة وأقواس السوق والمحامل وزخارف الصحراء على الإطارات والميداليات والمغناطيس والزجاجات والأكواب والتيشيرتات وأغطية الهواتف. أضف اسماً أو رسالة أو شعار شركتك لتذكار تهديه أو تحتفظ به.'],
+    alt: ['Original Doha skyline artwork in a slim frame', 'عمل فني أصلي لأفق الدوحة داخل إطار أنيق'],
+    studio: '#/shop/build-a-box', link: ['Build a Qatar gift box','كوّن صندوق هدايا قطرية']
+  },
   uv: {
     image: 'shop-media/uv-collection.webp',
     description: ['Make it yours: frames, Qatar souvenirs, keychains, phone cases, bottles and cups. Explore colour, texture and foil for hard surfaces, plus garment prints for T-shirts and totes. Upload your artwork and choose the details; we confirm a proof before production.', 'اجعلها تعبّر عنك: إطارات وتذكارات قطرية وميداليات وأغطية هواتف وزجاجات وأكواب. استكشف الألوان والملمس والرقائق للأسطح الصلبة، وطباعة الأقمشة للتيشيرتات والحقائب. ارفع تصميمك واختر التفاصيل؛ نؤكّد المعاينة قبل الإنتاج.'],

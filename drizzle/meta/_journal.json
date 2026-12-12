@@ -211,6 +211,13 @@
       "when": 1797112800002,
       "tag": "0029_uv_fabric_collection",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "6",
+      "when": 1797112800003,
+      "tag": "0030_qatar_collection",
+      "breakpoints": true
     }
   ]
 }

@@ -46,11 +46,13 @@ test('catalogue images are constrained to local assets and promotions expire in 
 });
 
 test('mixed-media listings retain collection membership and bilingual option headings in quote summaries',()=>{
-  const options={...defaultPrintDetails(),collections:['print','uv','decor','gifts'],process:['UV + 3D relief','طباعة UV ومجسّم بارز'],labels:{colours:['Frame finish','تشطيب الإطار']}};
+  const options={...defaultPrintDetails(),collections:['qatar','print','uv','decor','gifts'],process:['UV + 3D relief','طباعة UV ومجسّم بارز'],labels:{colours:['Frame finish','تشطيب الإطار']}};
   const frame={...product,image:'/site/shop-media/edition-04/doha-skyline-relief-frame.webp',printDetails:normalizePrintDetails(options)};
-  assert.deepEqual(catalogueCollections(frame),['print','uv','decor','gifts']);
+  assert.deepEqual(catalogueCollections(frame),['qatar','print','uv','decor','gifts']);
   assert.deepEqual(catalogueCollections({group:'uv'}),['uv']);
   const saved=catalogueSnapshot(frame,'catalogue-print');assert.ok(saved);
+  assert.deepEqual(saved.printDetails.collections,options.collections);
+  assert.ok(catalogueSnapshot({...product,image:'/site/shop-media/edition-06/qatar-skyline-phone-case.webp',printDetails:options},'catalogue-print'));
   assert.equal(printSelectionRows(saved,printSelection(options),'en')[0][0],'Frame finish');
   assert.equal(printSelectionRows(saved,printSelection(options),'ar')[0][0],'تشطيب الإطار');
   for(const collections of [[],['invented'],['uv','uv'],['jewellery']])assert.equal(normalizePrintDetails({...options,collections}),null);

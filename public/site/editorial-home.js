@@ -69,7 +69,7 @@ function refreshMakerProducts(root){
 
 function makerOpening(){
   const tr=studioText,pieces=makerPieces();
-  const covers={gifts:'shop-media/box-cobalt.webp',jewellery:'name-necklace',decor:'wall-piece',uv:'shop-media/uv-collection.webp',print:'desk-organiser'};
+  const covers={qatar:'shop-media/edition-05/qatar-skyline-magnet-480.webp',gifts:'shop-media/box-cobalt.webp',jewellery:'name-necklace',decor:'wall-piece',uv:'shop-media/uv-collection.webp',print:'desk-organiser'};
   const first=pieces[0], number=n=>new Intl.NumberFormat(lang==='ar'?'ar-QA-u-nu-arab':'en').format(n);
   return `<header class="maker-opening" data-maker-opening>
     ${studioNavigation('#/shop/bag',tr('Quote bag','سلّة عرض السعر'))}
