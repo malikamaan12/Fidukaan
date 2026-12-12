@@ -124,3 +124,18 @@ test('custom jewellery retains metal tone, fit and engraving through the quote w
     assert.deepEqual(bag[0].product.printDetails.collections,['jewellery','gifts']);
   }
 });
+
+test('office cards preserve all nine collection memberships and per-card quantities through quotes',()=>{
+  const details=normalizePrintDetails({...defaultPrintDetails(),artwork:true,collections:['office','corporate','fabric','qatar','jewellery','print','uv','decor','gifts']});
+  assert.ok(details);
+  const card={...product,sku:'office-visiting-cards',image:'/site/shop-media/edition-11/office-visiting-cards.webp',unit:1.2,setup:40,printDetails:details};
+  assert.deepEqual(catalogueCollections(catalogueSnapshot(card,'catalogue-print')),details.collections);
+  for(const [locale,name,label] of [['en','Noor Trading','Name, company or title'],['ar','شركة نور','الاسم أو الشركة أو المسمّى']]){
+    const selection={...printSelection(details),text:name};
+    const bag=normalizeBag([{...line(),product:card,quantity:100,spec:{cataloguePrint:selection}}]);
+    assert.ok(bag);
+    assert.equal(shopQuoteItems(bag).reduce((sum,row)=>sum+row.quantity*row.price,0),160);
+    assert.ok(printSelectionRows(card,selection,locale).some(([key,value])=>key===label&&value===name));
+  }
+  assert.equal(normalizePrintDetails({...details,collections:[...details.collections,'office']}),null);
+});

@@ -99,6 +99,8 @@
 .marketplace .market-collection-cover h1 { font-size:clamp(2.8rem,4.4vw,4.7rem); }
 .market-collection-cover .collection-copy p { margin:9px 0; font-size:1rem; max-width:44ch; }
 .market-collection-cover .collection-photo { max-height:clamp(215px,21vw,320px); }
+.market-collection-cover[data-edition="office"] .collection-photo { height:clamp(320px,28vw,420px); max-height:none; background:#eee0d3; }
+.market-collection-cover[data-edition="office"] .collection-photo img { max-height:none; object-position:50% 60%; }
 .market-collection-cover .edition-browse { display:inline-flex; align-items:center; padding:8px 15px; border-radius:8px; background:var(--piece-ink); color:white; text-decoration:none; }
 
 .market-catalogue { scroll-margin-block-start:95px; }
@@ -294,3 +296,8 @@ html.motion-paused :is(.market-stage img,.market-shadow) { transform:none; }
 .shop-active-filters button:hover { background:#dce6ff; }
 .shop-active-filters button:focus-visible { outline:3px solid #164eeb;outline-offset:2px; }
 .shop-price-filter>small { display:block;margin-block-start:7px;font-size:14px;line-height:1.4;color:#535e70; }
+@media(max-width:650px) {
+  .marketplace .market-collection-cover[data-edition="office"] { grid-template-columns:minmax(0,1fr); }
+  .market-collection-cover[data-edition="office"] .collection-copy { padding:18px; }
+  .market-collection-cover[data-edition="office"] .collection-photo { height:clamp(190px,55vw,320px); }
+}

@@ -69,7 +69,7 @@ function refreshMakerProducts(root){
 
 function makerOpening(){
   const tr=studioText,pieces=makerPieces();
-  const covers={qatar:'shop-media/edition-05/qatar-skyline-magnet-480.webp',corporate:'shop-media/edition-10/corporate-executive-welcome-set-480.webp',gifts:'shop-media/box-cobalt.webp',jewellery:'name-necklace',decor:'shop-media/edition-04/mechanical-dragon-bust-480.webp',uv:'shop-media/uv-collection.webp',fabric:'shop-media/edition-09/oversized-art-tshirt-480.webp',print:'shop-media/edition-02/modular-desk-trays-480.webp'};
+  const covers={qatar:'shop-media/edition-05/qatar-skyline-magnet-480.webp',corporate:'shop-media/edition-10/corporate-executive-welcome-set-480.webp',office:'shop-media/edition-11/office-desk-nameplate-480.webp',gifts:'shop-media/box-cobalt.webp',jewellery:'name-necklace',decor:'shop-media/edition-04/mechanical-dragon-bust-480.webp',uv:'shop-media/uv-collection.webp',fabric:'shop-media/edition-09/oversized-art-tshirt-480.webp',print:'shop-media/edition-02/modular-desk-trays-480.webp'};
   const first=pieces[0], number=n=>new Intl.NumberFormat(lang==='ar'?'ar-QA-u-nu-arab':'en').format(n);
   return `<header class="maker-opening" data-maker-opening>
     ${studioNavigation('#/shop/bag',tr('Quote bag','سلّة عرض السعر'))}

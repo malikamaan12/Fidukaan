@@ -1,5 +1,11 @@
 /* Each collection opens with its own material and a route into its designer. */
 const collectionEditions = {
+  office: {
+    image: 'shop-media/edition-11/office-desk-nameplate.webp',
+    description: ['Make your workspace your own. Shop staff ID cards, lanyards, badges, visiting cards, pens, notebooks and desk accessories. Add names, job titles and your company logo, choose the format and print position, then request a quote for the quantity you need.', 'اجعل مساحة عملك تعبّر عنك. تسوّق بطاقات الموظفين وأشرطة التعليق والشارات وبطاقات الأعمال والأقلام والدفاتر وإكسسوارات المكتب. أضف الأسماء والمسمّيات الوظيفية وشعار شركتك، واختر المقاس وموضع الطباعة ثم اطلب عرض سعر للكمية المطلوبة.'],
+    alt: ['Illustrative personalised acrylic desk nameplate on a dark wooden base', 'تصوّر للوحة اسم مكتبية من الأكريليك على قاعدة خشبية داكنة'],
+    studio: '#/shop/office-staff-id-card/customise', link: ['Personalise office essentials','خصّص مستلزمات المكتب']
+  },
   corporate: {
     image: 'shop-media/edition-10/corporate-executive-welcome-set.webp',
     description: ['Put your company at the heart of every gift. Explore welcome sets, notebooks, pens, bottles and desk essentials. Add your company name, upload a logo and choose its placement. Request quantities for your team, clients or event; we confirm the branding proof and delivery timing with your quote.', 'اجعل شركتك حاضرة في كل هدية. اكتشف أطقم الترحيب والدفاتر والأقلام والزجاجات ومستلزمات المكتب. أضف اسم الشركة وارفع شعارها واختر موضعه. حدّد الكميات لفريقك أو عملائك أو فعاليتك؛ نؤكّد معاينة الشعار وموعد التسليم مع عرض السعر.'],

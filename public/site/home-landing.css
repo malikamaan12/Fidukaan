@@ -205,7 +205,7 @@ html[dir=rtl] .maker-intro h1 em {
 .maker-collections > .studio-shell { padding-block: clamp(27px,3.3vw,55px) clamp(33px,4vw,70px); }
 .maker-collections h2 { font-size: clamp(27px,2.75vw,49px); font-weight: 660; line-height: 1.15; letter-spacing: -.05em; }
 [dir=rtl] .maker-collections h2 { letter-spacing: 0; line-height: 1.48; }
-.maker-collection-links { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 0 clamp(12px,2vw,32px); margin-block-start: clamp(17px,1.8vw,31px); }
+.maker-collection-links { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 0 clamp(12px,2vw,32px); margin-block-start: clamp(17px,1.8vw,31px); }
 .maker-collection-links a {
   display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: clamp(7px,.7vw,13px);
   min-height: 60px; padding-block: 10px; border-block: 1px solid #cfcebe;
