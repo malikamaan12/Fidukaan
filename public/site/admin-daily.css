@@ -9,5 +9,6 @@
 .ops-tag{display:inline-block;font-size:.75rem;padding:3px 7px;border:1px solid #bab5a5;border-radius:5px;margin:3px 3px 3px 0;background:#fff8df;color:#463b1a}
 .ops-tag-urgent{border-color:#a52b36;background:#fff0f1;color:#7e1421}
 .ops-note{font-size:.85rem;color:#555;max-width:65ch}.ops-summary-note{margin-top:0}.ops-daily-table{max-height:430px;overflow:auto}
-.ops-daily-table th{position:sticky;top:0;background:#f7f5ed}.ops-feedback{min-height:1.4em}
+.ops-daily-table thead th{position:sticky;top:0;z-index:1;background:var(--paper,#f7f5ed)}.ops-feedback{min-height:1.4em}
+.admin-filters[data-enquiry-pages][hidden]{display:none}
 @media(max-width:600px){.ops-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.ops-summary>button,.ops-summary>div{padding:12px}.ops-fields{grid-template-columns:1fr}.ops-actions>*{max-width:100%}}

@@ -161,7 +161,7 @@ const originalRender=render;render=function(){releaseProductStudio();releaseProd
       const id=location.hash.split('/')[3];
       showEnquiry(id);
       releaseProductStudio=()=>{if(adminState.id===id)adminState.id=null;};
-    }else loadAdmin();
+    }else{adminState.id=null;loadAdmin();}
     if(page==='admin'&&section!=='inventory'){
       const release=releaseProductStudio,stop=staffChainInventory.teamBadge();
       releaseProductStudio=()=>{stop();release();};
