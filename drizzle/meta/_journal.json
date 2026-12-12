@@ -253,6 +253,13 @@
       "when": 1797112800008,
       "tag": "0035_office_supplies",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "6",
+      "when": 1797112800009,
+      "tag": "0036_custom_packaging",
+      "breakpoints": true
     }
   ]
 }

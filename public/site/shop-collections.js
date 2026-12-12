@@ -1,5 +1,11 @@
 /* Each collection opens with its own material and a route into its designer. */
 const collectionEditions = {
+  packaging: {
+    image: 'shop-media/edition-12/packaging-rope-handle-bag.webp',
+    description: ['Give every order your company signature. Explore gift boxes, paper bags, stickers, labels and thank-you cards, plus hang tags and printed tissue. Upload your logo, choose the print placement and order the quantity you need. We confirm materials, dimensions and artwork before production.', 'امنح كل طلب بصمة شركتك. اكتشف علب الهدايا والأكياس الورقية والملصقات وبطاقات الشكر، مع بطاقات التعليق وورق التغليف الرقيق المطبوع. ارفع شعارك واختر موضع الطباعة والكمية المطلوبة. نؤكّد الخامات والأبعاد والتصميم قبل الإنتاج.'],
+    alt: ['Illustrative ivory paper bag with rope handles and a sample company logo', 'تصوّر لكيس ورقي عاجي بمقابض حبل وشعار شركة توضيحي'],
+    studio: '#/shop/packaging-magnetic-gift-box/customise', link: ['Add your company logo','أضف شعار شركتك']
+  },
   office: {
     image: 'shop-media/edition-11/office-desk-nameplate.webp',
     description: ['Make your workspace your own. Shop staff ID cards, lanyards, badges, visiting cards, pens, notebooks and desk accessories. Add names, job titles and your company logo, choose the format and print position, then request a quote for the quantity you need.', 'اجعل مساحة عملك تعبّر عنك. تسوّق بطاقات الموظفين وأشرطة التعليق والشارات وبطاقات الأعمال والأقلام والدفاتر وإكسسوارات المكتب. أضف الأسماء والمسمّيات الوظيفية وشعار شركتك، واختر المقاس وموضع الطباعة ثم اطلب عرض سعر للكمية المطلوبة.'],

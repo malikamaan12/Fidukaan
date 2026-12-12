@@ -10,7 +10,7 @@ function marketSearch(group) {
 
 function marketCategoryLinks(group) {
   const t=studioText, products=shopFeatured().map(shopListing);
-  const short={'':t('All','الكل'),qatar:t('Qatar','قطر'),corporate:t('Corporate','للشركات'),office:t('Office','المكتب'),uv:t('UV prints','طباعة UV'),fabric:t('Fabric','أقمشة'),print:t('3D prints','طباعة 3D'),gifts:t('Gifts','هدايا'),jewellery:t('Jewellery','مجوهرات'),decor:t('Decor','ديكور')};
+  const short={'':t('All','الكل'),qatar:t('Qatar','قطر'),corporate:t('Corporate','للشركات'),office:t('Office','المكتب'),packaging:t('Packaging','التغليف'),uv:t('UV prints','طباعة UV'),fabric:t('Fabric','أقمشة'),print:t('3D prints','طباعة 3D'),gifts:t('Gifts','هدايا'),jewellery:t('Jewellery','مجوهرات'),decor:t('Decor','ديكور')};
   return ['',...shopGroupOrder].map(key=>{
     const label=key?shopPair(ServiceQuotes.shopGroups[key]):t('All products','كل المنتجات');
     const piece=key&&(products.find(p=>ServiceQuotes.catalogueCollections(p)[0]===key)||products.find(p=>ServiceQuotes.catalogueCollections(p).includes(key)));

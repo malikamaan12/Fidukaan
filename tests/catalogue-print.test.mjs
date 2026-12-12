@@ -139,3 +139,19 @@ test('office cards preserve all nine collection memberships and per-card quantit
   }
   assert.equal(normalizePrintDetails({...details,collections:[...details.collections,'office']}),null);
 });
+
+test('packaging quotes price individual stickers and preserve company details and ten collection memberships',()=>{
+  const details=normalizePrintDetails({...defaultPrintDetails(),artwork:true,collections:['packaging','office','corporate','fabric','qatar','jewellery','print','uv','decor','gifts'],
+    finishes:[{id:'matte',label:['Matte','مطفي'],extra:0},{id:'gloss',label:['Gloss','لامع'],extra:.15}]});
+  assert.ok(details);
+  const sticker={...product,sku:'packaging-round-logo-stickers',image:'/site/shop-media/edition-12/packaging-round-logo-stickers.webp',unit:.6,setup:35,printDetails:details};
+  assert.deepEqual(catalogueCollections(catalogueSnapshot(sticker,'catalogue-print')),details.collections);
+  for(const [locale,name,label] of [['en','Noor Trading','Company name or short message'],['ar','شركة نور','اسم الشركة أو رسالة قصيرة']]){
+    const selection={...printSelection(details),finishes:'gloss',text:name};
+    const bag=normalizeBag([{...line(),product:sticker,quantity:250,spec:{cataloguePrint:selection}}]);
+    assert.ok(bag);
+    assert.equal(shopQuoteItems(bag).reduce((sum,row)=>sum+row.quantity*row.price,0),222.5);
+    assert.ok(printSelectionRows(sticker,selection,locale).some(([key,value])=>key===label&&value===name));
+  }
+  assert.equal(normalizePrintDetails({...details,collections:[...details.collections,'packaging']}),null);
+});
