@@ -6,6 +6,19 @@ deployment remains available and continues to use `npm run build`.
 
 Repository: https://github.com/malikamaan12/Fidukaan
 
+## Live deployment
+
+The production site is [fidukaan.fidukaan.workers.dev](https://fidukaan.fidukaan.workers.dev).
+Open the [admin workspace](https://fidukaan.fidukaan.workers.dev/site/#/admin)
+and sign in with **fidukaan@gmail.com** using the code emailed by Cloudflare.
+There is no shared admin password. This email is configured in both the runtime
+and build variables so a later GitHub deployment preserves admin access.
+
+The [Cloudflare backend](https://dash.cloudflare.com/43d5654b45206f34ada4d59918f300f2/workers/services/view/fidukaan/production)
+contains the `fidukaan` Worker, the `fidukaan-db` D1 database, and the private
+`fidukaan-uploads` R2 bucket. The storefront is public; the application verifies
+signed Access identities before granting administrator permissions.
+
 ## Account setup
 
 1. Sign in to the Cloudflare account that will own the shop. Create a D1 database
@@ -21,10 +34,10 @@ Repository: https://github.com/malikamaan12/Fidukaan
    privileges to `ADMIN_EMAIL`. Do not create a Bypass policy for the login path.
 5. Set Access cookies to **HttpOnly**, **SameSite Lax**, with **Cookie Path
    Attribute disabled**, so the verified session also reaches `/api/*`.
-   Use a short application session duration, such as 8 hours.
+   The production application uses a six-hour session duration.
 6. Copy the Access team URL and application's AUD tag into the build variables
-   below. The proposed admin email is `e3qatar@gmail.com`; verify ownership using
-   the Access email login when the deployment is ready.
+   below. The production administrator is `fidukaan@gmail.com`; ownership was
+   verified using the Access email login on 12 December 2026.
 
 The standalone Worker verifies Access signatures, issuer, audience, expiration
 and identity claims. Caller-supplied Sites identity headers are always removed.
@@ -54,7 +67,7 @@ the Worker's runtime variables.
 | `CLOUDFLARE_D1_DATABASE_ID` | UUID of `fidukaan-db` |
 | `CF_ACCESS_TEAM_DOMAIN` | `https://<your-team>.cloudflareaccess.com` |
 | `CF_ACCESS_AUD` | 64-character audience tag of the login application |
-| `ADMIN_EMAIL` | Verified shop administrator's email |
+| `ADMIN_EMAIL` | `fidukaan@gmail.com` for this production deployment |
 | `CLOUDFLARE_R2_BUCKET` | Optional; defaults to `fidukaan-uploads` |
 
 Use Cloudflare's generated build token, with permission to deploy Workers and
@@ -88,22 +101,26 @@ npm run deploy:cloudflare
 
 ## Data and launch verification
 
-At preparation time the published site had no enquiries, quotes, partner
-accounts or uploaded catalogue assets. All 39 migrations applied successfully
-to a fresh local D1 database, and its complete public catalogue matched the
-published site's 226 products and taxonomy exactly. Recheck for new submissions
-before switching traffic. Historical activity counters and the reminder-run
-record need a separate copy if they should carry over; migrations do not copy
-operational data from Sites. A local migration snapshot of those eight records
-is saved in ignored `outputs/cloudflare-operational-backup.sql`; refresh it
-before launch and import it into the new database only. It is not published to
-GitHub.
+On 12 December 2026, all 39 migrations applied successfully to production D1.
+The complete public catalogue matched the existing site's 226 products and
+taxonomy exactly. A fresh source-data check found no enquiries, quotes, partner
+accounts or uploaded catalogue assets to transfer. Seven historical activity
+records and one reminder-run record were copied to the new database; the copy
+preserved any newer activity counts. The SQL backup remains in ignored
+`outputs/cloudflare-operational-backup-2026-12-12.sql`, outside GitHub.
 
-After deployment verify English and Arabic catalogue pages, product filters,
-the quote bag, a test enquiry, an upload, and owner sign-in. `/api/admin` must
-return 403 for anonymous requests. The public hostname must remain reachable
-without login. Use `/signin-with-chatgpt?return_to=%2Fsite%2F%23%2Fadmin` for
-the admin sign-in and `/signout-with-chatgpt` to end the Access session.
+Production checks passed for the public homepage, English and Arabic shop pages,
+catalogue parity, combined category/price filters and clearing filters. Owner
+sign-in opened the admin workspace with `fidukaan@gmail.com`. Anonymous admin
+API requests, including requests with spoofed identity headers, returned 403;
+anonymous partner API requests returned 401. The public shop remained reachable
+without login. The build passed all seven Cloudflare authentication tests.
+
+After future changes, also check the quote bag, a clearly labelled test enquiry
+and artwork upload as appropriate. Use
+`/signin-with-chatgpt?return_to=%2Fsite%2F%23%2Fadmin` for admin sign-in and
+`/signout-with-chatgpt` to end the Access session. Keep runtime and build
+`ADMIN_EMAIL` values aligned when transferring shop administration.
 
 Customer quote email delivery was not configured on the original site. Its
 gateway and mail credentials must be configured separately before enabling
