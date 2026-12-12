@@ -79,7 +79,7 @@ const dukaanPartners = (() => {
   function access(signInUrl) {
     return `<section class="partner-access partner-welcome"><div><h1>${t('Dukaan partners','شركاء دكان')}</h1>
       <p>${t('Sign in to apply for a partner account, claim an invitation or view your rates and earnings.','سجّل الدخول لتقديم طلب شراكة أو قبول دعوة أو الاطّلاع على أسعارك وأرباحك.')}</p>
-      <a class="partner-button partner-accent" data-partner-signin href="${esc(signInURL(signInUrl))}" target="_top">${t('Sign in with ChatGPT','تسجيل الدخول باستخدام ChatGPT')} <span aria-hidden="true">↗</span></a></div><img src="shop-media/metal-card.webp" alt="" width="660" height="440"></section>`;
+      <a class="partner-button partner-accent" data-partner-signin href="${esc(signInURL(signInUrl))}" target="_top">${t('Sign in securely','تسجيل الدخول بأمان')} <span aria-hidden="true">↗</span></a></div><img src="shop-media/metal-card.webp" alt="" width="660" height="440"></section>`;
   }
 
   function option(value, label, current) {

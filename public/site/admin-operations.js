@@ -48,6 +48,12 @@ async function mountAdminEnquirySearch(root) {
       if(!valid()||current!==generation)return;
       list.replaceChildren();nav.hidden=true;
       count.textContent=error.message==='403'?L().unauth:t('Enquiries could not be loaded.','تعذّر تحميل الاستفسارات.');
+      if(error.message==='403'){
+        const login=document.createElement('a');login.className='textlink';
+        login.href='/signin-with-chatgpt?return_to='+encodeURIComponent('/site/?lang='+locale+'#/admin');
+        login.textContent=t('Sign in with your admin account','تسجيل الدخول بحساب المسؤول');
+        login.target='_top';list.append(login);
+      }
       if(error.message!=='403'){const retry=document.createElement('button');retry.type='button';retry.className='textlink';
         retry.textContent=t('Try again','إعادة المحاولة');retry.onclick=fetchPage;list.append(retry);}
     }
