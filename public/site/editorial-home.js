@@ -1,6 +1,18 @@
 /* The home routes share one document, including direct links to Services and Our approach. */
+function homeStudioPhotos(){
+  return {
+    gifts:{image:'edition-07/flower-name-pendant',name:['Floral name pendant','قلادة اسم بنقش زهري'],alt:['Gold-tone pendant with a floral engraving and the personalised name Noor.','قلادة بلون ذهبي بنقش زهري واسم نور.']},
+    decor:{image:'edition-03/orbit-lattice-led-shell',name:['Sculptural light','إضاءة بتصميم منحوت'],alt:['Ivory sculptural lantern with warm light on a stone tabletop.','فانوس عاجي بتصميم منحوت وإضاءة دافئة على طاولة حجرية.']},
+    'uv-printing':{image:'edition-05/botanical-photo-uv-frame',name:['Personalised photo frame','إطار صور مخصّص'],alt:['Floral photo frame displaying an illustrative family portrait.','إطار مزخرف بالزهور يعرض صورة عائلية توضيحية.']},
+    '3d-printing':{image:'edition-03/hoodie-name-pen-cup',name:['Hoodie pen holder','حامل أقلام بتصميم هودي'],alt:['Cobalt hoodie-shaped pen holder with pencils on a wooden desk.','حامل أقلام أزرق بشكل هودي على مكتب خشبي.']}
+  };
+}
+function homeProductPhoto(image,alt,sizes){
+  return `<img src="shop-media/${image}.webp" srcset="shop-media/${image}-480.webp 480w, shop-media/${image}.webp 1000w" sizes="${sizes}" width="1000" height="1000" alt="${esc(studioPair(alt))}" loading="lazy" decoding="async" draggable="false">`;
+}
 function studioDirectory() {
   const first=services[0], text=studioText, ar=lang==='ar';
+  const photos=homeStudioPhotos(), photo=photos[first.id];
   const total=services.length.toLocaleString(ar?'ar-QA-u-nu-arab':'en',{minimumIntegerDigits:2});
   return `<section id="services" class="studio-directory studio-sheet" data-world-gallery>
     <div class="studio-shell">
@@ -19,20 +31,20 @@ function studioDirectory() {
           <p data-gallery-description>${description(first)}</p>
           <a class="studio-action gallery-open" data-gallery-open href="#/service/${first.id}">${text('Open studio','افتح الاستوديو')}</a>
         </div>
-        <div class="gallery-object" data-explorer-model data-scene="${first.id}">
-          <div class="gallery-contour" aria-hidden="true"></div>
-          <div class="studio-surface" data-surface role="group" aria-label="${text('Service models','نماذج الخدمات')}">
-            <img class="studio-poster" src="objects/${first.id}.webp" alt="" draggable="false" loading="lazy">
+        <div class="gallery-object gallery-photo" data-explorer-photo data-scene="${first.id}">
+          <div class="studio-surface" data-surface role="group" aria-label="${text('Product gallery','معرض المنتجات')}">
+            ${homeProductPhoto(photo.image,photo.alt,'(max-width: 750px) 92vw, 52vw')}
           </div>
-          <span class="gallery-gesture" data-gallery-gesture hidden>${text('Swipe to browse','اسحب لتصفّح الخدمات')}</span>
-          <button type="button" class="gallery-pause" data-gallery-pause hidden></button>
+          <div class="gallery-photo-caption"><span data-gallery-photo-name>${studioPair(photo.name)}</span><span class="gallery-gesture" data-gallery-gesture hidden>${text('Swipe to browse','اسحب للتصفّح')}</span></div>
         </div>
       </article>
       <span class="gallery-status" role="status" data-gallery-status></span>
       <nav class="world-index" aria-label="${text('All product studios','جميع استوديوهات التصميم')}">
         ${services.map((s,i)=>`<a href="#/service/${s.id}" data-world="${s.id}"
           data-category="${esc(worlds[s.id][ar?3:2])}" data-description="${esc(description(s))}"
-          style="${studioBackdrop(s.id)}" class="${i===0?'is-selected':''}">
+          data-photo="shop-media/${photos[s.id].image}.webp" data-photo-small="shop-media/${photos[s.id].image}-480.webp"
+          data-photo-alt="${esc(studioPair(photos[s.id].alt))}" data-photo-name="${esc(studioPair(photos[s.id].name))}"
+          style="${studioBackdrop(s.id)}" class="${i===0?'is-selected':''}" ${i===0?'aria-current="true"':''}>
           <i aria-hidden="true"></i><span>${title(s)}</span></a>`).join('')}
       </nav>
     </div>
@@ -126,30 +138,35 @@ function makerFooter(){
   </div></footer>`;
 }
 
+function homeFinishedPieces(){
+  const tr=studioText;
+  const pieces=[
+    {sku:'doha-relief-art-frame',image:'edition-05/doha-relief-art-frame',name:['Doha, in detail.','الدوحة بكل تفاصيلها.'],label:['Qatar collection','مجموعة قطر'],alt:['Framed artwork of the Doha skyline at dusk.','لوحة مؤطّرة لأفق الدوحة عند الغسق.']},
+    {sku:'name-sports-bottle',image:'edition-05/name-sports-bottle',name:['Your everyday favourite.','قطعتك اليومية المفضّلة.'],label:['Personalised drinkware','أكواب وزجاجات مخصّصة'],alt:['Reusable sports bottle with a personalised name.','زجاجة رياضية قابلة لإعادة الاستخدام باسم مخصّص.']},
+    {sku:'corporate-executive-welcome-set',image:'edition-10/corporate-executive-welcome-set',name:['A thoughtful welcome.','ترحيب يترك أثراً.'],label:['Corporate gifting','هدايا الشركات'],alt:['Coordinated executive gift set with a notebook, pen and bottle.','طقم هدايا متناسق يضم دفتراً وقلماً وزجاجة.']}
+  ];
+  return `<section class="maker-finished studio-sheet" aria-labelledby="finished-title"><div class="studio-shell">
+    <div class="finished-heading"><div><span class="studio-label">${tr('Made personal','بلمستك الخاصة')}</span><h2 id="finished-title">${tr('Small details. Meaningful gifts.','تفاصيل صغيرة. هدايا بمعنى.')}</h2></div><a class="studio-underlink" href="#/shop">${tr('Explore all products','استكشف جميع المنتجات')} ↗</a></div>
+    <div class="finished-grid">${pieces.map(p=>`<a class="finished-piece" href="#/shop/${p.sku}">${homeProductPhoto(p.image,p.alt,'(max-width: 600px) 90vw, 30vw')}<span class="finished-label">${studioPair(p.label)}</span><h3>${studioPair(p.name)} <span aria-hidden="true">↗</span></h3></a>`).join('')}</div>
+  </div></section>`;
+}
+
 home = function studioHome(){
   const tr=studioText;
   return `<main class="studio-home" lang="${lang}">
     ${makerOpening()}
     ${studioDirectory()}
     <section id="approach" class="studio-approach studio-sheet">
-      <canvas class="ink-ribbon" aria-hidden="true"></canvas>
       <div class="studio-shell approach-body">
+        <div class="approach-copy">
         <span class="studio-label">${t().navWork}</span>
         <h2 class="studio-section-heading"><span data-line>${tr('From your design','من تصميمك')}</span><em data-line>${tr('to a keepsake.','إلى قطعة تذكارية.')}</em></h2>
         <div class="approach-details"><p>${tr('Choose a piece and personalise it with your name or artwork. Preview the material and finish, save your designs to one bag and send them to us for a single quote.','اختر قطعتك وأضف اسمك أو تصميمك. عاين الخامة والتشطيب، ثم اجمع تصاميمك في سلّة واحدة وأرسلها إلينا لتحصل على عرض سعر واحد.')}</p><a class="studio-underlink" href="#/shop/bag">${tr('Open your quote bag','افتح سلّة عرض السعر')}</a></div>
-      </div>
-    </section>
-    <section class="studio-opening maker-material" data-home-stage aria-label="${tr('Interactive material studio','استوديو الخامات التفاعلي')}">
-      <div class="opening-pin">
-        <h2 class="opening-title">${tr('Explore materials in 3D.','استكشف الخامات بأبعادها الثلاثة.')}</h2>
-        ${studioScene('home','material-field.webp')}
-        <div class="opening-signature" aria-hidden="true" inert>
-          <strong>${tr('Made for you.','صُنعت لك.')}</strong>
-          <a class="signature-gallery" href="#/shop">${tr('Choose your piece','اختر قطعتك')}</a>
         </div>
-        <div class="opening-foot"><span>${tr('Dukaan · Qatar','دكان · قطر')}</span><a href="#/services">${tr('Explore the product studios','استكشف استوديوهات التصميم')}</a></div>
+        <a class="approach-photo" href="#/shop/engraved-jewellery-keepsake-box">${homeProductPhoto('edition-08/engraved-jewellery-keepsake-box',['Wooden jewellery keepsake box engraved with the name Noor.','صندوق مجوهرات خشبي محفور باسم نور.'],'(max-width: 750px) 90vw, 40vw')}<span>${tr('A keepsake, with your name.','قطعة تذكارية تحمل اسمك.')} <i aria-hidden="true">↗</i></span></a>
       </div>
     </section>
+    ${homeFinishedPieces()}
     <section class="studio-invitation"><div class="studio-shell"><img src="brand/dukaan-field.svg?v=8515fdd7cbfd" width="512" height="512" alt="Dukaan · دكان" loading="lazy"><div><h2 data-rise>${tr('Have a piece in mind?','هل لديك فكرة لقطعة خاصة؟')}</h2><a class="studio-action" href="#/contact">${tr('Request a custom piece','اطلب قطعة حسب رغبتك')}</a></div></div></section>
     ${makerFooter()}
   </main>`;

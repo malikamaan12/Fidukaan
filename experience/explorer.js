@@ -4,14 +4,15 @@ export function rememberWorld(id) {lastWorld=id;}
 export function bindExplorer(root,{paused,signal}) {
   const links=[...root.querySelectorAll('[data-world]')];
   const index=root.querySelector('.world-index'), card=root.querySelector('[data-gallery-card]');
-  const host=card.querySelector('[data-explorer-model]'), surface=host.querySelector('[data-surface]');
+  const host=card.querySelector('[data-explorer-photo]'), surface=host.querySelector('[data-surface]');
   const poster=surface.querySelector('img'), status=root.querySelector('[data-gallery-status]');
+  const photoName=card.querySelector('[data-gallery-photo-name]');
   const heading=card.querySelector('[data-gallery-title]'), link=card.querySelector('[data-gallery-open]');
   const category=card.querySelector('[data-gallery-category]'), description=card.querySelector('[data-gallery-description]');
   const copy=card.querySelector('.gallery-copy');
   const count=root.querySelector('[data-gallery-position]'), rtl=document.documentElement.dir==='rtl';
   const number=new Intl.NumberFormat(rtl?'ar-QA-u-nu-arab':'en',{minimumIntegerDigits:2});
-  let active=-1, scene=null, hoverTimer=0, gesture=null, textMotion=null;
+  let active=-1, hoverTimer=0, gesture=null, textMotion=null;
   let lastHoverX=null,lastHoverY=null;
 
   function select(next,direction=1,announce=false) {
@@ -20,12 +21,16 @@ export function bindExplorer(root,{paused,signal}) {
     const current=links[i], id=current.dataset.world, name=current.querySelector('span').textContent;
     const changing=active>=0;
     links[active]?.classList.remove('is-selected');
+    links[active]?.removeAttribute('aria-current');
     active=i;lastWorld=id;current.classList.add('is-selected');
+    current.setAttribute('aria-current','true');
     card.style.setProperty('--world-paper',current.style.getPropertyValue('--world-paper'));
     card.style.setProperty('--world-shade',current.style.getPropertyValue('--world-shade'));
-    if(scene)scene.selectWorld(id,Math.sign(direction)*(rtl?-1:1));
-    else host.dataset.scene=id;
-    poster.src='objects/'+id+'.webp';
+    host.dataset.scene=id;
+    poster.srcset=current.dataset.photoSmall+' 480w, '+current.dataset.photo+' 1000w';
+    poster.src=current.dataset.photo;
+    poster.alt=current.dataset.photoAlt;
+    photoName.textContent=current.dataset.photoName;
     heading.textContent=name;category.textContent=current.dataset.category;
     description.textContent=current.dataset.description;link.href=current.hash;
     link.setAttribute('aria-label',(rtl?'استكشف خدمة ':'Explore ')+name);
@@ -45,6 +50,11 @@ export function bindExplorer(root,{paused,signal}) {
   for(const button of root.querySelectorAll('[data-step]')){
     button.addEventListener('click',()=>step(Number(button.dataset.step)),{signal});
   }
+  index.addEventListener('click',e=>{
+    const current=e.target.closest('[data-world]'), i=links.indexOf(current);
+    if(i<0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button!==0)return;
+    e.preventDefault();clearTimeout(hoverTimer);select(i,Math.sign(i-active),true);
+  },{signal});
   index.addEventListener('focusin',e=>{
     const i=links.indexOf(e.target.closest('[data-world]'));
     clearTimeout(hoverTimer);if(i>=0)select(i,Math.sign(i-active));
@@ -80,37 +90,24 @@ export function bindExplorer(root,{paused,signal}) {
       if(Math.abs(dy)>Math.abs(dx)){finish(e,false);return;}
       gesture.horizontal=true;surface.classList.add('is-grabbed');
     }
-    scene?.setTravel(dx/surface.clientWidth);
   },{signal,passive:true});
   function finish(event,commit) {
     if(!gesture || gesture.id!==event.pointerId)return;
     const dx=event.clientX-gesture.x;
     const threshold=Math.min(78,Math.max(34,surface.clientWidth*.14));
     if(commit && gesture.horizontal && Math.abs(dx)>threshold)step((dx<0?1:-1)*(rtl?-1:1));
-    gesture=null;scene?.setTravel(0);surface.classList.remove('is-grabbed');
+    gesture=null;surface.classList.remove('is-grabbed');
     if(surface.hasPointerCapture(event.pointerId))surface.releasePointerCapture(event.pointerId);
   }
   surface.addEventListener('pointerup',e=>finish(e,true),{signal});
   surface.addEventListener('pointercancel',e=>finish(e,false),{signal});
   surface.addEventListener('lostpointercapture',e=>finish(e,false),{signal});
 
-  const observer=new IntersectionObserver(async entries=>{
-    if(!entries.some(e=>e.isIntersecting))return;
-    observer.disconnect();
-    try{
-      const {mountScene}=await import('./scenes.js');
-      if(!signal.aborted)scene=mountScene(host,{paused,signal});
-    }catch{
-      // The same selectors keep the raster models browsable on devices without canvas.
-      host.classList.add('scene-unavailable');
-    }
-  },{rootMargin:'200px'});
-  observer.observe(host);
   signal.addEventListener('abort',()=>{
-    observer.disconnect();clearTimeout(hoverTimer);textMotion?.cancel();scene?.dispose();
+    clearTimeout(hoverTimer);textMotion?.cancel();
   },{once:true});
   return {
-    setPaused(value){paused=value;if(paused)textMotion?.cancel();scene?.setPaused(value);},
-    snapshot(id){return host.dataset.scene===id?scene?.snapshot():null;}
+    setPaused(value){paused=value;if(paused)textMotion?.cancel();},
+    snapshot(){return null;}
   };
 }

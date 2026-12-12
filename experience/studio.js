@@ -1,7 +1,6 @@
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import LocomotiveScroll from 'locomotive-scroll';
-import { makeRibbon } from './ribbon.js';
 import { bindExplorer, rememberWorld } from './explorer.js';
 import { bindHomeFeature } from './home-feature.js';
 
@@ -72,12 +71,12 @@ function bindWorldTransition(page,signal,explorer,captureService) {
   const home=!!explorer;
   const serviceSurface=root=>root.querySelector('[data-atelier-art][data-mode=photo] .atelier-still')||root.querySelector('.studio-specimen [data-surface]');
   page.addEventListener('click',event=>{
-    const link=event.target.closest(home?'[data-gallery-open],[data-world]':'.specimen-back');
+    const link=event.target.closest(home?'[data-gallery-open]':'.specimen-back');
     if(!link || event.defaultPrevented || event.button!==0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey)return;
     const id=home?link.hash.split('/')[2]:page.querySelector('[data-scene]').dataset.scene;
     rememberWorld(id);
     if(paused() || !page.animate || document.documentElement.classList.contains('world-travelling'))return;
-    if(home && page.querySelector('[data-explorer-model]').dataset.scene!==id)return;
+    if(home && page.querySelector('[data-explorer-photo]').dataset.scene!==id)return;
     const source=home?page.querySelector('.gallery-object [data-surface]'):serviceSurface(page), start=source.getBoundingClientRect();
     if(!start.width || !start.height || start.bottom<0 || start.top>innerHeight)return;
     const destination=link.hash, control=new AbortController();
@@ -132,27 +131,18 @@ function mount(force=false) {
   const transitioning=!!mounted && routeKey!==nextKey && !paused() && !document.documentElement.classList.contains('world-travelling');
   releasePage(); mounted=page; routeKey=nextKey;
   const home=page?.matches('.studio-home');
-  const section=page?.querySelector('[data-home-stage], [data-service-stage]');
+  const section=home?page:page?.querySelector('[data-service-stage]');
   const initiallyStill=paused();
   let still=initiallyStill;
   document.documentElement.classList.toggle('motion-paused',still);
   document.documentElement.classList.toggle('compact-motion',initiallyStill);
   setScrollDriver(!!section&&!still&&fine.matches);
   if(!section){releasePage=()=>{};return;}
-  const host=section.querySelector('[data-scene]');
+  const host=home?null:section.querySelector('[data-scene]');
   const controller=new AbortController(), {signal}=controller;
   const ar=document.documentElement.dir==='rtl';
   const text=(en,arabic)=>ar?arabic:en;
   let scene=null,started=false,playhead=0,manualLayers=null;
-  const signature=home?section.querySelector('.opening-signature'):null;
-  function syncSignature(){
-    if(!signature)return;
-    section.classList.toggle('material-still',still);
-    const shown=still || playhead>.84;
-    signature.inert=!shown;
-    signature.setAttribute('aria-hidden',String(!shown));
-  }
-  syncSignature();
   const initialPose=!home && arrivingPose?.id===host.dataset.scene?arrivingPose:null;
   if(initialPose?.image)host.querySelector('.studio-poster').src=initialPose.image;
   if(!home)rememberWorld(host.dataset.scene);
@@ -171,8 +161,8 @@ function mount(force=false) {
   slider?.addEventListener('input',()=>{manualLayers=Number(slider.value)/100;updateLayers();},{signal});
   sync?.addEventListener('click',()=>{manualLayers=null;updateLayers();slider.focus({preventScroll:true});},{signal});
   updateLayers();
-  const button=host.querySelector('[data-motion-toggle]');
-  const motionButtons=[button,page.querySelector('[data-gallery-pause]'),page.querySelector('[data-hero-motion]')].filter(Boolean);
+  const button=host?.querySelector('[data-motion-toggle]');
+  const motionButtons=[button,page.querySelector('[data-hero-motion]')].filter(Boolean);
   function labelMotionControl(){
     for(const control of motionButtons){
       control.hidden=reduce.matches;
@@ -187,8 +177,7 @@ function mount(force=false) {
   const feature=opening?bindHomeFeature(opening,{paused:still,signal}):null;
   const explorer=home?bindExplorer(page.querySelector('[data-world-gallery]'),{paused:still,signal}):null;
   bindWorldTransition(page,signal,explorer,()=>scene?.snapshot());
-  const ribbon=home?makeRibbon(page.querySelector('#approach'),still,signal):null;
-  const lazy=new IntersectionObserver(async entries=>{
+  const lazy=host?new IntersectionObserver(async entries=>{
     if(started||!entries.some(e=>e.isIntersecting))return;
     started=true;lazy.disconnect();
     try{
@@ -198,49 +187,14 @@ function mount(force=false) {
         if(slider)slider.disabled=false;
       }
     }catch{
-      if(!signal.aborted){host.classList.add('scene-unavailable');button.hidden=true;}
+      if(!signal.aborted){host.classList.add('scene-unavailable');if(button)button.hidden=true;}
     }
-  },{rootMargin:'220px'});
-  lazy.observe(host);
+  },{rootMargin:'220px'}):null;
+  if(host)lazy.observe(host);
   let curtain=null;
   const context=gsap.context(()=>{
     if(still)return;
-    if(home) {
-      const pin=section.querySelector('.opening-pin');
-      // CSS holds the viewport in place. One reversible scroll timeline owns both DOM and geometry.
-      const score={p:0};
-      const hint=section.querySelector('[data-scene-hint]');
-      const initialHint=hint.dataset.initialHint || (hint.dataset.initialHint=hint.textContent);
-      hint.textContent=initialHint;
-      let assembled=false;
-      gsap.timeline({
-        scrollTrigger:{trigger:section,start:'top top',end:'bottom bottom',scrub:.25,invalidateOnRefresh:true},
-        defaults:{ease:'none'}
-      })
-        .to(score,{p:1,duration:1,onUpdate:()=>{
-          playhead=score.p;scene?.setProgress(playhead);pin.classList.toggle('is-immersed',playhead>.28);
-          if(signature.inert===(still || playhead>.84))syncSignature();
-          if(assembled!==(playhead>.9)){
-            assembled=playhead>.9;
-            hint.textContent=assembled?text('Scroll back to scatter.','مرّر للأعلى لتفريق القطع.'):initialHint;
-          }
-        }},0)
-        .fromTo(section,{'--frame':1},{'--frame':0,duration:.33},0)
-        .fromTo('.opening-title',{y:0,opacity:1},{y:-58,opacity:0,duration:.21},0)
-        .fromTo('.opening-foot',{opacity:1},{opacity:0,duration:.12},0)
-        .fromTo(signature,{y:45,opacity:0},{y:0,opacity:1,duration:.22},.68);
-      const approach=page.querySelector('#approach');
-      ScrollTrigger.create({trigger:approach,start:'top bottom',end:'bottom top',onUpdate:t=>ribbon?.setProgress(t.progress)});
-      gsap.fromTo(approach.querySelectorAll('[data-line]'),{xPercent:i=>(i?-8:9)*(ar?-1:1)},{
-        xPercent:i=>(i?5:-5)*(ar?-1:1),ease:'none',
-        scrollTrigger:{trigger:approach,start:'top bottom',end:'bottom top',scrub:.28}
-      });
-      for(const card of page.querySelectorAll('.studio-project-card')) {
-        gsap.fromTo(card.querySelector('img'),{scale:1.16,yPercent:-4},{
-          yPercent:4,scale:1.08,ease:'none',scrollTrigger:{trigger:card,start:'top bottom',end:'bottom top',scrub:.3}
-        });
-      }
-    } else {
+    if(!home) {
       const dial={p:0};
       gsap.to(dial,{p:1,ease:'none',onUpdate:()=>{playhead=dial.p;if(manualLayers===null)updateLayers();},
         scrollTrigger:{trigger:section,start:'top top',end:()=>section.classList.contains('atelier-hero')?'bottom top':innerWidth<=650?'bottom 37%':'bottom bottom',scrub:.22,invalidateOnRefresh:true}});
@@ -285,14 +239,13 @@ function mount(force=false) {
     }
     still=paused();
     document.documentElement.classList.toggle('motion-paused',still);
-    labelMotionControl();scene?.setPaused(still);ribbon?.setPaused(still);explorer?.setPaused(still);feature?.setPaused(still);
+    labelMotionControl();scene?.setPaused(still);explorer?.setPaused(still);feature?.setPaused(still);
     if(sync)sync.textContent=still?text('Reset','إعادة ضبط'):text('Follow scroll','مزامنة مع التمرير');
     setScrollDriver(!still&&fine.matches);
     for(const trigger of triggers){
       if(still)trigger.disable(false);
       else trigger.enable(false,false);
     }
-    syncSignature();
     if(!still){ScrollTrigger.refresh();ScrollTrigger.update();}
   }
   for(const control of motionButtons)control.addEventListener('click',toggleMotion,{signal});
@@ -321,7 +274,7 @@ function mount(force=false) {
   const refresh=requestAnimationFrame(()=>{ScrollTrigger.refresh();queueEntry();});
   document.fonts?.ready.then(()=>{if(!signal.aborted){ScrollTrigger.refresh();queueEntry();}});
   releasePage=()=>{
-    controller.abort();lazy.disconnect();cancelAnimationFrame(refresh);cancelAnimationFrame(alignmentFrame);
+    controller.abort();lazy?.disconnect();cancelAnimationFrame(refresh);cancelAnimationFrame(alignmentFrame);
     ScrollTrigger.removeEventListener('refresh',queueEntry);context.revert();curtain?.remove();
     scene?.dispose();section.querySelector('.opening-pin')?.classList.remove('is-immersed');
     const entry=section.querySelector('.opening-signature');
