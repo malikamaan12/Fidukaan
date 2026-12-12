@@ -94,6 +94,15 @@ test('fabric collection membership and bundled textile imagery survive product s
   assert.equal(normalizePrintDetails({...options,collections:[...options.collections,'fabric']}),null);
 });
 
+test('company branding and corporate membership survive quotes with the uploaded logo filename',()=>{
+  const options=normalizePrintDetails({...defaultPrintDetails(),artwork:true,collections:['corporate','fabric','qatar','jewellery','print','uv','decor','gifts']});
+  const corporate={...product,image:'/site/shop-media/edition-10/corporate-a5-logo-notebook.webp',printDetails:options};
+  assert.deepEqual(catalogueCollections(catalogueSnapshot(corporate,'catalogue-print')),options.collections);
+  const selection={...printSelection(options),text:'Noor Trading'};
+  assert.ok(printSelectionRows(corporate,selection,'en').some(([label,value])=>label==='Company name or slogan'&&value==='Noor Trading'));
+  assert.equal(normalizePrintDetails({...options,collections:[...options.collections,'corporate']}),null);
+});
+
 test('custom jewellery retains metal tone, fit and engraving through the quote without scaling packed dimensions',()=>{
   const details=normalizePrintDetails({...defaultPrintDetails(),collections:['jewellery','gifts'],size:[55,35,55],
     process:['Engraved jewellery','مجوهرات محفورة'],dimensionLabel:['Packed presentation dimensions','أبعاد القطعة للتغليف'],

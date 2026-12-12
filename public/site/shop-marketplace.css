@@ -288,3 +288,9 @@ html.motion-paused :is(.market-stage img,.market-shadow) { transform:none; }
   .marketplace select { appearance:auto; }
   .marketplace [aria-current],.market-primary,.marketplace .market-quick { border:2px solid ButtonText; }
 }
+.shop-active-filters { display:flex;flex-wrap:wrap;gap:8px;margin-block-end:12px; }
+.shop-active-filters:empty { display:none; }
+.shop-active-filters button { display:inline-flex;align-items:center;gap:9px;max-width:100%;padding:8px 12px;border:1px solid #bfc9dc;border-radius:20px;background:#edf2ff;color:#243767;font:inherit;font-size:14px;overflow-wrap:anywhere;cursor:pointer; }
+.shop-active-filters button:hover { background:#dce6ff; }
+.shop-active-filters button:focus-visible { outline:3px solid #164eeb;outline-offset:2px; }
+.shop-price-filter>small { display:block;margin-block-start:7px;font-size:14px;line-height:1.4;color:#535e70; }

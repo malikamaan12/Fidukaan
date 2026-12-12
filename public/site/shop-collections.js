@@ -1,5 +1,11 @@
 /* Each collection opens with its own material and a route into its designer. */
 const collectionEditions = {
+  corporate: {
+    image: 'shop-media/edition-10/corporate-executive-welcome-set.webp',
+    description: ['Put your company at the heart of every gift. Explore welcome sets, notebooks, pens, bottles and desk essentials. Add your company name, upload a logo and choose its placement. Request quantities for your team, clients or event; we confirm the branding proof and delivery timing with your quote.', 'اجعل شركتك حاضرة في كل هدية. اكتشف أطقم الترحيب والدفاتر والأقلام والزجاجات ومستلزمات المكتب. أضف اسم الشركة وارفع شعارها واختر موضعه. حدّد الكميات لفريقك أو عملائك أو فعاليتك؛ نؤكّد معاينة الشعار وموعد التسليم مع عرض السعر.'],
+    alt: ['Illustrative corporate welcome box with a notebook, pen, bottle and welcome card', 'تصوّر لصندوق ترحيب للشركات يضم دفتراً وقلماً وزجاجة وبطاقة ترحيب'],
+    studio: '#/shop/corporate-executive-welcome-set/customise', link: ['Add your company logo','أضف شعار شركتك']
+  },
   qatar: {
     image: 'shop-media/edition-05/doha-relief-art-frame.webp',
     description: ['A little of Qatar, made personal. Discover Doha skylines, souq arches, dhows and desert motifs across frames, keychains, magnets, bottles, cups, T-shirts and phone cases. Add a name, a message or your company logo for a keepsake to give or keep.', 'قطعة من قطر تحمل لمستك. اكتشف أفق الدوحة وأقواس السوق والمحامل وزخارف الصحراء على الإطارات والميداليات والمغناطيس والزجاجات والأكواب والتيشيرتات وأغطية الهواتف. أضف اسماً أو رسالة أو شعار شركتك لتذكار تهديه أو تحتفظ به.'],
@@ -19,8 +25,9 @@ const collectionEditions = {
     studio: '#/shop/oversized-art-tshirt/customise', link: ['Print your artwork','اطبع تصميمك']
   },
   print: {
-    coverSku: 'desk-organiser',
-    description: ['Shape a desk organiser, engrave a nameplate or put a design on both sides of a key tag. Check the dimensions in 3D.', 'صمّم منظّم مكتب أو احفر اسماً على لوحة أو زيّن وجهَي ميدالية مفاتيح. عاين الأبعاد ثلاثية الأبعاد قبل الطلب.'],
+    image: 'shop-media/edition-02/modular-desk-trays.webp',
+    alt: ['Modular sculptural desk tray set', 'طقم صوانٍ مكتبية منحوتة قابلة للترتيب'],
+    description: ['Discover sculptural desk pieces, organisers, keepsakes and character designs. Choose your colours, dimensions and finish, or upload a model in the 3D builder.', 'اكتشف قطع المكتب الفنية والمنظّمات والتذكارات وتصاميم الشخصيات. اختر الألوان والأبعاد والتشطيب أو ارفع نموذجاً في المصمّم ثلاثي الأبعاد.'],
     studio: '#/service/3d-printing/model', link: ['Open the 3D builder','افتح المصمّم ثلاثي الأبعاد']
   },
   gifts: {
@@ -35,7 +42,8 @@ const collectionEditions = {
     studio: '#/jewellery', link: ['Design a name necklace','صمّم قلادة باسمك']
   },
   decor: {
-    coverSku: 'wall-piece',
+    image: 'shop-media/edition-04/mechanical-dragon-bust.webp',
+    alt: ['Sculptural mechanical dragon display bust', 'مجسّم فني لرأس تنين آلي للعرض'],
     description: ['Choose a sculptural piece for a shelf, wall or desk. Set the dimensions and finish to suit your space.', 'اختر قطعة فنيّة للرف أو الجدار أو المكتب. حدّد أبعادها وتشطيبها بما يلائم مساحتك.'],
     studio: '#/service/decor', link: ['Explore the decor studio','استكشف استوديو الديكور']
   }

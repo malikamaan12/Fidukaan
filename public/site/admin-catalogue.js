@@ -275,7 +275,7 @@ const dukaanCatalogueAdmin = (() => {
         <div class="cat-filters"><label class="cat-field cat-search">${t('Search products','البحث في المنتجات')}
           <input type="search" dir="auto" data-catalogue-search placeholder="${t('SKU or product name','رمز المنتج أو اسمه')}"></label>
           <label class="cat-field">${t('Collection','المجموعة')}<select data-catalogue-collection>
-            ${option('',t('All collections','كل المجموعات'),'')}${groups.map(key=>option(key,groupName(key),'')).join('')}</select></label>
+            ${option('',t('All collections','كل المجموعات'),'')}${Object.keys(ServiceQuotes.shopGroups).map(key=>option(key,groupName(key),'')).join('')}</select></label>
           <label class="cat-field">${t('Visibility','حالة العرض')}<select data-catalogue-status>
             ${option('',t('All products','كل المنتجات'),'')}${option('visible',t('Visible','ظاهر'),'')}${option('hidden',t('Hidden','مخفي'),'')}</select></label>
           <label class="cat-field">${fieldTitle('categoryId')}<select data-catalogue-category-filter></select></label>
@@ -401,7 +401,7 @@ const dukaanCatalogueAdmin = (() => {
       <form data-catalogue-form novalidate><fieldset class="cat-form-controls">
         <div class="cat-identity">
           <label class="cat-field">${t('SKU','رمز المنتج (SKU)')}<input name="sku" value="${html(draft.sku)}" dir="ltr" maxlength="64" spellcheck="false" autocapitalize="off" autocomplete="off" ${existing?'readonly':'required'}></label>
-          <label class="cat-field">${t('Collection','المجموعة')}<select name="collection" ${builtIn?'disabled':''}>
+          <label class="cat-field">${t('Base design type','نوع التصميم الأساسي')}<select name="collection" ${builtIn?'disabled':''}>
             ${groups.map(key=>option(key,groupName(key),selected.group)).join('')}</select></label>
           <label class="cat-field">${fieldTitle('template')}<select name="template" ${builtIn?'disabled':''}>
             ${templates.filter(item=>item.group===selected.group).map(item=>option(item.sku,pair(item.name),draft.template)).join('')}</select>
@@ -887,7 +887,7 @@ const dukaanCatalogueAdmin = (() => {
 
     function matchingProducts() {
       const needle = shopSearchText(search.value);
-      return products.filter(item => (!collection.value || collection.value === item.group)
+      return products.filter(item => (!collection.value || ServiceQuotes.catalogueCollections(item).includes(collection.value))
         && (!status.value || item.active === (status.value === 'visible'))
         && (!categoryFilter.value || (categoryFilter.value===noCategoryFilter?!item.categoryId:item.categoryId===categoryFilter.value))
         && (!subcategoryFilter.value || (subcategoryFilter.value===noCategoryFilter?!item.subcategoryId:item.subcategoryId===subcategoryFilter.value))

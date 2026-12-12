@@ -7,7 +7,8 @@ const necklace={item:'name-necklace',material:'sterling',finish:'satin',metalCol
 const line=(sku,spec)=>({sku,spec,quantity:2,note:''});
 
 test('legacy catalogue entries and up to 25 designs fit a single editable quote',()=>{
-  const legacy=Object.keys(shopItems).filter(sku=>shopItems[sku].listing!==false).map(sku=>({sku,quantity:1,note:''}));
+  assert.deepEqual(Object.keys(shopItems).filter(sku=>shopItems[sku].listing!==false),['gift-box','name-necklace']);
+  const legacy=Object.keys(shopItems).filter(sku=>sku!=='catalogue-print').map(sku=>({sku,quantity:1,note:''}));
   assert.equal(legacy.length,19);
   assert.equal(normalizeBag(legacy).length,19);
   const full=Array.from({length:shopBagLimit},(_,i)=>({...line('name-necklace',necklace),note:String(i)}));

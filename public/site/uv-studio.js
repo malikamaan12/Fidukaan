@@ -11,7 +11,7 @@ function uvSurfaceFeature(){
 function uvSampleProducts(){
   const t=studioText;
   const preferred=['acrylic-plaque','travel-tumbler','transfer-decal'].map(shopListingForTemplate).filter(Boolean);
-  const samples=[...new Set([...preferred,...shopListings().filter(p=>p.group==='uv')])].slice(0,3);
+  const samples=[...new Set([...preferred,...shopListings().filter(p=>ServiceQuotes.catalogueCollections(p).includes('uv'))])].slice(0,3);
   if(!samples.length)return '';
   return `<section class="uv-samples shop-shell"><div class="shop-wrap"><h2>${t('Explore the print formats','استكشف أشكال الطباعة')}</h2><div class="shop-grid">${samples.map(p=>shopCard(p.sku)).join('')}</div><a class="shop-inline" href="#/shop/collection/uv">${t('View the full UV collection','اعرض مجموعة مطبوعات UV كاملة')} ↗</a></div></section>`;
 }

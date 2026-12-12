@@ -239,6 +239,13 @@
       "when": 1797112800006,
       "tag": "0033_fabric_collection",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "6",
+      "when": 1797112800007,
+      "tag": "0034_corporate_catalogue",
+      "breakpoints": true
     }
   ]
 }

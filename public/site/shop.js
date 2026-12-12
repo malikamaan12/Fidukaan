@@ -30,7 +30,20 @@ function shopChoices(sku){
   const finishes=p.group==='print'?vals('finish',['raw','sanded','painted']):p.group==='decor'?vals('finish',['natural','painted','polished']):Object.values(p.group==='jewellery'?Q.necklaceFinishes:Q.giftFinishes);
   return [['Materials','الخامات',stocks],['Finishes','التشطيبات',finishes]];
 }
-const shopGroupOrder=['qatar','uv','fabric','print','gifts','jewellery','decor'];
+const shopGroupOrder=['qatar','corporate','uv','fabric','print','gifts','jewellery','decor'];
+function resetShopFilters(){
+  shopSearch='';shopSort='featured';shopDiscovery='';shopMaxPrice='';
+  shopFeaturedOnly=false;shopSaleOnly=false;shopClearanceOnly=false;shopCategory=null;shopSubcategory=null;
+}
+function prepareShopCollection(group){
+  const key=group||'';
+  if(shopFilterCollection!==undefined&&shopFilterCollection!==key)resetShopFilters();
+  shopFilterCollection=key;
+}
+function shopDisplayPriceMinor(product){
+  const sample=ServiceQuotes.shopListingSample(product,lang);
+  return sample?shopLineTotalMinor(sample,1):Infinity;
+}
 function shopSearchText(value){
   return String(value).normalize('NFKD').replace(/[\u064b-\u065f\u0670\u0640\u0300-\u036f]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').toLocaleLowerCase().trim();
 }
@@ -46,7 +59,7 @@ function shopPriceCeiling(value){
 function shopFeatured(){
   const listings=shopListings(),list=[];
   for(const featured of [true,false]){
-    const groups=shopGroupOrder.map(group=>listings.filter(p=>p.group===group&&p.featured===featured));
+    const groups=shopGroupOrder.map(group=>listings.filter(p=>ServiceQuotes.catalogueCollections(p)[0]===group&&p.featured===featured));
     for(let i=0;groups.some(g=>i<g.length);i++)for(const group of groups)if(group[i])list.push(group[i].sku);
   }
   return list;
@@ -177,7 +190,7 @@ function shopCatalogue(group){
         <div class="market-heading"><h2 class="market-results-title" id="market-results-title" tabindex="-1">${title}</h2><p class="shop-count" role="status" aria-atomic="true"></p></div>
         <div class="market-result-controls">
           <button type="button" class="shop-filter-toggle" aria-expanded="false" aria-controls="catalogue-tools">${t('Filters','التصفية')}</button>
-          <label class="market-sort">${t('Sort by','الترتيب حسب')}<select id="shop-sort">${shopOption({featured:['Featured','مختارات'],price:['Base price, low to high','السعر الأساسي تصاعدياً'],high:['Base price, high to low','السعر الأساسي تنازلياً'],name:['Product name','اسم المنتج']},shopSort)}</select></label>
+          <label class="market-sort">${t('Sort by','الترتيب حسب')}<select id="shop-sort">${shopOption({featured:['Featured','مختارات'],price:['Price, low to high','السعر تصاعدياً'],high:['Price, high to low','السعر تنازلياً'],name:['Product name','اسم المنتج']},shopSort)}</select></label>
         </div>
       </div>
       <div class="market-results-layout">
@@ -188,14 +201,14 @@ function shopCatalogue(group){
             <label for="shop-category">${t('Category','الفئة')}<select id="shop-category" data-shop-category></select></label>
             <label for="shop-subcategory">${t('Subcategory','الفئة الفرعية')}<select id="shop-subcategory" data-shop-subcategory disabled></select></label>
           </div></template>
-          <div class="shop-price-filter"><label for="shop-max-price">${t('Max. base price per piece (QAR)','أقصى سعر أساسي للقطعة (ر.ق)')}</label><div class="shop-price-control"><input id="shop-max-price" type="text" inputmode="decimal" autocomplete="off" maxlength="24" dir="auto" value="${esc(shopMaxPrice)}" placeholder="${t('Any price','أي سعر')}"><button type="button" data-shop-price-clear aria-label="${t('Clear maximum price','مسح الحد الأقصى للسعر')}" hidden>×</button></div></div>
+          <div class="shop-price-filter"><label for="shop-max-price">${t('Max. price for one (QAR)','أقصى سعر للقطعة الواحدة (ر.ق)')}</label><div class="shop-price-control"><input id="shop-max-price" type="text" inputmode="decimal" autocomplete="off" maxlength="24" dir="auto" value="${esc(shopMaxPrice)}" placeholder="${t('Any price','أي سعر')}"><button type="button" data-shop-price-clear aria-label="${t('Clear maximum price','مسح الحد الأقصى للسعر')}" hidden>×</button></div><small>${t('Includes setup, as shown on the product card.','شامل التجهيز كما يظهر على بطاقة المنتج.')}</small></div>
           <div class="shop-offer-filters" role="group" aria-label="${t('Filter products','تصفية المنتجات')}">
             <label class="shop-picks-filter"><input type="checkbox" id="shop-featured-only" ${shopFeaturedOnly?'checked':''}>${t('Featured only','مختارات دكان فقط')}</label>
             <label class="shop-picks-filter"><input type="checkbox" id="shop-sale-only" ${shopSaleOnly?'checked':''}>${t('Sale','التخفيضات')}</label>
             <label class="shop-picks-filter"><input type="checkbox" id="shop-clearance-only" ${shopClearanceOnly?'checked':''}>${t('Clearance','التصفية')}</label>
           </div>
         </aside>
-        <div class="market-products"><button type="button" class="shop-results-reset" data-shop-results-reset hidden></button><div class="shop-grid"></div></div>
+        <div class="market-products"><div class="shop-active-filters" data-shop-active-filters aria-label="${t('Active filters','عوامل التصفية المحدّدة')}"></div><button type="button" class="shop-results-reset" data-shop-results-reset hidden></button><div class="shop-grid"></div></div>
       </div>
       <dialog class="market-preview" aria-labelledby="market-preview-title"></dialog>
     </section>
@@ -204,6 +217,7 @@ function shopCatalogue(group){
 function shopPage(parts){
   const Q=ServiceQuotes,t=studioText,slug=parts[0],group=parts[1];
   const browse=!slug||slug==='collection'&&Object.hasOwn(Q.shopGroups,group);
+  if(browse)prepareShopCollection(group);
   let main;
   if(slug==='build-a-box'){
     if(parts[1]==='design'&&shopListing(parts[2])){
@@ -267,11 +281,6 @@ function mountShop(host,parts){
     if(titleslot.textContent!==title)titleslot.textContent=title;
     const collection=shopFeatured().map(shopListing).filter(p=>!group||Q.catalogueCollections(p).includes(group));
     $('#shop-featured-only').parentElement.hidden=!shopFeaturedOnly&&!collection.some(p=>p.featured);
-    if(shopFilterCollection!==(group||'')){
-      if(shopCategory&&!collection.some(p=>p.categoryId===shopCategory.id))shopCategory=null;
-      if(shopSubcategory&&!collection.some(p=>p.categoryId===shopCategory?.id&&p.subcategoryId===shopSubcategory.id))shopSubcategory=null;
-      shopFilterCollection=group||'';
-    }
     if(shopCategory)shopCategory=publicShopCategories.get(shopCategory.id)||shopCategory;
     if(shopSubcategory)shopSubcategory=shopCategory?.subcategories.get(shopSubcategory.id)||shopSubcategory;
     const shopCategoryId=shopCategory?.id,shopSubcategoryId=shopSubcategory?.id;
@@ -279,11 +288,12 @@ function mountShop(host,parts){
       if(shopDiscovery&&!Q.productPromotion(p,shopDiscovery))return false;
       if(shopFeaturedOnly&&!p.featured)return false;
       if(shopSaleOnly&&!shopOnSale(p)||shopClearanceOnly&&!p.clearance)return false;
-      if(ceiling!==null&&Math.round(p.unit*100)>ceiling)return false;
+      if(ceiling!==null&&shopDisplayPriceMinor(p)>ceiling)return false;
       if(!query.length)return true;
       const labels=p.printDetails?Object.keys(Q.printChoiceGroups).flatMap(key=>p.printDetails[key].flatMap(v=>v.label)):shopChoices(p.template).flatMap(([, ,v])=>v.flat());
       const taxonomy=shopClassification(p).flatMap(node=>node.name);
-      const words=shopSearchText([p.sku,...p.name,...p.description,...Q.shopGroups[p.group],...labels,...taxonomy].join(' '));
+      const collectionNames=Q.catalogueCollections(p).flatMap(key=>Q.shopGroups[key]||[]);
+      const words=shopSearchText([p.sku,...p.name,...p.description,...collectionNames,...(p.printDetails?.process||[]),...labels,...taxonomy].join(' '));
       return query.every(word=>words.includes(word));
     });
     const inCategory=shopCategoryId?matches.filter(p=>p.categoryId===shopCategoryId):matches;
@@ -301,14 +311,21 @@ function mountShop(host,parts){
       fields.remove();
     }
     const shown=inCategory.filter(p=>!shopSubcategoryId||p.subcategoryId===shopSubcategoryId).map(p=>p.sku);
-    if(shopSort==='featured'&&group==='gifts')shown.sort((a,b)=>Number(shopListing(b).featured)-Number(shopListing(a).featured)||Number(Q.catalogueCollections(shopListing(b))[0]==='gifts')-Number(Q.catalogueCollections(shopListing(a))[0]==='gifts'));
-    if(shopSort==='price'||shopSort==='high')shown.sort((a,b)=>(shopListing(a).unit-shopListing(b).unit)*(shopSort==='high'?-1:1));
+    if(shopSort==='featured'&&group)shown.sort((a,b)=>Number(shopListing(b).featured)-Number(shopListing(a).featured)||Number(Q.catalogueCollections(shopListing(b))[0]===group)-Number(Q.catalogueCollections(shopListing(a))[0]===group));
+    if(shopSort==='price'||shopSort==='high')shown.sort((a,b)=>(shopDisplayPriceMinor(shopListing(a))-shopDisplayPriceMinor(shopListing(b)))*(shopSort==='high'?-1:1));
     if(shopSort==='name')shown.sort((a,b)=>shopPair(shopListing(a).name).localeCompare(shopPair(shopListing(b).name),lang));
     const count=$('.shop-count'),reset=$('[data-shop-results-reset]');
     const focused=grid.contains(document.activeElement)?document.activeElement.closest('[data-shop-sku]'):null;
     const position=focused?Array.prototype.indexOf.call(grid.children,focused):-1;
     updateCards(shown);
-    const filters=Number(!!shopDiscovery)+Number(!!query.length)+Number(shopFeaturedOnly)+Number(shopSaleOnly)+Number(shopClearanceOnly)+Number(ceiling!==null)+Number(!!shopCategoryId);
+    const filters=Number(!!shopDiscovery)+Number(!!query.length)+Number(shopFeaturedOnly)+Number(shopSaleOnly)+Number(shopClearanceOnly)+Number(ceiling!==null)+Number(!!shopCategoryId)+Number(!!shopSubcategoryId);
+    const active=[
+      ['search',query.length?shopSearch:''],['discovery',shopDiscovery?shopPair({newUntil:['New arrivals','وصل حديثاً'],trendingUntil:['Trending picks','مختارات رائجة']}[shopDiscovery]):''],
+      ['category',shopCategory?shopPair(shopCategory.name):''],['subcategory',shopSubcategory?shopPair(shopSubcategory.name):''],
+      ['price',shopMaxPrice?t('Up to ','حتى ')+shopMaxPrice+' '+t('QAR','ر.ق'):''],
+      ['featured',shopFeaturedOnly?t('Featured','مختارات'):''],['sale',shopSaleOnly?t('Sale','التخفيضات'):''],['clearance',shopClearanceOnly?t('Clearance','التصفية'):'']
+    ].filter(([,label])=>label);
+    $('[data-shop-active-filters]').innerHTML=active.map(([key,label])=>`<button type="button" data-shop-clear="${key}" aria-label="${esc(t('Remove filter: ','إلغاء التصفية: ')+label)}">${esc(label)} <span aria-hidden="true">×</span></button>`).join('');
     const hideReset=!filters;
     if(hideReset&&document.activeElement===reset)$('#shop-search').focus({preventScroll:true});
     reset.hidden=hideReset;
@@ -329,7 +346,7 @@ function mountShop(host,parts){
     else if(ceiling!==null){
       const amount=shopMoney(ceiling/100);
       countMessage=filters>1?t('No products match these filters.','لا توجد منتجات تطابق عوامل التصفية هذه.'):
-        t('No products with a base price of '+amount+' or less.','لا توجد منتجات بسعر أساسي يساوي '+amount+' أو أقل.');
+        t('No products at '+amount+' or less, including setup.','لا توجد منتجات بسعر '+amount+' أو أقل شاملاً التجهيز.');
     }
     else if(shopFeaturedOnly&&query.length)countMessage=t('No featured products match this search.','لا توجد منتجات من مختارات دكان تطابق هذا البحث.');
     else if(query.length)countMessage=t('No products match this search.','لا توجد منتجات تطابق هذا البحث.');
@@ -341,7 +358,7 @@ function mountShop(host,parts){
       else if(shopCategoryId)reset.textContent=t('Clear category filter','إلغاء تصفية الفئة');
       else if(ceiling!==null)reset.textContent=t('Clear price limit','إلغاء حد السعر');
       else if(shopFeaturedOnly||shopSaleOnly||shopClearanceOnly)reset.textContent=group?t('Show all in this collection','عرض جميع منتجات المجموعة'):t('Show all products','عرض كل المنتجات');
-      else reset.textContent=t('Clear search','مسح البحث');
+      else reset.textContent=shopDiscovery?t('Clear discovery filter','إلغاء تصفية الاكتشاف'):t('Clear search','مسح البحث');
     }
     if(focused&&!grid.contains(document.activeElement)){
       const card=cards.get(focused.dataset.shopSku)?.node||grid.children[Math.min(position,grid.children.length-1)];
@@ -356,7 +373,7 @@ function mountShop(host,parts){
       section.toggleAttribute('data-filters-open',open);
     }
     filterToggle.onclick=()=>showFilters(filterToggle.getAttribute('aria-expanded')!=='true');
-    showFilters(!!(shopMaxPrice||shopCategory||shopSaleOnly||shopClearanceOnly||shopFeaturedOnly));
+    showFilters(!!(shopMaxPrice||shopCategory||shopSaleOnly||shopClearanceOnly||shopFeaturedOnly||shopDiscovery));
     $('.market-search').onsubmit=event=>{event.preventDefault();jumpToWorkspace('shop-collections');};
     $('#shop-search').oninput=e=>{shopSearch=e.target.value;catalogue();};
     const limit=$('#shop-max-price');
@@ -376,11 +393,20 @@ function mountShop(host,parts){
     if(picks)picks.onchange=()=>{shopFeaturedOnly=picks.checked;catalogue();};
     sale.onchange=()=>{shopSaleOnly=sale.checked;catalogue();};
     clearance.onchange=()=>{shopClearanceOnly=clearance.checked;catalogue();};
+    function syncFilterInputs(){
+      $('#shop-discovery').value=shopDiscovery;$('#shop-search').value=shopSearch;limit.value=shopMaxPrice;
+      picks.checked=shopFeaturedOnly;sale.checked=shopSaleOnly;clearance.checked=shopClearanceOnly;$('#shop-sort').value=shopSort;
+    }
+    $('[data-shop-active-filters]').onclick=event=>{
+      const chip=event.target.closest('[data-shop-clear]');if(!chip)return;
+      const key=chip.dataset.shopClear;
+      if(key==='search')shopSearch='';else if(key==='discovery')shopDiscovery='';else if(key==='price')shopMaxPrice='';
+      else if(key==='category'){shopCategory=null;shopSubcategory=null;}else if(key==='subcategory')shopSubcategory=null;
+      else if(key==='featured')shopFeaturedOnly=false;else if(key==='sale')shopSaleOnly=false;else if(key==='clearance')shopClearanceOnly=false;
+      syncFilterInputs();catalogue();titleslot.focus({preventScroll:true});
+    };
     $('[data-shop-results-reset]').onclick=()=>{
-      shopDiscovery='';$('#shop-discovery').value='';
-      shopSearch='';shopMaxPrice='';shopFeaturedOnly=false;$('#shop-search').value='';limit.value='';if(picks)picks.checked=false;
-      shopSaleOnly=false;shopClearanceOnly=false;sale.checked=false;clearance.checked=false;
-      shopCategory=null;shopSubcategory=null;
+      resetShopFilters();syncFilterInputs();
       catalogue();$('#shop-search').focus({preventScroll:true});
     };
     catalogue();
