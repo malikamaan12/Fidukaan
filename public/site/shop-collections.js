@@ -25,7 +25,7 @@ const collectionEditions = {
   },
   jewellery: {
     coverSku: 'name-necklace',
-    description: ['Design your name in English, Arabic or both. Compare lettering and chains in 3D, then try the necklace on.', 'صمّم اسمك بالعربية أو الإنجليزية أو باللغتين معاً. قارن الخطوط والسلاسل في المعاينة ثلاثية الأبعاد ثم جرّب القلادة.'],
+    description: ['Jewellery with your own story: name necklaces, engraved bracelets, pendants, rings, earrings, cufflinks and anklets. Choose a metal tone and fit, add initials or a message, and send a reference for your design. Explore the name necklace studio for a 3D preview and try-on.', 'مجوهرات تروي حكايتك: قلائد أسماء وأساور محفورة وتعليقات وخواتم وأقراط وأزرار أكمام وخلاخل. اختر لون المعدن والمقاس وأضف أحرفاً أو رسالة وأرسل مرجعاً لتصميمك. استكشف استوديو قلادة الاسم للمعاينة ثلاثية الأبعاد والتجربة الافتراضية.'],
     studio: '#/jewellery', link: ['Design a name necklace','صمّم قلادة باسمك']
   },
   decor: {

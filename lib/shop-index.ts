@@ -25,9 +25,11 @@ export async function shopIndex(request:Request,db:D1Database|undefined,locale:s
     const amount=shopListingSample(p,locale);
     const url='/p/'+encodeURIComponent(p.sku)+'?lang='+locale;
     const photo=shopSamplePhoto(p.template,p.image,locale);
+    const process=p.printDetails&&'process' in p.printDetails?p.printDetails.process:undefined;
+    const label=Array.isArray(process)&&typeof process[i]==='string'?process[i]:groups[p.group][i];
     const responsive=photo?' srcset="'+htmlEscape(photo.srcset)+'" sizes="(max-width:850px) 48vw, (max-width:1500px) 31vw, 460px"':'';
     const price=amount?'<span class="shop-single-price"><bdi>'+format.format(amount.unit+amount.setup)+'</bdi> '+t('for one, incl. setup','للقطعة الواحدة شاملة التجهيز')+'</span>':'';
-    return '<article class="shop-card"><div class="shop-card-face"><a href="'+url+'"><span class="shop-card-picture"><img width="310" height="227" loading="lazy" src="'+htmlEscape(new URL(p.image,origin+'/site/').href)+'"'+responsive+' alt=""></span><div><small class="shop-card-meta">'+htmlEscape(groups[p.group][i])+'</small><h2>'+htmlEscape(p.name[i])+'</h2><p class="shop-card-description">'+htmlEscape(shopCardDescription(p,locale))+'</p>'+price+'</div></a></div></article>';
+    return '<article class="shop-card"><div class="shop-card-face"><a href="'+url+'"><span class="shop-card-picture"><img width="310" height="227" loading="lazy" src="'+htmlEscape(new URL(p.image,origin+'/site/').href)+'"'+responsive+' alt=""></span><div><small class="shop-card-meta">'+htmlEscape(label)+'</small><h2>'+htmlEscape(p.name[i])+'</h2><p class="shop-card-description">'+htmlEscape(shopCardDescription(p,locale))+'</p>'+price+'</div></a></div></article>';
   });
   const nav=Object.entries(groups).map(([key,value])=>'<a href="/'+locale+'/shop/collection/'+key+'"'+(group===key?' aria-current="page"':'')+'>'+htmlEscape(value[i])+'</a>').join(' ');
   const previous=ar?'en':'ar';

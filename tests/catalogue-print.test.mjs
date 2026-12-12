@@ -55,7 +55,7 @@ test('mixed-media listings retain collection membership and bilingual option hea
   assert.ok(catalogueSnapshot({...product,image:'/site/shop-media/edition-06/qatar-skyline-phone-case.webp',printDetails:options},'catalogue-print'));
   assert.equal(printSelectionRows(saved,printSelection(options),'en')[0][0],'Frame finish');
   assert.equal(printSelectionRows(saved,printSelection(options),'ar')[0][0],'تشطيب الإطار');
-  for(const collections of [[],['invented'],['uv','uv'],['jewellery']])assert.equal(normalizePrintDetails({...options,collections}),null);
+  for(const collections of [[],['invented'],['uv','uv'],['jewellery','jewellery']])assert.equal(normalizePrintDetails({...options,collections}),null);
   assert.equal(normalizePrintDetails({...options,labels:{colours:['Frame','']}}),null);
 });
 
@@ -84,4 +84,26 @@ test('garment sizes preserve folded packing dimensions and custom labels without
   assert.ok(printSelectionRows(garment,selection,'ar').some(([label])=>label==='الأبعاد عند الطي'));
   assert.equal(catalogueSnapshot(garment,'catalogue-print').printDetails.process[0],'Textile print');
   assert.equal(normalizePrintDetails({...details,dimensionLabel:['','']}),null);
+});
+
+test('custom jewellery retains metal tone, fit and engraving through the quote without scaling packed dimensions',()=>{
+  const details=normalizePrintDetails({...defaultPrintDetails(),collections:['jewellery','gifts'],size:[55,35,55],
+    process:['Engraved jewellery','مجوهرات محفورة'],dimensionLabel:['Packed presentation dimensions','أبعاد القطعة للتغليف'],
+    labels:{colours:['Metal tone','لون المعدن'],sizes:['Requested inner diameter','القطر الداخلي المطلوب']},
+    colours:[{id:'silver',label:['Silver tone','لون فضي'],hex:'#C7CCD1',extra:0},{id:'rose',label:['Rose-gold tone','لون ذهبي وردي'],hex:'#C79181',extra:8}],
+    materials:[{id:'steel',label:['Steel base','قاعدة فولاذية'],extra:0}],
+    finishes:[{id:'polished',label:['Polished','مصقول'],extra:0},{id:'satin',label:['Satin','ساتان'],extra:12}],
+    sizes:[{id:'diameter-16',label:['16 mm inner diameter','16 مم قطر داخلي'],scale:100,extra:0},{id:'diameter-19',label:['19 mm inner diameter','19 مم قطر داخلي'],scale:100,extra:0}]});
+  assert.ok(details);
+  const ring={...product,sku:'engraved-signet-ring',image:'/site/shop-media/edition-07/engraved-signet-ring.webp',unit:110,setup:35,printDetails:details};
+  for(const [locale,text] of [['en','NA'],['ar','نور']]){
+    const selection={colours:'rose',materials:'steel',finishes:'satin',sizes:'diameter-19',text};
+    const bag=normalizeBag([{...line(),product:ring,spec:{cataloguePrint:selection}}]);assert.ok(bag);
+    assert.equal(shopQuoteItems(bag).reduce((sum,row)=>sum+row.quantity*row.price,0),295);
+    assert.deepEqual(giftProductDimensions(bag[0]),[55,35,55]);
+    const rows=printSelectionRows(bag[0].product,selection,locale);
+    assert.ok(rows.some(([,value])=>value===text));
+    assert.ok(rows.some(([,value])=>value.includes('19')));
+    assert.deepEqual(bag[0].product.printDetails.collections,['jewellery','gifts']);
+  }
 });
