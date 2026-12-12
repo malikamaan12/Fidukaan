@@ -48,6 +48,10 @@ No shared admin password or API token is included in the repository.
 In **Workers & Pages → fidukaan → Settings → Builds**, connect
 `malikamaan12/Fidukaan` and use:
 
+The Cloudflare Workers and Pages GitHub App must include `Fidukaan` under its
+selected repositories. This permission was verified during launch; cloning the
+public repository alone does not establish the automatic build connection.
+
 | Setting | Value |
 | --- | --- |
 | Production branch | `main` |
@@ -110,7 +114,9 @@ preserved any newer activity counts. The SQL backup remains in ignored
 `outputs/cloudflare-operational-backup-2026-12-12.sql`, outside GitHub.
 
 Production checks passed for the public homepage, English and Arabic shop pages,
-catalogue parity, combined category/price filters and clearing filters. Owner
+catalogue parity, combined category/price filters and clearing filters. The
+quote bag passed adding an item, changing quantity with one setup charge, and
+removing the test item. Owner
 sign-in opened the admin workspace with `fidukaan@gmail.com`. Anonymous admin
 API requests, including requests with spoofed identity headers, returned 403;
 anonymous partner API requests returned 401. The public shop remained reachable
