@@ -269,7 +269,7 @@ const dukaanCatalogueAdmin = (() => {
       <button type="button" class="cat-button" data-catalogue-import-check hidden>${t('Check file again','إعادة فحص الملف')}</button></div>
     </section>
     <p data-catalogue-status-message class="cat-message" role="status"></p>
-    <div class="cat-columns">
+    <div data-catalogue-readiness-summary></div><div class="cat-columns">
       <section class="cat-panel cat-index" aria-labelledby="cat-products-title">
         <div class="cat-index-head"><h2 id="cat-products-title">${t('Products','المنتجات')}</h2><button type="button" class="cat-text-link" data-catalogue-clear-filters hidden>${t('Clear filters','مسح عوامل التصفية')}</button></div>
         <div class="cat-filters"><label class="cat-field cat-search">${t('Search products','البحث في المنتجات')}
@@ -280,6 +280,7 @@ const dukaanCatalogueAdmin = (() => {
             ${option('',t('All products','كل المنتجات'),'')}${option('visible',t('Visible','ظاهر'),'')}${option('hidden',t('Hidden','مخفي'),'')}</select></label>
           <label class="cat-field">${fieldTitle('categoryId')}<select data-catalogue-category-filter></select></label>
           <label class="cat-field">${fieldTitle('subcategoryId')}<select data-catalogue-subcategory-filter></select></label>
+          <label class="cat-field">${t("Readiness","جاهزية المنتج")}<select data-catalogue-readiness>${option("",t("All products","كل المنتجات"),"")}${option("attention",t("Needs review","يحتاج إلى مراجعة"),"")}${Object.entries(DukaanOperations.readinessLabels).map(([key,label])=>option(key,pair(label),"")).join("")}</select></label>
           <label class="cat-field cat-promotion-filter">${t('Promotion','العروض')}<select data-catalogue-promotion>
             ${option('',t('All products','كل المنتجات'),'')}${option('newUntil',t('New arrivals','وصل حديثاً'),'')}${option('trendingUntil',t('Trending picks','مختارات رائجة'),'')}${option('sale',t('On sale','عليها خصم'),'')}${option('clearance',t('Clearance','تصفية'),'')}${option('regular',t('Regular price only','بالسعر الأصلي فقط'),'')}</select></label>
         </div><div class="cat-export-tools">
@@ -476,6 +477,7 @@ const dukaanCatalogueAdmin = (() => {
     const collection = find('[data-catalogue-collection]');
     const status = find('[data-catalogue-status]');
     const promotion = find('[data-catalogue-promotion]');
+    const readinessFilter=find('[data-catalogue-readiness]');
     const categoryFilter=find('[data-catalogue-category-filter]'),subcategoryFilter=find('[data-catalogue-subcategory-filter]');
     const categoryPanel=find('#cat-category-panel'),categoryForm=find('[data-catalogue-category-form]');
     const managerParent=find('[data-catalogue-category-parent]'),managerTarget=find('[data-catalogue-category-target]');
@@ -512,6 +514,7 @@ const dukaanCatalogueAdmin = (() => {
     collection.value = savedState?.collection || '';
     status.value = savedState?.status || '';
     promotion.value = savedState?.promotion || '';
+    readinessFilter.value=savedState?.readiness||'';
     const categoryById=id=>taxonomy.categories.find(category=>category.id===id);
 
     function drawMoveDestination() {
@@ -879,7 +882,7 @@ const dukaanCatalogueAdmin = (() => {
     previousMount = {root, snapshot:() => {
       readFields();
       captureManagerNames();
-      return {draft, dirty, listPage, exportBatch, search:search.value, collection:collection.value, status:status.value,promotion:promotion.value,
+      return {draft, dirty, listPage, exportBatch, search:search.value, collection:collection.value, status:status.value,promotion:promotion.value,readiness:readinessFilter.value,
         move,staleProducts,moveHistory:historyPanel?.snapshot(),
         categoryFilter:categoryFilter.value,subcategoryFilter:subcategoryFilter.value,categoryManager:manager,categoryOpen:!categoryPanel.hidden,
         bulkOpen:!bulkPanel.hidden, csvFile};
@@ -889,6 +892,7 @@ const dukaanCatalogueAdmin = (() => {
       const needle = shopSearchText(search.value);
       return products.filter(item => (!collection.value || ServiceQuotes.catalogueCollections(item).includes(collection.value))
         && (!status.value || item.active === (status.value === 'visible'))
+        && (!readinessFilter.value || (readinessFilter.value==='attention'?DukaanOperations.readiness(item).length:DukaanOperations.readiness(item).includes(readinessFilter.value)))
         && (!categoryFilter.value || (categoryFilter.value===noCategoryFilter?!item.categoryId:item.categoryId===categoryFilter.value))
         && (!subcategoryFilter.value || (subcategoryFilter.value===noCategoryFilter?!item.subcategoryId:item.subcategoryId===subcategoryFilter.value))
         && (!promotion.value || (['newUntil','trendingUntil'].includes(promotion.value)?ServiceQuotes.productPromotion(item,promotion.value):promotion.value==='regular' ? !onSale(item) : onSale(item) && (promotion.value!=='clearance' || item.clearance)))
@@ -909,10 +913,12 @@ const dukaanCatalogueAdmin = (() => {
     }
 
     function drawList() {
+      const visible=products.filter(item=>item.active).length,review=products.filter(item=>DukaanOperations.readiness(item).length).length;
+      find('[data-catalogue-readiness-summary]').innerHTML=`<p class="ops-note">${t('Whole catalogue · checks use saved product details.','الكتالوج بالكامل · تعتمد الفحوصات على بيانات المنتج المحفوظة.')}</p><div class="ops-summary">${[[t('Visible products','المنتجات الظاهرة'),visible],[t('Hidden products','المنتجات المخفية'),products.length-visible],[t('Products needing review','منتجات تحتاج إلى مراجعة'),review]].map(([label,value])=>`<div>${label}<strong>${numberText(value)}</strong></div>`).join('')}</div>`;
       const rows = matchingProducts();
       listedRows=rows;
       selectedInFilter=move.selected.size?rows.reduce((sum,row)=>sum+Number(move.selected.has(row.sku)),0):0;
-      find('[data-catalogue-clear-filters]').hidden=![search.value,collection.value,status.value,promotion.value,categoryFilter.value,subcategoryFilter.value].some(Boolean);
+      find('[data-catalogue-clear-filters]').hidden=![search.value,collection.value,status.value,promotion.value,readinessFilter.value,categoryFilter.value,subcategoryFilter.value].some(Boolean);
       exportControls(rows);
       const pages = Math.max(1,Math.ceil(rows.length / pageSize));
       listPage = Math.max(0, Math.min(pages - 1,listPage));
@@ -932,6 +938,7 @@ const dukaanCatalogueAdmin = (() => {
           ${src?`<img src="${html(src)}" alt="" loading="lazy" width="54" height="54">`:'<span class="cat-item-no-image"></span>'}
           <span class="cat-item-text"><strong dir="auto">${html(pair(item.name))}</strong><span><bdi>${html(item.sku)}</bdi></span>
           ${path?`<span dir="auto">${html(path)}</span>`:''}
+          ${DukaanOperations.readiness(item).map(key=>`<span class="ops-tag">${html(pair(DukaanOperations.readinessLabels[key]))}</span>`).join('')}
           ${discounted?`<span class="cat-item-prices"><span class="cat-sr-only">${fieldTitle('unit')}</span><del><bdi>${html(money(Math.round(item.unit*100)))}</bdi></del>
           <span class="cat-sr-only">${fieldTitle('salePrice')}</span><bdi>${html(money(Math.round(item.salePrice*100)))}</bdi></span>`:''}</span>
           <span class="cat-item-states"><span class="cat-state ${item.active?'visible':''}">${item.active?t('Visible','ظاهر'):t('Hidden','مخفي')}</span>
@@ -1467,7 +1474,7 @@ const dukaanCatalogueAdmin = (() => {
       }
       else if(button.hasAttribute('data-catalogue-category-copy'))copyCategoryId(button.dataset.catalogueCategoryCopy);
       else if(button.hasAttribute('data-catalogue-clear-filters')){
-        for(const control of [search,collection,status,promotion])control.value='';
+        for(const control of [search,collection,status,promotion,readinessFilter])control.value='';
         drawCategoryFilters('','');filtersChanged();search.focus();
       }
       else if (button.hasAttribute('data-catalogue-import')) setBulkOpen(bulkPanel.hidden);
@@ -1507,7 +1514,7 @@ const dukaanCatalogueAdmin = (() => {
       else if(input===managerTarget)pickManagerEntry(manager.parentId,input.value);
       else if(input===categoryFilter){
         drawCategoryFilters(input.value,'');filtersChanged();
-      }else if (input === collection || input === status || input === promotion || input===subcategoryFilter) {
+      }else if (input === collection || input === status || input === promotion || input===readinessFilter || input===subcategoryFilter) {
         filtersChanged();
       } else if (input.matches('[data-catalogue-export-batch]')) {
         exportBatch = Number(input.value);

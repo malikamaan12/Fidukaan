@@ -272,3 +272,16 @@ export const quoteReminderRuns = sqliteTable('quote_reminder_runs', {
   uncertain: integer('uncertain').notNull(),
   failed: integer('failed').notNull().default(0)
 });
+
+export const enquiryWorkflow = sqliteTable('enquiry_workflow', {
+ enquiryId:text('enquiry_id').primaryKey().notNull().references(()=>enquiries.id),
+ priority:text('priority').notNull().default('normal'),
+ followUpOn:text('follow_up_on').notNull().default(''),
+ assignedTo:text('assigned_to').notNull().default(''),
+ nextAction:text('next_action').notNull().default(''),
+ isTest:integer('is_test').notNull().default(0),
+ revision:integer('revision').notNull().default(1),
+ updatedAt:integer('updated_at').notNull()
+},t=>[index('enquiry_workflow_follow_up').on(t.followUpOn,t.priority),
+ check('enquiry_workflow_priority',sql`${t.priority} IN ('normal','high','urgent')`),
+ check('enquiry_workflow_is_test',sql`${t.isTest} IN (0,1)`)]);

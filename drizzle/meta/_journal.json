@@ -274,6 +274,13 @@
       "when": 1797112800011,
       "tag": "0038_awards_trophies",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "6",
+      "when": 1797112800012,
+      "tag": "0039_daily_operations",
+      "breakpoints": true
     }
   ]
 }

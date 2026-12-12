@@ -147,6 +147,7 @@ const staffChainInventory=(()=>{
       <div class="cat-wrap" data-inventory-dashboard>${teamNavigation('inventory')}
         <header class="cat-heading inv-heading"><h1>${tr('Chain inventory','مخزون السلاسل')}</h1>
           <div class="inv-head-actions"><a class="cat-button cat-primary" href="#/admin/inventory/report" data-inventory-report-link>${tr('Stock report','تقرير المخزون')}</a>
+            <button class="cat-button" type="button" data-inventory-restock-export>${tr("Restock worksheet (CSV)","ورقة إعادة التخزين (CSV)")}</button>
             <button class="cat-button" type="button" data-inventory-refresh>${tr('Refresh','تحديث')}</button>
           <button class="cat-button" type="button" data-inventory-jump aria-controls="inventory-notices" hidden>${tr('Stock alerts','تنبيهات المخزون')} <span data-inventory-unread></span></button></div></header>
         <p class="inv-feedback" data-inventory-status role="status">${tr('Loading inventory…','جارٍ تحميل المخزون…')}</p>
@@ -524,6 +525,16 @@ const staffChainInventory=(()=>{
     let alive=true,data=null,sequence=0,controller,searchTimer,noticeSignature='',retrySignature='',focusOn='',previousQuery='';
     current={refresh,paint,feedback,emailReady:()=>!!data?.emailReady};
     search.value=view.q;
+    find('[data-inventory-restock-export]').onclick=async event=>{
+      const button=event.currentTarget;button.disabled=true;feedback(tr('Preparing all active low-stock and sold-out combinations…','جارٍ إعداد كل التركيبات النشطة المنخفضة والنافدة…'));
+      try{
+        const result=await api({view:'restock'});if(!alive||!root.isConnected)return;
+        if(!result.rows.length){feedback(tr('No active combinations need restocking.','لا توجد تركيبات نشطة تحتاج إلى إعادة تخزين.'));return;}
+        const headers=['SKU','Product (English)','Product (Arabic)','Chain (English)','Chain (Arabic)','Length','Metal','Finish','Stock','Alert threshold','State','Minimum addition to exceed threshold','Quantity to order','Supplier','Notes'];
+        DukaanOperations.download([headers,...result.rows.map(row=>[row.sku,...row.product,...row.chain,row.length,row.metal,row.finish,row.quantity,row.threshold,row.state,DukaanOperations.restockMinimum(row),'','',row.threshold===null?'Set an alert threshold before calculating a minimum':row.threshold>=1000000?'Review threshold: at the stock limit':'Minimum only; confirm your purchasing quantity'])],`fidukaan-restock-${DukaanOperations.today()}.csv`);
+        feedback(tr('Worksheet downloaded for all active low-stock and sold-out combinations. Stock quantities have not changed.','تم تنزيل ورقة لكل التركيبات النشطة المنخفضة والنافدة. لم تتغير كميات المخزون.'));
+      }catch(error){if(alive)feedback(error.message==='export_too_large'?tr('More than 5,000 combinations need attention. Use the stock report to export smaller groups.','تحتاج أكثر من ٥٬٠٠٠ تركيبة إلى المتابعة. استخدم تقرير المخزون لتصدير مجموعات أصغر.'):textError(error),true);}finally{button.disabled=false;}
+    };
     function feedback(text,warning=false){showText(status,text);status.dataset.severity=warning?'warning':'success';}
     function pages(total,size){return Math.max(1,Math.ceil(total/size));}
     function showPager(name,page,count){

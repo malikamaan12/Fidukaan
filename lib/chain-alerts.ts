@@ -65,6 +65,14 @@ export function inventoryCounts(db:D1Database){
     COUNT(CASE WHEN s.state=0 THEN 1 END) AS paused,(SELECT COUNT(*) FROM (${pastTuples})) AS archived,(SELECT COUNT(*) FROM shop_chain_alerts WHERE read_at IS NULL) AS unread
     FROM shop_chain_stock s WHERE ${tracked}`).first();
 }
+export async function restockWorksheet(db:D1Database){
+  const rows=await db.prepare(`SELECT v.sku,s.combination_key,s.quantity,s.low_threshold,v.name_en,v.name_ar,
+    ${labelSql('s.combination_key')} AS chain_label,${stateSql} AS stock_state ${head}
+    WHERE s.state=1 AND s.quantity IS NOT NULL AND (s.quantity=0 OR s.quantity<=s.low_threshold)
+    ORDER BY s.quantity,s.sku_key,s.combination_key LIMIT 5001`).all<StockRow>();
+  if(rows.results.length>5000)throw new InventoryError('export_too_large',400);
+  return {rows:rows.results.map(r=>({...display(r),quantity:r.quantity,threshold:r.low_threshold,state:r.stock_state}))};
+}
 function requestedPage(params:URLSearchParams,key:string) {
   const raw=params.get(key);
   if(raw===null)return 0;

@@ -1,6 +1,6 @@
 import {env} from 'cloudflare:workers';
 import {isStudioAdmin} from '../../../../lib/admin-access';
-import {InventoryError,inventoryAction,inventoryCounts,inventoryPage} from '../../../../lib/chain-alerts';
+import {InventoryError,inventoryAction,inventoryCounts,inventoryPage,restockWorksheet} from '../../../../lib/chain-alerts';
 import {chainInventoryReport} from '../../../../lib/chain-report';
 import {chainHistoryCsv} from '../../../../lib/chain-history-csv';
 import {chainHistoryPage} from '../../../../lib/chain-history-read';
@@ -15,6 +15,7 @@ export async function GET(request:Request){
   if(!env.DB)return json({error:'storage_unavailable'},503);
   try{
     const params=new URL(request.url).searchParams;
+    if(params.get('view')==='restock')return json(await restockWorksheet(env.DB));
     if(params.get('view')==='report')return await chainInventoryReport(env.DB,params);
     if(params.get('view')==='history'){
       const formats=params.getAll('format');

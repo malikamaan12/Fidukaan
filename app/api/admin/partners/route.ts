@@ -1,6 +1,6 @@
 import {env} from 'cloudflare:workers';
 import {isStudioAdmin} from '../../../../lib/admin-access';
-import {accountById,createPartner,editTerms,listPartners,uuid} from '../../../../lib/partner-data';
+import {accountById,createPartner,editTerms,listPartners,partnerDirectory,uuid} from '../../../../lib/partner-data';
 import {editOffer} from '../../../../lib/partner-pricing';
 import {adjustEarning,confirmSale,partnerDashboard} from '../../../../lib/partner-ledger';
 import {getChatGPTUser} from '../../../chatgpt-auth';
@@ -16,6 +16,7 @@ export async function GET(request:Request){
     if(!await isStudioAdmin())return denied();
     if(!env.DB)return partnerJson({error:'storage_unavailable'},503);
     const url=new URL(request.url),id=url.searchParams.get('id');
+    if(url.searchParams.get('view')==='directory')return partnerJson(await partnerDirectory(env.DB,url));
     if(url.searchParams.get('view')==='payoutEmails')return partnerJson(await listPayoutEmails(env.DB,request));
     if(url.searchParams.get('view')==='notices')return partnerJson(await listPayoutNotices(env.DB,url,{admin:true}));
     if(url.searchParams.get('view')==='payouts')return partnerJson(await payoutQueue(env.DB,url));

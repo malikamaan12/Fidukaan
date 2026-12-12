@@ -118,8 +118,8 @@ export async function editTerms(db:D1Database,id:string,d:Input) {
     .bind(role,status,bps,Date.now(),id,revisionOf(d.expectedRevision)).run();
   if(!result.meta.changes){await accountById(db,id);return reject('revision_conflict',409);}
 }
-export async function listPartners(db:D1Database,url:URL){
-  const page=pageNumber(url,'page'),search=stringField(url.searchParams.get('search')||'','search',200,false);
+function partnerFilter(url:URL){
+  const search=stringField(url.searchParams.get('search')||'','search',200,false);
   const role=url.searchParams.get('role'),status=url.searchParams.get('status');
   const clauses:string[]=[],bindings:string[]=[];
   if(role){clauses.push('role=?');bindings.push(roleOf(role));}
@@ -129,9 +129,21 @@ export async function listPartners(db:D1Database,url:URL){
     bindings.push(search);
   }
   const from=' FROM partner_accounts'+(clauses.length?' WHERE '+clauses.join(' AND '):'');
-  const [total,list]=await db.batch([
+  return {from,bindings};
+}
+export async function partnerDirectory(db:D1Database,url:URL){
+  const {from,bindings}=partnerFilter(url);
+  const rows=await db.prepare('SELECT name,email,company,phone,website,role,status,code,created_at'+from+' ORDER BY name,email,id LIMIT 10001').bind(...bindings).all();
+  if(rows.results.length>10000)return reject('export_too_large');
+  return {accounts:rows.results};
+}
+export async function listPartners(db:D1Database,url:URL){
+  const page=pageNumber(url,'page'),{from,bindings}=partnerFilter(url);
+  const [total,list,summary]=await db.batch([
     db.prepare('SELECT count(*) AS total'+from).bind(...bindings),
-    db.prepare('SELECT *'+from+' ORDER BY created_at DESC,id LIMIT ? OFFSET ?').bind(...bindings,pageSize,page*pageSize)
+    db.prepare('SELECT *'+from+' ORDER BY created_at DESC,id LIMIT ? OFFSET ?').bind(...bindings,pageSize,page*pageSize),
+    db.prepare('SELECT status,COUNT(*) AS total FROM partner_accounts GROUP BY status')
   ]);
-  return {accounts:(list.results as AccountRow[]).map(accountDto),total:Number((total.results[0] as {total:number}).total),page,pageSize};
+  return {accounts:(list.results as AccountRow[]).map(accountDto),total:Number((total.results[0] as {total:number}).total),page,pageSize,
+    summary:Object.fromEntries((summary.results as {status:string,total:number}[]).map(row=>[row.status,row.total]))};
 }

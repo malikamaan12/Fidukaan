@@ -134,7 +134,7 @@ const dukaanStaffPartners = (() => {
         <div class="cat-filters"><label class="cat-field cat-search">${t('Find a partner','ابحث عن شريك')}<input type="search" data-pa-search dir="auto" maxlength="200" placeholder="${t('Name, email or referral code','الاسم أو البريد أو رمز الإحالة')}"></label>
           <label class="cat-field">${t('Status','الحالة')}<select data-pa-status-filter>${options(statuses,'',['All statuses','كل الحالات'])}</select></label>
           <label class="cat-field">${t('Partner type','نوع الشريك')}<select data-pa-role-filter>${options(roles,'',['All types','كل الأنواع'])}</select></label></div>
-        <div data-pa-list></div></section><div data-pa-detail class="pa-detail"></div></div>`;
+        <div class="ops-actions"><button type="button" class="cat-button" data-pa-directory>${t("Export filtered contacts (CSV)","تصدير جهات الاتصال المطابقة (CSV)")}</button></div><p data-pa-directory-message role="status" class="ops-note"></p><div data-pa-list></div></section><div data-pa-detail class="pa-detail"></div></div>`;
   }
 
   function pager(data, group) {
@@ -146,8 +146,9 @@ const dukaanStaffPartners = (() => {
   }
 
   function listContent(data, selectedId) {
-    if (!data.accounts.length) return `<p class="cat-help">${t('No matching partner accounts.','لا توجد حسابات شركاء مطابقة.')}</p>`;
-    return `<p class="cat-count">${t('Matching accounts','الحسابات المطابقة')} · ${number(data.total)}</p><div class="cat-list">
+    const summary=`<p class="ops-note">${t('All partner accounts','كل حسابات الشركاء')}</p><div class="ops-summary">${Object.entries(statuses).map(([key,label])=>`<div>${escape(local(label))}<strong>${number(data.summary?.[key]||0)}</strong></div>`).join('')}</div>`;
+    if (!data.accounts.length) return summary+`<p class="cat-help">${t('No matching partner accounts.','لا توجد حسابات شركاء مطابقة.')}</p>`;
+    return summary+`<p class="cat-count">${t('Matching accounts','الحسابات المطابقة')} · ${number(data.total)}</p><div class="cat-list">
       ${data.accounts.map(a=>`<button type="button" class="pa-account" data-pa-account="${escape(a.id)}" ${a.id===selectedId?'aria-current="true"':''}>
         <span><strong dir="auto">${escape(a.name || a.email)}</strong><bdi>${escape(a.email)}</bdi></span>
         <small>${escape(local(statuses[a.status]))}</small></button>`).join('')}</div>${pager(data,'accounts')}`;
@@ -380,6 +381,16 @@ const dukaanStaffPartners = (() => {
     const queueRoot=find('[data-pa-queue-list]'), queueMessage=find('[data-pa-queue-message]');
     find('[data-pa-queue-status]').value=state.queueStatus;
     search.value = state.search;
+    find('[data-pa-directory]').onclick=async event=>{
+      const button=event.currentTarget,notice=find('[data-pa-directory-message]');button.disabled=true;notice.textContent=t('Preparing contacts…','جارٍ إعداد جهات الاتصال…');
+      try{
+        const result=await api({view:'directory',search:search.value.trim(),status:find('[data-pa-status-filter]').value,role:find('[data-pa-role-filter]').value},null,signal);
+        if(!active())return;
+        if(!result.accounts.length){notice.textContent=t('No contacts match these filters.','لا توجد جهات اتصال مطابقة.');return;}
+        DukaanOperations.download([['Name','Email','Company','Phone','Website','Type','Status','Partner code','Joined (Doha)'],...result.accounts.map(a=>[a.name,a.email,a.company,a.phone,a.website,a.role,a.status,a.code,DukaanOperations.today(new Date(a.created_at))])],`fidukaan-partners-${DukaanOperations.today()}.csv`);
+        notice.textContent=t('Filtered contact list downloaded.','تم تنزيل قائمة جهات الاتصال المطابقة.');
+      }catch(error){if(active())notice.textContent=error.message==='export_too_large'?t('More than 10,000 accounts match. Narrow the filters before exporting.','تطابق أكثر من ١٠٬٠٠٠ حساب. ضيّق التصفية قبل التصدير.'):errorMessage(error);}finally{button.disabled=false;}
+    };
     find('[data-pa-status-filter]').value = state.status;
     find('[data-pa-role-filter]').value = state.role;
     let detail = null, queue = null, listSeq = 0, detailSeq = 0, queueSeq=0, pending = false, timer;

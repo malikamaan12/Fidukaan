@@ -1,5 +1,6 @@
 import {approvedEnquiry,closeLegacyOffers,decideQuote,decisionQuoteSQL,legacyWithdrawal,quoteInventory,withdrawEnquiry,withdrawOffer,type QuoteForDecision} from '../../../lib/quote-decisions';
 import {enquirySearch} from '../../../lib/enquiry-search';
+import {readEnquiryWorkflow,saveEnquiryWorkflow} from '../../../lib/enquiry-workflow';
 import {bagArtworkFiles,downloadEnquiryArtwork} from '../../../lib/enquiry-artwork';
 import { productionQueue, updatePrintJob } from '../../../lib/print-production';
 import { printStages } from '../../../lib/print-jobs';
@@ -69,7 +70,7 @@ export async function GET(request:Request){
      ...(chainDesigns.length?{chainBinding:chainQuoteBinding(brief,q.items)}:{}),
      fresh:isFreshOffer(parent?.status,parent?.delivery_status,parent?.expires_at,now)};
  });
- return json({enquiry,artworkFiles:bagArtworkFiles(enquiry),quotes,serviceQuote,...(chainDesigns.length&&serviceQuote?{chainDesigns,chainTemplateRefs:chainQuoteTemplateRefs(brief,serviceQuote.items)}:{}),
+ return json({enquiry,workflow:await readEnquiryWorkflow(env.DB,id),artworkFiles:bagArtworkFiles(enquiry),quotes,serviceQuote,...(chainDesigns.length&&serviceQuote?{chainDesigns,chainTemplateRefs:chainQuoteTemplateRefs(brief,serviceQuote.items)}:{}),
    catalogueQuote:catalogueQuoteTemplate(savedTideBrief(enquiry.service,enquiry.design))});
 }
 export async function POST(request:Request){
@@ -81,6 +82,11 @@ export async function POST(request:Request){
       typeof d.readyDate!=='string'||!validDate(d.readyDate)||!Number.isSafeInteger(d.revision)||(d.revision??-1)<0) return err('Invalid print update');
    const result=await updatePrintJob(env.DB,d.id,d.quoteId,d.stage,d.readyDate,d.revision!);
    return json(result.job?{job:result.job}:{error:'Refresh the production record'},result.status);
+ }
+ if(d.action==='workflow'){
+   if(typeof d.id!=='string'||d.id.length>150)return err('Invalid enquiry reference');
+   const result=await saveEnquiryWorkflow(env.DB,d.id,d as unknown as Record<string,unknown>);
+   return json(result,result.status);
  }
  if (d.action==='retry-reminder' || d.action==='check-reminder') {
    if(typeof d.id!=='string' || typeof d.quoteId!=='string' || !Number.isSafeInteger(d.attempt) || (d.attempt??0)<1) return err('Invalid reminder attempt');
