@@ -8,9 +8,15 @@ const collectionEditions = {
   },
   uv: {
     image: 'shop-media/uv-collection.webp',
-    description: ['Make it yours: frames, Qatar souvenirs, keychains, phone cases, bottles and cups. Explore colour, texture and foil for hard surfaces, plus garment prints for T-shirts and totes. Upload your artwork and choose the details; we confirm a proof before production.', 'اجعلها تعبّر عنك: إطارات وتذكارات قطرية وميداليات وأغطية هواتف وزجاجات وأكواب. استكشف الألوان والملمس والرقائق للأسطح الصلبة، وطباعة الأقمشة للتيشيرتات والحقائب. ارفع تصميمك واختر التفاصيل؛ نؤكّد المعاينة قبل الإنتاج.'],
+    description: ['Make it yours: frames, Qatar souvenirs, keychains, phone cases, bottles and cups. Explore colour, texture and foil for hard surfaces. Upload your artwork and choose the details; we confirm a proof before production.', 'اجعلها تعبّر عنك: إطارات وتذكارات قطرية وميداليات وأغطية هواتف وزجاجات وأكواب. استكشف الألوان والملمس والرقائق للأسطح الصلبة. ارفع تصميمك واختر التفاصيل؛ نؤكّد المعاينة قبل الإنتاج.'],
     alt: ['Colourful printed samples on acrylic, metal and a coaster', 'عيّنات ملوّنة مطبوعة على الأكريليك والمعدن وقاعدة كوب'],
     studio: '#/service/uv-printing', link: ['Explore UV printing','استكشف طباعة UV']
+  },
+  fabric: {
+    image: 'shop-media/edition-09/oversized-art-tshirt.webp',
+    description: ['Wear your ideas and bring them home. Personalise T-shirts, polos, hoodies, teamwear, caps, aprons, bags and home textiles. Choose your colour, fit and print placement, then add a name or upload your artwork. We confirm the garment, fabric and print proof before production.', 'ارتدِ أفكارك وأضفها إلى منزلك. خصّص التيشيرتات والبولو والهوديات وملابس الفرق والقبعات والمراييل والحقائب ومنسوجات المنزل. اختر اللون والمقاس وموضع الطباعة، ثم أضف اسماً أو ارفع تصميمك. نؤكّد القطعة والقماش ومعاينة الطباعة قبل الإنتاج.'],
+    alt: ['Illustrative cotton T-shirt with an original printed landscape design', 'تصوّر لتيشيرت قطني بتصميم منظر طبيعي أصلي مطبوع'],
+    studio: '#/shop/oversized-art-tshirt/customise', link: ['Print your artwork','اطبع تصميمك']
   },
   print: {
     coverSku: 'desk-organiser',

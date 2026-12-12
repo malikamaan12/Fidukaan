@@ -30,7 +30,7 @@ function shopChoices(sku){
   const finishes=p.group==='print'?vals('finish',['raw','sanded','painted']):p.group==='decor'?vals('finish',['natural','painted','polished']):Object.values(p.group==='jewellery'?Q.necklaceFinishes:Q.giftFinishes);
   return [['Materials','الخامات',stocks],['Finishes','التشطيبات',finishes]];
 }
-const shopGroupOrder=['qatar','uv','print','gifts','jewellery','decor'];
+const shopGroupOrder=['qatar','uv','fabric','print','gifts','jewellery','decor'];
 function shopSearchText(value){
   return String(value).normalize('NFKD').replace(/[\u064b-\u065f\u0670\u0640\u0300-\u036f]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').toLocaleLowerCase().trim();
 }

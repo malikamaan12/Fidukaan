@@ -86,6 +86,14 @@ test('garment sizes preserve folded packing dimensions and custom labels without
   assert.equal(normalizePrintDetails({...details,dimensionLabel:['','']}),null);
 });
 
+test('fabric collection membership and bundled textile imagery survive product snapshots',()=>{
+  const options=normalizePrintDetails({...defaultPrintDetails(),collections:['fabric','qatar','jewellery','print','uv','decor','gifts']});
+  assert.ok(options);
+  const textile={...product,image:'/site/shop-media/edition-09/custom-team-polo.webp',printDetails:options};
+  assert.deepEqual(catalogueCollections(catalogueSnapshot(textile,'catalogue-print')),options.collections);
+  assert.equal(normalizePrintDetails({...options,collections:[...options.collections,'fabric']}),null);
+});
+
 test('custom jewellery retains metal tone, fit and engraving through the quote without scaling packed dimensions',()=>{
   const details=normalizePrintDetails({...defaultPrintDetails(),collections:['jewellery','gifts'],size:[55,35,55],
     process:['Engraved jewellery','مجوهرات محفورة'],dimensionLabel:['Packed presentation dimensions','أبعاد القطعة للتغليف'],

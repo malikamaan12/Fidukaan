@@ -232,6 +232,13 @@
       "when": 1797112800005,
       "tag": "0032_custom_gifts",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "6",
+      "when": 1797112800006,
+      "tag": "0033_fabric_collection",
+      "breakpoints": true
     }
   ]
 }

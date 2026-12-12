@@ -88,7 +88,7 @@ function giftBoxCard(sku){
   const path=shopDesignPath(sku,null,'box');
   return `<article class="box-item" data-box-sku="${sku}">
   <a class="box-item-image" href="${path}" aria-label="${esc(t('Personalise ','خصّص ')+name)}"><img ${shopPhotoAttrs(p, shopListingImage(p), '(max-width: 680px) 45vw, 250px')} alt="" loading="lazy" width="400" height="280"></a>
-    <div class="box-item-info"><small>${shopPair(Q.shopGroups[p.group])} ${shopOfferLabel(p)}</small><h3>${esc(name)}</h3>
+    <div class="box-item-info"><small>${shopPair(p.printDetails?.process||Q.shopGroups[p.group])} ${shopOfferLabel(p)}</small><h3>${esc(name)}</h3>
     <div class="box-item-price">${shopListingPrices(p)}</div>
     <div class="box-item-actions">${p.group==='jewellery'
       ?`<a class="box-add" href="${path}">${t('Add a name','أضف اسماً')} <span aria-hidden="true">+</span></a>`
@@ -266,7 +266,7 @@ function mountGiftBox(host){
   }
   function drawFilter(){
     for(const button of host.querySelectorAll('[data-box-filter]'))button.setAttribute('aria-pressed',String(button.dataset.boxFilter===giftBoxFilter));
-    $('[data-box-cards]').innerHTML=shopFeatured().filter(sku=>!giftBoxFilter||shopListing(sku).group===giftBoxFilter).map(giftBoxCard).join('');
+    $('[data-box-cards]').innerHTML=shopFeatured().filter(sku=>!giftBoxFilter||ServiceQuotes.catalogueCollections(shopListing(sku)).includes(giftBoxFilter)).map(giftBoxCard).join('');
   }
   function drawPack(key){
     const pack=Q.giftBoxPackaging[key],photo=$('[data-pack-photo]');
