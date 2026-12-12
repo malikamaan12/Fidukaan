@@ -301,6 +301,7 @@ function mountShop(host,parts){
       fields.remove();
     }
     const shown=inCategory.filter(p=>!shopSubcategoryId||p.subcategoryId===shopSubcategoryId).map(p=>p.sku);
+    if(shopSort==='featured'&&group==='gifts')shown.sort((a,b)=>Number(shopListing(b).featured)-Number(shopListing(a).featured)||Number(Q.catalogueCollections(shopListing(b))[0]==='gifts')-Number(Q.catalogueCollections(shopListing(a))[0]==='gifts'));
     if(shopSort==='price'||shopSort==='high')shown.sort((a,b)=>(shopListing(a).unit-shopListing(b).unit)*(shopSort==='high'?-1:1));
     if(shopSort==='name')shown.sort((a,b)=>shopPair(shopListing(a).name).localeCompare(shopPair(shopListing(b).name),lang));
     const count=$('.shop-count'),reset=$('[data-shop-results-reset]');

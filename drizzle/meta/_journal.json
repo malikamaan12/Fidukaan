@@ -225,6 +225,13 @@
       "when": 1797112800004,
       "tag": "0031_custom_jewellery",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "6",
+      "when": 1797112800005,
+      "tag": "0032_custom_gifts",
+      "breakpoints": true
     }
   ]
 }

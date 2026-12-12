@@ -18,10 +18,10 @@ const collectionEditions = {
     studio: '#/service/3d-printing/model', link: ['Open the 3D builder','افتح المصمّم ثلاثي الأبعاد']
   },
   gifts: {
-    image: 'products/gift-atelier.webp',
-    description: ['Add a message or a logo to a gift. Preview the lettering and finish, or collect several pieces in a box.', 'أضف رسالة أو شعاراً إلى هديتك. عاين الكتابة والتشطيب أو اجمع عدّة قطع في صندوق.'],
-    alt: ['Personalised gifts with pink ribbon on burgundy velvet', 'هدايا مخصّصة بشريط وردي على مخمل عنّابي'],
-    studio: '#/builder', link: ['Open the gift studio','افتح استوديو الهدايا']
+    image: 'shop-media/edition-08/workday-welcome-gift-box.webp',
+    description: ['Thoughtful gifts for work, travel and life’s milestones. Discover welcome sets, travel accessories, engraved keepsakes and occasion boxes, including a Qatar coffee gift set. Add a name, your logo or a personal message, choose the presentation and request your quote.', 'هدايا مدروسة للعمل والسفر ومناسبات الحياة. اكتشف أطقم الترحيب وإكسسوارات السفر والتذكارات المحفورة وصناديق المناسبات، ومنها طقم قهوة بطابع قطري. أضف اسماً أو شعارك أو رسالة شخصية، واختر التغليف واطلب عرض السعر.'],
+    alt: ['Illustrative welcome gift box with a notebook, pen, bottle and lanyard', 'تصوّر لصندوق ترحيب يضم دفتراً وقلماً وزجاجة وشريط بطاقة'],
+    studio: '#/shop/build-a-box', link: ['Build your own gift box','كوّن صندوق هداياك']
   },
   jewellery: {
     coverSku: 'name-necklace',
