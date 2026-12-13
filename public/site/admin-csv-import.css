@@ -1,0 +1,11 @@
+.csv-import{margin:20px 0;color:var(--cat-ink,#172034)}
+.csv-import>summary{cursor:pointer;font-size:1rem;font-weight:700;min-height:28px}
+.csv-import-body{padding-top:16px}.csv-import-body>p{max-width:95ch;line-height:1.55}
+.csv-import-actions{display:flex;align-items:end;flex-wrap:wrap;gap:12px;margin:18px 0}
+.csv-import input[type=file]{max-width:100%;padding:10px;border:1px solid var(--cat-rule,#d5d9e3);border-radius:6px;background:#fff;color:var(--cat-ink,#172034)}
+.csv-preview-table{max-height:440px;overflow:auto;margin:16px 0;border:1px solid var(--cat-rule,#d5d9e3);border-radius:8px}
+.csv-preview-table table{min-width:700px}.csv-preview-table thead th{position:sticky;top:0;background:#fff;z-index:1}
+.csv-preview-table td{vertical-align:top;overflow-wrap:anywhere;max-width:400px}.csv-preview-table td div{margin-bottom:6px}
+.csv-row-error{color:#a11e32;font-weight:600;margin:4px 0}.csv-invalid{background:#fff0f3;color:#35171c}
+.csv-import [hidden]{display:none!important}.csv-import .cat-message{overflow-wrap:anywhere}
+@media(max-width:600px){.csv-import-actions{align-items:stretch;flex-direction:column}.csv-import-actions>*{width:100%;min-width:0}.csv-import{padding:16px}.csv-import-body>button{width:100%}}

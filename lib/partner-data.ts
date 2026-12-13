@@ -60,7 +60,7 @@ export async function accountById(db:D1Database,id:string) {
   const a=await db.prepare('SELECT * FROM partner_accounts WHERE id=?').bind(id).first<AccountRow>();
   return a||reject('not_found',404);
 }
-function profileFields(d:Input) {
+export function profileFields(d:Input) {
   const name=stringField(d.name,'name',120),company=stringField(d.company,'company',160,false),
     phone=stringField(d.phone,'phone',40,false),website=stringField(d.website,'website',500,false);
   if(website){

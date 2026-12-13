@@ -281,6 +281,13 @@
       "when": 1797112800012,
       "tag": "0039_daily_operations",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "6",
+      "when": 1797135795558,
+      "tag": "0040_admin_csv_imports",
+      "breakpoints": true
     }
   ]
 }

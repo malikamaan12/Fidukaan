@@ -153,6 +153,7 @@ const staffChainInventory=(()=>{
         <p class="inv-feedback" data-inventory-status role="status">${tr('Loading inventory…','جارٍ تحميل المخزون…')}</p>
         <div data-inventory-access hidden><a class="cat-text-link" href="/signin-with-chatgpt?return_to=%2Fsite%2F%23%2Fadmin%2Finventory">${tr('Sign in with a team account','تسجيل الدخول بحساب الفريق')}</a></div>
         <div data-inventory-work hidden>
+          <div data-inventory-csv></div>
           <section class="cat-panel inv-panel" aria-labelledby="inventory-stock-title">
             <div class="inv-tools"><h2 id="inventory-stock-title" tabindex="-1">${tr('Tracked combinations','تركيبات السلاسل المتابَعة')}</h2>
               <label class="inv-search">${tr('Search stock','ابحث في المخزون')}<input type="search" data-inventory-search maxlength="120" placeholder="${tr('Product, SKU or chain','المنتج أو رمزه أو السلسلة')}" dir="auto"></label></div>
@@ -522,6 +523,7 @@ const staffChainInventory=(()=>{
     const list=find('[data-inventory-rows]'),noticeList=find('[data-inventory-notices]'),work=find('[data-inventory-work]'),status=find('[data-inventory-status]');
     const search=find('[data-inventory-search]'),rowNodes=new Map(),rowsById=new Map();
     const historyPanel=mountHistory(root);
+    const disposeCsv=DukaanCsvImport.mount(find('[data-inventory-csv]'),'inventory',async()=>{broadcast(true);await refresh();});
     let alive=true,data=null,sequence=0,controller,searchTimer,noticeSignature='',retrySignature='',focusOn='',previousQuery='';
     current={refresh,paint,feedback,emailReady:()=>!!data?.emailReady};
     search.value=view.q;
@@ -771,7 +773,7 @@ const staffChainInventory=(()=>{
     const cleanup=watch(root,refresh);refresh();
     return ()=>{
       for(const [id,node] of rowNodes)draftFor(id).open=node.querySelector('details').open;
-      alive=false;clearTimeout(searchTimer);controller?.abort();historyPanel.dispose();cleanup();
+      alive=false;clearTimeout(searchTimer);controller?.abort();historyPanel.dispose();disposeCsv();cleanup();
       if(current?.refresh===refresh)current=null;
     };
   }

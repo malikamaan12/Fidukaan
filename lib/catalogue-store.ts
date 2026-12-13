@@ -219,7 +219,7 @@ export async function photoPublication(db:D1Database,key:string) {
   return row?.published??null;
 }
 export const insertProductRevision='INSERT INTO shop_product_versions (sku_key,revision,sku,template,name_en,name_ar,description_en,description_ar,unit_minor,setup_minor,active,image_key,updated_at,featured,quote_revision,sale_price_minor,clearance,necklace_rates_minor,necklace_options,category_path,print_details,merchandising,gallery_json)';
-export async function writeEdits(db:D1Database,pending:Pending[]) {
+export async function writeEdits(db:D1Database,pending:Pending[],before:D1PreparedStatement[]=[]) {
   const now=Date.now(),galleryRows:{sku:string;revision:number;position:number;image:string|null}[]=[];
   const versions=pending.map(({product:p,prior})=>{
     p.quoteRevision=prior && sameQuoteDetails(p,prior)?prior.quoteRevision:p.revision;
@@ -228,7 +228,7 @@ export async function writeEdits(db:D1Database,pending:Pending[]) {
     return [key,p.revision,p.sku,p.template,...p.name,...p.description,Math.round(p.unit*100),Math.round(p.setup*100),
       Number(p.active),photoKey(p.image),now,Number(p.featured),p.quoteRevision,p.salePrice===null?null:Math.round(p.salePrice*100),Number(p.clearance),p.necklaceRatesMinor?JSON.stringify(p.necklaceRatesMinor):null,p.necklaceOptions?JSON.stringify(p.necklaceOptions):null,JSON.stringify([p.categoryId,p.subcategoryId]),p.printDetails?JSON.stringify(p.printDetails):null,JSON.stringify(p.merchandising??{}),JSON.stringify(p.gallery)];
   });
-  const writes:D1PreparedStatement[]=[];
+  const writes:D1PreparedStatement[]=[...before];
   // Four complete versions fit within D1's 100-parameter limit.
   for(let start=0;start<versions.length;start+=4){
     const group=versions.slice(start,start+4);

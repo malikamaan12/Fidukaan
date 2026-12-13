@@ -110,7 +110,7 @@ const dukaanStaffPartners = (() => {
   }
 
   function workspace() {
-    return `<div class="cat-actions"><button type="button" class="cat-button cat-primary" data-pa-invite-open aria-controls="pa-invitation" aria-expanded="false">${t('Invite a partner','دعوة شريك')}</button></div>
+    return `<div data-pa-csv></div><div class="cat-actions"><button type="button" class="cat-button cat-primary" data-pa-invite-open aria-controls="pa-invitation" aria-expanded="false">${t('Invite a partner','دعوة شريك')}</button></div>
       <section class="cat-panel pa-invitation" id="pa-invitation" hidden><h2>${t('Partner invitation','دعوة الشريك')}</h2>
         <p class="cat-help">${t('Save the email the partner uses to sign in. Share the partner portal link with them so they can claim the invitation.', 'احفظ البريد الذي يستخدمه الشريك للدخول. شارك رابط بوابة الشركاء معه ليتمكّن من قبول الدعوة.')}</p>
         <a class="cat-text-link" href="#/partners" target="_blank" rel="noopener">${t('Partner portal','بوابة الشركاء')} ↗</a>
@@ -372,6 +372,8 @@ const dukaanStaffPartners = (() => {
     if (!active()) return;
     root.innerHTML = workspace();
     const find = selector => root.querySelector(selector);
+    const disposeCsv=DukaanCsvImport.mount(find('[data-pa-csv]'),'partners',async()=>{await loadList();if(state.id)await loadDetail(state.id);});
+    signal.addEventListener('abort',disposeCsv,{once:true});
     const notices=dukaanPayoutNotices.mount(find('[data-pa-notices]'),'staff','team',state.notices);
     const emailDelivery=dukaanPayoutEmailDashboard.mount(find('[data-pa-email-delivery]'),state.emailDelivery);
     signal.addEventListener('abort',()=>{notices.dispose();emailDelivery.dispose();},{once:true});

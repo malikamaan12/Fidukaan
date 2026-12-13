@@ -285,3 +285,12 @@ export const enquiryWorkflow = sqliteTable('enquiry_workflow', {
 },t=>[index('enquiry_workflow_follow_up').on(t.followUpOn,t.priority),
  check('enquiry_workflow_priority',sql`${t.priority} IN ('normal','high','urgent')`),
  check('enquiry_workflow_is_test',sql`${t.isTest} IN (0,1)`)]);
+
+export const adminCsvImports = sqliteTable('admin_csv_imports', {
+ id:text('id').primaryKey().notNull(),
+ kind:text('kind').notNull(),
+ requestHash:text('request_hash').notNull(),
+ result:text('result').notNull(),
+ createdAt:integer('created_at').notNull(),
+ guard:integer('guard').notNull().default(1)
+},t=>[check('admin_csv_import_guard',sql`${t.guard} = 1`)]);
