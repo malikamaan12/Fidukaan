@@ -34,7 +34,7 @@ function serviceEnquiryLayout(id,form,editorSummary) {
   return `<main class="tide-enquiry product-enquiry" data-quote-world="${id}">${nav}
     <section class="studio-shell columns tide-layout"><div class="tide-reference"><h1 data-service-title>${studioPair(definition.title)}</h1>
     <p data-service-intro>${studioPair(definition.intro)}</p><button class="enquiry-jump" type="button" data-work-jump="enquiry" aria-controls="enquiry">${studioText('Go to enquiry form','انتقل إلى نموذج الاستفسار')} <span aria-hidden="true">↓</span></button><div data-service-art>${serviceCard(id)}</div>${editorSummary}</div>
-    <div class="panel tide-form-panel">${form}</div></section>${footer()}</main>`;
+    <div class="panel tide-form-panel">${form}</div></section>${studioSocialSection()}${footer()}</main>`;
 }
 
 const serviceFormStates=new WeakMap();

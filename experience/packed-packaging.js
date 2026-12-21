@@ -263,7 +263,7 @@ let cardSignature;
 function getCardSignature() {
   if (!cardSignature) {
     cardSignature = new Image();
-    cardSignature.src = 'brand/dukaan-signature.svg?v=c50174e3897b';
+    cardSignature.src = 'brand/dukaan-header.svg?v=755fc97a2fc8';
   }
   return cardSignature;
 }

@@ -14,7 +14,7 @@ const paw = JSON.parse(await readFile(new URL('./dukaan-paw.json', import.meta.u
 const phi = (1 + Math.sqrt(5)) / 2;
 const cap = 89;
 const part = n => cap / phi ** n;
-const ink = '#101B35', blue = '#1455F5', lime = '#EAF615';
+const ink = '#101B35', lime = '#EAF615';
 const paper = '#F6F5EF';
 const f = value => Number(value.toFixed(6));
 const xy = (x,y) => f(x)+' '+f(y);
@@ -78,13 +78,25 @@ function construction() {
 const emblem=main=>svg(cap,cap,name,initial(main));
 const master=main=>svg(englishWidth,primaryH,name,stacked(main));
 const primary=master(ink);
-function cobaltField(w,h,content) {
-  return svg(w,h,name,'<rect width="'+f(w)+'" height="'+f(h)+'" fill="'+blue+'"/>'+content);
+// Use the supplied lettering as an SVG mask so the site's actual background
+// shows through, including the counters in the Latin and Arabic characters.
+const avatar = await readFile(new URL('./dukaan-social.png',import.meta.url));
+async function webMark(width,height,tab=false) {
+  const size=Math.round(width*1.24);
+  const png=await sharp(avatar).resize(size).png({palette:true,colours:64,dither:0,compressionLevel:9}).toBuffer();
+  // The wordmark is optically centred 2% below the middle of the square avatar.
+  const x=(width-size)/2, y=Math.round(height/2-size*.52);
+  const mask=`<defs><filter id="ink" color-interpolation-filters="sRGB">
+    <feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  .55 .55 0 0 -.05"/>
+  </filter><mask id="letters">
+    <image x="${x}" y="${y}" width="${size}" height="${size}" filter="url(#ink)" href="data:image/png;base64,${png.toString('base64')}"/>
+  </mask></defs>`;
+  const theme=tab?'<style>@media(prefers-color-scheme:dark){rect{fill:#fefa01}}</style>':'';
+  return svg(width,height,name,mask+theme+'<rect width="100%" height="100%" fill="#0102fd" mask="url(#letters)"/>');
 }
-const header=cobaltField(englishWidth+52,primaryH+26.4,group(26,13.2,1,stacked(lime)));
-const icon=cobaltField(100,100,group(8,8,Number((84/cap).toFixed(4)),initial(lime)));
-const fieldWidth=490;
-const field=cobaltField(610,610,group((610-fieldWidth)/2,(610-fieldWidth/phi)/2,fieldWidth/englishWidth,stacked(lime)));
+const header=await webMark(472,286);
+const icon=await webMark(192,192,true);
+const field=await webMark(512,512);
 const assets={
   'dukaan-symbol.svg':emblem(ink),'dukaan-symbol-reverse.svg':emblem(lime),'dukaan-symbol-one-ink.svg':emblem('#000000'),
   'dukaan-signature.svg':wide(ink),'dukaan-signature-reverse.svg':wide(lime),'dukaan-signature-one-ink.svg':wide('#000000'),
@@ -99,7 +111,7 @@ async function png(art,w,name){
 }
 await png(primary,1800,'dukaan-logo.png');
 await png(icon,180,'dukaan-touch.png');
-await sharp(Buffer.from(field)).resize(1600,1566,{fit:'cover'}).png().toFile(fileURLToPath(new URL('../dukaan-brand.png',folder)));
+await sharp(Buffer.from(field)).resize(1600,1566,{fit:'cover'}).png({palette:true}).toFile(fileURLToPath(new URL('../dukaan-brand.png',folder)));
 // ICO directories can point to PNG-encoded bitmaps at native tab sizes.
 const iconSizes=[16,32,48];
 const bitmaps=await Promise.all(iconSizes.map(size=>sharp(Buffer.from(icon)).resize(size,size).png().toBuffer()));
@@ -131,7 +143,7 @@ const revisions = new Map(entries.map(([name, bytes]) => [
 const placements = [
   'public/site/index.html', 'public/site/quote.html', 'public/site/print-status.html',
   'public/site/studio-layout.js', 'public/site/editorial-home.js', 'public/site/gift-packing-ui.js',
-  'experience/packed-packaging.js', 'app/p/[sku]/route.ts', 'app/layout.tsx',
+  'experience/packed-packaging.js', 'app/p/[sku]/route.ts', 'app/layout.tsx', 'lib/shop-index.ts',
 ];
 for (const path of placements) {
   const url = new URL('../' + path, import.meta.url);

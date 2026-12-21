@@ -66,7 +66,7 @@
 .packing-notes summary,.box-photo summary { color: #213f82; text-underline-offset: 3px; cursor: pointer; font-weight: 670; font-size: 14px; padding: 5px 0; }
 .packing-notes ol { max-height: 170px; overflow: auto; margin: 4px 0 12px; padding-inline-start: 22px; color: #354357; font-size: 13px; line-height: 1.55; }
 .packing-paper { max-width: 360px; padding: 15px 19px; margin: 7px 0 12px; border-radius: 5px; border: 1px solid #e0c7b1; border-inline-start: 5px solid #ecc1c5; background: #fffdf5; box-shadow: 1px 3px 8px #3e382214; }
-.packing-paper .packing-signature { display: block; inline-size: min(8.5rem, 100%); block-size: auto; }
+.packing-paper .packing-signature { display: block; inline-size: min(5rem, 100%); block-size: auto; }
 .packing-paper p { margin: 9px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; unicode-bidi: plaintext; line-height: 1.55; font-size: 16px; color: #293441; }
 .packing-panel [data-packing-asset-warning] { display: block; margin-block: 8px; color: #754219; font-size: 13px; }
 .packing-panel .packing-scale { display: block; margin-top: 6px; color: #59616d; font-size: 12px; line-height: 1.4; }

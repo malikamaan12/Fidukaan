@@ -21,7 +21,7 @@ function studioBackdrop(id) {
 
 function studioHomeLink(className) {
   return `<a class="${className}" href="#/" aria-label="${studioText('Dukaan home', 'صفحة دكان الرئيسية')}">
-    <img class="dukaan-signature" src="brand/dukaan-header.svg?v=d49b4e5ec216" width="472" height="286" alt="">
+    <img class="dukaan-signature" src="brand/dukaan-header.svg?v=755fc97a2fc8" width="472" height="286" alt="">
   </a>`;
 }
 

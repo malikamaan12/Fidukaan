@@ -18,6 +18,12 @@ html.lenis, html.lenis body { height: auto; }
 }
 .studio-wordmark { display: inline-flex; align-items: center; min-inline-size: 0; min-block-size: 44px; }
 .dukaan-signature { display: block; inline-size: clamp(6.5rem, 27vw, 10.75rem); max-inline-size: 100%; block-size: auto; }
+/* The blue wordmark reverses to yellow on the cobalt and ink surfaces. */
+.maker-opening .dukaan-signature,
+.marketplace > .studio-nav .dukaan-signature,
+.maker-footer .dukaan-signature,
+#app > .studio-nav .dukaan-signature,
+.nav.wrap .dukaan-signature { filter:invert(1); }
 .studio-nav .studio-wordmark .dukaan-signature { inline-size: clamp(7.4rem, 11vw, 8.4rem); }
 @media (min-width: 421px) and (max-width: 650px) {
   .studio-nav .studio-wordmark .dukaan-signature { inline-size: 7rem; }
@@ -25,7 +31,7 @@ html.lenis, html.lenis body { height: auto; }
 @media (max-width: 420px) {
   .studio-nav .studio-wordmark .dukaan-signature { inline-size: clamp(6.15rem, 26vw, 6.9rem); }
 }
-.footer .brand .dukaan-signature { inline-size: clamp(8.25rem, 12vw, 10.5rem); }
+.footer .brand .dukaan-signature { inline-size: clamp(7rem, 9vw, 8.5rem); }
 .studio-nav-actions { display: flex; align-items: center; gap: 7px; }
 .studio-lang,.studio-project,.studio-menu summary,.studio-action {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px;
@@ -155,7 +161,6 @@ html.lenis, html.lenis body { height: auto; }
 .studio-project-card h3 { font-size:clamp(25px,3.1vw,52px); margin:20px 0 5px; letter-spacing:-.055em; font-weight:570; }
 .studio-invitation { padding-block:clamp(55px,8vw,122px); background:var(--studio-lime); }
 .studio-invitation .studio-shell { display:flex; align-items:center; justify-content:space-around; gap:30px; }
-.studio-invitation img { width:min(21vw,260px); height:auto; border-radius:8px; transform:rotate(-5deg); }
 .studio-invitation h2 { font-size:clamp(38px,6vw,102px); letter-spacing:-.07em; font-weight:560; line-height:1; }
 .studio-invitation .studio-action { margin-top:25px; }
 .studio-home .footer { color:#fff; }

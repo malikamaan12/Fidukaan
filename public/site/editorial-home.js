@@ -138,6 +138,10 @@ const studioSocialProfiles = [
   ['X', 'إكس', 'https://x.com/fidukaan']
 ];
 
+function studioSocialIcon(name){
+  return `<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><use href="brand/social-icons.svg#${name.toLowerCase()}"></use></svg>`;
+}
+
 function studioSocialLinks(){
   const tr=studioText;
   return `<nav class="footer-social" aria-label="${tr('Dukaan on social media','دكان على مواقع التواصل الاجتماعي')}">
@@ -146,10 +150,66 @@ function studioSocialLinks(){
       const platform=tr(name,arabic);
       return `<a href="${href}" target="_blank" rel="noopener noreferrer" title="${platform}"
         aria-label="${tr('Dukaan on '+name+' (opens in a new tab)','دكان على '+arabic+' (يفتح في علامة تبويب جديدة)')}">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><use href="brand/social-icons.svg#${name.toLowerCase()}"></use></svg>
+        ${studioSocialIcon(name)}
       </a>`;
     }).join('')}</div>
   </nav>`;
+}
+
+// Only load the selected network's public feed. Keep form data and the
+// current page URL out of the third-party request.
+const studioPublicFeeds = {
+  Facebook: (href,width,height)=>`https://www.facebook.com/plugins/page.php?href=${encodeURIComponent(href)}&tabs=timeline&width=${width}&height=${height}&adapt_container_width=true&show_facepile=false&locale=${lang==='ar'?'ar_AR':'en_US'}`,
+  Instagram: href=>href+'embed/',
+  TikTok: href=>href.replace('/@','/embed/@')
+};
+
+function studioSocialSection(){
+  const tr=studioText;
+  const channels=studioSocialProfiles.filter(([name])=>Object.hasOwn(studioPublicFeeds,name));
+  return `<section class="studio-social" aria-labelledby="studio-social-title">
+    <div class="studio-social-inner">
+      <div class="studio-social-copy">
+        <bdi dir="ltr" lang="en">@fidukaan</bdi>
+        <h2 id="studio-social-title">${tr('Latest from <span>Dukaan.</span>','أحدث منشورات <span>دكان.</span>')}</h2>
+        <div class="studio-social-choices" role="group" aria-label="${tr('Choose a social feed','اختر منصة التواصل')}">
+          ${channels.map(([name,arabic],i)=>`<button type="button" data-feed="${name}" aria-controls="studio-feed" aria-pressed="${i===0}">
+            ${studioSocialIcon(name)}<span>${tr(name,arabic)}</span>
+          </button>`).join('')}
+        </div>
+        <a class="studio-social-profile" href="${channels[0][2]}" target="_blank" rel="noopener noreferrer"></a>
+      </div>
+      <div id="studio-feed" aria-live="polite"></div>
+    </div>
+  </section>`;
+}
+
+function bindStudioSocialSection(){
+  const section=document.querySelector('.studio-social');
+  if(!section)return;
+  const buttons=section.querySelectorAll('[data-feed]');
+  const panel=section.querySelector('#studio-feed');
+  const profile=section.querySelector('.studio-social-profile');
+  function showFeed(selected){
+    const [name,arabic,href]=studioSocialProfiles.find(([key])=>key===selected.dataset.feed);
+    buttons.forEach(button=>button.setAttribute('aria-pressed',String(button===selected)));
+    profile.href=href;
+    profile.textContent=studioText('View on '+name+' ↗','شاهد على '+arabic+' ↖');
+    const width=Math.max(180,Math.min(380,panel.clientWidth));
+    const height=name==='Facebook'?width+410:450;
+    const frame=document.createElement('iframe');
+    frame.title=studioText('Dukaan posts on '+name,'منشورات دكان على '+arabic);
+    frame.loading='lazy';
+    frame.referrerPolicy='no-referrer';
+    frame.width=width;
+    frame.height=height;
+    frame.src=studioPublicFeeds[name](href,width,height);
+    panel.replaceChildren(frame);
+  }
+  buttons.forEach(button=>button.addEventListener('click',()=>{
+    if(button.getAttribute('aria-pressed')!=='true')showFeed(button);
+  }));
+  showFeed(buttons[0]);
 }
 
 function makerFooter(){
@@ -192,7 +252,10 @@ home = function studioHome(){
       </div>
     </section>
     ${homeFinishedPieces()}
-    <section class="studio-invitation"><div class="studio-shell"><img src="brand/dukaan-field.svg?v=8515fdd7cbfd" width="512" height="512" alt="Dukaan · دكان" loading="lazy"><div><h2 data-rise>${tr('Have a piece in mind?','هل لديك فكرة لقطعة خاصة؟')}</h2><a class="studio-action" href="#/contact">${tr('Request a custom piece','اطلب قطعة حسب رغبتك')}</a></div></div></section>
+    <section class="studio-invitation"><div class="studio-shell">
+      <h2 data-rise>${tr('Have a piece in mind?','هل لديك فكرة لقطعة خاصة؟')}</h2>
+      <a class="studio-action" href="#/contact">${tr('Request a custom piece','اطلب قطعة حسب رغبتك')}</a>
+    </div></section>
     ${makerFooter()}
   </main>`;
 };

@@ -119,6 +119,7 @@ render=function() {
     app.innerHTML=studioAccess.page(page);
     document.title=app.querySelector('h1').textContent+' | '+studioText('Dukaan Qatar','دكان قطر');
     document.getElementById('language').onclick=toggleStudioLanguage;studioAccess.bindQuestion();
+    if(page==='help')bindStudioSocialSection();
     window.scrollTo({top:0,behavior:'instant'});return;
   }
   if(!['admin','partners','contact'].includes(page) && !shopCatalogueReady()){
@@ -151,6 +152,7 @@ render=function() {
   const metadata=document.querySelector('meta[name=description]');
   if(metadata)metadata.content=studioText('Design personalised gifts, name jewellery, custom decor, UV prints and 3D-printed pieces in Qatar. Request one quote for your bag.','صمّم هدايا ومجوهرات بأسماء وقطع ديكور ومطبوعات UV وقطعاً مطبوعة ثلاثية الأبعاد في قطر. اطلب عرض سعر واحداً لكل ما في سلّتك.');
   priorDetailRender();
+  if(page==='contact')bindStudioSocialSection();
   const enquiry=document.getElementById('enquiry');
   if (enquiry) {
     enquiry.dataset.contactRoute=hash;

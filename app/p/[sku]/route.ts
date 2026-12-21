@@ -7,14 +7,14 @@ import {validSku} from '../../../lib/shop-product';
 
 const escape=(value:string)=>value.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]!);
 const headers={'Content-Type':'text/html; charset=utf-8','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'};
-const style='<link rel="icon" type="image/x-icon" sizes="16x16 32x32 48x48" href="/favicon.ico?v=a364380e7fbe"><link rel="icon" type="image/svg+xml" sizes="any" href="/site/brand/dukaan-icon.svg?v=31006de74486"><link rel="apple-touch-icon" sizes="180x180" href="/site/brand/dukaan-touch.png?v=be8ffabfc52d"><link rel="stylesheet" href="/site/review-pages.css">';
+const style='<link rel="icon" type="image/x-icon" sizes="16x16 32x32 48x48" href="/favicon.ico?v=b20af550147b"><link rel="icon" type="image/svg+xml" sizes="any" href="/site/brand/dukaan-icon.svg?v=afcc3fbb02ee"><link rel="apple-touch-icon" sizes="180x180" href="/site/brand/dukaan-touch.png?v=8b5d7ca2a80a"><link rel="stylesheet" href="/site/review-pages.css">';
 
 export async function GET(request:Request,{params}:{params:Promise<{sku:string}>}) {
   const {sku}=await params, url=new URL(request.url);
   const ar=url.searchParams.get('lang')==='ar', lang=ar?'ar':'en', dir=ar?'rtl':'ltr', locale=ar?'ar_QA':'en_QA';
   const t=(en:string,arabic:string)=>ar?arabic:en;
   const shop='/site/?lang='+lang+'#/shop';
-  const brand='<header class="shared-brand"><a href="/site/?lang='+lang+'#/" aria-label="'+t('Dukaan home','صفحة دكان الرئيسية')+'"><img class="dukaan-signature" width="472" height="286" src="/site/brand/dukaan-header.svg?v=d49b4e5ec216" alt=""></a></header>';
+  const brand='<header class="shared-brand"><a href="/site/?lang='+lang+'#/" aria-label="'+t('Dukaan home','صفحة دكان الرئيسية')+'"><img class="dukaan-signature" width="472" height="286" src="/site/brand/dukaan-header.svg?v=755fc97a2fc8" alt=""></a></header>';
   const page=(head:string,body:string,status=200)=>new Response(
     '<!doctype html><html lang="'+lang+'" dir="'+dir+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'+head+style+'</head><body class="shared-piece"><main>'+brand+body+'</main></body></html>',
     {status,headers});

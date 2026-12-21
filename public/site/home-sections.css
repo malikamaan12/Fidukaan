@@ -172,18 +172,14 @@
   border-block: 1px solid var(--home-ink);
 }
 .studio-home .studio-invitation .studio-shell {
-  display: grid; grid-template-columns: minmax(90px,.35fr) minmax(0,1.65fr);
+  display: grid; grid-template-columns: minmax(0,1fr) auto;
   align-items: center; gap: clamp(22px, 4.8vw, 84px);
-}
-.studio-home .studio-invitation img {
-  width: 100%; max-width: 205px; height: auto; display: block;
-  transform: none; border: 1px solid var(--home-ink); border-radius: 2px;
 }
 .studio-home .studio-invitation h2 {
   font: 720 clamp(39px, 5.7vw, 90px)/1.02 var(--home-display);
   letter-spacing: -.06em; color: var(--home-paper); text-wrap: balance;
 }
-.studio-home .studio-invitation .studio-action {margin-top: clamp(14px, 1.8vw, 28px)}
+.studio-home .studio-invitation .studio-action {margin-top: 0; justify-self:start}
 .studio-home .studio-invitation :focus-visible {outline-color: #fff}
 .studio-home .footer {padding-block: clamp(38px, 4.5vw, 72px) 22px; border: 0; background: var(--home-ink); color: var(--home-paper)}
 .studio-home .footer .wrap {width: min(1560px, calc(100% - var(--studio-gutter) * 2))}
@@ -222,7 +218,7 @@
   .studio-home .studio-approach {display: flex; flex-direction: column}
   .studio-home .approach-body > .approach-photo {grid-column: 1; grid-row: auto; margin-block-start: 24px; width: min(100%,520px); justify-self: center}
   .studio-home .finished-heading {align-items: start; flex-direction: column}
-  .studio-home .studio-invitation .studio-shell {grid-template-columns: minmax(65px,.43fr) minmax(0,1.57fr); gap: clamp(13px,3.5vw,24px)}
+  .studio-home .studio-invitation .studio-shell {grid-template-columns:minmax(0,1fr); gap:clamp(16px,3.5vw,24px)}
   .studio-home .studio-invitation h2 {font-size: clamp(30px,6.4vw,48px)}
   .studio-home .footer-grid {grid-template-columns: repeat(2,minmax(0,1fr)); gap: 20px}
   .studio-home .footer-grid > div:first-child {grid-column: 1 / -1}
