@@ -3,6 +3,35 @@ import { test } from "node:test";
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from "jose";
 import { accessSettings, cloudflareRequest, safeAuthReturn, verifiedRequest, verifyAccessIdentity } from "../lib/cloudflare-auth.mjs";
 import { validateCloudflareDeployment } from "../scripts/cloudflare-config.mjs";
+import { serveLaunchVideo } from "../lib/launch-video.mjs";
+
+test("the launch video serves full downloads, media probes, seek ranges and invalid offsets", async () => {
+  const url = "https://fidukaan.com/site/first-print.mp4";
+  const assets = {
+    fetch(target, {method}) {
+      assert.equal(target, url);
+      return new Response(method === "HEAD" ? null : "0123456789", {
+        headers: {"Content-Type":"video/mp4", "Content-Length":"10", ETag:'"film"'}
+      });
+    }
+  };
+  const get = (headers, method = "GET") => serveLaunchVideo(new Request(url + "?play", {method, headers}), assets);
+  const head = await get({}, "HEAD");
+  assert.equal(head.headers.get("Accept-Ranges"), "bytes");
+  assert.equal(await head.text(), "");
+  assert.equal(await (await get({})).text(), "0123456789");
+  assert.equal((await get({Range:"bytes=0-1", "If-Range":'"old"'})).status, 200);
+  for (const [range, body, offsets] of [["0-1","01","0-1"], ["5-","56789","5-9"], ["-3","789","7-9"], ["8-30","89","8-9"]]) {
+    const result = await get({Range:"bytes=" + range});
+    assert.equal(result.status, 206);
+    assert.equal(result.headers.get("Content-Range"), "bytes " + offsets + "/10");
+    assert.equal(result.headers.get("Content-Length"), String(body.length));
+    assert.equal(await result.text(), body);
+  }
+  const outside = await get({Range:"bytes=10-"});
+  assert.equal(outside.status, 416);
+  assert.equal(outside.headers.get("Content-Range"), "bytes */10");
+});
 
 const settings = { issuer: "https://fidukaan-test.cloudflareaccess.com", audience: "a".repeat(64) };
 const pair = await generateKeyPair("RS256");

@@ -7,5 +7,6 @@ declare namespace Cloudflare {
     ADMIN_EMAIL?: string;
     RESEND_API_KEY?: string;
     ENQUIRY_MAIL_LIMIT?: RateLimit;
+    ASSETS?: Fetcher;
   }
 }
