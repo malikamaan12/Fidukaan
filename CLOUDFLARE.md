@@ -8,7 +8,8 @@ Repository: https://github.com/malikamaan12/Fidukaan
 
 ## Live deployment
 
-The production site is [fidukaan.fidukaan.workers.dev](https://fidukaan.fidukaan.workers.dev).
+The production site is [fidukaan.com](https://fidukaan.com). The Cloudflare
+zone routes `fidukaan.com/*` and `www.fidukaan.com/*` to the existing Worker.
 Open the [admin workspace](https://fidukaan.fidukaan.workers.dev/site/#/admin)
 and sign in with **fidukaan@gmail.com** using the code emailed by Cloudflare.
 There is no shared admin password. This email is configured in both the runtime
@@ -18,6 +19,21 @@ The [Cloudflare backend](https://dash.cloudflare.com/43d5654b45206f34ada4d59918f
 contains the `fidukaan` Worker, the `fidukaan-db` D1 database, and the private
 `fidukaan-uploads` R2 bucket. The storefront is public; the application verifies
 signed Access identities before granting administrator permissions.
+
+## Studio email
+
+Hostinger receives mail for **info@fidukaan.com**. Keep its MX records and
+authentication records when updating DNS. Resend handles website sending.
+Keep the domain-restricted sending key in the production Worker secret
+`RESEND_API_KEY`. Rotate it in Resend and replace the encrypted value in
+Cloudflare. Keep the key out of Git, previews and build variables.
+
+On the two public domains a newly saved enquiry sends the studio its reference
+and an admin link. Replaying a receipt skips the email. The Worker limits
+alerts to five a minute per client at each edge location. If an alert fails
+or hits that limit, the enquiry remains available in the admin workspace.
+Check Resend's Emails log for delivery and Worker logs for failures.
+Customer quote and payout mail retain their separate enablement controls.
 
 ## Account setup
 

@@ -1,6 +1,14 @@
 # Quote and payout email delivery
 
-The site remains owner-private and quote sending stays disabled until a real delivery provider is chosen and customer access is explicitly configured. Never mark the customer-access flag ready while recipients cannot open the quote page. Do not use production customer details for local tests.
+The storefront is public. Customer quote sending stays disabled until delivery and customer access are explicitly configured. Never mark the customer-access flag ready while recipients cannot open the quote page. Do not use production customer details for local tests.
+
+For Resend, use the encrypted `RESEND_API_KEY` with sending access to
+`fidukaan.com`, set `QUOTE_FROM_EMAIL` to `info@fidukaan.com` and leave
+the custom gateway URL and key unset. The base URL and enablement flags below
+still apply. A Resend response must contain a provider message ID. If acceptance
+is uncertain, check the Resend log manually before any further action.
+The API cannot look up a lost receipt by idempotency key. Studio enquiry
+notifications are independent of these flags.
 
 The provider-neutral HTTPS gateway contract accepts POST JSON `{from,to,subject,text,idempotency_key}` with an Authorization bearer token and Idempotency-Key header. A successful response must be JSON `{ "status": "accepted", "message_id": "..." }`. Provider acceptance is not proof of inbox delivery. The gateway must enforce idempotency for each quote and reminder key, including concurrent requests, until the approval link expires. A timeout or ambiguous response leaves the handoff unconfirmed.
 

@@ -1,4 +1,5 @@
 export type QuoteMailEnvironment = {
+  RESEND_API_KEY?: string;
   QUOTE_DELIVERY_ENABLED?: string;
   QUOTE_CUSTOMER_ACCESS_READY?: string;
   QUOTE_EMAIL_GATEWAY_URL?: string;
@@ -11,12 +12,15 @@ export type QuoteMailEnvironment = {
 };
 export type QuoteMailSettings = {gateway: string; base: string; key: string; from: string; name: string};
 export type Mail = {to: string; subject: string; text: string};
+const resendEndpoint = 'https://api.resend.com/emails';
 
 export function studioMailSettings(request: Request, c: QuoteMailEnvironment): QuoteMailSettings | null {
-  if (c.QUOTE_DELIVERY_ENABLED !== 'true' ||
-      !c.QUOTE_EMAIL_GATEWAY_KEY || !/^\S+@\S+\.\S+$/.test(c.QUOTE_FROM_EMAIL || '')) return null;
+  if (c.QUOTE_DELIVERY_ENABLED !== 'true' || !/^\S+@\S+\.\S+$/.test(c.QUOTE_FROM_EMAIL || '')) return null;
   try {
-    const gateway = new URL(c.QUOTE_EMAIL_GATEWAY_URL || '');
+    const gateway = new URL(c.QUOTE_EMAIL_GATEWAY_URL || resendEndpoint);
+    // Never forward the domain's sending credential to a configurable gateway.
+    const key = gateway.href === resendEndpoint ? c.RESEND_API_KEY : c.QUOTE_EMAIL_GATEWAY_KEY;
+    if (!key) return null;
     const base = new URL(c.QUOTE_CUSTOMER_BASE_URL || '');
     const origin = new URL(request.url);
     const loopback = (host: string) => ['localhost', '127.0.0.1'].includes(host);
@@ -25,7 +29,7 @@ export function studioMailSettings(request: Request, c: QuoteMailEnvironment): Q
     const privateHost = /^(localhost|.*\.localhost|.*\.local|\d+\.\d+\.\d+\.\d+|\[.*\])$/i.test(gateway.hostname);
     if (base.origin !== origin.origin || gateway.username || gateway.password ||
         (!localTest && (gateway.protocol !== 'https:' || privateHost || base.protocol !== 'https:'))) return null;
-    return {gateway: gateway.href, base: base.origin, key: c.QUOTE_EMAIL_GATEWAY_KEY,
+    return {gateway: gateway.href, base: base.origin, key,
       from: c.QUOTE_FROM_EMAIL!, name: (c.QUOTE_BUSINESS_NAME || 'Dukaan').slice(0, 100)};
   } catch {
     return null;
@@ -50,6 +54,8 @@ function acceptedId(receipt: GatewayReceipt | null) {
 }
 
 export async function lookupQuoteMail(config: QuoteMailSettings, key: string) {
+  // Resend retrieves mail by provider ID. No receipt means no automatic retry.
+  if (config.gateway === resendEndpoint) return {status:'unknown'} as const;
   const url = new URL(config.gateway);
   url.searchParams.set('idempotency_key', key);
   try {
@@ -65,7 +71,22 @@ export async function lookupQuoteMail(config: QuoteMailSettings, key: string) {
   return {status:'unknown'} as const;
 }
 
+export async function sendViaResend(key: string, from: string, idempotencyKey: string, mail: Mail) {
+  const result = await fetch(resendEndpoint, {
+    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10000),
+    headers: {'Content-Type': 'application/json', Authorization: 'Bearer ' + key, 'Idempotency-Key': idempotencyKey},
+    body: JSON.stringify({from, to: [mail.to], subject: mail.subject, text: mail.text})
+  });
+  if ([400, 401, 403, 422, 429].includes(result.status)) throw new MailNotAccepted('Resend rejected the message');
+  if (result.ok) {
+    const receipt = await result.json() as {id?: unknown} | null;
+    if (typeof receipt?.id === 'string' && receipt.id.trim()) return receipt.id.slice(0, 200);
+  }
+  throw new Error('Resend acceptance unconfirmed');
+}
+
 export async function deliverQuoteMail(config: QuoteMailSettings, idempotencyKey: string, mail: Mail) {
+  if (config.gateway === resendEndpoint) return sendViaResend(config.key, config.from, idempotencyKey, mail);
   const result = await fetch(config.gateway, {
     method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(10000),
     headers: {'Content-Type': 'application/json', Authorization: 'Bearer ' + config.key, 'Idempotency-Key': idempotencyKey},

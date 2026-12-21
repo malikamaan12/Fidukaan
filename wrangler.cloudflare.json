@@ -7,6 +7,9 @@
   "workers_dev": true,
   "preview_urls": false,
   "observability": { "enabled": true },
+  "ratelimits": [
+    { "name": "ENQUIRY_MAIL_LIMIT", "namespace_id": "560217", "simple": { "limit": 5, "period": 60 } }
+  ],
   "d1_databases": [
     {
       "binding": "DB",

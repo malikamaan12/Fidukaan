@@ -215,7 +215,7 @@ function bindStudioSocialSection(){
 function makerFooter(){
   const tr=studioText;
   return `<footer class="footer maker-footer"><div class="wrap">
-    <div class="footer-grid"><div>${studioHomeLink('brand')}<p>${t().footer}</p>${studioSocialLinks()}</div>
+    <div class="footer-grid"><div>${studioHomeLink('brand')}<p>${t().footer}</p><a href="mailto:info@fidukaan.com" dir="ltr">info@fidukaan.com</a>${studioSocialLinks()}</div>
     <div><strong>${tr('Shop','تسوّق')}</strong><a href="/${lang}/shop">${tr('All products','كل المنتجات')}</a><a href="${boxPath}">${tr('Build a gift box','كوّن صندوق هدايا')}</a><a href="#/shop/bag">${tr('Your quote bag','سلّة عرض السعر')}</a></div>
     <div><strong>${tr('Dukaan studio','استوديو دكان')}</strong><a href="#/services">${tr('Making studios','استوديوهات التصميم')}</a><a href="#/help">${tr('Contact the studio','تواصل مع الاستوديو')}</a><a href="#/privacy">${tr('Your details and artwork','بياناتك وملفات التصميم')}</a><a href="#/partners">${tr('Partner account','حساب الشريك')}</a>
       <a href="brand/dukaan-brand-guidelines-${lang}.pdf" hreflang="${lang}" type="application/pdf">${tr('Brand guidelines (PDF)','دليل الهوية (PDF)')}</a></div></div>

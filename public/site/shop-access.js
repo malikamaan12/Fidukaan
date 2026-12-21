@@ -77,7 +77,8 @@ const studioAccess=(()=>{
     const submitText=t('Send question','أرسل سؤالك');
     const heading='<a href="#/shop">'+t('Back to the shop','العودة إلى المتجر')+'</a><h1>'+title+'</h1>';
     const section=(heading,copy)=>'<section><h2>'+heading+'</h2><p>'+copy+'</p></section>';
-    const contents=help?'<div>'+heading+'<p>'+t('Ask about pickup, delivery, timing, a change to your order or a return. Include your reference if you have one. We reply to the email you enter.','اسأل عن الاستلام أو التوصيل أو المواعيد أو تعديل طلب أو إرجاعه. أضف رقمك المرجعي إن توفر. سنردّ على بريدك الإلكتروني.')+'</p></div>'+
+    const contents=help?'<div>'+heading+'<p>'+t('Ask about pickup, delivery, timing, a change to your order or a return. Include your reference if you have one. We reply to the email you enter.','اسأل عن الاستلام أو التوصيل أو المواعيد أو تعديل طلب أو إرجاعه. أضف رقمك المرجعي إن توفر. سنردّ على بريدك الإلكتروني.')+'</p>'+
+      '<p>'+t('Or email us at','أو راسلنا على')+' <a href="mailto:info@fidukaan.com" dir="ltr">info@fidukaan.com</a></p></div>'+
       '<form id="studio-question" class="form"><label>'+L().name+'<input name="name" maxlength="150" required autocomplete="name" dir="auto"></label>'+
       '<label>'+L().email+'<input name="email" type="email" required maxlength="254" autocomplete="email" dir="ltr"></label>'+
       '<label>'+t('Your question','سؤالك')+'<textarea name="details" required maxlength="5000" dir="auto"></textarea></label><button class="shop-btn" type="submit">'+submitText+'</button><p role="status"></p></form>':
