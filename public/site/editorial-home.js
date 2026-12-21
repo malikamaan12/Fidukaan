@@ -156,8 +156,11 @@ function studioSocialLinks(){
   </nav>`;
 }
 
-// Only load the selected network's public feed. Keep form data and the
-// current page URL out of the third-party request.
+// Start with the original Short. Only load third-party feeds on request.
+const studioShort = {
+  file:'/site/first-print.mp4',
+  post:'https://youtube.com/shorts/E7FnvxwLHb8'
+};
 const studioPublicFeeds = {
   Facebook: (href,width,height)=>`https://www.facebook.com/plugins/page.php?href=${encodeURIComponent(href)}&tabs=timeline&width=${width}&height=${height}&adapt_container_width=true&show_facepile=false&locale=${lang==='ar'?'ar_AR':'en_US'}`,
   Instagram: href=>href+'embed/',
@@ -166,12 +169,13 @@ const studioPublicFeeds = {
 
 function studioSocialSection(){
   const tr=studioText;
-  const channels=studioSocialProfiles.filter(([name])=>Object.hasOwn(studioPublicFeeds,name));
+  const channels=[['YouTube','يوتيوب',studioShort.post],...studioSocialProfiles.filter(([name])=>Object.hasOwn(studioPublicFeeds,name))];
   return `<section class="studio-social" aria-labelledby="studio-social-title">
     <div class="studio-social-inner">
       <div class="studio-social-copy">
         <bdi dir="ltr" lang="en">@fidukaan</bdi>
         <h2 id="studio-social-title">${tr('Latest from <span>Dukaan.</span>','أحدث منشورات <span>دكان.</span>')}</h2>
+        <p class="studio-short-copy">${tr('A name in lights, a miniature you or a tag for the charger everyone borrows. What should we print first?', 'مصباح باسمك، مجسّم يشبهك، أو اسمك على الشاحن اللي الكل يستعيره. وش نطبع أول؟')}</p>
         <div class="studio-social-choices" role="group" aria-label="${tr('Choose a social feed','اختر منصة التواصل')}">
           ${channels.map(([name,arabic],i)=>`<button type="button" data-feed="${name}" aria-controls="studio-feed" aria-pressed="${i===0}">
             ${studioSocialIcon(name)}<span>${tr(name,arabic)}</span>
@@ -190,11 +194,26 @@ function bindStudioSocialSection(){
   const buttons=section.querySelectorAll('[data-feed]');
   const panel=section.querySelector('#studio-feed');
   const profile=section.querySelector('.studio-social-profile');
+  const caption=section.querySelector('.studio-short-copy');
   function showFeed(selected){
     const [name,arabic,href]=studioSocialProfiles.find(([key])=>key===selected.dataset.feed);
     buttons.forEach(button=>button.setAttribute('aria-pressed',String(button===selected)));
-    profile.href=href;
+    const featured=name==='YouTube';
+    caption.hidden=!featured;
+    profile.href=featured?studioShort.post:href;
     profile.textContent=studioText('View on '+name+' ↗','شاهد على '+arabic+' ↖');
+    if(featured){
+      const video=document.createElement('video');
+      video.controls=true;
+      video.playsInline=true;
+      video.preload='metadata';
+      video.width=1080;
+      video.height=1920;
+      video.setAttribute('aria-label',studioText('Dukaan’s first print, 12 seconds. ','أول فيديو لدكان، ١٢ ثانية. ')+caption.textContent);
+      video.src=studioShort.file;
+      panel.replaceChildren(video);
+      return;
+    }
     const width=Math.max(180,Math.min(380,panel.clientWidth));
     const height=name==='Facebook'?width+410:450;
     const frame=document.createElement('iframe');
