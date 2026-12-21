@@ -64,6 +64,23 @@
 .footer.maker-footer .footer-bottom { display:flex; justify-content:space-between; gap:1rem; }
 .footer.maker-footer .footer-grid :is(p,a:not(.brand)),.footer.maker-footer .footer-bottom { color:#dedee7; }
 .footer.maker-footer .footer-grid strong { color:white; }
+.maker-footer .footer-grid > div:first-child { min-width:0; max-width:100%; }
+.maker-footer .footer-social { margin-block-start:1.25rem; }
+.maker-footer .footer-social strong { margin-block-end:2px; }
+.maker-footer .footer-social-icons {
+  display:grid;
+  grid-template-columns:repeat(8,minmax(0,1fr));
+  max-inline-size:352px;
+  margin-inline-start:-10px;
+}
+.maker-footer .footer-social-icons a {
+  display:grid; place-items:center;
+  width:100%; height:44px; margin:0; border-radius:50%;
+}
+.footer.maker-footer .footer-social-icons a:is(:hover,:focus-visible) {
+  color:var(--du-lime); background:rgb(255 255 255 / 8%);
+}
+.footer.maker-footer .footer-social-icons a:focus-visible { outline:2px solid var(--du-lime); outline-offset:-2px; }
 
 /* Shop and collections */
 .shop-hero.shop-edition,.collection-cover { display:grid; grid-template-columns:minmax(0,.91fr) minmax(0,1.09fr); align-items:center; gap:0; border-radius:19px; overflow:hidden; }

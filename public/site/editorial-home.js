@@ -127,10 +127,35 @@ function makerOpening(){
   </div></section></header>`;
 }
 
+const studioSocialProfiles = [
+  ['Facebook', 'فيسبوك', 'https://www.facebook.com/fidukaan/'],
+  ['Instagram', 'إنستغرام', 'https://www.instagram.com/fidukaan/'],
+  ['TikTok', 'تيك توك', 'https://www.tiktok.com/@fidukaan'],
+  ['Snapchat', 'سناب شات', 'https://www.snapchat.com/@fidukaan'],
+  ['Threads', 'ثريدز', 'https://www.threads.com/@fidukaan'],
+  ['YouTube', 'يوتيوب', 'https://www.youtube.com/@fidukaan'],
+  ['Pinterest', 'بنترست', 'https://www.pinterest.com/fidukaan/'],
+  ['X', 'إكس', 'https://x.com/fidukaan']
+];
+
+function studioSocialLinks(){
+  const tr=studioText;
+  return `<nav class="footer-social" aria-label="${tr('Dukaan on social media','دكان على مواقع التواصل الاجتماعي')}">
+    <strong>${tr('Follow','تابعنا على')} <bdi lang="en" dir="ltr">@fidukaan</bdi></strong>
+    <div class="footer-social-icons">${studioSocialProfiles.map(([name,arabic,href])=>{
+      const platform=tr(name,arabic);
+      return `<a href="${href}" target="_blank" rel="noopener noreferrer" title="${platform}"
+        aria-label="${tr('Dukaan on '+name+' (opens in a new tab)','دكان على '+arabic+' (يفتح في علامة تبويب جديدة)')}">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><use href="brand/social-icons.svg#${name.toLowerCase()}"></use></svg>
+      </a>`;
+    }).join('')}</div>
+  </nav>`;
+}
+
 function makerFooter(){
   const tr=studioText;
   return `<footer class="footer maker-footer"><div class="wrap">
-    <div class="footer-grid"><div>${studioHomeLink('brand')}<p>${t().footer}</p><p class="studio-social-handle"><a href="https://www.instagram.com/fidukaan/"><span>Instagram</span> <bdi lang="en" dir="ltr">@fidukaan</bdi></a></p></div>
+    <div class="footer-grid"><div>${studioHomeLink('brand')}<p>${t().footer}</p>${studioSocialLinks()}</div>
     <div><strong>${tr('Shop','تسوّق')}</strong><a href="/${lang}/shop">${tr('All products','كل المنتجات')}</a><a href="${boxPath}">${tr('Build a gift box','كوّن صندوق هدايا')}</a><a href="#/shop/bag">${tr('Your quote bag','سلّة عرض السعر')}</a></div>
     <div><strong>${tr('Dukaan studio','استوديو دكان')}</strong><a href="#/services">${tr('Making studios','استوديوهات التصميم')}</a><a href="#/help">${tr('Contact the studio','تواصل مع الاستوديو')}</a><a href="#/privacy">${tr('Your details and artwork','بياناتك وملفات التصميم')}</a><a href="#/partners">${tr('Partner account','حساب الشريك')}</a>
       <a href="brand/dukaan-brand-guidelines-${lang}.pdf" hreflang="${lang}" type="application/pdf">${tr('Brand guidelines (PDF)','دليل الهوية (PDF)')}</a></div></div>
