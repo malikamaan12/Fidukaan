@@ -73,7 +73,9 @@ export async function lookupQuoteMail(config: QuoteMailSettings, key: string) {
 
 export async function sendViaResend(key: string, from: string, idempotencyKey: string, mail: Mail) {
   const result = await fetch(resendEndpoint, {
-    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10000),
+    // Workers supports manual redirects. Treat any 3xx as unconfirmed and
+    // never follow a redirect with the sending credential.
+    method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(10000),
     headers: {'Content-Type': 'application/json', Authorization: 'Bearer ' + key, 'Idempotency-Key': idempotencyKey},
     body: JSON.stringify({from, to: [mail.to], subject: mail.subject, text: mail.text})
   });

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
+import { Miniflare } from 'miniflare';
 
 const bundle = await build({
   stdin: {
@@ -13,6 +14,33 @@ const mail = await import('data:text/javascript;base64,' + Buffer.from(bundle.ou
 const id = '42c7228e-c456-4486-9ac4-b3db92f65d31';
 const url = 'https://fidukaan.com/api/enquiries';
 const settings = {RESEND_API_KEY:'fixture', QUOTE_CUSTOMER_BASE_URL:'https://fidukaan.com', QUOTE_FROM_EMAIL:'info@fidukaan.com'};
+
+// A Node fetch mock alone misses differences in the Workers Request API.
+test('workerd can send the notification through its native fetch implementation', async t => {
+  const calls = [];
+  const runtime = new Miniflare({
+    compatibilityDate: '2026-05-15',
+    modules: true,
+    script: bundle.outputFiles[0].text + `
+      export default {async fetch(request, env) {
+        const receipt = Response.json({id:'${id}'}, {status:201});
+        const jobs = [];
+        notifyStudio(request, receipt, env, {waitUntil: job => jobs.push(job)});
+        await Promise.all(jobs);
+        return receipt;
+      }};
+    `,
+    bindings: {RESEND_API_KEY: 'fixture'},
+    outboundService: async request => {
+      calls.push([request.url, request.headers.get('Idempotency-Key'), (await request.json()).to]);
+      return Response.json({id:'provider-123'});
+    }
+  });
+  t.after(() => runtime.dispose());
+  const response = await runtime.dispatchFetch(url, {method:'POST'});
+  assert.equal(response.status, 201);
+  assert.deepEqual(calls, [['https://api.resend.com/emails', 'enquiry/' + id, ['info@fidukaan.com']]]);
+});
 
 function submit({target = url, status = 201, method = 'POST', env = settings, reference = id} = {}) {
   const request = new Request(target, {method, headers:{'CF-Connecting-IP':'192.0.2.1'}});
@@ -33,7 +61,7 @@ test('only a new shop receipt sends a fixed-address notification, with no form f
   assert.equal(endpoint, 'https://api.resend.com/emails');
   assert.equal(options.headers['Idempotency-Key'], 'enquiry/' + id);
   assert.equal(options.headers.Authorization, 'Bearer fixture');
-  assert.equal(options.redirect, 'error');
+  assert.equal(options.redirect, 'manual');
   const payload = JSON.parse(options.body);
   assert.deepEqual(payload.to, ['info@fidukaan.com']);
   assert.equal(payload.from, 'Dukaan <info@fidukaan.com>');
@@ -83,5 +111,7 @@ test('Resend stays behind existing customer mail gates and cannot leak to a cust
   mock.mock.mockImplementation(async () => Response.json({error:'rejected'}, {status:422}));
   await assert.rejects(mail.deliverQuoteMail(config, id, example), mail.MailNotAccepted);
   mock.mock.mockImplementation(async () => Response.json({}, {status:503}));
+  await assert.rejects(mail.deliverQuoteMail(config, id, example), /unconfirmed/);
+  mock.mock.mockImplementation(async () => Response.redirect('https://other.example/send', 307));
   await assert.rejects(mail.deliverQuoteMail(config, id, example), /unconfirmed/);
 });
