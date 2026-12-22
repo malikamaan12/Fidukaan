@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from "jose";
 import { accessSettings, cloudflareRequest, safeAuthReturn, verifiedRequest, verifyAccessIdentity } from "../lib/cloudflare-auth.mjs";
 import { validateCloudflareDeployment } from "../scripts/cloudflare-config.mjs";
-import { serveLaunchVideo } from "../lib/launch-video.mjs";
+import { isStudioFilm, serveStudioFilm } from "../lib/launch-video.mjs";
 
 test("the launch video serves full downloads, media probes, seek ranges and invalid offsets", async () => {
   const url = "https://fidukaan.com/site/first-print.mp4";
@@ -15,7 +15,7 @@ test("the launch video serves full downloads, media probes, seek ranges and inva
       });
     }
   };
-  const get = (headers, method = "GET") => serveLaunchVideo(new Request(url + "?play", {method, headers}), assets);
+  const get = (headers, method = "GET") => serveStudioFilm(new Request(url + "?play", {method, headers}), assets);
   const head = await get({}, "HEAD");
   assert.equal(head.headers.get("Accept-Ranges"), "bytes");
   assert.equal(await head.text(), "");
@@ -31,6 +31,25 @@ test("the launch video serves full downloads, media probes, seek ranges and inva
   const outside = await get({Range:"bytes=10-"});
   assert.equal(outside.status, 416);
   assert.equal(outside.headers.get("Content-Range"), "bytes */10");
+});
+
+test("gallery films answer mobile probes for the requested SKU and leave photos and models alone", async () => {
+  for (const dir of ["turn", "in-use"]) {
+    const path = "/site/shop-media/" + dir + "/hoodie-name-pen-cup.mp4";
+    const url = "https://fidukaan.com" + path;
+    assert.ok(isStudioFilm(path));
+    const request = new Request(url + "?view=1", {headers:{Range:"bytes=0-1"}});
+    const result = await serveStudioFilm(request, {fetch(target) {
+      assert.equal(target, url);
+      return new Response("abcdef", {headers:{"Content-Type":"video/mp4"}});
+    }});
+    assert.equal(result.status, 206);
+    assert.equal(result.headers.get("Content-Range"), "bytes 0-1/6");
+    assert.equal(await result.text(), "ab");
+  }
+  for (const path of ["/site/shop-media/turn/clock.webp","/site/shop-media/models/clock.bin","/private/clip.mp4"]) {
+    assert.equal(isStudioFilm(path), false);
+  }
 });
 
 const settings = { issuer: "https://fidukaan-test.cloudflareaccess.com", audience: "a".repeat(64) };

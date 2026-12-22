@@ -9,7 +9,11 @@
   "triggers": { "crons": ["* * * * *"] },
   "assets": {
     "binding": "ASSETS",
-    "run_worker_first": ["/site/first-print.mp4"]
+    "run_worker_first": [
+      "/site/first-print.mp4",
+      "/site/shop-media/turn/*.mp4",
+      "/site/shop-media/in-use/*.mp4"
+    ]
   },
   "observability": { "enabled": true },
   "ratelimits": [

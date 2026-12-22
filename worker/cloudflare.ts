@@ -2,7 +2,7 @@ import worker from "./index";
 import { cloudflareRequest } from "../lib/cloudflare-auth.mjs";
 import { notifyStudio } from "../lib/enquiry-mail";
 import {dispatchMail} from "../lib/marketing";
-import { serveLaunchVideo } from "../lib/launch-video.mjs";
+import { isStudioFilm, serveStudioFilm } from "../lib/launch-video.mjs";
 import type { ConnectorBinding } from "../lib/connector-contract.mjs";
 
 export default {
@@ -17,9 +17,9 @@ export default {
     await dispatchMail(env.DB,env);
   },
   async fetch(request: Request, env: Cloudflare.Env, ctx: ExecutionContext<{ CONNECTORS?: ConnectorBinding }>) {
-    if (env.ASSETS && new URL(request.url).pathname === "/site/first-print.mp4" &&
+    if (env.ASSETS && isStudioFilm(new URL(request.url).pathname) &&
         (request.method === "GET" || request.method === "HEAD")) {
-      return serveLaunchVideo(request, env.ASSETS);
+      return serveStudioFilm(request, env.ASSETS);
     }
     const authenticated = await cloudflareRequest(request, env);
     if (authenticated instanceof Response) return authenticated;
