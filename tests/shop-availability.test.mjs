@@ -5,7 +5,9 @@ import {fileURLToPath} from 'node:url';
 import {DatabaseSync} from 'node:sqlite';
 import {build} from 'esbuild';
 import {printHomepage} from '../lib/print-home.js';
-import {printMedia,printMediaButtons} from '../lib/print-media.js';
+import {printMedia,printMediaButtons,printPhotos} from '../lib/print-media.js';
+import {editions} from '../lib/print-editions.js';
+import {decodeSurface} from '../experience/product-surface.js';
 import {buildPiece,builders} from '../experience/print-models.js';
 import {Box3,Vector3} from 'three';
 import {catalogueSnapshot} from '../lib/shop-product.js';
@@ -132,14 +134,18 @@ test('Falcon is a real, pausable lamp listing that cannot be ordered as a zero-p
   assert.ok(shopProductOpen(catalogue.get('spiral-vase'),paused));
 });
 
-test('each featured print has matching bilingual media, with no media actions on paused listings', async t=>{
+test('each 3D print has matching bilingual media and fast-start HD video, with no actions on paused listings', async t=>{
   const catalogue=await currentCatalogue(database(t));
-  const featured=Object.keys(builders);
-  assert.equal(featured.length,8);
-  for(const sku of featured){
+  assert.equal(new Set(editions).size,99);
+  const rooms=[];
+  for(const sku of editions){
     assert.ok(catalogue.has(sku),sku);
     const item={...catalogue.get(sku), comingSoon:false};
     const media=printMedia(item,'en');
+    const views=printPhotos(item,'en').filter(photo=>photo.render);
+    assert.equal(views.length,2);
+    assert.equal(new Set(views.map(p=>p.src)).size,2);
+    assert.equal(views[0].src,media.poster);
     assert.equal(media.sku,sku);
     assert.notEqual(media.alt,printMedia(item,'ar').alt);
     assert.match(printMediaButtons(item,'ar'),/شاهد الفيديو/);
@@ -149,15 +155,31 @@ test('each featured print has matching bilingual media, with no media actions on
     }
     const file=path=>readFile(new URL('../public/site/'+path,import.meta.url));
     const [image,video]=await Promise.all([file(media.image),file(media.film)]);
+    if(media.scene){
+      rooms.push(sku);
+      assert.equal((await file(media.scene)).toString('ascii',4,8),'ftyp');
+    }
+    const stream=video.indexOf('avc1',video.indexOf('stsd'));
+    assert.ok(stream>0,sku);
+    assert.equal(video.readUInt16BE(stream+28),1080,sku);
+    assert.equal(video.readUInt16BE(stream+30),1080,sku);
     assert.equal(image.toString('ascii',8,12),'WEBP');
     assert.equal(video.toString('ascii',4,8),'ftyp');
     assert.ok(video.indexOf('moov')>0 && video.indexOf('moov')<video.indexOf('mdat'),sku+' streams before full download');
   }
+  assert.equal(rooms.length,8);
 });
 
-test('every interactive piece has finite geometry and is centred for orbiting',()=>{
-  for(const sku of Object.keys(builders)){
-    const group=buildPiece(sku);
+test('every interactive piece has finite geometry and is centred for orbiting',async ()=>{
+  for(const sku of editions){
+    let group;
+    if(Object.hasOwn(builders,sku))group=buildPiece(sku);
+    else{
+      const data=await readFile('public/site/shop-media/models/'+sku+'.bin');
+      group=await decodeSurface(data.buffer.slice(data.byteOffset,data.byteOffset+data.length),sku);
+      assert.ok(data.length<1024*1024,sku);
+      assert.ok(group.children[0].geometry.index.count>15000,sku);
+    }
     const box=new Box3().setFromObject(group);
     assert.ok(box.getCenter(new Vector3()).length()<1e-5,sku);
     assert.ok(box.getSize(new Vector3()).toArray().every(d=>Number.isFinite(d)&&d>0),sku);

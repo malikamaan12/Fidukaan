@@ -26,24 +26,29 @@ function lampRequest(p){
   return [studioText(d[1],d[2]),studioText(r[1],r[2]),studioText(r[3],r[4])].join(' · ');
 }
 
-// Each diagram is calculated from the saved dimensions and colour choices.
+// Measurements have their own graphic so they cannot be mistaken for a product view.
 function printGuide(product){
-  const d=product.printDetails;if(!d||product.comingSoon||!ServiceQuotes.catalogueCollections(product).includes('print'))return null;
-  const t=studioText,[w,depth,h]=d.size,scale=Math.min(600/(w+depth),402/(h+.4*(w+depth)));
-  const project=(x,y,z)=>[500+scale*(x-y-(w-depth)/2),428+scale*(.4*(x+y-(w+depth)/2)-z+h/2)];
-  const a=project(0,0,0),b=project(w,0,0),c=project(w,depth,0),e=project(0,depth,0);
-  const top=p=>[p[0],p[1]-scale*h],face=(points,colour)=>`<polygon points="${points.join(' ')}" stroke="#344aae" stroke-width="2" fill="${colour}"/>`;
-  const text=(x,y,s,size=35)=>`<text x="${x}" y="${y}" text-anchor="middle" font-size="${size}" font-family="Arial,sans-serif" fill="#161b34">${esc(s)}</text>`;
-  const colours=d.colours.slice(0,8);
-  const swatches=colours.map((v,i)=>`<circle cx="${500+(i-(colours.length-1)/2)*94}" cy="828" r="34" stroke="#15182d" stroke-opacity=".18" fill="${/^#[a-f0-9]{6}$/i.test(v.hex)?v.hex:'#eee'}"/>`).join('');
-  const heading=t('Standard size','المقاس القياسي'),units=t('mm','مم'),values=d.size.map(shopNumber).join(' × ')+' '+units;
+  const d=product.printDetails;
+  if(!d||product.comingSoon||!ServiceQuotes.catalogueCollections(product).includes('print'))return null;
+  const t=studioText,rtl=lang==='ar',units=t('mm','مم'),heading=t('Standard size','المقاس القياسي');
+  const dimensions=[t('Width','العرض'),t('Depth','العمق'),t('Height','الارتفاع')];
+  const labels=d.size.map((value,i)=>dimensions[i]+' '+shopNumber(value)+' '+units);
+  const colours=d.colours.slice(0,8),max=Math.max(1,...d.size);
+  const text=(x,y,s,size,weight=500)=>`<text x="${x}" y="${y}" font-size="${size}" font-weight="${weight}">${esc(s)}</text>`;
+  const rows=d.size.map((value,i)=>{
+    const y=306+151*i,w=720*value/max;
+    return `${text(rtl?775:225,y,dimensions[i],45)}${text(rtl?255:745,y,shopNumber(value)+' '+units,52,700)}
+      <rect x="140" y="${y+40}" width="720" height="12" rx="6" fill="#e0e2e9"/>
+      <rect x="${rtl?860-w:140}" y="${y+40}" width="${w}" height="12" rx="6" fill="#3345bf"/>`;
+  }).join('');
+  const swatches=colours.map((v,i)=>`<circle cx="${500+(i-(colours.length-1)/2)*94}" cy="788" r="34" stroke="#15182d" stroke-opacity=".18" fill="${/^#[a-f0-9]{6}$/i.test(v.hex)?v.hex:'#eee'}"/>`).join('');
   const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" width="1000" height="1000">
-    <rect width="1000" height="1000" fill="#f7f8fc"/>${text(500,94,heading,48)}${text(500,165,values,42)}
-    ${face([b,c,top(c),top(b)],'#a6b9f6')}${face([c,e,top(e),top(c)],'#d4dffd')}${face([a,b,c,e].map(top),'#eef1ff')}
-    ${text((e[0]+c[0])/2-36,(e[1]+c[1])/2+51,shopNumber(w))}${text((b[0]+c[0])/2+36,(b[1]+c[1])/2+51,shopNumber(depth))}
-    ${text(b[0]+66,b[1]-scale*h/2+9,shopNumber(h))}${swatches}
-    ${text(500,931,t('Approximate colours','الألوان تقريبية'))}</svg>`;
-  return {src:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg),guide:true,alt:heading+' · '+values+' · '+d.colours.map(v=>shopPair(v.label)).join(', ')};
+    <rect width="1000" height="1000" fill="#f7f8fc"/>
+    <g font-family="Arial,sans-serif" fill="#17192d" text-anchor="middle" direction="${rtl?'rtl':'ltr'}">
+      ${text(500,157,heading,68,700)}${rows}${swatches}
+      ${colours.length?text(500,886,t('Approximate colours','الألوان تقريبية'),36):''}
+    </g></svg>`;
+  return {src:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg),guide:true,alt:[heading,...labels,...d.colours.map(v=>shopPair(v.label))].join(' · ')};
 }
 function printExtras(p){return [...ServiceQuotes.printPhotos(p,lang),printGuide(p)].filter(Boolean);}
 const shopGalleryImageSizes = '(max-width: 760px) 100vw, (max-width: 1280px) 53vw, 700px';
@@ -133,7 +138,7 @@ function mountShopGallery(root, product) {
     if (dialog.open) show(full, true);
     caption.hidden = !example && !extra && media?.sku !== ServiceQuotes.shadowSku;
     caption.textContent=extra?.guide?studioText('Size guide · Colours may vary','دليل المقاسات · قد تختلف الألوان'):
-      extra?.render?studioText('Illustrative 3D model','نموذج ثلاثي الأبعاد توضيحي'):
+      extra?.render?studioText('3D preview · Props for scale','معاينة ثلاثية الأبعاد · الإكسسوارات لتوضيح الحجم'):
       studioText('AI-generated sample design','تصميم توضيحي مولّد بالذكاء الاصطناعي');
     if(picker){
       if(!index||!selected||extra?.design)shadowChoice=extra?.design||'falcon';
@@ -238,13 +243,15 @@ function mountPrintMedia(host) {
     dialog.innerHTML = `<header><h2 id="print-view-name">${esc(shopPair(product.name))}</h2>
       <button type="button" data-close aria-label="${t('Close','إغلاق')}" autofocus>×</button></header>
       <div class="print-screen"><img src="${media.image}" alt="${esc(media.alt)}"></div>
-      <footer><span role="status">${film ? t('AI-generated product video','فيديو توضيحي مولّد بالذكاء الاصطناعي') : t('Loading 3D view…','جارٍ تحميل المجسم…')}</span>
+      <footer><span role="status">${film ? t('3D turntable · 1080p','دوران ثلاثي الأبعاد · 1080p') : t('Loading 3D view…','جارٍ تحميل المجسم…')}</span>
       ${host.matches('[data-shop-gallery]') ? '' : `<a href="#/shop/${media.sku}">${t('Product details','تفاصيل المنتج')}</a>`}</footer>`;
     const screen = dialog.querySelector('.print-screen'), status = dialog.querySelector('[role=status]');
+    const controller=new AbortController();
     let dispose, closed = false;
     function close() {
       if (closed) return;
       closed = true;
+      controller.abort();
       dispose?.();
       if (dialog.open) dialog.close();
       dialog.remove();
@@ -262,7 +269,7 @@ function mountPrintMedia(host) {
       if (closed) return;
       window.dukaanJourney?.('fallback');
       status.textContent = film ? t('The video could not load. Showing the scene instead.','تعذّر تحميل الفيديو. نعرض صورة توضيحية.') :
-        t('3D is unavailable here. Showing the product in a room.','العرض ثلاثي الأبعاد غير متاح. نعرض صورة توضيحية للمنتج.');
+        t('3D is unavailable here. Showing a product preview.','العرض ثلاثي الأبعاد غير متاح. نعرض صورة توضيحية للمنتج.');
       const still = new Image();
       still.alt = media.alt;
       still.src = media.image;
@@ -273,10 +280,9 @@ function mountPrintMedia(host) {
       video.controls = true;
       video.playsInline = true;
       video.poster = media.poster;
-      video.setAttribute('aria-label',media.alt);
+      video.setAttribute('aria-label',shopPair(product.name)+t(' · 360° studio view',' · عرض ٣٦٠ درجة'));
       video.onerror = fallback;
       video.src = media.film;video.loop=true;video.muted=true;
-      status.textContent=t('3D turntable · 1080p','دوران ثلاثي الأبعاد · 1080p');
       const change=document.createElement('button');
       change.type='button';change.className='switch-film';change.textContent=t('In use','أثناء الاستخدام');
       let room=false;
@@ -287,7 +293,7 @@ function mountPrintMedia(host) {
         video.poster=room?media.image:media.poster;video.src=room?media.scene:media.film;
         screen.replaceChildren(video);video.play().catch(()=>{});
       };
-      status.after(change);
+      if(media.scene)status.after(change);
       screen.replaceChildren(video);
       video.play().catch(() => {}); // Native play remains available when autoplay is blocked.
       dispose = () => {
@@ -297,11 +303,13 @@ function mountPrintMedia(host) {
         video.load();
       };
     } else {
-      import('./interactive/print-object.js').then(({mountObject}) => {
+      import('./interactive/print-object.js').then(async ({mountObject,loadPiece}) => {
+        if (closed) return;
+        const piece=await loadPiece(media.sku,controller.signal);
         if (closed) return;
         const gallery=button.closest('[data-shop-gallery]');
         dispose = mountObject(screen, media.sku, t, fallback,{
-          selected:shadowChoice,designs:ServiceQuotes.shadowDesigns,
+          piece,selected:shadowChoice,designs:ServiceQuotes.shadowDesigns,
           choose:id=>{
             if(gallery){
               const picker=gallery.closest('.shop-detail')?.querySelector('.shadow-pick');
@@ -311,7 +319,7 @@ function mountPrintMedia(host) {
             shadowChoice=id;
           }
         });
-        status.textContent = t('Illustrative model · Drag to turn, pinch to zoom','نموذج توضيحي · اسحب للتدوير وقرّب بإصبعين');
+        status.textContent = t('3D preview · Drag to turn, pinch to zoom','معاينة ثلاثية الأبعاد · اسحب للتدوير وقرّب بإصبعين');
       }).catch(fallback);
     }
   }

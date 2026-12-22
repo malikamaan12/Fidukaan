@@ -151,5 +151,5 @@ test('localized catalogue, answers, active sitemap, video and product schema agr
     for(const extra of printPhotos(item,'en'))assert.ok((await readFile('public/site/'+extra.src)).length>3000);
     if(printMedia(item,'en'))films++;
   }
-  assert.equal(films,8);
+  assert.equal(films,99);
 });

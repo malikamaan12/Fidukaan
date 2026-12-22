@@ -1,9 +1,9 @@
 import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { gpuRenderer } from './studio-renderer.js';
-import { buildPiece } from './print-models.js';
+export {loadPiece} from './product-surface.js';
 
-const DARK = new Set(['orbit-lattice-led-shell','alpine-glow-led-shell','falcon-wall-projection-lamp']);
+const DARK = new Set(['orbit-lattice-led-shell','reader-orb-led-shell','falcon-wall-projection-lamp']);
 
 // The lamp is shown against a wall with its original shadow artwork, then on its
 // own for inspection. The projection is an illustration, not a throw-distance chart.
@@ -83,7 +83,7 @@ export function mountObject(screen,sku,t,onFail,options={}) {
   canvas.tabIndex=0;
   canvas.setAttribute('aria-label',t('3D model. Use arrow keys to rotate and plus or minus to zoom.','مجسم ثلاثي الأبعاد. استخدم الأسهم للتدوير وزرّي الجمع والطرح للتقريب والإبعاد.'));
   const scene=new T.Scene(), camera=new T.PerspectiveCamera(34,1,.026,150);
-  const model=buildPiece(sku);
+  const model=options.piece;
   scene.add(model);
   const renderer=gpuRenderer(canvas,scene,true,1.01,true);
   if(!renderer) throw new Error('WebGL2 unavailable');
@@ -102,8 +102,9 @@ export function mountObject(screen,sku,t,onFail,options={}) {
   scene.environmentIntensity=dark ? .28 : .84;
   const box = new T.Box3().setFromObject(model), size=box.getSize(new T.Vector3());
   const isLamp=sku==='falcon-wall-projection-lamp';
-  const framing=Math.max(size.y,Math.hypot(size.x,size.z)*.81);
-  const distance=framing*2.24;
+  const view=model.userData.camera;
+  const framing=Math.max(size.y,Math.hypot(size.x,size.z)*.86);
+  const distance=framing*2.26;
   const floor=new T.Mesh(new T.PlaneGeometry(12,12),new T.ShadowMaterial({color:'#352d2c',opacity:.15}));
   floor.rotation.x=-Math.PI/2;floor.position.y=box.min.y-.008;floor.receiveShadow=true;
   const contact=new T.Mesh(new T.PlaneGeometry(size.x*1.9,size.z*2.15),new T.ShaderMaterial({
@@ -138,7 +139,8 @@ export function mountObject(screen,sku,t,onFail,options={}) {
     tools.append(b);
     return b;
   };
-  const direction=sku==='mechanical-dragon-bust' ? .83 : .075;
+  const direction=view?.azimuth??.17;
+  const elevation=view?.elevation??(size.y<.37*Math.max(size.x,size.z)?.88:.29);
   function position() {
     const projecting=wall?.visible;
     controls.minAzimuthAngle=projecting?-.7:-Infinity;
@@ -147,8 +149,8 @@ export function mountObject(screen,sku,t,onFail,options={}) {
     controls.maxPolarAngle=projecting?2.05:Math.PI-.18;
     controls.minDistance=projecting?3.6:distance*.39;
     controls.maxDistance=projecting?28:distance*1.85;
-    camera.position.setFromSphericalCoords(projecting?19:distance,projecting?1.57:1.32,projecting?0:isLamp? .59:direction);
-    controls.target.set(0,projecting? .15:-size.y*.041,0);
+    camera.position.setFromSphericalCoords(projecting?19:distance,projecting?1.57:Math.PI*.5-elevation,projecting?0:isLamp? .59:direction);
+    controls.target.set(0,projecting? .15:0,0);
     controls.update();
     draw();
   }
@@ -214,8 +216,10 @@ export function mountObject(screen,sku,t,onFail,options={}) {
     observer.disconnect();
     scene.traverse(item=>{
       item.geometry?.dispose();
-      item.material?.map?.dispose();
-      item.material?.dispose();
+      for(const material of [item.material].flat()){
+        material?.map?.dispose();
+        material?.dispose();
+      }
     });
     renderer.dispose();
   };
