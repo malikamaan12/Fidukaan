@@ -77,7 +77,7 @@ export async function GET(request:Request){
 export async function POST(request:Request){
  if(!await allowed())return err('Not authorized',403);if(!env.DB)return err('Storage unavailable',503);
  const origin=request.headers.get('origin');if(origin&&origin!==new URL(request.url).origin)return err('Invalid origin',403);
- try{const d=await request.json() as {action:string,id:string,status?:string,notes?:string,items?:{description:string,quantity:number,price:number,necklaceRef?:string}[],necklaceQuantities?:unknown,terms?:string,language?:string,validUntil?:string,deliveryMinor?:number,revisionOf?:string,quoteId?:string,attempt?:number,stage?:string,readyDate?:string,revision?:number};
+ try{const d=await request.json() as {action:string,id:string,status?:string,notes?:string,items?:{description:string,quantity:number,price:number,necklaceRef?:string}[],necklaceQuantities?:unknown,terms?:string,language?:string,validUntil?:string,deliveryMinor?:number,deliveryDistanceM?:number,revisionOf?:string,quoteId?:string,attempt?:number,stage?:string,readyDate?:string,revision?:number};
  if (d.action==='print-job') {
    if(typeof d.id!=='string'||typeof d.quoteId!=='string'||typeof d.stage!=='string'||!Object.hasOwn(printStages,d.stage)||
       typeof d.readyDate!=='string'||!validDate(d.readyDate)||!Number.isSafeInteger(d.revision)||(d.revision??-1)<0) return err('Invalid print update');
@@ -138,14 +138,15 @@ export async function POST(request:Request){
   if(items.some(x=>!x.description||!Number.isFinite(x.quantity)||x.quantity<=0||x.quantity>100000||!Number.isFinite(x.price)||x.price>10000000||Math.abs(x.price*100-Math.round(x.price*100))>0.00001))return err('Invalid quote item');
   const delivery=Number(d.deliveryMinor??0),validUntil=String(d.validUntil||'');if(!Number.isSafeInteger(delivery)||delivery<0||delivery>1000000000||!validDate(validUntil))return err('Invalid quote details');
   const language=d.language==='ar'?'ar':'en';let revisionOf:string|null=null;
-  if(!validOfferQuote(items,reward,delivery))return json({code:'offer_mismatch'},400);
+  const metres=reward?.giftSku?d.deliveryDistanceM??null:null;
+  if(!validOfferQuote(items,reward,delivery,metres))return json({code:'offer_mismatch'},400);
   const prepared=prepareChainQuote(brief,items,d.necklaceQuantities);
   if(!prepared)return json({error:language==='ar'?'حدّد عدد القلائد لكل تصميم في العرض.':'Confirm the number of necklaces offered for each design.',reason:'necklace_quantities'},400);
   if(d.revisionOf){const original=await env.DB.prepare('SELECT id FROM quotes WHERE id=? AND enquiry_id=?').bind(d.revisionOf,d.id).first();if(!original)return err('Original quote not found',404);revisionOf=d.revisionOf;}
   const id=crypto.randomUUID();
-  const draft=env.DB.prepare(`INSERT INTO quotes (id,enquiry_id,currency,items,terms,status,created_at,language,valid_until,delivery_minor,revision_of,chain_requirements)
-    SELECT ?,?,?,?,?,?,?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM enquiry_artwork_erasures WHERE enquiry_id=?)`)
-    .bind(id,d.id,'QAR',JSON.stringify(prepared.items),String(d.terms||'').slice(0,5000),'draft',Date.now(),language,validUntil,delivery,revisionOf,prepared.requirements===null?null:JSON.stringify(prepared.requirements),d.id);
+  const draft=env.DB.prepare(`INSERT INTO quotes (id,enquiry_id,currency,items,terms,status,created_at,language,valid_until,delivery_minor,revision_of,chain_requirements,delivery_distance_m)
+    SELECT ?,?,?,?,?,?,?,?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM enquiry_artwork_erasures WHERE enquiry_id=?)`)
+    .bind(id,d.id,'QAR',JSON.stringify(prepared.items),String(d.terms||'').slice(0,5000),'draft',Date.now(),language,validUntil,delivery,revisionOf,prepared.requirements===null?null:JSON.stringify(prepared.requirements),metres,d.id);
   const [saved]=(await env.DB.batch([...closeLegacyOffers(env.DB,d.id),draft])).slice(-1);
   return saved.meta.changes?json({id},201):json({code:'artwork_erased'},409);
  }

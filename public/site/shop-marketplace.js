@@ -11,13 +11,19 @@ function marketSearch(group) {
 function marketCategoryLinks(group) {
   const t=studioText, products=shopFeatured().map(shopListing);
   const short={'':t('All','الكل'),qatar:t('Qatar','قطر'),corporate:t('Corporate','للشركات'),office:t('Office','المكتب'),packaging:t('Packaging','التغليف'),signage:t('Signage','اللافتات'),awards:t('Awards','الجوائز'),uv:t('UV prints','طباعة UV'),fabric:t('Fabric','أقمشة'),print:t('3D prints','طباعة 3D'),gifts:t('Gifts','هدايا'),jewellery:t('Jewellery','مجوهرات'),decor:t('Decor','ديكور')};
-  return ['',...shopGroupOrder.slice().sort(openCollectionsFirst)].map(key=>{
+  const available=[],soon=[];
+  for(const key of ['',...shopGroupOrder.slice().sort(openCollectionsFirst)]){
     const closed=key&&!collectionOpen(key);
     const label=key?shopPair(ServiceQuotes.shopGroups[key]):t('All products','كل المنتجات');
+    if(closed){
+      soon.push(`<a href="#/shop/collection/${key}">${esc(label)}</a>`);
+      continue;
+    }
     const piece=key&&(products.find(p=>ServiceQuotes.catalogueCollections(p)[0]===key)||products.find(p=>ServiceQuotes.catalogueCollections(p).includes(key)));
     const cover=piece?`<img ${shopPhotoAttrs(piece,shopListingImage(piece),'44px')} width="44" height="44" alt="">`:'<i class="market-grid-icon" aria-hidden="true"></i>';
-    return `<a href="#/shop${key?'/collection/'+key:''}" aria-label="${esc(label+(closed?' · '+comingSoonLabel():''))}"${key===(group||'')?' aria-current="page"':''}><span class="market-category-picture">${cover}</span><span class="market-category-label">${esc(label)}${closed?availabilityBadge():''}</span><span class="market-category-short">${short[key]}${closed?availabilityBadge():''}</span></a>`;
-  }).join('');
+    available.push(`<a href="#/shop${key?'/collection/'+key:''}" aria-label="${esc(label)}"${key===(group||'')?' aria-current="page"':''}><span class="market-category-picture">${cover}</span><span class="market-category-label">${esc(label)}</span><span class="market-category-short">${short[key]}</span></a>`);
+  }
+  return `<div class="market-active">${available.join('')}</div>${soon.length?`<details class="market-soon"><summary>${comingSoonLabel()}</summary><div>${soon.join('')}</div></details>`:''}`;
 }
 
 function marketFeatureCards() {

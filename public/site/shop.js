@@ -5,7 +5,7 @@ function shopReceiptMarkup(receipt,latest=false){
   const heading=latest?t('Last quote request','آخر طلب عرض سعر'):t('Quote requested','تم طلب عرض السعر');
   return `<div class="shop-receipt" data-bag-receipt><h2 tabindex="-1" data-bag-receipt-heading>${heading}</h2>
     <p>${t('Your enquiry reference','الرقم المرجعي لطلبك')} <bdi dir="ltr" data-bag-reference>${esc(receipt.id)}</bdi></p>
-    ${receipt.promotion?`<p>${esc(shopPair(receipt.promotion.name))} · ${t('You saved','وفّرت')} ${shopMoney(receipt.promotion.saving/100)}${receipt.promotion.delivery?' · '+t('Delivery included','يشمل التوصيل'):''}</p>`:''}
+    ${receipt.promotion?`<p>${esc(shopPair(receipt.promotion.name))} · ${t('You saved','وفّرت')} ${shopMoney(receipt.promotion.saving/100)}${receipt.promotion.giftSku?' · '+DukaanOffers.feeNote():receipt.promotion.delivery?' · '+t('Delivery included','يشمل التوصيل'):''}</p>`:''}
     <p>${t('Quantity','الكمية')} ${shopNumber(receipt.pieces)} · ${t('Sample total','الإجمالي التقديري')} <span>${shopMoney(receipt.totalMinor/100)}</span></p></div>`;
 }
 let shopFeaturedOnly=false,shopSaleOnly=false,shopClearanceOnly=false,shopMaxPrice='',shopDiscovery='';
@@ -436,16 +436,18 @@ function mountShop(host,parts){
     catalogue();
     const rail=$('.market-categories');
     function revealCollection(){
-      const active=rail.querySelector('[aria-current]');
-      if(!active||rail.scrollWidth<=rail.clientWidth)return;
-      const outer=rail.getBoundingClientRect(),rect=active.getBoundingClientRect();
+      const track=rail.querySelector('.market-active'),active=track?.querySelector('[aria-current]');
+      if(!active||track.scrollWidth<=track.clientWidth)return;
+      const outer=track.getBoundingClientRect(),rect=active.getBoundingClientRect();
       const delta=rect.left<outer.left?rect.left-outer.left:Math.max(0,rect.right-outer.right);
-      if(delta)rail.scrollBy({left:delta,behavior:'instant'});
+      if(delta)track.scrollBy({left:delta,behavior:'instant'});
     }
     revealCollection();
     releaseBrowse=watchShopBrowseCatalogue(()=>{
       const focused=document.activeElement, link=focused?.closest('.market-categories a,.market-features a');
+      const expanded=rail.querySelector('.market-soon')?.open;
       rail.innerHTML=marketCategoryLinks(group);
+      if(expanded)rail.querySelector('.market-soon')?.setAttribute('open','');
       const features=$('[data-market-features]');
       if(features)features.innerHTML=marketFeatureCards();
       if(link){const replacement=Array.from((link.matches('.market-feature')?features:rail)?.querySelectorAll('a')||[]).find(a=>a.hash===link.hash);
@@ -540,7 +542,9 @@ function mountShop(host,parts){
       const result=valid&&!needsReview?DukaanOffers.preview(rows,0,email):null;
       offerStamp=Q.promotionStamp(result?.promotion);
       final.textContent=valid?shopMoney((result?.total??subtotal)/100):'—';
-      label.textContent=result?.promotion?.delivery?t('Total including delivery','الإجمالي مع التوصيل'):t('Sample total incl. setup','تقدير شامل التجهيز');
+      const firstGift=result?.promotion?.giftSku;
+      label.textContent=firstGift?t('Subtotal before delivery','المجموع قبل التوصيل'):result?.promotion?.delivery?t('Total including delivery','الإجمالي مع التوصيل'):t('Sample total incl. setup','تقدير شامل التجهيز');
+      form.elements.details.placeholder=firstGift?t('Add your delivery area so we can confirm the fee.','أضف منطقتك لنحدد رسوم التوصيل.'):'';
       const markup=result?DukaanOffers.summary(result,rows,true,email):'';
       if(markup!==deals._markup){deals.innerHTML=markup;deals._markup=markup;}
       const shortage=[...stocks.values()].find(shopChainStockExceeded);

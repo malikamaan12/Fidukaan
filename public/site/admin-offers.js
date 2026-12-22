@@ -21,7 +21,7 @@ const OfferManager=(()=>{
   const quantity=()=>[{at:3,bps:1000},{at:5,bps:1500},{at:10,bps:2500}];
   const presets=[
     {name:['Spend more, save more','وفّر أكثر مع كل طلب'],method:'spend',tiers:levels(),setup:true},
-    {name:['First order free. Just pay delivery.','أول طلب مجانًا. ادفع التوصيل فقط.'],method:'delivery',audience:'first',once:true,placement:'both'},
+    {name:['First print free','أول قطعة مجانًا'],method:'delivery',target:'sku',audience:'first',once:true,placement:'both'},
     {name:['Buy one, get the next 50% off','اشترِ قطعة واحصل على الثانية بنصف السعر'],method:'bundle',value:5000},
     {name:['Buy more, pay less','اشترِ أكثر وادفع أقل'],method:'volume',tiers:quantity()},
     {name:['Register for 10% off','سجّل واحصل على خصم ١٠٪'],audience:'member',placement:'both',once:true},
@@ -53,8 +53,10 @@ const OfferManager=(()=>{
         <div data-tiers>${(rule.tiers||(volume?quantity():levels())).map(s=>stepInput(s,volume)).join('')}</div>
         ${btn('tier',t('+ Add tier','+ إضافة مستوى'))}`;
     }
-    if(m==='delivery')return `<p>${t('Covers products, setup and packing on one verified first order. Only delivery is charged. A blank or zero maximum allows orders of any value.','يشمل المنتجات والتجهيز والتغليف لأول طلب موثّق. يدفع العميل التوصيل فقط. اترك الحد فارغًا أو صفرًا للسماح بأي قيمة.')}</p>
-      <div class="om-grid">${moneyInput('delivery',rule.delivery,t('Delivery fee (QAR)','رسوم التوصيل (ر.ق.)'),true)}
+    if(m==='delivery')return `<div data-gift-zones><p>${t('Select products below. One piece and its setup are free. The highest eligible value wins. Staff confirm distance on the quote. Beyond the second band, quote delivery manually.','حدّد المنتجات أدناه. القطعة الأعلى قيمة مع تجهيزها مجانًا. يؤكّد الفريق المسافة عند التسعير ويحدّد رسومًا خاصة بعد النطاق الثاني.')}</p>
+      ${(rule.zones||[{km:5,fee:3000},{km:20,fee:5000}]).map((z,i)=>`<div class="om-grid">${numberInput('km'+i,z.km,t('Up to (km)','حتى (كم)'))}${moneyInput('fee'+i,z.fee,t('Delivery (QAR)','التوصيل (ر.ق.)'),true)}</div>`).join('')}</div>
+      <div data-whole><p>${t('The entire bag including setup and packing is free. Leave the maximum blank for no limit.','كامل السلّة والتجهيز والتغليف مجانًا. اترك الحد فارغًا للسماح بأي قيمة.')}</p>
+      ${moneyInput('delivery',rule.delivery,t('Delivery fee (QAR)','رسوم التوصيل (ر.ق.)'),true)}</div><div class="om-grid">
       ${moneyInput('maxOrder',rule.maxOrder,t('Maximum eligible bag (QAR)','أقصى قيمة للسلّة (ر.ق.)'))}</div>`;
     if(m==='fixed')return moneyInput('amount',rule.value,t('Saving (QAR)','الخصم (ر.ق.)'),true);
     const percent=`<label>${t('Discount %','الخصم ٪')}<input name="percent" type="number" value="${rule.value/100}" step=".01" min=".01" max="100" required></label>`;
@@ -157,7 +159,7 @@ const OfferManager=(()=>{
         </fieldset>
         <fieldset><legend>${t('Schedule & display','المواعيد والظهور')}</legend>
           <label>${t('Show on the storefront','الظهور في المتجر')}<select name="placement">${options(placements,rule.placement)}</select></label>
-          <p>${t('Popup once per tab on the home or shop page. Leave dates empty for an ongoing promotion. All times use Doha time (UTC+3).','تظهر النافذة مرة في كل علامة تبويب على الرئيسية أو المتجر. اترك التواريخ فارغة لعرض مستمر. التوقيت للدوحة (UTC+3).')}</p>
+          <p>${t('Popups appear once per tab. Selected gifts open on the homepage only. Leave dates empty for an ongoing promotion. Times use Doha time (UTC+3).','تظهر النافذة مرة في كل علامة تبويب. هدايا المنتجات المحددة تظهر على الرئيسية فقط. اترك التواريخ فارغة لعرض مستمر. التوقيت للدوحة (UTC+3).')}</p>
           <div class="om-grid"><label>${t('Start','البداية')}<input dir="ltr" type="datetime-local" name="from" value="${dateInput(rule.from)}"></label><label>${t('End','النهاية')}<input dir="ltr" type="datetime-local" name="until" value="${dateInput(rule.until)}"></label></div>
           <div class="om-days">${weekdays.map((d,i)=>check('day'+i,shopPair(d),rule.days.includes(i))).join('')}</div>
           <div class="om-grid"><label>${t('Daily start','البداية اليومية')}<input dir="ltr" name="start" type="time" value="${clockInput(rule.start)}"></label><label>${t('Daily end','النهاية اليومية')}<input dir="ltr" name="end" type="time" value="${clockInput(rule.end)}"></label></div>
@@ -178,6 +180,8 @@ const OfferManager=(()=>{
         const list=target==='collection'?Object.entries(Q.shopGroups).map(([key,pair])=>[key,shopPair(pair)]):
           shopListings().map(p=>[p.sku.toLowerCase(),shopPair(p.name)+' · '+p.sku]);
         for(const k of keys)if(!list.some(([key])=>key===k))list.push([k,k]);
+        const order=new Map(keys.map((k,i)=>[k,i]));
+        list.sort(([a],[b])=>(order.get(a)??keys.length)-(order.get(b)??keys.length));
         $('[data-products]').innerHTML=target==='all'?'':`<input type="search" data-find placeholder="${t('Filter by name or SKU','ابحث بالاسم أو الرمز')}" aria-label="${t('Find products','ابحث عن منتج')}"><div class="om-products">${list.map(([key,text])=>`<label class="om-check"><input type="checkbox" name="applies" value="${esc(key)}" ${keys.includes(key)?'checked':''}>${esc(text)}</label>`).join('')}</div>`;
       }
       function toggle(){
@@ -188,7 +192,15 @@ const OfferManager=(()=>{
         $('[data-refer]').hidden=a!=='referrer';
         el('referralGoal').disabled=a!=='referrer';
         el('placement').disabled=!!el('code').value.trim();
-        $('[data-target]').hidden=free;$('[data-bounds]').hidden=free;
+        el('target').querySelector('[value="collection"]').disabled=free;
+        if(free){
+          const gift=el('target').value==='sku';
+          for(const [selector,show] of [['[data-gift-zones]',gift],['[data-whole]',!gift]]){
+            $(selector).hidden=!show;
+            $(selector).querySelectorAll('input').forEach(input=>input.disabled=!show);
+          }
+        }
+        $('[data-bounds]').hidden=free;
         $('[data-setup]').hidden=free||['volume','bundle'].includes(method());
         $('[data-once]').hidden=['first','all','affiliate'].includes(a);
         $('[data-eligibility]').textContent=({
@@ -202,13 +214,14 @@ const OfferManager=(()=>{
       function collect(){
         const time=k=>{const s=el(k).value;return s?Number(s.slice(0,2))*60+Number(s.slice(3)):null;};
         const date=k=>el(k).value?Date.parse(el(k).value+'+03:00'):0;
-        const m=method(),free=m==='delivery',a=el('audience').value;
+        const m=method(),free=m==='delivery',a=el('audience').value,gift=free&&el('target').value==='sku';
         return {name:[el('en').value.trim(),el('ar').value.trim()],method:m,audience:a,placement:el('placement').value,
-          code:el('code').value.trim().toUpperCase(),target:free?'all':el('target').value,keys:[...form.querySelectorAll('[name=applies]:checked')].map(c=>c.value),
+          code:el('code').value.trim().toUpperCase(),target:el('target').value,keys:[...form.querySelectorAll('[name=applies]:checked')].map(c=>c.value),
           from:date('from'),until:date('until'),days:weekdays.flatMap((d,i)=>el('day'+i).checked?[i]:[]),start:time('start'),end:time('end'),
           minimum:free?0:minor('minimum'),cap:free?0:minor('cap'),limit:Number(el('limit').value),setup:el('setup').checked,once:a==='first'||(!['all','affiliate'].includes(a)&&el('once').checked),
           maxOrder:free?minor('maxOrder'):0,referralGoal:a==='referrer'?Number(el('referralGoal').value):1,referralEvent:el('referralEvent').value,
-          value:el('percent')?minor('percent'):el('amount')?minor('amount'):0,delivery:free?minor('delivery'):0,
+          value:el('percent')?minor('percent'):el('amount')?minor('amount'):0,delivery:free&&!gift?minor('delivery'):0,
+          zones:gift?[0,1].map(i=>({km:Number(el('km'+i).value),fee:minor('fee'+i)})):undefined,
           buy:Number(el('buy')?.value),get:Number(el('get')?.value),mix:el('mix')?.checked,repeat:el('repeat')?.checked,
           tiers:[...form.querySelectorAll('.om-step')].map(row=>({at:Math.round(Number(row.querySelector('[name=threshold]').value)*(m==='volume'?1:100)),bps:Math.round(Number(row.querySelector('[name=discount]').value)*100)}))};
       }
@@ -217,7 +230,8 @@ const OfferManager=(()=>{
         if(!v.days.length||(v.start===null)!==(v.end===null)||(v.start!==null&&v.start===v.end)||v.until&&v.from>=v.until)return t('Check dates, weekdays and daily hours.','راجع التواريخ والأيام والساعات اليومية.');
         if(v.target!=='all'&&(!v.keys.length||v.keys.length>100))return t('Choose 1–100 eligible products or collections.','حدد من ١ إلى ١٠٠ منتج أو مجموعة.');
         if(v.code&&!/^[A-Z0-9_-]{3,24}$/.test(v.code))return t('Check the private code.','تحقق من الرمز الخاص.');
-        if(v.method==='delivery'&&!v.delivery)return t('Set the delivery fee.','حدّد رسوم التوصيل.');
+        if(v.zones&&!Q.cleanOffer(v))return t('Check both distances and delivery fees. Use increasing distances and positive fees.','راجع المسافات المتزايدة ورسوم التوصيل الموجبة.');
+        if(v.method==='delivery'&&!v.zones&&!v.delivery)return t('Set the delivery fee.','حدّد رسوم التوصيل.');
         if(!Q.cleanOffer(v))return v.tiers.length?t('Thresholds and discounts must increase at each step.','يجب أن تزيد المبالغ والنسب في كل مستوى.'):messages.rule;
         return '';
       }
@@ -227,10 +241,11 @@ const OfferManager=(()=>{
         $('[data-preview]').innerHTML=`<h3>${esc(shopPair(v.name)||t('Your offer','عرضك'))}</h3><p>${error?esc(error):esc(DukaanOffers.description(o))}</p>`;
         if(error){$('[data-cost]').textContent='—';return;}
         const rows=[{product:{sku:'test'},quantity:Number(el('qty').value),unit:minor('unit'),setup:0}];
-        const result=Q.priceOffers([{...o,id:'test',target:'all'}],rows,0,true);
+        const result=Q.priceOffers([{...o,id:'test',target:o.zones?'sku':'all',keys:['test']}],rows,0,true);
         const state=Q.offerState({...o,state:'live',uses:rule.uses||0},now());
         $('[data-preview]').insertAdjacentHTML('beforeend',`<small>${shopPair(audiences[o.audience])} · ${shopPair(states[state])} · ${o.code?t('Code','رمز'):shopPair(placements[o.placement])}</small>`);
         $('[data-cost]').innerHTML=`<s>${cash(result.subtotal)}</s> <strong>${cash(result.total)}</strong><br>${t('Discount','الخصم')} · ${cash(result.promotion?.saving||0)}${o.delivery?' + '+t('Delivery ','التوصيل ')+cash(o.delivery):''}`;
+        if(o.zones)$('[data-cost]').insertAdjacentHTML('beforeend',`<br>${t('Before delivery','قبل التوصيل')} · ${o.keys.length} ${t('selected','محدد')}`);
       }
       products(rule.keys);
       form.oninput=e=>{
@@ -242,7 +257,10 @@ const OfferManager=(()=>{
         preview();
       };
       form.onchange=e=>{
-        if(e.target===el('method'))$('[data-method]').innerHTML=fields({...defaults,method:method()});
+        if(e.target===el('method')){
+          $('[data-method]').innerHTML=fields({...defaults,method:method()});
+          if(method()==='delivery'&&el('target').value!=='sku'){el('target').value='sku';products();}
+        }
         if(e.target===el('target'))products();
         preview();
       };

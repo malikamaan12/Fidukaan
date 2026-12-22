@@ -286,9 +286,9 @@ const shopCount=(v,max=10000)=>/^\d+$/.test(shopDigits(v))&&Number(shopDigits(v)
 function shopOption(options,current){return Object.entries(options).map(([k,v])=>`<option value="${esc(k)}" ${k===current?'selected':''}>${esc(shopPair(v))}</option>`).join('');}
 
 async function refreshShopBadge(){
-  const badge=document.querySelector('[data-shop-badge]');if(!badge)return;
+  const badges=document.querySelectorAll('[data-shop-badge]');if(!badges.length)return;
   try{const bag=await getShopBag(),n=bag.lines.reduce((total,line)=>total+line.quantity,0);
-    if(badge.isConnected)badge.textContent=n?' ('+shopNumber(n)+')':'';}catch{}
+    for(const badge of badges)if(badge.isConnected)badge.textContent=n?(badge.closest('.quick-nav')?shopNumber(n):' ('+shopNumber(n)+')'):'';}catch{}
 }
 window.addEventListener('dukaan-bag',refreshShopBadge);
 window.addEventListener('focus',refreshShopBadge);

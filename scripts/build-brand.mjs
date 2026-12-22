@@ -81,7 +81,7 @@ const primary=master(ink);
 // Use the supplied lettering as an SVG mask so the site's actual background
 // shows through, including the counters in the Latin and Arabic characters.
 const avatar = await readFile(new URL('./dukaan-social.png',import.meta.url));
-async function webMark(width,height,tab=false) {
+async function webMark(width,height) {
   const size=Math.round(width*1.24);
   const png=await sharp(avatar).resize(size).png({palette:true,colours:64,dither:0,compressionLevel:9}).toBuffer();
   // The wordmark is optically centred 2% below the middle of the square avatar.
@@ -91,11 +91,16 @@ async function webMark(width,height,tab=false) {
   </filter><mask id="letters">
     <image x="${x}" y="${y}" width="${size}" height="${size}" filter="url(#ink)" href="data:image/png;base64,${png.toString('base64')}"/>
   </mask></defs>`;
-  const theme=tab?'<style>@media(prefers-color-scheme:dark){rect{fill:#fefa01}}</style>':'';
-  return svg(width,height,name,mask+theme+'<rect width="100%" height="100%" fill="#0102fd" mask="url(#letters)"/>');
+  return svg(width,height,name,mask+'<rect width="100%" height="100%" fill="#0102fd" mask="url(#letters)"/>');
 }
 const header=await webMark(472,286);
-const icon=await webMark(192,192,true);
+// Use the single D with a paw cutout at tab scale. Keep the mark inside
+// the safe circle on launchers that apply their own icon mask.
+const badge=(radius,scale)=>svg(192,192,name,
+  `<rect width="192" height="192" rx="${radius}" fill="#ffeb27"/>`+
+  group(96-scale*42,96-scale*44.5,scale,initial('#1015df')));
+const icon=badge(42,1.54);
+const launcher=badge(0,1.24);
 const field=await webMark(512,512);
 const assets={
   'dukaan-symbol.svg':emblem(ink),'dukaan-symbol-reverse.svg':emblem(lime),'dukaan-symbol-one-ink.svg':emblem('#000000'),
@@ -110,7 +115,11 @@ async function png(art,w,name){
   await sharp(Buffer.from(art)).resize({width:w}).png().toFile(fileURLToPath(new URL(name,folder)));
 }
 await png(primary,1800,'dukaan-logo.png');
-await png(icon,180,'dukaan-touch.png');
+await png(launcher,180,'dukaan-touch.png');
+await png(icon,32,'dukaan-tab.png');
+await png(icon,192,'dukaan-app-192.png');
+await png(icon,512,'dukaan-app-512.png');
+await png(launcher,512,'dukaan-maskable.png');
 await sharp(Buffer.from(field)).resize(1600,1566,{fit:'cover'}).png({palette:true}).toFile(fileURLToPath(new URL('../dukaan-brand.png',folder)));
 // ICO directories can point to PNG-encoded bitmaps at native tab sizes.
 const iconSizes=[16,32,48];
@@ -130,7 +139,7 @@ for (const [index,bitmap] of bitmaps.entries()) {
 }
 const favicon=Buffer.concat([directory,...bitmaps]);
 await writeFile(new URL('../public/favicon.ico',import.meta.url),favicon);
-const files=[...Object.keys(assets),'dukaan-logo.png','dukaan-touch.png'];
+const files=[...Object.keys(assets),'dukaan-logo.png','dukaan-touch.png','dukaan-tab.png','dukaan-app-192.png','dukaan-app-512.png','dukaan-maskable.png'];
 const entries=await Promise.all(files.map(async name=>[name,await readFile(new URL(name,folder))]));
 entries.push(['favicon.ico',favicon]);
 await writeFile(new URL('dukaan-logo-kit.zip',folder),zipSync(Object.fromEntries(entries),{level:6,mtime:new Date(2000,0,1)}));
@@ -143,12 +152,12 @@ const revisions = new Map(entries.map(([name, bytes]) => [
 const placements = [
   'public/site/index.html', 'public/site/quote.html', 'public/site/print-status.html',
   'public/site/studio-layout.js', 'public/site/editorial-home.js', 'public/site/gift-packing-ui.js',
-  'experience/packed-packaging.js', 'app/p/[sku]/route.ts', 'app/layout.tsx', 'lib/shop-index.ts',
+  'experience/packed-packaging.js', 'app/p/[sku]/route.ts', 'app/layout.tsx', 'lib/shop-index.ts','public/dukaan.webmanifest',
 ];
 for (const path of placements) {
   const url = new URL('../' + path, import.meta.url);
   const current = await readFile(url, 'utf8');
-  const updated = current.replace(/(dukaan-[a-z-]+\.(?:svg|png)|favicon\.ico)(?:\?v=[a-f0-9]+)?/g, (original, file) =>
+  const updated = current.replace(/(dukaan-[a-z0-9-]+\.(?:svg|png)|favicon\.ico)(?:\?v=[a-f0-9]+)?/g, (original, file) =>
     revisions.has(file) ? file+'?v='+revisions.get(file) : original);
   if (updated !== current) await writeFile(url, updated);
 }

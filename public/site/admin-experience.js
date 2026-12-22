@@ -111,11 +111,33 @@ const form=root.querySelector('#quote-form'),container=root.querySelector('#quot
 function updateTotal(){let sub=[...container.querySelectorAll('.quote-row')].reduce((n,row)=>n+lineMinor({quantity:Number(row.querySelector('.qty').value)||0,price:Number(row.querySelector('.price').value)||0}),0),d=Math.round((Number(delivery.value)||0)*100);root.querySelector('#quote-subtotal').textContent=money(sub)+' QAR';root.querySelector('#quote-total').textContent=money(sub+d)+' QAR';container.querySelectorAll('.quote-row').forEach(row=>row.querySelector('.line-total').textContent=money(lineMinor({quantity:Number(row.querySelector('.qty').value)||0,price:Number(row.querySelector('.price').value)||0})||0)+' QAR')}
 const necklaceEditor=bindQuotedNecklaces(container,chainDesigns,updateTotal);
 const campaignCredit=template?.brief?.scope?.promotion;
+let distance;
+const metres=()=>distance?.value?Math.round(distance.valueAsNumber*1000):null;
+function applyDistance(custom=''){
+  if(!distance)return;
+  const price=ServiceQuotes.giftDelivery(campaignCredit,metres());
+  delivery.readOnly=price!==null;
+  delivery.placeholder=price===null?studioText('Custom fee','رسوم مخصصة'):'';
+  delivery.value=price===null?custom:price===undefined?'':money(price);
+  updateTotal();
+}
 if(campaignCredit){
   const note=document.createElement('p');note.className='admin-reward-note';
   note.textContent=shopPair(campaignCredit.name)+' · '+studioText('Saved discount','الخصم المحفوظ')+' '+shopMoney(campaignCredit.saving/100);
   container.before(note);
-  if(campaignCredit.method==='delivery'){
+  if(campaignCredit.giftSku){
+    const [near,far]=campaignCredit.zones;
+    note.textContent+=' · '+campaignCredit.giftSku+' · '+studioText('Delivery by distance from the studio','التوصيل حسب المسافة من الاستوديو')+
+      ' · ≤ '+near.km+' km / '+shopMoney(near.fee/100)+' · ≤ '+far.km+' km / '+shopMoney(far.fee/100)+
+      ' · '+studioText('Further away, enter a custom fee','للمسافات الأبعد، أدخل رسومًا مخصصة');
+    const label=document.createElement('label');
+    label.textContent=studioText('Delivery distance (km)','مسافة التوصيل (كم)');
+    distance=document.createElement('input');
+    Object.assign(distance,{type:'number',min:'0',max:'1000',step:'0.001',required:true,placeholder:'km'});
+    label.append(distance);note.after(label);
+    delivery.min='0.01';delivery.required=true;
+    distance.oninput=()=>applyDistance();
+  }else if(campaignCredit.method==='delivery'){
     delivery.defaultValue=money(campaignCredit.delivery);delivery.readOnly=true;
     note.textContent+=' · '+studioText('Delivery only','التوصيل فقط')+' '+shopMoney(campaignCredit.delivery/100);
   }
@@ -145,7 +167,7 @@ function resetQuote(){
     template.items.forEach((item,i)=>addItem({description:item.labels[quoteLanguage.value],quantity:item.quantity,price:item.price,necklaceRef:chainTemplateRefs[i]}));
   } else addItem();
   necklaceEditor.restore(chainDesigns);
-  quoteStatus.textContent='';updateTotal();
+  quoteStatus.textContent='';applyDistance();updateTotal();
 }
 quoteLanguage.addEventListener('change',()=>{
   if (!template) return;
@@ -163,13 +185,14 @@ form.onsubmit=async ev=>{
   })).filter(item=>!item.necklaceRef||item.quantity!==0);
   if(!items.length){quoteStatus.textContent=a.quoteError;return;}
   const payload={action:'quote',id,items,terms:form.elements.namedItem('terms').value,language:form.elements.namedItem('language').value,
+    ...(distance?{deliveryDistanceM:metres()}:{}),
     validUntil:form.elements.namedItem('validUntil').value,deliveryMinor:Math.round(Number(delivery.value)*100),revisionOf,
     ...(chainDesigns.length?{necklaceQuantities:necklaceEditor.counts()}:{})};
   try{
     const r=await fetch('/api/admin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
     if(!r.ok){
       const error=await r.json().catch(()=>null);
-      if(error?.code==='offer_mismatch'){quoteStatus.textContent=studioText('Keep the saved discount and check the subtotal. A free order must total its delivery fee.','حافظ على الخصم المحفوظ وتحقق من المجموع. يجب أن تساوي قيمة الطلب المجاني رسوم التوصيل.');return;}
+      if(error?.code==='offer_mismatch'){quoteStatus.textContent=studioText('Keep the saved discount and check the original subtotal and delivery charge.','حافظ على الخصم المحفوظ وتحقق من المجموع الأصلي ورسوم التوصيل.');return;}
       if(error?.code==='artwork_erased'){quoteStatus.textContent=quoteDecisionMessage(error.code);return;}
       if(error?.reason==='necklace_quantities'){quoteStatus.textContent=studioText('Confirm the number of necklaces offered for each design.','حدّد عدد القلائد لكل تصميم في العرض.');return;}
       throw Error();
@@ -194,6 +217,7 @@ root.querySelectorAll('[data-revise]').forEach(button=>button.onclick=()=>{
   if (fresh) {validity.value='';validity.min=ServiceQuotes.qatarDate();}
   else {validity.removeAttribute('min');validity.value=q.valid_until||'';}
   delivery.value=money(v.delivery);form.elements.terms.value=q.terms||'';updateTotal();
+  if(distance){distance.value=q.delivery_distance_m==null?'':String(q.delivery_distance_m/1000);applyDistance(money(v.delivery));}
   form.scrollIntoView({behavior:'smooth',block:'start'});
 });
 root.querySelectorAll('[data-print]').forEach(button=>button.onclick=()=>{let q=quotes.find(x=>x.id===button.dataset.print);if(q)printQuote(q,e,template?.brief)});root.querySelectorAll('[data-status-save]').forEach(button=>{

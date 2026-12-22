@@ -102,7 +102,7 @@ export async function priceSubmission(db:D1Database,request:Request,data:FormDat
   const rule=offers.find(o=>o.id===promotion?.id);
   const stamp=data.get('offerStamp');
   // A guest must never receive another customer's benefit, nor silently lose a displayed deal.
-  if((stamp!==null&&stamp!==promotionStamp(promotion))||(stamp===null&&promotion?.delivery))return null;
+  if((stamp!==null&&stamp!==promotionStamp(promotion))||(stamp===null&&promotion?.method==='delivery'))return null;
   const args:(string|number)[]=[];
   let guard='';
   if(rule){

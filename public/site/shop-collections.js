@@ -51,8 +51,8 @@ const collectionEditions = {
   print: {
     image: 'shop-media/edition-02/modular-desk-trays.webp',
     alt: ['Modular sculptural desk tray set', 'طقم صوانٍ مكتبية منحوتة قابلة للترتيب'],
-    description: ['Discover sculptural desk pieces, organisers, keepsakes and character designs. Choose your colours, dimensions and finish, or upload a model in the 3D builder.', 'اكتشف قطع المكتب الفنية والمنظّمات والتذكارات وتصاميم الشخصيات. اختر الألوان والأبعاد والتشطيب أو ارفع نموذجاً في المصمّم ثلاثي الأبعاد.'],
-    studio: '#/service/3d-printing/model', link: ['Open the 3D builder','افتح المصمّم ثلاثي الأبعاد']
+    description: ['Lighting, desk pieces and gifts. Pick your colour and finish.', 'إضاءة وقطع مكتبية وهدايا. اختر اللون والتشطيب.'],
+    studio: '#/service/3d-printing/model/upload', link: ['Upload a model','ارفع نموذجك']
   },
   gifts: {
     image: 'shop-media/edition-08/workday-welcome-gift-box.webp',

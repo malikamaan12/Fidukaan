@@ -9,7 +9,7 @@ import {validSku} from '../../../lib/shop-product';
 
 const escape=(value:string)=>value.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]!);
 const headers={'Content-Type':'text/html; charset=utf-8','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'};
-const style='<link rel="icon" type="image/x-icon" sizes="16x16 32x32 48x48" href="/favicon.ico?v=b20af550147b"><link rel="icon" type="image/svg+xml" sizes="any" href="/site/brand/dukaan-icon.svg?v=afcc3fbb02ee"><link rel="apple-touch-icon" sizes="180x180" href="/site/brand/dukaan-touch.png?v=8b5d7ca2a80a"><link rel="stylesheet" href="/site/review-pages.css">';
+const style='<link rel="icon" type="image/x-icon" sizes="16x16 32x32 48x48" href="/favicon.ico?v=f574f2dc3b89"><link rel="icon" type="image/svg+xml" sizes="any" href="/site/brand/dukaan-icon.svg?v=92745c5ae377"><link rel="apple-touch-icon" sizes="180x180" href="/site/brand/dukaan-touch.png?v=09f525a3d0c3"><link rel="stylesheet" href="/site/review-pages.css">';
 
 export async function GET(request:Request,{params}:{params:Promise<{sku:string}>}) {
   const {sku}=await params, url=new URL(request.url);

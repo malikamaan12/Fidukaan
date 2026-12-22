@@ -139,6 +139,7 @@ function renderComingSoon({name,product,group,service}) {
         <a class="shop-inline" href="#/help">${tr('Contact the studio','تواصل مع الاستوديو')}</a>
       </div></section></div></main>`;
   document.getElementById('language').onclick=toggleStudioLanguage;
+  DukaanStorefront.mount('shop',group);
   window.scrollTo({top:0,behavior:'instant'});
 }
 
@@ -173,6 +174,7 @@ render=function() {
     app.innerHTML=studioAccess.page(page,quoteItem);
     document.title=app.querySelector('h1').textContent+' | '+studioText('Dukaan Qatar','دكان قطر');
     document.getElementById('language').onclick=toggleStudioLanguage;studioAccess.bindQuestion(quoteItem);
+    DukaanStorefront.mount(page,id,slug);
     if(page==='help')bindStudioSocialSection();
     window.scrollTo({top:0,behavior:'instant'});return;
   }
@@ -212,6 +214,7 @@ render=function() {
   const metadata=document.querySelector('meta[name=description]');
   if(metadata)metadata.content=['','services','approach'].includes(page)?ServiceQuotes.printHomeDescription(lang):studioText('Design personalised gifts, name jewellery, custom decor, UV prints and 3D-printed pieces in Qatar. Request one quote for your bag.','صمّم هدايا ومجوهرات بأسماء وقطع ديكور ومطبوعات UV وقطعاً مطبوعة ثلاثية الأبعاد في قطر. اطلب عرض سعر واحداً لكل ما في سلّتك.');
   priorDetailRender();
+  DukaanStorefront.mount(page,id,slug);
   DukaanOffers.mount(page);
   if(page==='contact')bindStudioSocialSection();
   const enquiry=document.getElementById('enquiry');

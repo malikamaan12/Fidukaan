@@ -29,9 +29,14 @@ const DukaanOffers=(()=>{
   };
   const group=o=>shopPair(audience[o.audience]);
   const name=o=>esc(shopPair(o.name));
+  const giftIcon='<svg width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M4 12h16v9H4zM2.5 7.5h19V12h-19zM12 7v14M12 7.5Q2 8 5 3.5Q8 0 12 7.5Q16 0 19 3.5Q22 8 12 7.5Z"/></svg>';
+  const gift=o=>o?.method==='delivery'&&o.target==='sku';
+  const feeNote=()=>t('Delivery is confirmed on your quote before approval.','نؤكد رسوم التوصيل في عرض السعر قبل موافقتك.');
   function description(o){
     const {method:m}=o;
     const off=p=>t(pct(p)+' off','خصم '+pct(p));
+    if(gift(o))return t('One selected piece free, including setup. Just pay delivery.','قطعة واحدة من المجموعة مجانًا مع التجهيز. ادفع التوصيل فقط.')+
+      (o.maxOrder?t(' Valid on bags up to ',' للسلّات حتى ')+cash(o.maxOrder):'');
     if(m==='delivery')return t('First order free. Pay only '+cash(o.delivery)+' for delivery.','أول طلب مجانًا. ادفع فقط '+cash(o.delivery)+' للتوصيل.')+
       (o.maxOrder?t(' Valid on bags up to ',' للسلّات حتى ')+cash(o.maxOrder):'');
     if(m==='bundle')return t('Buy '+o.buy+', get '+o.get+' more at '+off(o.value),'اشترِ '+o.buy+' واحصل على '+o.get+' إضافية بخصم '+pct(o.value));
@@ -90,7 +95,7 @@ const DukaanOffers=(()=>{
       code=feed.matched?nextCode:'';remember('promo',code);
       if(!feed.member&&joinEmail&&way!=='verify')joinEmail='';
       update();
-      if(changed&&modal?.open&&way==='list'&&!modal.hasAttribute('aria-busy')){
+      if(changed&&modal?.open&&['list','gift'].includes(way)&&!modal.hasAttribute('aria-busy')){
         const typed=modal.querySelector('[name=coupon]')?.value,scroll=modal.scrollTop;
         const focused=document.activeElement===modal.querySelector('[name=coupon]');
         drawDialog();
@@ -130,22 +135,22 @@ const DukaanOffers=(()=>{
       bar.addEventListener('click',e=>{
         const b=e.target.closest('button');if(!b)return;
         if(b.dataset.step){pos+=Number(b.dataset.step);display();bar.querySelector('[data-step="'+b.dataset.step+'"]')?.focus({preventScroll:true});}
-        else open('list',b.dataset.allOffers);
+        else open(b.dataset.mode||'list',b.dataset.allOffers);
       });
     }
     pos=featured.length?(pos+featured.length)%featured.length:0;
-    const lead=featured[pos];
+    const lead=featured[pos]||deals.find(o=>gift(o)&&o.placement==='popup');
     const title=welcome?t('A friend invited you to Dukaan.','وصلتك دعوة من صديق إلى دكان.'):lead?
       name(lead):customer()?t('Your rewards','مكافآتك'):t('Special offers','عروض خاصة');
-    const content=`<button type="button" class="deal-lead" data-all-offers="${esc(lead?.id||'')}">${tag}<span>${title}</span><u>${t('View offers','اعرض العروض')}</u></button>`;
+    const content=`<button type="button" class="deal-lead" data-mode="${gift(lead)?'gift':'list'}" data-all-offers="${esc(lead?.id||'')}">${gift(lead)?giftIcon:tag}<span>${title}</span><u>${gift(lead)?t('Choose your gift','اختر هديتك'):t('View offers','اعرض العروض')}</u></button>`;
     const arrow=(step,label)=>featured.length>1?`<button type="button" data-step="${step}" aria-label="${label}">${step<0?'‹':'›'}</button>`:'';
     const html=arrow(-1,t('Previous offer','العرض السابق'))+content+arrow(1,t('Next offer','العرض التالي'));
     if(bar._label!==html){bar.innerHTML=html;bar._label=html;}
-    const pop=deals.find(o=>['popup','both'].includes(o.placement)&&!read('seen-'+o.id+'-'+o.revision));
+    const pop=deals.find(o=>['popup','both'].includes(o.placement)&&(!gift(o)||anchor.matches('.ph-bar'))&&!read('seen-'+o.id+'-'+o.revision));
     if(pop&&document.querySelector('#app .ph-bar, #app .marketplace')&&!document.querySelector('dialog[open]')&&!document.hidden&&
       !document.activeElement?.matches('input,textarea,select,[contenteditable]')){
-      for(const o of deals.filter(o=>['popup','both'].includes(o.placement)))remember('seen-'+o.id+'-'+o.revision,'yes');
-      open('list',pop.id);
+      if(!gift(pop))for(const o of deals.filter(o=>!gift(o)&&['popup','both'].includes(o.placement)))remember('seen-'+o.id+'-'+o.revision,'yes');
+      open(gift(pop)?'gift':'list',pop.id);
     }
   }
   function targetLink(o){
@@ -159,15 +164,41 @@ const DukaanOffers=(()=>{
     if(o.locked==='join')call=button('join',t('Register or sign in','سجّل أو ادخل'));
     else if(o.locked==='share')call=button('share',t('Share with a friend','شارك مع صديق'));
     else if(o.audience==='affiliate'&&!validPartner())call=`<a class="deal-action" href="#/partners">${t('Partner account','حساب الشريك')}</a>`;
+    if(gift(o))call=`<button type="button" class="deal-action" data-gift="${esc(o.id)}">${t('Choose your gift','اختر هديتك')}</button>`;
     const detail=esc(description(o));
     return `<article class="deal-ticket"><small>${group(o)}</small><h3>${name(o)}</h3>${name(o).toLowerCase().includes(detail.toLowerCase())?'':`<strong>${detail}</strong>`}
       <p>${conditions(o)}</p>${call}</article>`;
+  }
+  function drawGift(o,message){
+    remember('seen-'+o.id+'-'+o.revision,'yes');
+    const items=o.keys.map(shopListing).filter(p=>p&&Q.offerMatches(o,p));
+    const registered=!o.locked;
+    const choice=items.map(p=>`<a href="#/shop/${encodeURIComponent(p.sku)}" class="first-choice">
+      <img ${shopPhotoAttrs(p,shopListingImage(p),'150px')} alt="" width="240" height="228">
+      <span>${esc(shopPair(p.name))}</span></a>`).join('');
+    modal.innerHTML=`<section class="first-panel">
+      <div class="first-top"><span>${giftIcon}${name(o)}</span>${button('close','×','plain')}</div>
+      <div class="deal-feedback" role="status">${esc(message)}</div>
+      <h2 id="deal-heading">${registered?t('Choose your free print.','اختر قطعتك المجانية.'):t('Register and get your<br>first order <em>free.</em>','سجّل واحصل على<br>أول طلب <em>مجانًا.</em>')}</h2>
+      <p>${t('Pick one piece below. <b>Just pay delivery.</b>','اختر قطعة واحدة أدناه. <b>ادفع التوصيل فقط.</b>')}</p>
+      <div class="first-choices">${choice}</div>
+      ${registered?'':button('join',t('Register or sign in','سجّل أو ادخل'),'first-register')}
+      ${button('close',t('Keep exploring','واصل التصفّح'),'first-explore')}
+      <small>${t('One gift on your first order after email verification. Setup included. Extra items are charged separately.','هدية واحدة في طلبك الأول بعد توثيق بريدك. التجهيز مشمول والإضافات برسوم.')}
+      ${o.maxOrder?t(' Bag limit ',' الحد الأقصى للسلّة ')+cash(o.maxOrder)+'. ':''}${feeNote()}</small>
+      <button class="first-more" type="button" data-do="list">${t('Offer details & account','تفاصيل العرض والحساب')}</button></section>`;
+    modal.querySelector('[data-do=close]').ariaLabel=t('Close offer','أغلق العرض');
+    modal.scrollTop=0;
   }
   function drawDialog(message=''){
     if(!modal?.open)return;
     const m=customer(),offers=visible().filter(o=>o.placement!=='quiet'||o.coupon||['#/shop/bag','#/shop/build-a-box'].includes(location.hash));
     const first=offers.findIndex(o=>o.id===selected);
     if(first>0)offers.unshift(...offers.splice(first,1));
+    const showGift=way==='gift'&&first!==-1&&gift(offers[0]);
+    modal.classList.toggle('first-dialog',showGift);
+    if(showGift){drawGift(offers[0],message);return;}
+    if(way==='gift')way='list';
     const list=way==='list',enter=way==='verify';
     const heading=list?t('Your offers','عروضك'):enter?t('Check your email','تحقّق من بريدك'):t('Unlock your discount','فعّل خصمك');
     const welcome=read('invite')&&!m;
@@ -187,7 +218,7 @@ const DukaanOffers=(()=>{
        ${enter?'<input name="pin" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" required dir="ltr">':
         `<input type="email" name="email" dir="ltr" required maxlength="254" autocomplete="email" value="${esc(joinEmail||document.querySelector('.bag-checkout [name=email]')?.value||'')}">`}</label>
        <button class="deal-action">${enter?t('Verify email','تأكيد البريد'):t('Send my code','أرسل الرمز')}</button>
-       ${button(enter?'join':'list',enter?t('Change email or resend','تغيير البريد أو إعادة الإرسال'):t('Back','رجوع'),'plain')}
+       ${button(enter?'join':first!==-1&&gift(offers[0])?'gift':'list',enter?t('Change email or resend','تغيير البريد أو إعادة الإرسال'):t('Back','رجوع'),'plain')}
        <p>${studioAccess.privacy()}</p></form>`;
     modal.innerHTML=`<div class="deal-inner"><div class="deal-head">${tag}<h2 id="deal-heading">${heading}</h2>${button('close','×','plain')}</div>
       <div class="deal-feedback" role="status">${esc(message)}</div>${content}</div>`;
@@ -199,7 +230,7 @@ const DukaanOffers=(()=>{
     const info=modal.querySelector('[role=status]');
     if(!info||modal.hasAttribute('aria-busy'))return;
     if(action==='close'){modal.close();return;}
-    if(['list','join'].includes(action)){way=action;drawDialog();return;}
+    if(['list','join','gift'].includes(action)){way=action;drawDialog();return;}
     modal.setAttribute('aria-busy','true');info.textContent=t('One moment…','لحظة…');
     try{
       if(action==='share'||action==='copy'){
@@ -222,7 +253,10 @@ const DukaanOffers=(()=>{
         await api({action:'verify',challenge,code:form.elements.pin.value,invite:read('invite')});
         remember('invite','');joinEmail='';challenge='';
       }
-      way='list';await refresh();drawDialog(action==='logout'?t('Signed out.','تم تسجيل الخروج.'):t('Email verified.','تم تأكيد البريد.'));
+      const returning=action!=='logout'&&active().some(o=>o.id===selected&&gift(o));
+      way='list';await refresh();
+      if(returning&&document.querySelector('#app .ph-bar'))way='gift';
+      drawDialog(action==='logout'?t('Signed out.','تم تسجيل الخروج.'):t('Email verified.','تم تأكيد البريد.'));
     }catch(error){
       info.textContent=error.name==='AbortError'?'':({
         wait:t('Please wait before requesting another code.','انتظر قبل طلب رمز آخر.'),
@@ -239,12 +273,14 @@ const DukaanOffers=(()=>{
       document.body.append(modal);
       modal.onclick=e=>{
         if(e.target===modal||e.target.closest('a')){modal.close();return;}
+        const choice=e.target.closest('[data-gift]');
+        if(choice){open('gift',choice.dataset.gift);return;}
         const button=e.target.closest('[data-do]');if(button)dialogAction(button.dataset.do);
       };
       modal.onsubmit=e=>{e.preventDefault();dialogAction(e.target.matches('[data-coupon]')?'coupon':'member',e.target);};
     }
     way=mode;if(!modal.open)modal.showModal();drawDialog();
-    if(mode==='list')modal.querySelector('[data-do=close]').focus();
+    if(mode==='list'||mode==='gift')modal.querySelector('[data-do=close]').focus({preventScroll:true});
   }
   function preview(rows,packing=0,email=''){
     const matching=!email.trim()||email.trim().toLowerCase()===customer()?.email;
@@ -253,7 +289,7 @@ const DukaanOffers=(()=>{
   }
   function unitPrice(result,rows){
     const p=result?.promotion;
-    if(!p||p.delivery||rows.length!==1||rows[0].quantity<2)return '';
+    if(!p||p.method==='delivery'||rows.length!==1||rows[0].quantity<2)return '';
     return cash(Math.round(p.total/rows[0].quantity))+' '+t('average per piece, including setup','متوسط سعر القطعة شامل التجهيز');
   }
   function goalMarkup(result,rows,canAdd=false){
@@ -282,20 +318,24 @@ const DukaanOffers=(()=>{
     const unlock=active().filter(o=>['join','share'].includes(o.locked)).map(o=>({...o,locked:''}));
     const potential=Q.priceOffers(unlock,rows,result.packing).promotion;
     const explain=potential&&potential.total<result.total?active().find(o=>o.id===potential.id):null;
-    const exceeded=active().find(o=>!o.locked&&o.method==='delivery'&&o.maxOrder&&result.subtotal>o.maxOrder);
+    const exceeded=active().find(o=>!o.locked&&o.method==='delivery'&&o.maxOrder&&result.subtotal>o.maxOrder&&rows.some(r=>Q.offerMatches(o,r.product)));
     const mismatch=m&&email.trim()&&email.trim().toLowerCase()!==m.email;
     return `${p?`<div class="deal-savings"><div>${t('Before discount','قبل الخصم')}<bdi>${cash(p.subtotal)}</bdi></div>
       <div><span>${name(p)}</span><bdi>−${cash(p.saving)}</bdi></div>${p.delivery?`<div>${t('Delivery','التوصيل')}<bdi>${cash(p.delivery)}</bdi></div>`:''}</div>`:''}
+      ${p?.giftSku?`<div class="gift-review"><b>${t('1 free','قطعة مجانية')} · ${esc(shopPair(shopListing(p.giftSku)?.name||p.name))}</b>
+        ${p.total?t('Extra pieces and packaging are charged separately.','الإضافات والتغليف برسوم منفصلة.'):t('Just pay delivery.','ادفع التوصيل فقط.')} ${feeNote()}
+        <details><summary>${t('Delivery rates','رسوم التوصيل')}</summary>${p.zones.map(z=>`<div>${t('Up to '+z.km+' km','حتى '+z.km+' كم')} · ${cash(z.fee)}</div>`).join('')}${t('Further away · custom quote','للمسافات الأبعد · عرض سعر خاص')}</details></div>`:''}
       ${canAdd&&unitPrice(result,rows)?`<small>${unitPrice(result,rows)}</small>`:''}
       ${exceeded?`<small>${t('First order free applies to bags up to ','عرض الطلب الأول المجاني للسلّات حتى ')}${cash(exceeded.maxOrder)}</small>`:''}
       ${goalMarkup(result,rows,canAdd)}
       ${mismatch?`<small>${t('Use your verified email for member offers.','استخدم بريدك الموثّق للاستفادة من عروض الأعضاء.')}</small>`:''}
-      ${explain?`<button type="button" class="deal-text" data-rewards="${explain.audience==='referrer'?'list':'join'}" data-offer-id="${esc(explain.id)}">${name(explain)} →</button>`:''}
+      ${explain?`<button type="button" class="deal-text" data-rewards="${explain.audience==='referrer'?'list':'join'}" data-offer-id="${esc(explain.id)}">${gift(explain)?t('Register to get one piece free','سجّل لتحصل على قطعة مجانًا'):name(explain)} →</button>`:''}
       ${data.hasCodes||m||visible().length?`<button type="button" class="deal-text" data-rewards="list">${data.hasCodes?t('Offers & discount codes','العروض ورموز الخصم'):t('View offers','اعرض العروض')}</button>`:''}`.trim();
   }
   function hint(product){
     const rules=active().filter(o=>(o.placement!=='quiet'||o.coupon)&&Q.offerMatches(o,product)&&o.locked!=='invitation');
     const o=rules.find(o=>o.method==='volume'||o.method==='bundle')||rules[0];
+    if(gift(o))return `<span class="deal-hint gift-hint">${t('First print free · Just pay delivery','أول قطعة مجانًا · ادفع التوصيل فقط')}${o.locked==='join'?`<button type="button" class="deal-text" data-rewards="join" data-offer-id="${esc(o.id)}">${t('Register','سجّل')}</button>`:''}</span>`;
     return o?`<span class="deal-hint">${o.audience==='all'?'':esc(group(o))+' · '}${o.method==='bundle'||o.method==='delivery'?'':name(o)+' · '}${esc(description(o))}</span>`:'';
   }
   function update(){
@@ -313,5 +353,5 @@ const DukaanOffers=(()=>{
   document.addEventListener('click',e=>{
     const link=e.target.closest('[data-rewards]');if(link)open(link.dataset.rewards,link.dataset.offerId);
   });
-  return {mount,preview,summary,description,conditions,group,hint,goalMarkup,unitPrice,refresh,partnerChanged,customer,code:()=>code};
+  return {mount,preview,summary,description,conditions,group,hint,goalMarkup,unitPrice,refresh,partnerChanged,customer,feeNote,code:()=>code};
 })();

@@ -1,0 +1,1 @@
+ALTER TABLE `quotes` ADD `delivery_distance_m` integer;

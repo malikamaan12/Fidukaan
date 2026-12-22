@@ -309,6 +309,13 @@
       "when": 1797962602079,
       "tag": "0043_shop_offers",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "6",
+      "when": 1797967693471,
+      "tag": "0044_gift_delivery",
+      "breakpoints": true
     }
   ]
 }

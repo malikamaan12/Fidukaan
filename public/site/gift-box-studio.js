@@ -145,7 +145,7 @@ function mountGiftBox(host){
     const priced=rows.length&&!missing?DukaanOffers.preview(rows,Math.round(costs.packing*100),form.elements.email.value):null;
     offerStamp=Q.promotionStamp(priced?.promotion);
     $('[data-box-deal]').innerHTML=priced?DukaanOffers.summary(priced,rows,false,form.elements.email.value):'';
-    if(priced?.promotion)amounts[amounts.length-1]=[priced.promotion.delivery?t('Including delivery','يشمل التوصيل'):t('After discount','بعد الخصم'),priced.total/100];
+    if(priced?.promotion)amounts[amounts.length-1]=[priced.promotion.giftSku?t('Before delivery','قبل التوصيل'):priced.promotion.delivery?t('Including delivery','يشمل التوصيل'):t('After discount','بعد الخصم'),priced.total/100];
     $('[data-box-totals]').innerHTML=amounts.map(([label,value],i)=>`<div><dt>${esc(label)}</dt><dd><bdi ${i===amounts.length-1?'data-box-total':''}>${missing && (i===0 || i===amounts.length-1)?'—':shopMoney(value)}</bdi></dd></div>`).join('');
     for(const label of host.querySelectorAll('[data-pack-option]')){
       const material=label.dataset.packOption;
@@ -319,7 +319,7 @@ function mountGiftBox(host){
       receipt.innerHTML=`<img src="shop-media/box-${box.receipt.packaging}.webp" alt="" width="540" height="360"><div><h1>${box.receipt.boxes>1?t('One quote requested for '+shopNumber(box.receipt.boxes)+' gift boxes.','تم طلب عرض سعر واحد لصناديق الهدايا وعددها '+shopNumber(box.receipt.boxes)+'.'):t('Gift box quote requested.','تم طلب عرض سعر الصندوق.')}</h1><p>${t('Your enquiry reference','الرقم المرجعي لطلبك')} <bdi data-box-reference>${esc(box.receipt.id)}</bdi></p><button type="button" class="shop-btn box-main-btn" data-box-new>${t('Build another box','كوّن صندوقاً آخر')}</button> <a href="#/shop">${t('Back to the shop','العودة إلى المتجر')}</a></div>`;
       if(box.receipt.promotion){
         const p=box.receipt.promotion,info=document.createElement('p');
-        info.textContent=shopPair(p.name)+' · '+t('Saved ','وفّرت ')+shopMoney(p.saving/100)+' · '+t('Total ','المجموع ')+shopMoney(p.total/100);
+        info.textContent=shopPair(p.name)+' · '+t('Saved ','وفّرت ')+shopMoney(p.saving/100)+' · '+(p.giftSku?t('Before delivery ','قبل التوصيل '):t('Total ','المجموع '))+shopMoney(p.total/100);
         receipt.querySelector('[data-box-new]').before(info);
       }
       return;

@@ -239,6 +239,7 @@ export const enquiryArtworkErasures = sqliteTable('enquiry_artwork_erasures', {
 });
 export const quotes = sqliteTable('quotes', {
  id: text('id').primaryKey(), enquiryId: text('enquiry_id').notNull(), currency: text('currency').notNull().default('QAR'), items: text('items').notNull(), terms: text('terms').notNull().default(''), status: text('status').notNull().default('draft'), createdAt: integer('created_at').notNull(), language: text('language').notNull().default('en'), validUntil: text('valid_until').notNull().default(''), deliveryMinor: integer('delivery_minor').notNull().default(0), revisionOf: text('revision_of'),
+ deliveryDistanceM:integer('delivery_distance_m'),
  chainRequirements:text('chain_requirements'),
  printStage: text('print_stage').notNull().default('queued'), printReadyDate: text('print_ready_date').notNull().default(''),
  printUpdatedAt: integer('print_updated_at').notNull().default(0), printRevision: integer('print_revision').notNull().default(0)
