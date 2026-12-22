@@ -151,6 +151,7 @@ const originalRender=render;render=function(){releaseProductStudio();releaseProd
     const inventory=location.hash==='#/admin/inventory/report'?window.DukInventoryReport:staffChainInventory;
     if(page==='partners')app.innerHTML=partnersPage();
     else if(section==='activity')app.innerHTML=shopActivityPage();
+    else if(section==='marketing')app.innerHTML=MailDesk.page();
     else if(section==='partners')app.innerHTML=adminPartnersPage();
     else if(section==='catalogue')app.innerHTML=adminCataloguePage();
     else if(section==='offers')app.innerHTML=OfferManager.page();
@@ -162,6 +163,7 @@ const originalRender=render;render=function(){releaseProductStudio();releaseProd
       if(typeof cleanup==='function')releaseProductStudio=cleanup;
     }
     else if(section==='activity')mountShopActivity();
+    else if(section==='marketing')releaseProductStudio=MailDesk.mount();
     else if(section==='catalogue')mountAdminCatalogue();
     else if(section==='offers')releaseProductStudio=OfferManager.mount();
     else if(section==='inventory')releaseProductStudio=inventory.mount();

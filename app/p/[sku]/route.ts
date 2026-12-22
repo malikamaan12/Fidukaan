@@ -3,8 +3,10 @@ import {readAvailability} from '../../../lib/shop-availability-store';
 import {shopProductOpen} from '../../../lib/shop-availability';
 import {activeProduct,customerProduct} from '../../../lib/catalogue-store';
 import {shopListingSample} from '../../../lib/shop-bag';
-import {shopSamplePhoto} from '../../../lib/shop-catalogue';
-import {alternateShopLinks} from '../../../lib/shop-index';
+import {shopSamplePhoto,shopCardDescription} from '../../../lib/shop-catalogue';
+import {printPhotos,printMedia,shadowSku,shadowDesigns} from '../../../lib/print-media';
+import {alternateShopLinks,productShell} from '../../../lib/shop-index';
+import {structured,organization,breadcrumbs} from '../../../lib/discover';
 import {validSku} from '../../../lib/shop-product';
 
 const escape=(value:string)=>value.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]!);
@@ -29,31 +31,52 @@ export async function GET(request:Request,{params}:{params:Promise<{sku:string}>
   try{
     const p=await activeProduct(env.DB,sku);
     if(!p)return unavailable(404);
-    const index=ar?1:0, name=p.name[index], description=p.description[index], sample=shopListingSample(customerProduct(p),lang);
+    const index=ar?1:0, name=p.name[index], description=shopCardDescription(p,lang), sample=shopListingSample(customerProduct(p),lang);
     const open=shopProductOpen(p,await readAvailability(env.DB));
     const price=open&&sample?sample.unit+sample.setup:null;
     const format=new Intl.NumberFormat(ar?'ar-QA-u-nu-arab':'en-QA',{style:'currency',currency:'QAR'});
     const label=!open?'':p.clearance?t('Clearance','تصفية'):p.salePrice!==null?t('Sale','تخفيض'):'';
     const priceText=!open?t('Coming soon','قريبًا'):p.printDetails?.quoteOnly?t('Price on request','السعر عند الطلب'):price===null?t('Ask about availability','استفسر عن التوافر'):t('One piece, including setup · ','قطعة واحدة شاملة التجهيز · ')+format.format(price);
-    const title=name+' · '+t('Dukaan','دكان');
+    const title=name+' · '+t('Dukaan Qatar','دكان قطر');
     const summary=[label,priceText,description].filter(Boolean).join(' · ');
     const canonical=new URL('/p/'+encodeURIComponent(p.sku),url.origin);
     canonical.searchParams.set('lang',lang);
     const photo=shopSamplePhoto(p.template,p.image,lang);
     const image=new URL(photo?.full??p.image,new URL('/site/',url.origin)).href;
     const imageAlt=photo?.alt??name;
+    const item={...p,comingSoon:!open},origin=url.origin,absolute=(src:string)=>new URL(src,origin+'/site/').href;
+    const media=printMedia(item,lang),extras=printPhotos(item,lang);
+    const photos=[...new Set([image,...(p.gallery||[]).map(absolute),...extras.map(e=>absolute(e.src))])];
+    const graph:unknown[]=[organization(origin),breadcrumbs(origin,lang,[[name,canonical.href]])];
+    type Option={label:string[]};
+    const settings=p.printDetails as (typeof p.printDetails & {colours:Option[];materials:Option[]})|undefined;
+    if(open){
+      const product={'@type':'Product','@id':canonical.href+'#product',url:canonical.href,name,description,sku:p.sku,image:photos,
+        brand:{'@type':'Brand',name:'Dukaan'},manufacturer:{'@id':origin+'/#studio'},
+        ...(settings?{material:settings.materials.map(v=>v.label[index]),size:settings.size.join(' × ')+' mm',
+          color:settings.colours.map(v=>v.label[index]),...(p.sku===shadowSku?{additionalProperty:shadowDesigns.map(d=>({'@type':'PropertyValue',name:t('Shadow design','تصميم الظل'),value:d[index+1]}))}:{})}:{}),
+        ...(price!==null&&price>0?{offers:{'@type':'Offer',url:canonical.href,price:price.toFixed(2),priceCurrency:'QAR',
+          description:priceText,seller:{'@id':origin+'/#studio'},eligibleRegion:'QA'}}:{}),
+        ...(media?{video:{'@type':'VideoObject',name,description:t('360° studio model of ','عرض مجسم بزاوية ٣٦٠ درجة ')+name,
+          thumbnailUrl:absolute(media.poster),contentUrl:absolute(media.film),duration:'PT8S',uploadDate:'2026-12-22'}}:{})};
+      graph.push(product);
+    }
     const meta=(key:string,value:string,attribute='property')=>'<meta '+attribute+'="'+key+'" content="'+escape(value)+'">';
     const head='<title>'+escape(title)+'</title><link rel="canonical" href="'+escape(canonical.href)+'">'+alternateShopLinks(url.origin,l=>canonical.pathname+'?lang='+l)+
       meta('description',summary,'name')+meta('og:type','product')+meta('og:site_name',t('Dukaan','دكان'))+
       meta('og:title',title)+meta('og:description',summary)+meta('og:url',canonical.href)+meta('og:locale',locale)+
       meta('og:image',image)+meta('og:image:alt',imageAlt)+(price===null?'':meta('product:price:amount',price.toFixed(2))+meta('product:price:currency','QAR'))+
-      meta('twitter:card','summary_large_image','name');
+      meta('twitter:card','summary_large_image','name')+meta('robots',open?'index,follow,max-image-preview:large,max-video-preview:-1':'noindex,follow','name')+structured(graph);
     const target=shop+'/'+encodeURIComponent(p.sku);
-    const body='<article class="shared-edition"><img src="'+escape(image)+'" alt="'+escape(imageAlt)+'"><div><h1>'+escape(name)+'</h1><p>'+escape(description)+'</p>'+
+    const body='<article class="shared-edition"><img width="1000" height="1000" fetchpriority="high" src="'+escape(image)+'" alt="'+escape(name+' · '+imageAlt)+'"><div><h1>'+escape(name)+'</h1><p>'+escape(description)+'</p>'+
       (photo?'<small>'+t('AI-generated sample design','تصميم توضيحي مولّد بالذكاء الاصطناعي')+'</small>':'')+
       '<p>'+escape(label?label+' · ':'')+'<strong><bdi>'+escape(priceText)+'</bdi></strong>'+
       (p.salePrice===null||price===null?'':' <del><bdi>'+escape(format.format(price+p.unit-p.salePrice))+'</bdi></del>')+'</p>'+
-      '<a data-shared-product href="'+escape(target)+'">'+t('View product','عرض المنتج')+'</a></div></article><script src="/site/product-link.js" defer></script>';
-    return page(head,body);
+      (open&&settings?'<p>'+escape(settings.size.join(' × ')+' mm · '+settings.materials.map(v=>v.label[index]).join(' / '))+'</p>':'')+
+      (open&&p.sku===shadowSku?'<p>'+shadowDesigns.map(d=>d[index+1]).join(' · ')+'</p>':'')+
+      '<a data-shared-product href="'+escape(target)+'">'+t('View product','عرض المنتج')+'</a></div></article>'+
+      '<div class="search-gallery">'+extras.map(e=>'<img width="180" height="180" loading="lazy" src="'+escape(absolute(e.src))+'" alt="'+escape(e.alt)+'">').join('')+'</div>'+
+      '<a href="/'+lang+'/shop">'+t('Browse the shop','تصفّح المتجر')+'</a>';
+    return new Response(productShell(lang,p.sku,head+'<link rel="stylesheet" href="/site/review-pages.css">',brand+body),{headers:{...headers,'Content-Language':lang}});
   }catch{return unavailable(503);}
 }

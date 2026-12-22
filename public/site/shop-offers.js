@@ -200,9 +200,10 @@ const DukaanOffers=(()=>{
     if(showGift){drawGift(offers[0],message);return;}
     if(way==='gift')way='list';
     const list=way==='list',enter=way==='verify';
-    const heading=list?t('Your offers','عروضك'):enter?t('Check your email','تحقّق من بريدك'):t('Unlock your discount','فعّل خصمك');
+    const heading=list?t('Account & offers','الحساب والعروض'):enter?t('Check your email','تحقّق من بريدك'):t('Register or sign in','سجّل أو ادخل');
     const welcome=read('invite')&&!m;
-    const member=m?`<section class="deal-member"><bdi>${esc(m.email)}</bdi>
+    const member=m?`<section class="deal-member"><strong>${esc(m.name||'')}</strong> <bdi>${esc(m.email)}</bdi>
+      ${m.marketing==='suppressed'?'':button('newsletter',m.marketing==='subscribed'?t('Unsubscribe from news & offers','إلغاء اشتراك الأخبار والعروض'):t('Email me Dukaan news & offers','أرسلوا لي أخبار دكان وعروضه بالبريد'),'plain')}
       <p>${t('Verified friends','الأصدقاء المسجّلون')} · ${shopNumber(m.registrations)}<br>${t('Friends with approved orders','أصدقاء بطلبات معتمدة')} · ${shopNumber(m.friends)}</p>
       <input aria-label="${t('Personal invite link','رابط الدعوة الشخصي')}" value="${esc(shareURL())}" readonly dir="ltr">
       <div>${button('share',t('Share link','شارك الرابط'))}${button('copy',t('Copy link','انسخ الرابط'),'plain')}${button('logout',t('Sign out','تسجيل الخروج'),'plain')}</div></section>`:
@@ -212,12 +213,14 @@ const DukaanOffers=(()=>{
     const content=list?`${welcome?member:''}${apply}${offers.map(offerMarkup).join('')}
       <p>${t('The best eligible offer applies automatically in the quote bag. Offers don’t combine.','يُطبّق أفضل عرض مؤهل تلقائيًا في سلّة عرض السعر. لا يمكن الجمع بين العروض.')}</p>
       ${welcome?'':member}<a href="#/partners" class="deal-partners">${t('Affiliate links & partner account','روابط التسويق وحساب الشريك')}</a>`:
-      `<form data-member><p>${enter?t('Enter the eight digits we sent to ','أدخل الأرقام الثمانية المرسلة إلى ')+esc(joinEmail):
-        t('Verify your email to register or sign in. Use the same address on your order. No marketing subscription.','أكّد بريدك للتسجيل أو الدخول واستخدمه عند طلبك. لن تشترك في رسائل تسويقية.')}</p>
+      `<form data-member><p>${enter?t('Open the link in your email within 10 minutes or enter the code sent to ','افتح الرابط في بريدك خلال ١٠ دقائق أو أدخل الرمز المرسل إلى ')+esc(joinEmail):
+        t('We’ll email a private link. Already registered? Use the same email to sign in.','سنرسل لك رابطًا خاصًا. إذا كنت مسجّلًا، استخدم البريد نفسه للدخول.')}</p>
+       ${enter?'':`<label>${t('Your name','الاسم')}<input name="name" dir="auto" required autocomplete="name" maxlength="80" value="${esc(document.querySelector('.bag-checkout [name=name]')?.value||'')}"></label>`}
        <label>${enter?t('One-time code','رمز التحقق'):t('Email','البريد الإلكتروني')}
        ${enter?'<input name="pin" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" required dir="ltr">':
         `<input type="email" name="email" dir="ltr" required maxlength="254" autocomplete="email" value="${esc(joinEmail||document.querySelector('.bag-checkout [name=email]')?.value||'')}">`}</label>
-       <button class="deal-action">${enter?t('Verify email','تأكيد البريد'):t('Send my code','أرسل الرمز')}</button>
+       ${enter?'':`<label class="mail-choice"><input type="checkbox" name="newsletter"><span>${t('Email me Dukaan news, new prints and special offers. Optional. Unsubscribe anytime.','أرسلوا لي أخبار دكان ومنتجاته الجديدة وعروضه بالبريد. اختياري، ويمكنني الإلغاء في أي وقت.')}</span></label>`}
+       <button class="deal-action">${enter?t('Verify email','تأكيد البريد'):t('Email me a link','أرسلوا لي الرابط')}</button>
        ${button(enter?'join':first!==-1&&gift(offers[0])?'gift':'list',enter?t('Change email or resend','تغيير البريد أو إعادة الإرسال'):t('Back','رجوع'),'plain')}
        <p>${studioAccess.privacy()}</p></form>`;
     modal.innerHTML=`<div class="deal-inner"><div class="deal-head">${tag}<h2 id="deal-heading">${heading}</h2>${button('close','×','plain')}</div>
@@ -244,10 +247,14 @@ const DukaanOffers=(()=>{
         if(result?.matched)selected=result.offers.find(o=>o.coupon)?.id||'';
         drawDialog(value&&!result?.matched?t('This code is unavailable.','الرمز غير متاح.'):t('Your offers are updated.','حُدّثت عروضك.'));return;
       }
+      if(action==='newsletter'){
+        await api({action,enabled:customer().marketing!=='subscribed',language:lang});
+        await refresh();drawDialog(t('Email preferences saved.','حُفظت تفضيلات البريد.'));return;
+      }
       if(action==='logout')await api({action:'logout'});
       else if(way==='join'){
         joinEmail=form.elements.email.value.trim();
-        challenge=(await api({action:'join',email:joinEmail,language:lang})).challenge;
+        challenge=(await api({action:'join',email:joinEmail,name:form.elements.name.value,newsletter:form.elements.newsletter.checked,invite:read('invite'),language:lang})).challenge;
         way='verify';drawDialog();return;
       }else if(way==='verify'){
         await api({action:'verify',challenge,code:form.elements.pin.value,invite:read('invite')});
@@ -262,11 +269,13 @@ const DukaanOffers=(()=>{
         wait:t('Please wait before requesting another code.','انتظر قبل طلب رمز آخر.'),
         invalid_code:t('Incorrect or expired code. Check the digits or request another.','الرمز خاطئ أو منتهي. راجعه أو اطلب رمزًا جديدًا.'),
         email:t('Check your email address.','تحقّق من عنوان البريد.'),
+        name:t('Enter your name using letters.','اكتب اسمك بالحروف.'),
         mail_unavailable:t('We couldn’t send your code. Try again later.','تعذّر إرسال الرمز. حاول لاحقًا.')
       })[error.message]||t('Couldn’t complete that. Please try again.','تعذّر إكمال العملية. حاول مجددًا.');
     }finally{modal?.removeAttribute('aria-busy');}
   }
   function open(mode='list',offerId=''){
+    if(mode==='account')mode=customer()?'list':'join';
     selected=offerId;
     if(!modal){
       modal=document.createElement('dialog');modal.className='deal-dialog';modal.setAttribute('aria-labelledby','deal-heading');
@@ -352,6 +361,15 @@ const DukaanOffers=(()=>{
   }
   document.addEventListener('click',e=>{
     const link=e.target.closest('[data-rewards]');if(link)open(link.dataset.rewards,link.dataset.offerId);
+  });
+  window.addEventListener('focus',async()=>{
+    if(!started||!modal?.open||way!=='verify'||modal.hasAttribute('aria-busy'))return;
+    try{
+      const feed=await refresh();
+      if(feed?.member?.email===joinEmail.toLowerCase()&&way==='verify'){
+        way='list';remember('invite','');joinEmail=challenge='';drawDialog(t('Email verified.','تم تأكيد البريد.'));
+      }
+    }catch{}
   });
   return {mount,preview,summary,description,conditions,group,hint,goalMarkup,unitPrice,refresh,partnerChanged,customer,feeNote,code:()=>code};
 })();

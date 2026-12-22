@@ -1,0 +1,14 @@
+User-agent: *
+Allow: /
+Allow: /api/catalogue/photo
+Disallow: /api/admin
+Disallow: /api/quote-
+Disallow: /api/print-tracking
+Disallow: /api/unsubscribe
+Disallow: /site/confirm.html
+Disallow: /site/quote.html
+Disallow: /site/print-status.html
+Disallow: /signin-with-chatgpt
+Disallow: /signout-with-chatgpt
+
+Sitemap: https://fidukaan.com/sitemap.xml

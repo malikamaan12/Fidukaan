@@ -19,7 +19,7 @@ export function printStage(host) {
   const grid=new T.GridHelper(1,20,0x78847f,0x596765);grid.material.transparent=true;grid.material.opacity=.45;scene.add(grid);
   const pose=new T.Group();scene.add(pose);
   let geometry=new T.BufferGeometry(),object=new T.Mesh(geometry,mat);pose.add(object);
-  const outlineMaterial=new T.LineBasicMaterial({color:'#683c28',transparent:true,opacity:.53});
+  const outlineMaterial=new T.LineBasicMaterial({color:'#342721',transparent:true,opacity:.1});
   let qrPaint=false,paintedColour=null;
   let outlines,letterFaces=null,framed=[72,72,84],framingDirection=[.76,.72,1.12];
   const controls=new OrbitControls(camera,canvas);controls.enablePan=false;controls.minZoom=.4;controls.maxZoom=5;
@@ -180,7 +180,7 @@ export function printStage(host) {
   }
   function style(options){
     ({mode=mode,slice=slice,colour=colour,finish=finish}=options);
-    paintSurface();mat.roughness=finish==='painted'?.29:finish==='sanded'?.76:.58;mat.wireframe=mode==='wire';if(outlines)outlines.visible=mode==='solid';
+    paintSurface();mat.roughness=finish==='painted'?.29:finish==='sanded'?.49:.42;mat.wireframe=mode==='wire';if(outlines)outlines.visible=mode==='solid';
     canvas.hidden=mode==='section';section.hidden=mode!=='section';controls.enabled=mode!=='section';host.dataset.view=mode;invalidate();
   }
   function nudge(step){

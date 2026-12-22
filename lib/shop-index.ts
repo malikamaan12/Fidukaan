@@ -4,12 +4,23 @@ import {currentCatalogue,customerProduct} from './catalogue-store';
 import {shopCardDescription,shopGroups,shopSamplePhoto} from './shop-catalogue';
 import {shopListingSample} from './shop-bag';
 import {catalogueCollections} from './catalogue-print';
-import {printHomepage,printHomeTitle,printHomeDescription} from './print-home';
+import {printHomepage,printHomeTitle,printHomeDescription,printAnswers} from './print-home';
+import {shadowSku} from './print-media';
+import {structured,organization,breadcrumbs} from './discover';
 import shell from '../public/site/index.html?raw';
 
 export const htmlEscape=(value:string)=>value.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]!);
 export const alternateShopLinks=(origin:string,path:(locale:string)=>string)=>
-  ['en','ar'].map(locale=>'<link rel="alternate" hreflang="'+locale+'" href="'+htmlEscape(new URL(path(locale),origin).href)+'">').join('');
+  ['en','ar','x-default'].map(locale=>'<link rel="alternate" hreflang="'+locale+'" href="'+htmlEscape(new URL(path(locale==='x-default'?'en':locale),origin).href)+'">').join('');
+export function productShell(locale:string,sku:string,head:string,body:string){
+  const route='#/shop/'+encodeURIComponent(sku);
+  return shell.replace('<html lang="en">','<html lang="'+locale+'" dir="'+(locale==='ar'?'rtl':'ltr')+'">')
+    .replace('<meta charset="utf-8">','<meta charset="utf-8"><base href="/site/">')
+    .replace(/<meta name="description" content="[^"]*">/,'')
+    .replace(/<title>[^<]*<\/title>/,()=>head+'<meta name="dukaan-route" content="'+route+'"><script src="/site/catalogue-entry.js"></script>')
+    .replace('href="#main-content">Skip to main content','href="#main-content">'+(locale==='ar'?'انتقل إلى المحتوى الرئيسي':'Skip to main content'))
+    .replace('<div id="app"></div>',()=>'<div id="app"><main class="shared-piece" id="main-content" data-product-preview>'+body+'</main></div>');
+}
 export const livePieces=async(db:D1Database)=>Array.from((await currentCatalogue(db)).values()).filter(p=>p.active).map(customerProduct);
 
 export async function shopIndex(request:Request,db:D1Database|undefined,locale:string,segments:string[]){
@@ -24,7 +35,7 @@ export async function shopIndex(request:Request,db:D1Database|undefined,locale:s
   const soon=t('Coming soon','قريبًا');
   const paused=(key:string)=>!policy.enabled.includes(key);
   const title=group?groups[group][i]+(paused(group)?' · '+soon:''):section?t('The Dukaan shop','متجر دكان'):printHomeTitle(locale);
-  const description=!section?printHomeDescription(locale):group&&paused(group)?soon:t('Personalise a piece, choose its finish and request one quote from Dukaan in Qatar.','خصّص قطعتك واختر التشطيب واطلب عرض سعر واحداً من دكان في قطر.');
+  const description=!section?printHomeDescription(locale):group&&paused(group)?soon:group==='print'?t('Shop 3D-printed gifts, lamps, vases and desk accessories in Qatar. Compare sizes, finishes and prices in QAR.','تسوّق الهدايا والمصابيح والمزهريات ومستلزمات المكتب المطبوعة ثلاثية الأبعاد في قطر. قارن المقاسات والتشطيبات والأسعار بالريال القطري.'):t('Personalise a piece, choose its finish and request one quote from Dukaan in Qatar.','خصّص قطعتك واختر التشطيب واطلب عرض سعر واحداً من دكان في قطر.');
   const format=new Intl.NumberFormat(ar?'ar-QA-u-nu-arab':'en-QA',{style:'currency',currency:'QAR'});
   if(section)products.sort((a,b)=>Number(shopProductOpen(b,policy))-Number(shopProductOpen(a,policy)));
   const pieces=!section?[]:products.filter(p=>!group||catalogueCollections(p).includes(group)).map(p=>{
@@ -43,11 +54,26 @@ export async function shopIndex(request:Request,db:D1Database|undefined,locale:s
     locale, server:true, enabled:policy.enabled,
     products:products.map(p=>({...p,comingSoon:!shopProductOpen(p,policy)}))
   }):'<main class="shop-shell storefront-pages marketplace market-static" id="main-content"><header class="studio-nav"><a class="studio-wordmark" href="/'+locale+'" aria-label="'+t('Dukaan home','صفحة دكان الرئيسية')+'"><img class="dukaan-signature" width="472" height="286" src="brand/dukaan-header.svg?v=755fc97a2fc8" alt=""></a><a href="'+path(previous)+'" lang="'+previous+'">'+t('العربية','English')+'</a></header><div class="shop-wrap"><nav class="shop-filter market-categories" aria-label="'+t('Product collections','مجموعات المنتجات')+'"><a href="/'+locale+'/shop"'+(!group?' aria-current="page"':'')+'>'+t('All products','كل المنتجات')+'</a>'+nav+'</nav><h1>'+htmlEscape(title)+'</h1><p>'+description+'</p><div class="shop-grid">'+pieces.join('')+'</div></div></main>';
-  const head='<base href="/site/"><link rel="canonical" href="'+htmlEscape(origin+path(locale))+'">'+alternateShopLinks(origin,path)+
+  const url=origin+path(locale),live=products.filter(p=>shopProductOpen(p,policy)&&(!group||catalogueCollections(p).includes(group)));
+  const graph:unknown[]=[organization(origin)];
+  if(!section){
+    graph.push({'@type':'WebSite','@id':origin+'/#website',name:'Dukaan',url:origin+'/',inLanguage:['ar','en'],publisher:{'@id':origin+'/#studio'}});
+    if(!paused('print')){
+      graph.push({'@type':'Service',url,name:title,description,serviceType:'3D printing',areaServed:{'@type':'Country',name:'Qatar'},provider:{'@id':origin+'/#studio'}});
+      graph.push({'@type':'FAQPage',url,inLanguage:locale,mainEntity:printAnswers(locale,live.some(p=>p.sku===shadowSku)).map(([name,text])=>({'@type':'Question',name,acceptedAnswer:{'@type':'Answer',text}}))});
+    }
+  }else if(live.length&&(!group||!paused(group))){
+    graph.push(breadcrumbs(origin,locale,group?[[title,url]]:[]),
+      {'@type':'CollectionPage',url,inLanguage:locale,name:title,description,mainEntity:{'@type':'ItemList',numberOfItems:live.length,
+        itemListElement:live.map((p,j)=>({'@type':'ListItem',position:j+1,name:p.name[i],url:origin+'/p/'+encodeURIComponent(p.sku)+'?lang='+locale}))}});
+  }
+  const head='<base href="/site/"><link rel="canonical" href="'+htmlEscape(url)+'">'+alternateShopLinks(origin,path)+
+    structured(graph)+'<meta name="robots" content="'+(group&&paused(group)?'noindex,follow':'index,follow,max-image-preview:large,max-video-preview:-1')+'">'+
+    '<meta property="og:url" content="'+htmlEscape(url)+'"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">'+
     '<meta property="og:title" content="'+htmlEscape(title)+'"><meta property="og:description" content="'+description+'"><meta property="og:locale" content="'+(ar?'ar_QA':'en_QA')+'">'+
-    (!section&&fallback.includes('shop-media/print-hero.webp')?'<meta property="og:image" content="'+htmlEscape(origin)+'/site/shop-media/print-hero.webp">':'')+
+    '<meta property="og:image" content="'+htmlEscape(fallback.includes('shop-media/print-hero.webp')?origin+'/site/shop-media/print-hero.webp':new URL(live[0]?.image||'brand/dukaan-touch.png',origin+'/site/').href)+'">'+
     '<meta name="dukaan-route" content="#/'+segments.join('/')+'"><script src="/site/catalogue-entry.js"></script>';
-  const html=shell.replace('<html lang="en">','<html lang="'+locale+'" dir="'+(ar?'rtl':'ltr')+'">').replace('<head>','<head>'+head)
+  const html=shell.replace('<html lang="en">','<html lang="'+locale+'" dir="'+(ar?'rtl':'ltr')+'">').replace('<meta charset="utf-8">',()=>'<meta charset="utf-8">'+head)
     .replace(/<title>[^<]*<\/title>/,'<title>'+htmlEscape(title)+' | '+t('Dukaan','دكان')+'</title>')
     .replace(/<meta name="description" content="[^"]*">/,'<meta name="description" content="'+description+'">')
     .replace('href="#main-content">Skip to main content','href="'+path(locale)+'#main-content">'+t('Skip to main content','انتقل إلى المحتوى الرئيسي'))

@@ -10,6 +10,7 @@ function teamNavigation(active) {
     ['enquiries','#/admin','Enquiries','الاستفسارات'],
     ['catalogue','#/admin/catalogue','Product catalogue','كتالوج المنتجات'],
     ['offers','#/admin/offers','Offers & discounts','العروض والخصومات'],
+    ['marketing','#/admin/marketing','Email marketing','التسويق بالبريد'],
     ['inventory','#/admin/inventory','Chain inventory','مخزون السلاسل'],
     ['partners','#/admin/partners','Partner accounts','حسابات الشركاء'],
     ['activity','#/admin/activity','Shop activity','نشاط المتجر']

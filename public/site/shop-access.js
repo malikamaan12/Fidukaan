@@ -2,6 +2,7 @@ const studioAccess=(()=>{
   const loaded=new Set();
   window.dukaanShopEvent=metric=>{
     if(navigator.globalPrivacyControl||navigator.doNotTrack==='1')return;
+    if(metric==='design'||metric==='bag')window.dukaanJourney?.(metric);
     fetch('/api/shop-activity',{method:'POST',headers:{'Content-Type':'application/json'},keepalive:true,
       body:JSON.stringify({language:lang,metric})}).catch(()=>{});
   };
@@ -86,9 +87,11 @@ const studioAccess=(()=>{
       section(t('When you design','أثناء التصميم'),t('Your browser keeps your bag and saved designs on this device. Clearing site data removes local copies. Camera try-on uses your camera on this device. The studio does not receive the camera feed.','يحفظ المتصفح سلّتك وتصاميمك المحفوظة على هذا الجهاز. يؤدي مسح بيانات الموقع إلى حذف النسخ المحلية. تستخدم تجربة القلادة الكاميرا على جهازك ولا يتلقى الاستوديو بث الكاميرا.'))+
       section(t('When you send an enquiry','عند إرسال استفسار'),t('Dukaan stores your name, email, order notes, selected options and any original files you submit. The studio uses these to review your artwork, prepare the quote and make approved items. Your quote may contain a private approval link. Share it only with the person who should decide.','يحفظ دكان اسمك وبريدك وملاحظات الطلب والخيارات التي اخترتها والملفات الأصلية التي ترسلها. يستخدم الاستوديو هذه البيانات لمراجعة التصميم وإعداد عرض السعر وتنفيذ القطع المعتمدة. قد يتضمن العرض رابطاً خاصاً للاعتماد. شاركه مع الشخص المخوّل باتخاذ القرار فقط.'))+
       section(t('Questions or removal requests','الاستفسارات وطلبات الحذف'),t('Use the studio form with your enquiry reference to ask for a copy, correction or removal of artwork. We verify the request and check whether a quote or production job still needs the files. The studio confirms availability, pickup or delivery and timing for each order.','استخدم نموذج الاستوديو وأضف مرجع استفسارك لطلب نسخة أو تصحيح بياناتك أو حذف ملف تصميم. نتحقق من الطلب ومن حاجة عرض السعر أو عملية الإنتاج إلى الملفات. يؤكد الاستوديو توافر القطع وطريقة الاستلام أو التوصيل وموعد كل طلب.'))+
-      section(t('Shop activity','نشاط المتجر'),t('We count design starts, bag additions and page loading times by language. These counters contain no names, artwork, notes or visitor IDs. Browser privacy signals turn off these browser measurements.','نحصي مرات بدء التصميم والإضافة إلى السلّة وزمن تحميل الصفحة حسب اللغة. لا تحتوي العدّادات على أسماء أو تصاميم أو ملاحظات أو معرّفات للزوّار. تؤدي إشارات الخصوصية في المتصفح إلى إيقاف هذه القياسات.'))+
+      section(t('Shop activity','نشاط المتجر'),t('We count page views, design starts, bag additions and load times by language. With your permission we use random browser and session IDs to measure product interest, source, device class, return visits and quote requests for up to 90 days. We exclude form details and full URLs. Browser privacy signals turn these measurements off.','نحصي المشاهدات والتصاميم والإضافات وزمن التحميل حسب اللغة. بإذنك نستخدم معرّفات عشوائية للمتصفح والجلسة لقياس الاهتمام بالمنتجات ومصدر الزيارة وفئة الجهاز والعودة وطلبات السعر لمدة ٩٠ يوماً. نستبعد بيانات النماذج والروابط الكاملة. توقف إشارات الخصوصية القياس.'))+
+      '<button class="shop-btn light" type="button" data-visit-reset>'+t('Change measurement preferences','تعديل تفضيلات القياس')+'</button>'+
       section(t('Social posts','منشورات التواصل الاجتماعي'),t('The contact pages load public posts directly from Facebook. If you select Instagram or TikTok, your browser connects to that service. The feeds do not receive your form entries or files.','تعرض صفحات التواصل المنشورات العامة مباشرةً من فيسبوك. عند اختيار إنستغرام أو تيك توك، يتصل متصفّحك بالمنصة المختارة. لا نرسل بيانات النموذج أو ملفاتك إلى هذه المنصات.'))+
       section(t('Optional rewards','المكافآت الاختيارية'),t('When you register we keep your verified email, invitation and reward history. A secure cookie keeps you signed in for 30 days. We count approved referrals without showing your identity to the person who invited you. Partner and invite codes are kept for this browser tab. Signing up does not subscribe you to marketing.','عند التسجيل نحتفظ ببريدك الموثّق والدعوة وسجل المكافآت. يحفظ ملف تعريف ارتباط آمن دخولك لمدة ٣٠ يومًا. نعدّ الإحالات المعتمدة دون كشف هويتك لمن دعاك. تُحفظ رموز الدعوة والشركاء في علامة التبويب الحالية. لن يصلك تسويق بمجرد التسجيل.'))+
+      section(t('Email preferences','تفضيلات البريد'),t('We keep your name and email preference with your verified account. Select the optional newsletter to receive news and offers via Resend. Use My account & newsletters in the footer to change your choice, or unsubscribe in any marketing email. Contact info@fidukaan.com for access or removal.','نحتفظ باسمك وتفضيلات البريد مع حسابك الموثق. اشترك اختياريًا لتلقّي الأخبار والعروض عبر Resend. عدّل تفضيلاتك في حسابي والنشرات البريدية أسفل الصفحة أو ألغِ الاشتراك من أي رسالة تسويقية. تواصل مع info@fidukaan.com للوصول إلى بياناتك أو حذفها.'))+
       '<a class="shop-btn" href="#/help">'+t('Contact the studio','تواصل مع الاستوديو')+'</a>';
     if(help)return '<main class="storefront-pages studio-contact">'+studioNavigation()+'<div class="studio-help">'+contents+'</div>'+studioSocialSection()+'</main>'+makerFooter();
     return studioNavigation()+'<main class="studio-help">'+heading+contents+'</main>'+makerFooter();
@@ -99,6 +102,14 @@ const studioAccess=(()=>{
     if(!questions.has(key))questions.set(key,{draft:{},status:null,sending:false});
     const question=questions.get(key);
     for(const k of ['name','email','details'])form.elements[k].value=question.draft[k]||'';
+    const member=DukaanOffers.customer();
+    if(member){form.elements.name.value||=member.name||'';form.elements.email.value||=member.email;}
+    const lamp=lampRequest(product);
+    if(lamp){
+      const selected=document.createElement('strong');selected.className='lamp-request';selected.textContent=lamp;
+      form.prepend(selected);
+      form.elements.details.placeholder=studioText('Quantity, wall size and any details','الكمية ومقاس الحائط والتفاصيل');
+    }
     const update=()=>{
       const current=document.getElementById('studio-question');if(!current||current.dataset.question!==key)return;
       current.querySelector('button').disabled=question.sending;
@@ -110,13 +121,13 @@ const studioAccess=(()=>{
     form.onsubmit=async event=>{
       event.preventDefault();if(question.sending||!form.reportValidity())return;
       const data=new FormData(form);
-      if(product)data.set('details',studioText('Quote request for ','طلب عرض سعر لمنتج ')+shopPair(product.name)+' ['+product.sku+']\n'+data.get('details'));
+      if(product)data.set('details',studioText('Quote request for ','طلب عرض سعر لمنتج ')+shopPair(product.name)+' ['+product.sku+']\n'+(lamp?lamp+'\n':'')+data.get('details'));
       data.set('service','studio-question');data.set('language',lang);question.sending=true;update();
       try{
         const received=await enquiryAttempt(data,null,null);
         const response=await fetch('/api/enquiries',{method:'POST',body:data}),result=await response.json();
         if(!response.ok||!result.id)throw new Error();
-        received();question.status=result;question.draft={};const current=document.getElementById('studio-question');
+        received();window.dukaanJourney?.(product?'quote':'contact');question.status=result;question.draft={};const current=document.getElementById('studio-question');
         if(current?.dataset.question===key)current.reset();
       }catch{question.status={error:true};}finally{question.sending=false;update();}
     };

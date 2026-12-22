@@ -180,7 +180,7 @@ render=function() {
   }
   if(!['admin','partners'].includes(page)){
     const onHome=['','services','approach'].includes(page);
-    if(!shopCatalogueReady()){waitForCatalogue(ticket,onHome&&!!app.querySelector('[data-print-preview]'));return;}
+    if(!shopCatalogueReady()){waitForCatalogue(ticket,(onHome&&!!app.querySelector('[data-print-preview]'))||!!app.querySelector('[data-product-preview]'));return;}
     const revision=shopAvailability.revision, closed=closedDestination(hash);
     // An unrelated setting change must not wipe a designer with work in progress.
     const editing=page==='builder'||page==='jewellery'||page==='service'||(page==='shop'&&slug==='customise');
@@ -212,7 +212,8 @@ render=function() {
     document.title=(id==='3d-printing'?studioText('3D print builder','مصمّم الطباعة ثلاثية الأبعاد'):studioText('UV print studio','استوديو طباعة UV'))+' | '+brand;
   }
   const metadata=document.querySelector('meta[name=description]');
-  if(metadata)metadata.content=['','services','approach'].includes(page)?ServiceQuotes.printHomeDescription(lang):studioText('Design personalised gifts, name jewellery, custom decor, UV prints and 3D-printed pieces in Qatar. Request one quote for your bag.','صمّم هدايا ومجوهرات بأسماء وقطع ديكور ومطبوعات UV وقطعاً مطبوعة ثلاثية الأبعاد في قطر. اطلب عرض سعر واحداً لكل ما في سلّتك.');
+  if(metadata)metadata.content=page==='shop'?studioText('Shop 3D-printed gifts, lamps, vases and desk accessories in Qatar. Compare sizes, finishes and prices in QAR.','تسوّق الهدايا والمصابيح والمزهريات ومستلزمات المكتب المطبوعة ثلاثية الأبعاد في قطر. قارن المقاسات والتشطيبات والأسعار بالريال القطري.'):ServiceQuotes.printHomeDescription(lang);
+  if(metadata&&page==='shop'&&shopListing(id))metadata.content=ServiceQuotes.shopCardDescription(shopListing(id),lang);
   priorDetailRender();
   DukaanStorefront.mount(page,id,slug);
   DukaanOffers.mount(page);

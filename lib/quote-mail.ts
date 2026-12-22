@@ -11,7 +11,7 @@ export type QuoteMailEnvironment = {
   QUOTE_REMINDER_RUN_KEY?: string;
 };
 export type QuoteMailSettings = {gateway: string; base: string; key: string; from: string; name: string};
-export type Mail = {to: string; subject: string; text: string};
+export type Mail = {to: string; subject: string; text: string; html?:string; headers?:Record<string,string>};
 const resendEndpoint = 'https://api.resend.com/emails';
 
 export function studioMailSettings(request: Request, c: QuoteMailEnvironment): QuoteMailSettings | null {
@@ -77,7 +77,7 @@ export async function sendViaResend(key: string, from: string, idempotencyKey: s
     // never follow a redirect with the sending credential.
     method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(10000),
     headers: {'Content-Type': 'application/json', Authorization: 'Bearer ' + key, 'Idempotency-Key': idempotencyKey},
-    body: JSON.stringify({from, to: [mail.to], subject: mail.subject, text: mail.text})
+    body: JSON.stringify({from, to: [mail.to], subject: mail.subject, text: mail.text,html:mail.html,headers:mail.headers})
   });
   if ([400, 401, 403, 422, 429].includes(result.status)) throw new MailNotAccepted('Resend rejected the message');
   if (result.ok) {

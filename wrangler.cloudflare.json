@@ -6,6 +6,7 @@
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
   "preview_urls": false,
+  "triggers": { "crons": ["* * * * *"] },
   "assets": {
     "binding": "ASSETS",
     "run_worker_first": ["/site/first-print.mp4"]

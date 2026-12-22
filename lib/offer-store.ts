@@ -84,7 +84,7 @@ export async function offerFeed(db:D1Database,request:Request,coupon='',partnerC
   const partner=!!partnerCode&&offers.some(o=>o.audience==='affiliate')&&!!await db.prepare(
     "SELECT 1 FROM partner_accounts WHERE code=? AND status='active' AND user_id IS NOT NULL"
   ).bind(partnerCode).first();
-  return {...details,partner,member:member?{email:member.email,invite:member.invite,friends:member.friends,registrations:member.registrations}:null,
+  return {...details,partner,member:member?{email:member.email,name:member.name,marketing:member.marketing,invite:member.invite,friends:member.friends,registrations:member.registrations}:null,
     offers:offers.filter(o=>o.locked!=='used').map(o=>{
       const {uses,saved,approved,state,updatedAt,limit,code,...settings}=o;
       return {...settings,coupon:!!code};

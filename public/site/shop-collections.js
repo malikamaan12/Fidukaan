@@ -91,10 +91,10 @@ function shopBreadcrumbs(links) {
 }
 
 function relatedPieces(listing) {
-  const tr=studioText,collection=shopActiveGroup(listing),more=shopFeatured().filter(sku=>sku!==listing.sku && !shopListing(sku).comingSoon && ServiceQuotes.catalogueCollections(shopListing(sku)).includes(collection)).slice(0,3);
+  const tr=studioText,collection=shopActiveGroup(listing),more=ServiceQuotes.suggestedPieces(listing,shopListings().filter(p=>ServiceQuotes.catalogueCollections(p).includes(collection))).map(p=>p.sku);
   if(!more.length)return '';
   return `<section class="piece-related" aria-labelledby="related-title"><header>
-    <h2 id="related-title">${tr('More from this collection','قطع أخرى من المجموعة')}</h2>
+    <h2 id="related-title">${tr('You might also like','قد يعجبك أيضًا')}</h2>
     <a href="#/shop/collection/${collection}">${tr('View collection','عرض المجموعة')}</a></header>
     <div class="shop-grid">${more.map(shopCard).join('')}</div></section>`;
 }

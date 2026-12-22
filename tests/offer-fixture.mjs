@@ -10,6 +10,14 @@ const migrations=await Promise.all((await readdir(dir)).filter(f=>f.endsWith('.s
 const bundle=await build({stdin:{
   contents:`export * as checkout from './app/api/enquiries/route.ts';
     export * as manager from './app/api/admin/offers/route.ts';
+    export * as mail from './app/api/admin/marketing/route.ts';
+    export * as remove from './app/api/unsubscribe/route.ts';
+    export * as activity from './app/api/shop-activity/route.ts';
+    export * as product from './app/p/[sku]/route.ts';
+    export * as sitemap from './app/sitemap.xml/route.ts';
+    export * from './lib/shop-index.ts';
+    export * from './lib/visit-report.ts';
+    export * from './lib/marketing.ts';
     export * as admin from './app/api/admin/route.ts';
     export * as feed from './app/api/offers/route.ts';
     export * as catalogue from './app/api/catalogue/route.ts';
@@ -21,6 +29,8 @@ const bundle=await build({stdin:{
   resolveDir:fileURLToPath(new URL('..',import.meta.url))
 },platform:'node',bundle:true,write:false,format:'esm',logLevel:'silent',plugins:[{
   name:'offer-fixture',setup(plugin){
+    plugin.onResolve({filter:/index\.html\?raw$/},()=>({path:'index.html',namespace:'shell'}));
+    plugin.onLoad({filter:/.*/,namespace:'shell'},async()=>({contents:await readFile(new URL('../public/site/index.html',import.meta.url),'utf8'),loader:'text'}));
     plugin.onResolve({filter:/^cloudflare:workers$|\/admin-access$/},({path})=>({path,namespace:'fixture'}));
     plugin.onLoad({filter:/.*/,namespace:'fixture'},({path})=>({contents:path==='cloudflare:workers'?'export const env={};':
       "import {env} from 'cloudflare:workers';export const isStudioAdmin=async()=>Boolean(env.staff);"}));
@@ -33,7 +43,7 @@ export function database({launch=false}={}){
   if(!launch)sql.exec("DELETE FROM shop_offers WHERE id='8ecabcff-b967-4c81-844a-3039740a7129'");
   const db={prepare(source){
     const q=sql.prepare(source);
-    const stmt=(...args)=>({bind:stmt,first:async()=>q.get(...args),all:async()=>({results:q.all(...args)}),
+    const stmt=(...args)=>({bind:stmt,first:async()=>q.get(...args),all:async()=>({results:q.all(...(/\?1\b/.test(source)?[Object.fromEntries(args.map((v,i)=>['?'+(i+1),v]))]:args))}),
       run:async()=>({meta:q.run(...args)}),exec(){
         const results=q.all(...args),changes=sql.prepare('SELECT changes() AS n').get().n;
         return {results,meta:{changes}};

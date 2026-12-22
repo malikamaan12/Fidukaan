@@ -1,5 +1,6 @@
 import {qatarDate} from './tide-catalogue';
 import {qatarDateBounds} from './qatar-calendar';
+import {visitReport} from './visit-report';
 
 export async function shopActivityReport(db:D1Database,params:URLSearchParams,now=Date.now()){
   const through=params.get('to')||qatarDate(new Date(now));
@@ -21,5 +22,5 @@ export async function shopActivityReport(db:D1Database,params:URLSearchParams,no
     .bind(from,through,start,end).all<{day:string,language:string,metric:string,total:number}>();
   const totals=new Map<string,{language:string,metric:string,total:number}>();
   for(const row of results){const key=JSON.stringify([row.language,row.metric]),total=totals.get(key)||{language:row.language,metric:row.metric,total:0};total.total+=row.total;totals.set(key,total);}
-  return {from,through,includeTests,rows:[...totals.values()],daily:results};
+  return {from,through,includeTests,rows:[...totals.values()],daily:results,journey:await visitReport(db,start,end,now)};
 }

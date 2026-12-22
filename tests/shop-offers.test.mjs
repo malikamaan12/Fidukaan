@@ -34,7 +34,7 @@ async function requestChallenge(email){
     return Response.json({id:'fixture'});
   };
   let reply;
-  try{reply=await send(api.feed,{action:'join',email});}finally{globalThis.fetch=original;}
+  try{reply=await send(api.feed,{action:'join',name:'Fixture',email});}finally{globalThis.fetch=original;}
   assert.equal(reply.status,200);
   const {challenge}=await reply.json();
   return {action:'verify',challenge,code};
@@ -319,7 +319,7 @@ test('personal invites bind once. A friend must approve a signed-in order to unl
   assert.equal(feed.member.friends,1);
   assert.equal(feed.offers.find(o=>o.audience==='referrer').locked,'');
   assert.equal((await fetchFeed(customer)).offers.find(o=>o.audience==='invited'),undefined);
-  assert.equal((await send(api.feed,{action:'join',email:'me@example.test'})).status,429);
+  assert.equal((await send(api.feed,{action:'join',name:'Fixture',email:'me@example.test'})).status,429);
   sql.prepare('UPDATE shop_signins SET created_at=created_at-61000 WHERE email=?').run('me@example.test');
   const relog=await join(t,'me@example.test',invite);
   assert.equal((await fetchFeed(relog)).offers.find(o=>o.audience==='invited').locked,'invitation');

@@ -312,12 +312,34 @@ export const shopOffers = sqliteTable('shop_offers', {
  settings:text('settings').notNull(), updatedAt:integer('updated_at').notNull()
 });
 export const shopMembers = sqliteTable('shop_members', {
+ displayName:text('display_name'),address:text('address'),locale:text('locale').notNull().default('en'),
+ marketing:text('marketing').notNull().default('none'),preferenceAt:integer('preference_at'),stopKey:text('stop_key'),
  emailKey:text('email_key').primaryKey().notNull(), invite:text('invite').notNull(),
  invitedBy:text('invited_by'), joinedAt:integer('joined_at').notNull()
-},t=>[uniqueIndex('shop_members_invite').on(t.invite),index('shop_members_from').on(t.invitedBy)]);
+},t=>[uniqueIndex('shop_members_invite').on(t.invite),index('shop_members_from').on(t.invitedBy),
+ uniqueIndex('members_stop').on(t.stopKey),index('members_consent').on(t.marketing,t.locale)]);
 export const shopSignins = sqliteTable('shop_signins', {
+ displayName:text('display_name'),linkHash:text('link_hash'),locale:text('locale'),invitation:text('invitation'),
+ newsletter:integer('newsletter').notNull().default(0),
  id:text('id').primaryKey().notNull(), emailKey:text('email_key').notNull(), email:text('email').notNull(),
  proof:text('proof'), attempts:integer('attempts').notNull().default(0), client:text('client').notNull(),
  createdAt:integer('created_at').notNull(),expiresAt:integer('expires_at').notNull(), session:text('session')
 },t=>[uniqueIndex('shop_signins_session').on(t.session),index('shop_signins_address').on(t.emailKey,t.createdAt),
  index('shop_signins_client').on(t.client,t.createdAt),index('shop_signins_expiry').on(t.expiresAt)]);
+
+export const mailHistory=sqliteTable('mail_history',{
+ id:integer('id').primaryKey(),member:text('member').notNull(),status:text('status').notNull(),source:text('source').notNull(),at:integer('at').notNull()
+},t=>[index('mail_consent').on(t.member,t.at)]);
+export const mailProjects=sqliteTable('mail_projects',{
+ id:text('id').primaryKey().notNull(),revision:integer('revision').notNull(),state:text('state').notNull(),
+ content:text('content').notNull(),updated:integer('updated').notNull(),due:integer('due'),started:integer('started')
+},t=>[index('mail_due').on(t.state,t.due)]);
+export const mailQueue=sqliteTable('mail_queue',{
+ project:text('project').notNull(),member:text('member').notNull(),state:text('state').notNull(),
+ updated:integer('updated').notNull(),receipt:text('receipt'),attempts:integer('attempts').notNull().default(0)
+},t=>[primaryKey({columns:[t.project,t.member]}),index('mail_pending').on(t.project,t.state,t.updated)]);
+export const visitEvents=sqliteTable('visit_events',{
+ id:integer('id').primaryKey(),visitor:text('visitor').notNull(),visit:text('visit').notNull(),
+ at:integer('at').notNull(),day:text('day').notNull(),stage:text('stage').notNull(),page:text('page').notNull(),
+ language:text('language').notNull(),source:text('source').notNull(),device:text('device').notNull()
+},t=>[index('visits_at').on(t.at),index('visits_user').on(t.visitor,t.day),index('visits_session').on(t.visit,t.at)]);

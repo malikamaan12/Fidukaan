@@ -179,13 +179,17 @@ function shopClassificationDetails(listing){
 function shopProduct(sku){
   const Q=ServiceQuotes,listing=shopListing(sku),p=Q.shopItems[listing.template],uv=Q.isUV(listing.template),t=studioText;
   const classification=shopClassificationDetails(listing),collection=shopActiveGroup(listing);
-  return `${shopBreadcrumbs([['#/shop',t('Shop','المتجر')],['#/shop/collection/'+collection,shopPair(Q.shopGroups[collection])]])}<section class="shop-detail" data-edition="${collection}">${shopProductGallery(listing)}<div class="piece-information"><h1>${esc(shopPair(listing.name))}</h1><small>${t('SKU','رمز المنتج')} <bdi>${esc(listing.sku)}</bdi></small>
-    <div data-shop-classification-slot ${classification?'':'hidden'}>${classification}</div><p>${esc(shopPair(listing.description))}</p>
+  const info=`<small>${t('SKU','رمز المنتج')} <bdi>${esc(listing.sku)}</bdi></small><div data-shop-classification-slot ${classification?'':'hidden'}>${classification}</div>`;
+  const isPrint=listing.printDetails&&collection==='print';
+  return `${shopBreadcrumbs([['#/shop',t('Shop','المتجر')],['#/shop/collection/'+collection,shopPair(Q.shopGroups[collection])]])}<section class="shop-detail" data-edition="${collection}">${shopProductGallery(listing)}<div class="piece-information"><h1>${esc(shopPair(listing.name))}</h1>${isPrint?'':info}
+    <p>${esc(Q.shopCardDescription(listing,lang))}</p>
+    ${shadowOptions(listing)}
     <div class="shop-price">${shopOfferLabel(listing)}${shopListingPrices(listing)}</div>
     <div data-deal-sku="${esc(listing.sku)}">${DukaanOffers.hint(listing)}</div>
     <a class="shop-btn" href="${shopDesignPath(listing.sku)}" data-customise>${listing.printDetails?.quoteOnly?t('Request a quote','اطلب عرض سعر'):uv?t('Design this print','صمّم هذه المطبوعة'):listing.template==='gift-box'?t('Personalise the lid','خصّص الغطاء'):t('Personalise this item','خصّص هذه القطعة')}</a>
     ${collectionOpen('gifts')&&listing.template==='gift-box'?`<a class="shop-inline" href="${boxPath}">${t('Build a box filled with gifts','كوّن صندوقاً واجمع فيه هداياك')}</a>`:''}
     ${listing.printDetails?cataloguePrintFacts(listing):uv?`<dl class="uv-facts"><div><dt>${t('Size','المقاس')}</dt><dd>${p.method==='round'?'Ø ':''}${p.size.map(shopNumber).join(' × ')} ${t('mm','مم')}</dd></div><div><dt>${t('Materials','الخامات')}</dt><dd>${p.materials.map(m=>shopPair(Q.uvStocks[m])).join(' / ')}</dd></div><div><dt>${t('Print method','طريقة الطباعة')}</dt><dd>${shopPair(Q.uvMethods[p.method])}</dd></div></dl>`:`<dl class="uv-facts">${shopChoices(listing.template).map(([en,ar,v])=>`<div><dt>${t(en,ar)}</dt><dd>${v.map(shopPair).join(' / ')}</dd></div>`).join('')}</dl>`}
+    ${isPrint?`<details class="print-notes"><summary>${t('Design details','تفاصيل التصميم')}</summary>${listing.sku!==Q.shadowSku&&shopPair(listing.description)!==Q.shopCardDescription(listing,lang)?`<p>${esc(shopPair(listing.description))}</p>`:''}${info}</details>`:''}
     ${shopShareControls(listing)}
     ${p.group==='jewellery'||listing.printDetails?.quoteOnly?'':`<form class="shop-buy"><h2>${t('Request the catalogue version','اطلب نسخة الكتالوج')}</h2><label>${t('Quantity','الكمية')}<input name="quantity" inputmode="numeric" value="1" maxlength="5" required></label><label>${t('Delivery or packing notes (optional)','ملاحظات التوصيل أو التغليف (اختياري)')}<input name="note" dir="auto" maxlength="240"></label><button class="shop-btn light" type="submit">${t('Add to quote bag','أضف إلى سلّة عرض السعر')}</button><p class="shop-status" role="status"></p></form>`}</div></section>${relatedPieces(listing)}`;
 }
@@ -554,6 +558,9 @@ function mountShop(host,parts){
     onRewards=()=>{
       if(!form.isConnected||shopSending)return;
       const email=form.elements.email,member=DukaanOffers.customer();
+      const name=form.elements.name;
+      if(member?.name&&!name.value&&!name.dataset.edited){name.value=shopContact.name=name.dataset.auto=member.name;}
+      if(!member&&name.dataset.auto===name.value){shopContact.name=name.value='';delete name.dataset.auto;}
       if(member&&!email.value&&!email.dataset.edited){email.value=member.email;shopContact.email=email.value;email.dataset.auto=member.email;}
       if(!member&&email.dataset.auto===email.value){shopContact.email=email.value='';delete email.dataset.auto;}
       updateTotals();
@@ -611,6 +618,7 @@ function mountShop(host,parts){
     }
     form.elements.partnerCode.oninput=e=>{updateShopPartnerCode(e.target.value);DukaanOffers.partnerChanged();updateTotals();};
     for(const key of ['name','email','details'])form.elements[key].oninput=e=>{
+      if(key==='name')e.target.dataset.edited='yes';
       shopContact[key]=e.target.value;
       if(key==='email'){e.target.dataset.edited='yes';updateTotals();}
     };
@@ -631,6 +639,7 @@ function mountShop(host,parts){
         }
         const confirmation=await postShopOrder(order,{...shopContact,email:form.elements.email.value,partnerCode:form.elements.partnerCode.value,offerStamp},language);
         submitted=confirmation.id;
+        window.dukaanJourney?.('quote');
         bag=await finishShopBag(order,submitted,requestedAt,confirmation.promotion);
         DukaanOffers.refresh().catch(()=>{});
         Object.assign(shopContact,{name:'',email:'',details:''});
