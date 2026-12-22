@@ -1,8 +1,10 @@
 /site/
   Cache-Control: no-cache
+  X-Robots-Tag: noindex, follow
 
 /site/index.html
   Cache-Control: no-cache
+  X-Robots-Tag: noindex, follow
 
 /_next/static/*
   Cache-Control: public, max-age=31536000, immutable

@@ -59,7 +59,8 @@ test('shop launch icons have the declared sizes and all shortcuts stay on the pu
   const base=new URL('../public/',import.meta.url);
   const manifest=JSON.parse(await readFile(new URL('dukaan.webmanifest',base),'utf8'));
   assert.equal(manifest.display,'standalone');
-  assert.deepEqual(manifest.shortcuts.map(s=>s.url),['/site/#/shop/collection/print','/site/#/service/3d-printing/model/upload','/site/#/shop/bag']);
+  assert.equal(manifest.start_url,'/');
+  assert.deepEqual(manifest.shortcuts.map(s=>s.url),['/en/shop/collection/print','/site/#/service/3d-printing/model/upload','/site/#/shop/bag']);
   for(const {src,sizes} of [...manifest.icons,{src:'/site/brand/dukaan-tab.png',sizes:'32x32'},{src:'/site/brand/dukaan-touch.png',sizes:'180x180'}]){
     const bytes=await readFile(new URL(src.slice(1).split('?')[0],base));
     assert.equal(bytes.toString('ascii',1,4),'PNG');

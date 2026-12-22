@@ -28,9 +28,8 @@ const dukaanPartners = (() => {
   }
 
   function referralLink(code, sku) {
-    const link = new URL('/site/', location.origin);
+    const link = new URL(sku?ServiceQuotes.productPath(lang,sku):'/'+lang+'/shop',location.origin);
     link.searchParams.set('ref', code);
-    link.hash = '/shop' + (sku ? '/' + encodeURIComponent(sku) : '');
     return link.href;
   }
 

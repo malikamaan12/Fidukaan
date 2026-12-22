@@ -64,8 +64,14 @@ function storedProduct(row:Row, current=false):Product {
   const gallery:string[]=row.gallery_json?JSON.parse(row.gallery_json):[path(row.image_key),...extra.map(path)];
   const image=gallery[0];
   const saved=[row.description_en,row.description_ar];
+  // Rename the original listing without rewriting quote snapshots or later studio edits.
+  const name=[row.name_en,row.name_ar];
+  if(current&&row.sku==='falcon-wall-projection-lamp'){
+    if(name[0]==='Falcon wall projection lamp')name[0]='Luma Wall Projection Lamp';
+    if(name[1]==='مصباح الصقر للإسقاط الجداري')name[1]='مصباح لوما للإسقاط الجداري';
+  }
   return {sku:row.sku,template:row.template,group:shopItems[row.template].group,...storedCategoryPath(row.template,row.category_path),
-    name:[row.name_en,row.name_ar],description:current?currentShopDescription(row.sku,row.template,saved):saved,
+    name,description:current?currentShopDescription(row.sku,row.template,saved):saved,
     unit:row.unit_minor/100,salePrice:row.sale_price_minor==null?null:row.sale_price_minor/100,clearance:!!row.clearance,
     setup:row.setup_minor/100,active:!!row.active,
     ...(row.print_details?{printDetails:JSON.parse(row.print_details)}:{}),

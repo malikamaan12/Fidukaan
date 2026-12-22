@@ -50,7 +50,7 @@ const studioAccess=(()=>{
     })().catch(error=>{loading=null;throw error;});
     return loading;
   }
-  const privacy=(t=studioText)=>'<a href="/site/?lang='+lang+'#/privacy" target="_blank" rel="noopener">'+t('How we use your details and artwork','كيف نستخدم بياناتك وملفات التصميم')+'</a>';
+  const privacy=(t=studioText)=>'<a href="/site/?lang='+lang+'#/privacy" target="_blank" rel="noopener">'+t('Privacy','الخصوصية')+'</a>';
   function heading(){
     const route=location.hash;
     if(route==='#/services'||route==='#/approach')return document.querySelector(route==='#/services'?'#services h2':'#approach h2');

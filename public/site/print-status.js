@@ -6,7 +6,7 @@ function drawTracking(){
   document.documentElement.lang=locale;document.documentElement.dir=ar?'rtl':'ltr';document.title=title+' | '+(ar?'دكان':'Dukaan');
   document.getElementById('language').textContent=ar?'English':'العربية';
   const homeLink=document.querySelector('[data-review-home]');
-  homeLink.href='/site/?lang='+locale+'#/';
+  homeLink.href='/'+locale;
   homeLink.setAttribute('aria-label',t('Dukaan home','صفحة دكان الرئيسية'));
   target.innerHTML=`<h1>${title}</h1>${tracking?`<p class="muted pj-ref"><span>${t('Quote reference','مرجع عرض السعر')}</span><bdi>${esc(tracking.reference)}</bdi></p>${printProgress(tracking.job,locale)}
     `:''}

@@ -4,6 +4,8 @@ export const structured=(graph:unknown[])=>'<script type="application/ld+json">'
 export const organization=(origin:string)=>({
   '@type':'Organization','@id':origin+'/#studio',name:'Dukaan',alternateName:'دكان',url:origin+'/',
   logo:origin+'/site/brand/dukaan-touch.png',email:'info@fidukaan.com',areaServed:{'@type':'Country',name:'Qatar'},
+  contactPoint:{'@type':'ContactPoint',contactType:'customer service',email:'info@fidukaan.com',
+    url:origin+'/en/contact',availableLanguage:['English','Arabic'],areaServed:'QA'},
   sameAs:['https://www.facebook.com/fidukaan/','https://www.instagram.com/fidukaan/','https://www.tiktok.com/@fidukaan',
     'https://www.snapchat.com/@fidukaan','https://www.threads.com/@fidukaan','https://www.youtube.com/@fidukaan',
     'https://www.pinterest.com/fidukaan/','https://x.com/fidukaan']

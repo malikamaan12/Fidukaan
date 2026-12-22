@@ -66,7 +66,7 @@ function draw(){
   document.documentElement.lang=language;
   document.documentElement.dir=language==='ar'?'rtl':'ltr';
   const homeLink=document.querySelector('[data-review-home]');
-  homeLink.href='/site/?lang='+language+'#/';
+  homeLink.href='/'+language;
   homeLink.setAttribute('aria-label',language==='ar'?'صفحة دكان الرئيسية':'Dukaan home');
   const title=quote
     ? (quote.fresh?a.fresh:quote.revisionOf?a.revised:a.title)

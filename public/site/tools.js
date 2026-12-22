@@ -31,11 +31,11 @@ builder=giftBuilderPage;
 const oldService=servicePage;
 servicePage=function(service){
   if(service.id==='uv-printing'){
-    if(location.hash.split('/')[3]==='studio')return uvStudioPage();
+    if(studioRoute().split('/')[3]==='studio')return uvStudioPage();
     return oldService(service);
   }
   if(service.id!=='3d-printing')return oldService(service);
-  if(location.hash.split('/')[3]==='model')return printStudioPage();
+  if(studioRoute().split('/')[3]==='model')return printStudioPage();
   return oldService(service);
 };
 function adminPage(){let c=t(),l=L();return `${subHeader(l.admin,l.enquiries,'',' #4d4743')}<section class="section"><div class="wrap"><div id="admin-root" class="panel">${l.loading}</div></div></section>${footer()}`}
@@ -99,7 +99,7 @@ async function submitStudioEnquiry(event) {
       const active=currentForm();
       if(['coming_soon','availability_changed'].includes(result.reason)){
         invalidateShopCatalogue();
-        if(location.hash===route)render();
+        if(studioRoute()===route)render();
         return;
       }
       if(result.reason==='chain_stock'){
@@ -145,10 +145,10 @@ async function submitStudioEnquiry(event) {
   }
 }
 
-const originalRender=render;render=function(){releaseProductStudio();releaseProductStudio=()=>{};let page=location.hash.replace(/^#\/?/,'').split('/')[0];if(page==='admin'||page==='partners'){
+const originalRender=render;render=function(){releaseProductStudio();releaseProductStudio=()=>{};let page=studioRoute().replace(/^#\/?/,'').split('/')[0];if(page==='admin'||page==='partners'){
     document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';
-    const section=location.hash.split('/')[2];
-    const inventory=location.hash==='#/admin/inventory/report'?window.DukInventoryReport:staffChainInventory;
+    const section=studioRoute().split('/')[2];
+    const inventory=studioRoute()==='#/admin/inventory/report'?window.DukInventoryReport:staffChainInventory;
     if(page==='partners')app.innerHTML=partnersPage();
     else if(section==='activity')app.innerHTML=shopActivityPage();
     else if(section==='marketing')app.innerHTML=MailDesk.page();
@@ -167,8 +167,8 @@ const originalRender=render;render=function(){releaseProductStudio();releaseProd
     else if(section==='catalogue')mountAdminCatalogue();
     else if(section==='offers')releaseProductStudio=OfferManager.mount();
     else if(section==='inventory')releaseProductStudio=inventory.mount();
-    else if(section==='enquiry' && /^#\/admin\/enquiry\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(location.hash)){
-      const id=location.hash.split('/')[3];
+    else if(section==='enquiry' && /^#\/admin\/enquiry\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(studioRoute())){
+      const id=studioRoute().split('/')[3];
       showEnquiry(id);
       releaseProductStudio=()=>{if(adminState.id===id)adminState.id=null;};
     }else{adminState.id=null;loadAdmin();}
@@ -177,9 +177,9 @@ const originalRender=render;render=function(){releaseProductStudio();releaseProd
       releaseProductStudio=()=>{stop();release();};
     }
     window.scrollTo(0,0);return;
-  }originalRender();const form=document.getElementById('enquiry');if(form){form.onsubmit=submitStudioEnquiry;if(pendingEnquirySends.has(location.hash)){form.querySelector('[type=submit]').disabled=true;form.elements.service.disabled=true;}}if(page==='builder')releaseProductStudio=bindGiftBuilder();else if(page==='jewellery')releaseProductStudio=bindJewelleryBuilder();const printHost=document.querySelector('[data-print-maker]');if(printHost){
+  }originalRender();const form=document.getElementById('enquiry');if(form){form.onsubmit=submitStudioEnquiry;if(pendingEnquirySends.has(studioRoute())){form.querySelector('[type=submit]').disabled=true;form.elements.service.disabled=true;}}if(page==='builder')releaseProductStudio=bindGiftBuilder();else if(page==='jewellery')releaseProductStudio=bindJewelleryBuilder();const printHost=document.querySelector('[data-print-maker]');if(printHost){
   releaseProductStudio=mountPrintBuilder(printHost);
-  const shape=location.hash.split('/')[4];
+  const shape=studioRoute().split('/')[4];
   if(shape==='upload'){
     printHost.querySelector('[data-pm-tab="design"]')?.click();
     printHost.querySelector('[data-pm-source="upload"]')?.click();
@@ -191,7 +191,7 @@ const originalRender=render;render=function(){releaseProductStudio();releaseProd
     history.replaceState(history.state,'',location.pathname+location.search+'#/service/3d-printing/model');
   }
 }
-const uvHost=app.querySelector('[data-uv-studio]'),shopHost=app.querySelector('[data-shop]'),parts=location.hash.split('/');
+const uvHost=app.querySelector('[data-uv-studio]'),shopHost=app.querySelector('[data-shop]'),parts=studioRoute().split('/');
 if(uvHost)releaseProductStudio=mountUVStudio(uvHost,parts[4],parts[5]);
 if(shopHost)releaseProductStudio=mountShop(shopHost,parts.slice(2));
 const printHome=app.querySelector('.studio-home.print-home');

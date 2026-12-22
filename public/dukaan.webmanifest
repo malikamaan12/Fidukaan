@@ -2,7 +2,7 @@
   "name": "Dukaan · 3D printing in Qatar",
   "short_name": "Dukaan",
   "id": "/",
-  "start_url": "/site/#/",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "background_color": "#ffffff",
@@ -13,7 +13,7 @@
     {"src":"/site/brand/dukaan-maskable.png?v=d8d3b9b47eec","sizes":"512x512","type":"image/png","purpose":"maskable"}
   ],
   "shortcuts": [
-    {"name":"Shop 3D prints","url":"/site/#/shop/collection/print"},
+    {"name":"Shop 3D prints","url":"/en/shop/collection/print"},
     {"name":"Upload a 3D model","url":"/site/#/service/3d-printing/model/upload"},
     {"name":"Quote bag","url":"/site/#/shop/bag"}
   ]

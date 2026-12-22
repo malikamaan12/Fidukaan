@@ -113,9 +113,7 @@ function shopListingPrices(listing){
     <small class="shop-price-breakdown">${shopUnitPrices(r.unit,previous?.unit)} ${t('per piece','للقطعة')} + <bdi>${shopMoney(r.setup)}</bdi> ${t('setup per design','لتجهيز كل تصميم')}</small>`;
 }
 function shopPublicProductUrl(listing){
-  const url=new URL('/p/'+encodeURIComponent(listing.sku),location.origin);
-  url.searchParams.set('lang',lang==='ar'?'ar':'en');
-  return url.href;
+  return new URL(ServiceQuotes.productPath(lang,listing.sku),location.origin).href;
 }
 function shopShareControls(listing){
   const t=studioText,url=shopPublicProductUrl(listing),whatsapp=new URL('https://wa.me/'),facebook=new URL('https://www.facebook.com/sharer/sharer.php');
@@ -157,7 +155,7 @@ function shopCard(sku, mode='standard'){
   if(!p)return '';
   const browse=mode==='browse', name=shopPair(p.name), image=shopListingImage(p);
   if(p.comingSoon)return `<article class="shop-card shop-paused" data-shop-sku="${esc(p.sku)}">
-    <div class="shop-card-face"><a href="#/shop/${encodeURIComponent(p.sku)}">
+    <div class="shop-card-face"><a href="${ServiceQuotes.productPath(lang,p.sku)}">
       <span class="shop-card-picture"><img ${shopPhotoAttrs(p,image,'(max-width: 680px) 46vw, 320px')} alt="" loading="lazy" width="620" height="454"></span>
       <div><small class="shop-card-meta">${esc(shopPair(p.printDetails?.process||Q.shopGroups[p.group]))}</small>
         <h3>${esc(name)}</h3>${availabilityBadge()}</div>
@@ -165,7 +163,7 @@ function shopCard(sku, mode='standard'){
   const quick=browse?`<button type="button" class="market-quick" data-market-quick="${esc(p.sku)}" aria-haspopup="dialog" aria-label="${esc(t('Quick view','معاينة سريعة')+' · '+name)}"><i class="market-eye" aria-hidden="true"></i></button>`:'';
   const sizes=browse?'(max-width: 680px) 46vw, (max-width: 1050px) 31vw, (max-width: 1430px) 26vw, 320px':'(max-width: 850px) 48vw, 31vw';
   return `<article class="shop-card${p.printDetails?' shop-sculptural':''}" ${browse?'data-market-tilt ':''}data-shop-sku="${esc(p.sku)}" data-shop-featured="${p.featured}" data-shop-sale="${shopOnSale(p)}" data-shop-clearance="${p.clearance===true}"><div class="shop-card-face">
-    <a href="#/shop/${encodeURIComponent(p.sku)}">
+    <a href="${ServiceQuotes.productPath(lang,p.sku)}">
       <span class="shop-card-picture"><img ${shopPhotoAttrs(p,image,sizes)} alt="" loading="lazy" width="620" height="454">${browse?'':'<i aria-hidden="true">↗</i>'}</span>
       <div><small class="shop-card-meta">${esc(shopPair(p.printDetails?.process||Q.shopGroups[p.group]))}${Q.productPromotion(p,'newUntil')?`<span class="shop-card-pick" data-product-new>${t('New','جديد')}</span>`:''}${Q.productPromotion(p,'trendingUntil')?`<span class="shop-card-pick" data-product-trending>${t('Trending pick','اختيار رائج')}</span>`:p.featured?`<span class="shop-card-pick">${t('Featured','مختارات دكان')}</span>`:''}${shopOfferLabel(p)}</small>
         <h3>${esc(name)}</h3><p class="shop-card-description">${esc(Q.shopCardDescription(p,lang))}</p>${shopListingPrices(p)}</div>
@@ -507,9 +505,9 @@ function mountShop(host,parts){
       const previousUnit=Number.isFinite(regular)&&regular>p.unit?Q.shopLineRates({...l,product:{...p,unit:regular}}).unit:null;
       const edit=l.uvPlan?t('Edit print design','عدّل تصميم الطباعة'):l.spec?t('Edit design','عدّل التصميم'):t('Customise this item','خصّص هذه القطعة');
       const setup=rates.sharedWith==null?t('per piece + setup','للقطعة + التجهيز')+' <bdi>'+shopMoney(rates.setup)+'</bdi>':t('per piece · setup included in item ','للقطعة · التجهيز محسوب في البند ')+shopNumber(rates.sharedWith+1);
-      return `<article class="bag-line" data-line="${esc(l.id)}"><img ${shopPhotoAttrs(p, shopListingImage(p), '96px')} alt=""><div>${available?`<a class="bag-title" href="#/shop/${encodeURIComponent(p.sku)}">${name}</a>`:`<strong class="bag-title">${name}</strong>`}
+      return `<article class="bag-line" data-line="${esc(l.id)}"><img ${shopPhotoAttrs(p, shopListingImage(p), '96px')} alt=""><div>${available?`<a class="bag-title" href="${ServiceQuotes.productPath(lang,p.sku)}">${name}</a>`:`<strong class="bag-title">${name}</strong>`}
         ${l.uvPlan?`<p>${shopPair(Q.uvStocks[l.uvPlan.material])} · ${shopPair(Q.uvFinishes[l.uvPlan.finish])} ${l.uvPlan.text?' · '+esc(l.uvPlan.text):''}${l.uvPlan.fileName?' · '+esc(l.uvPlan.fileName):''}</p>`:l.spec?`<p class="bag-spec" dir="auto">${esc(shopDesignSummary(l))}</p>`:''}
-        ${editable?`<a class="shop-inline" href="${href}">${edit}</a>`:states[i]==='replaced'?`<a class="shop-inline" href="#/shop/${encodeURIComponent(p.sku)}">${t('View updated product','اعرض المنتج المحدّث')}</a>`:''}${states[i]==='current'?'':`<p class="shop-status">${shopCatalogueNotice(states[i])}</p>`}
+        ${editable?`<a class="shop-inline" href="${href}">${edit}</a>`:states[i]==='replaced'?`<a class="shop-inline" href="${ServiceQuotes.productPath(lang,p.sku)}">${t('View updated product','اعرض المنتج المحدّث')}</a>`:''}${states[i]==='current'?'':`<p class="shop-status">${shopCatalogueNotice(states[i])}</p>`}
         <small class="bag-unit-price" ${noPrice(states[i])?'hidden':''}>${shopOfferLabel(offer)} ${shopUnitPrices(price,previousUnit)} ${setup}${rates.review?' · '+t('Studio estimate','تقدير الاستوديو'):''}</small>${l.sku==='name-necklace'?`<small id="chain-stock-${esc(l.id)}" class="chain-inventory" data-bag-chain-stock role="status" hidden></small>`:''}<div class="bag-edit"><label>${t('Quantity','الكمية')}<input data-qty ${l.sku==='name-necklace'?`aria-describedby="chain-stock-${esc(l.id)}"`:''} inputmode="numeric" maxlength="5" value="${l.quantity}" required></label><label>${t('Delivery or packing notes','ملاحظات التوصيل أو التغليف')}<input data-note dir="auto" maxlength="240" value="${esc(l.note)}"></label></div>${states[i]==='current'&&collectionOpen('gifts')?`<div class="bag-box-actions"><button type="button" data-send-to-box="move">${t('Move to gift box','انقل إلى صندوق الهدايا')}</button><button type="button" data-send-to-box="copy">${t('Copy to gift box','انسخ إلى صندوق الهدايا')}</button></div>`:''}<button type="button" data-remove>${t('Remove item','حذف القطعة')}</button></div><strong data-line-total>${noPrice(states[i])?'—':shopMoney(subtotalMinor/100)}</strong></article>`;}).join('');
     holder.innerHTML=`<form class="bag-layout"><section class="bag-products">${rows}<a class="shop-inline" href="#/shop">${t('Add more products','أضف منتجات أخرى')}</a></section><section class="bag-checkout"><h2>${t('Request your quote','اطلب عرض السعر')}</h2><small>${t('Sample total incl. setup','تقدير شامل التجهيز')}</small><strong data-bag-total>${states.some(noPrice)?'—':shopMoney(totalMinor/100)}</strong><p>${t('The team will confirm availability, artwork and delivery in your quote.','يؤكّد الفريق التوافر والتصميم والتوصيل في عرض السعر.')}</p>
       <small>${studioAccess.privacy()}</small><p class="chain-inventory" data-bag-stock-issue role="status" hidden></p>

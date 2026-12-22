@@ -43,7 +43,7 @@ function newShopDraft(key,group,sku,line,saved){
 }
 function shopDesignPath(sku,id,destination='bag'){
   const product=shopListing(sku),key=encodeURIComponent(product?.sku||sku),suffix=id?'/'+encodeURIComponent(id):'';
-  if(product?.printDetails?.quoteOnly)return '#/help/'+key;
+  if(product?.printDetails?.quoteOnly)return '#/help/'+encodeURIComponent(ServiceQuotes.productSlug(product.sku));
   if(destination==='box')return boxPath+'/design/'+key+suffix;
   if(product?.group==='uv')return uvPath(key,id);
   return '#/shop/'+key+'/customise'+suffix;

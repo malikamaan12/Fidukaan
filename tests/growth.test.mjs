@@ -4,6 +4,8 @@ import {readFile} from 'node:fs/promises';
 import {api,database,get,send} from './offer-fixture.mjs';
 import {printPhotos,printMedia,shadowSku} from '../lib/print-media.js';
 import {shopCardDescription,suggestedPieces} from '../lib/shop-catalogue.js';
+import * as urls from '../lib/shop-urls.js';
+import {runInNewContext} from 'node:vm';
 function start(t){
   const {sql,db}=database({launch:true}),out=[];
   t.after(()=>sql.close());
@@ -124,20 +126,80 @@ test('private dashboard measures repeat visits, purchase intent, bounces and pri
   assert.equal(j.top[0].key,'spiral-vase');assert.equal(j.channels.find(c=>c.kind==='source').conversions,1);
   api.bindings.staff=false;assert.equal((await get(api.activity)).status,403);
 });
+test('clean public URLs preserve language, legacy lamp bookmarks and private shopping flows',async ()=>{
+  for(const lang of ['en','ar']){
+    const prefix='/'+lang;
+    assert.equal(urls.publicPath(lang,'#/'),prefix);
+    assert.equal(urls.publicPath(lang,'#/help'),prefix+'/contact');
+    assert.equal(urls.publicPath(lang,'#/shop/collection/print'),prefix+'/shop/collection/print');
+    assert.equal(urls.publicPath(lang,'#/shop/'+shadowSku),prefix+'/products/luma-wall-projection-lamp');
+    assert.equal(urls.productSku('luma-wall-projection-lamp'),shadowSku);
+    for(const route of ['#/admin','#/shop/bag','#/shop/build-a-box','#/shop/spiral-vase/customise','#/partners']){
+      assert.equal(urls.publicPath(lang,route),null);
+    }
+    const base='https://fidukaan.com';
+    for(const segment of ['shop','contact']){
+      const r=await api.publicPages.GET(new Request(base+'/'+segment+'?lang='+lang+'&invite=abc'),{params:Promise.resolve({locale:segment})});
+      assert.equal(r.status,301);
+      assert.equal(r.headers.get('location'),base+prefix+'/'+segment+'?invite=abc');
+    }
+    const missing=await api.publicPages.GET(new Request(base+prefix+'/bad-link'),{params:Promise.resolve({locale:lang,sections:['bad-link']})});
+    assert.equal(missing.status,404);
+  }
+});
+
+test('history restores the server product route after opening the private bag',async()=>{
+  const page='https://fidukaan.com/en/products/spiral-vase',window=new EventTarget(),location=new URL(page);
+  const document={documentElement:{lang:'en'},body:{},title:'Twist',addEventListener(){},
+    querySelector:selector=>selector.includes('dukaan-route')?{content:'#/shop/spiral-vase'}:null};
+  const history={replaceState(_state,_title,url){location.href=url.href;}};
+  const src=await readFile(new URL('../public/site/catalogue-entry.js',import.meta.url),'utf8');
+  runInNewContext(src,{window,location,document,history,Event,URL,ServiceQuotes:urls,MutationObserver:class {observe(){}}});
+  let rendered=window.studioRoute();
+  window.addEventListener('hashchange',()=>{rendered=window.studioRoute();});
+  window.dispatchEvent(new Event('DOMContentLoaded'));
+  assert.equal(location.hash,'');assert.equal(rendered,'#/shop/spiral-vase');
+  location.hash='#/shop/bag';window.dispatchEvent(new Event('hashchange'));
+  assert.equal(rendered,'#/shop/bag');assert.equal(location.pathname,'/site/');
+  const bag=location.href;
+  document.title='Bag';
+  location.href=page;window.dispatchEvent(new Event('popstate'));
+  assert.equal(rendered,'#/shop/spiral-vase');assert.equal(document.title,'Twist');
+  location.href=bag;window.dispatchEvent(new Event('popstate'));assert.equal(rendered,'#/shop/bag');
+});
+
 test('localized catalogue, answers, active sitemap, video and product schema agree',async t=>{
   const {db}=start(t),base='https://fidukaan.com';
   const items=(await(await get(api.catalogue)).json()).products.filter(p=>!p.comingSoon);
   const sitemap=await (await api.sitemap.GET(new Request(base+'/sitemap.xml'))).text();
+  const directory=await (await api.directory.GET(new Request(base+'/llms.txt'))).text();
+  assert.doesNotMatch(directory,/award-acrylic-arch|falcon-wall-projection-lamp/);
+  assert.doesNotMatch(sitemap,/<loc>[^<]*(?:\/p\/|\?|#|falcon-wall-projection-lamp)/);
   assert.match(sitemap,/image:loc/);assert.doesNotMatch(sitemap,/award-acrylic-arch|collection\/awards/);
   const graph=s=>JSON.parse(s.match(/<script type="application\/ld\+json">(.+?)<\/script>/)[1])['@graph'];
   for(const locale of ['ar','en']){
     const homepage=await(await api.shopIndex(new Request(base+'/'+locale),db,locale,[])).text();
+    const contact=base+'/'+locale+'/contact';
+    const help=await api.publicPages.GET(new Request(contact),{params:Promise.resolve({locale,sections:['contact']})});
+    assert.equal(help.status,200);
+    const contactBody=await help.text();
+    assert.ok(contactBody.includes('href="mailto:info@fidukaan.com"'));
+    assert.ok(graph(contactBody).some(x=>x['@type']==='ContactPage'&&x.url===contact));
+    assert.ok(sitemap.includes('<loc>'+contact+'</loc>'));
     const faqs=graph(homepage).find(x=>x['@type']==='FAQPage').mainEntity;
     for(const faq of faqs)assert.ok(homepage.includes(faq.acceptedAnswer.text));
     for(const sku of [shadowSku,'spiral-vase','cookie-coaster','award-acrylic-arch']){
-      const html=await(await api.product.GET(new Request(base+'/p/'+sku+'?lang='+locale),{params:Promise.resolve({sku})})).text();
+      const slug=sku===shadowSku?'luma-wall-projection-lamp':sku;
+      const url=base+'/'+locale+'/products/'+slug;
+      const redirect=await api.product.GET(new Request(base+'/p/'+sku+'?lang='+locale+'&ref=abc'),{params:Promise.resolve({sku})});
+      assert.equal(redirect.status,301);assert.equal(redirect.headers.get('location'),url+'?ref=abc');
+      const html=await(await api.publicPages.GET(new Request(url),{params:Promise.resolve({locale,sections:['products',slug]})})).text();
+      assert.ok(html.includes('rel="canonical" href="'+url+'"'));
+      assert.ok(html.includes('hreflang="ar" href="'+base+'/ar/products/'+slug+'"'));
       const p=graph(html).find(x=>x['@type']==='Product');
       if(sku==='award-acrylic-arch'){assert.equal(p,undefined);assert.match(html,/noindex/);continue;}
+      assert.equal(p.url,url);assert.ok(sitemap.includes('<loc>'+url+'</loc>'));assert.ok(directory.includes('('+url+')'));
+      if(sku===shadowSku)assert.equal(p.name,locale==='ar'?'مصباح لوما للإسقاط الجداري':'Luma Wall Projection Lamp');
       assert.equal(p.sku,sku);assert.ok(p.image.length>=2);assert.ok(html.includes('data-product-preview'));
       assert.ok(html.indexOf('<base href="/site/">')<html.indexOf('href="fonts/'));
       if(sku===shadowSku){assert.equal(p.offers,undefined);assert.equal(p.additionalProperty.length,4);}

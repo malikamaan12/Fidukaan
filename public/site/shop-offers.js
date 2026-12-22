@@ -35,8 +35,7 @@ const DukaanOffers=(()=>{
   function description(o){
     const {method:m}=o;
     const off=p=>t(pct(p)+' off','خصم '+pct(p));
-    if(gift(o))return t('One selected piece free, including setup. Just pay delivery.','قطعة واحدة من المجموعة مجانًا مع التجهيز. ادفع التوصيل فقط.')+
-      (o.maxOrder?t(' Valid on bags up to ',' للسلّات حتى ')+cash(o.maxOrder):'');
+    if(gift(o))return t('Choose one free print.','اختر قطعة مجانية.');
     if(m==='delivery')return t('First order free. Pay only '+cash(o.delivery)+' for delivery.','أول طلب مجانًا. ادفع فقط '+cash(o.delivery)+' للتوصيل.')+
       (o.maxOrder?t(' Valid on bags up to ',' للسلّات حتى ')+cash(o.maxOrder):'');
     if(m==='bundle')return t('Buy '+o.buy+', get '+o.get+' more at '+off(o.value),'اشترِ '+o.buy+' واحصل على '+o.get+' إضافية بخصم '+pct(o.value));
@@ -157,14 +156,18 @@ const DukaanOffers=(()=>{
     const p=o.target==='sku'?openProducts(o)[0]:null;
     return p&&o.keys.length===1?'#/shop/'+encodeURIComponent(p.sku):o.target==='collection'&&o.keys.length===1?'#/shop/collection/'+o.keys[0]:'#/shop';
   }
-  const shareURL=()=>location.origin+'/site/?lang='+lang+'&invite='+customer().invite+'#/shop';
+  const shareURL=()=>location.origin+'/'+lang+'/shop?invite='+customer().invite;
   const button=(action,label,kind='')=>`<button type="button" class="deal-action ${kind}" data-do="${action}">${label}</button>`;
   function offerMarkup(o){
     let call=`<a class="deal-action" href="${targetLink(o)}">${t('Shop now','تسوّق الآن')}</a>`;
     if(o.locked==='join')call=button('join',t('Register or sign in','سجّل أو ادخل'));
     else if(o.locked==='share')call=button('share',t('Share with a friend','شارك مع صديق'));
     else if(o.audience==='affiliate'&&!validPartner())call=`<a class="deal-action" href="#/partners">${t('Partner account','حساب الشريك')}</a>`;
-    if(gift(o))call=`<button type="button" class="deal-action" data-gift="${esc(o.id)}">${t('Choose your gift','اختر هديتك')}</button>`;
+    if(gift(o)){
+      const join=o.locked==='join';
+      return `<article class="deal-ticket"><h3>${name(o)}</h3>
+        <button type="button" class="deal-action" data-gift="${esc(o.id)}" data-step="${join?'join':'gift'}">${join?t('Register now','سجّل الآن'):t('Choose your gift','اختر هديتك')}</button></article>`;
+    }
     const detail=esc(description(o));
     return `<article class="deal-ticket"><small>${group(o)}</small><h3>${name(o)}</h3>${name(o).toLowerCase().includes(detail.toLowerCase())?'':`<strong>${detail}</strong>`}
       <p>${conditions(o)}</p>${call}</article>`;
@@ -173,20 +176,16 @@ const DukaanOffers=(()=>{
     remember('seen-'+o.id+'-'+o.revision,'yes');
     const items=o.keys.map(shopListing).filter(p=>p&&Q.offerMatches(o,p));
     const registered=!o.locked;
-    const choice=items.map(p=>`<a href="#/shop/${encodeURIComponent(p.sku)}" class="first-choice">
+    const choice=items.map(p=>`<a href="${ServiceQuotes.productPath(lang,p.sku)}" class="first-choice">
       <img ${shopPhotoAttrs(p,shopListingImage(p),'150px')} alt="" width="240" height="228">
       <span>${esc(shopPair(p.name))}</span></a>`).join('');
     modal.innerHTML=`<section class="first-panel">
-      <div class="first-top"><span>${giftIcon}${name(o)}</span>${button('close','×','plain')}</div>
+      <div class="first-top"><span>${giftIcon}${group(o)}</span>${button('close','×','plain')}</div>
       <div class="deal-feedback" role="status">${esc(message)}</div>
-      <h2 id="deal-heading">${registered?t('Choose your free print.','اختر قطعتك المجانية.'):t('Register and get your<br>first order <em>free.</em>','سجّل واحصل على<br>أول طلب <em>مجانًا.</em>')}</h2>
-      <p>${t('Pick one piece below. <b>Just pay delivery.</b>','اختر قطعة واحدة أدناه. <b>ادفع التوصيل فقط.</b>')}</p>
+      <h2 id="deal-heading">${registered?t('Choose your <em>free print.</em>','اختر <em>قطعتك المجانية.</em>'):t('Your first print is <em>free.</em>','قطعتك الأولى <em>مجانًا.</em>')}</h2>
       <div class="first-choices">${choice}</div>
-      ${registered?'':button('join',t('Register or sign in','سجّل أو ادخل'),'first-register')}
-      ${button('close',t('Keep exploring','واصل التصفّح'),'first-explore')}
-      <small>${t('One gift on your first order after email verification. Setup included. Extra items are charged separately.','هدية واحدة في طلبك الأول بعد توثيق بريدك. التجهيز مشمول والإضافات برسوم.')}
-      ${o.maxOrder?t(' Bag limit ',' الحد الأقصى للسلّة ')+cash(o.maxOrder)+'. ':''}${feeNote()}</small>
-      <button class="first-more" type="button" data-do="list">${t('Offer details & account','تفاصيل العرض والحساب')}</button></section>`;
+      ${registered?'':button('join',t('Register now','سجّل الآن'),'first-register')}
+    </section>`;
     modal.querySelector('[data-do=close]').ariaLabel=t('Close offer','أغلق العرض');
     modal.scrollTop=0;
   }
@@ -200,27 +199,28 @@ const DukaanOffers=(()=>{
     if(showGift){drawGift(offers[0],message);return;}
     if(way==='gift')way='list';
     const list=way==='list',enter=way==='verify';
-    const heading=list?t('Account & offers','الحساب والعروض'):enter?t('Check your email','تحقّق من بريدك'):t('Register or sign in','سجّل أو ادخل');
+    const giftJoin=offers.some(o=>gift(o)&&o.locked==='join');
+    const heading=list?t('Account & offers','الحساب والعروض'):enter?t('Check your email','تحقّق من بريدك'):giftJoin?t('Register now','سجّل الآن'):t('Register or sign in','سجّل أو ادخل');
     const welcome=read('invite')&&!m;
     const member=m?`<section class="deal-member"><strong>${esc(m.name||'')}</strong> <bdi>${esc(m.email)}</bdi>
       ${m.marketing==='suppressed'?'':button('newsletter',m.marketing==='subscribed'?t('Unsubscribe from news & offers','إلغاء اشتراك الأخبار والعروض'):t('Email me Dukaan news & offers','أرسلوا لي أخبار دكان وعروضه بالبريد'),'plain')}
       <p>${t('Verified friends','الأصدقاء المسجّلون')} · ${shopNumber(m.registrations)}<br>${t('Friends with approved orders','أصدقاء بطلبات معتمدة')} · ${shopNumber(m.friends)}</p>
       <input aria-label="${t('Personal invite link','رابط الدعوة الشخصي')}" value="${esc(shareURL())}" readonly dir="ltr">
       <div>${button('share',t('Share link','شارك الرابط'))}${button('copy',t('Copy link','انسخ الرابط'),'plain')}${button('logout',t('Sign out','تسجيل الخروج'),'plain')}</div></section>`:
-      `<div class="deal-join"><p>${welcome?t('Your friend invited you. Register here to link the invitation.','وصلك رابط صديق. سجّل هنا لربط الدعوة بحسابك.'):t('Register to get a personal invite link.','سجّل لتحصل على رابط دعوتك الشخصي.')}</p>${button('join',t('Register or sign in','سجّل أو ادخل'))}</div>`;
+      `${welcome?'<p>'+t('You’ve been invited.','وصلتك دعوة.')+'</p>':''}${giftJoin?'':'<div class="deal-join">'+button('join',t('Register or sign in','سجّل أو ادخل'))+'</div>'}`;
     const apply=code?`<div class="deal-code"><bdi>${esc(code)}</bdi> ${button('clear',t('Remove code','إزالة الرمز'),'plain')}</div>`:
       data.hasCodes?`<form data-coupon class="deal-code"><input aria-label="${t('Discount code','رمز الخصم')}" placeholder="${t('Discount code','رمز الخصم')}" dir="auto" name="coupon" required pattern="[A-Za-z0-9_\\-]{3,24}" maxlength="24"><button class="deal-action">${t('Apply','تطبيق')}</button></form>`:'';
     const content=list?`${welcome?member:''}${apply}${offers.map(offerMarkup).join('')}
-      <p>${t('The best eligible offer applies automatically in the quote bag. Offers don’t combine.','يُطبّق أفضل عرض مؤهل تلقائيًا في سلّة عرض السعر. لا يمكن الجمع بين العروض.')}</p>
-      ${welcome?'':member}<a href="#/partners" class="deal-partners">${t('Affiliate links & partner account','روابط التسويق وحساب الشريك')}</a>`:
-      `<form data-member><p>${enter?t('Open the link in your email within 10 minutes or enter the code sent to ','افتح الرابط في بريدك خلال ١٠ دقائق أو أدخل الرمز المرسل إلى ')+esc(joinEmail):
-        t('We’ll email a private link. Already registered? Use the same email to sign in.','سنرسل لك رابطًا خاصًا. إذا كنت مسجّلًا، استخدم البريد نفسه للدخول.')}</p>
+      ${offers.length>1?'<p>'+t('Best offer applied automatically.','نطبّق أفضل عرض تلقائيًا.')+'</p>':''}
+      ${welcome?'':member}<a href="#/partners" class="deal-partners">${t('Partner account','حساب الشريك')}</a>`:
+      `<form data-member><p>${enter?t('Use the link or code sent to ','استخدم الرابط أو الرمز المرسل إلى ')+esc(joinEmail):
+        t('We’ll email you a sign-in link.','سنرسل رابط الدخول إلى بريدك.')}</p>
        ${enter?'':`<label>${t('Your name','الاسم')}<input name="name" dir="auto" required autocomplete="name" maxlength="80" value="${esc(document.querySelector('.bag-checkout [name=name]')?.value||'')}"></label>`}
        <label>${enter?t('One-time code','رمز التحقق'):t('Email','البريد الإلكتروني')}
        ${enter?'<input name="pin" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" required dir="ltr">':
         `<input type="email" name="email" dir="ltr" required maxlength="254" autocomplete="email" value="${esc(joinEmail||document.querySelector('.bag-checkout [name=email]')?.value||'')}">`}</label>
-       ${enter?'':`<label class="mail-choice"><input type="checkbox" name="newsletter"><span>${t('Email me Dukaan news, new prints and special offers. Optional. Unsubscribe anytime.','أرسلوا لي أخبار دكان ومنتجاته الجديدة وعروضه بالبريد. اختياري، ويمكنني الإلغاء في أي وقت.')}</span></label>`}
-       <button class="deal-action">${enter?t('Verify email','تأكيد البريد'):t('Email me a link','أرسلوا لي الرابط')}</button>
+       ${enter?'':`<label class="mail-choice"><input type="checkbox" name="newsletter"><span>${t('Email me offers (optional)','أرسلوا لي العروض (اختياري)')}</span></label>`}
+       <button class="deal-action">${enter?t('Verify email','تأكيد البريد'):t('Send link','أرسل الرابط')}</button>
        ${button(enter?'join':first!==-1&&gift(offers[0])?'gift':'list',enter?t('Change email or resend','تغيير البريد أو إعادة الإرسال'):t('Back','رجوع'),'plain')}
        <p>${studioAccess.privacy()}</p></form>`;
     modal.innerHTML=`<div class="deal-inner"><div class="deal-head">${tag}<h2 id="deal-heading">${heading}</h2>${button('close','×','plain')}</div>
@@ -262,7 +262,7 @@ const DukaanOffers=(()=>{
       }
       const returning=action!=='logout'&&active().some(o=>o.id===selected&&gift(o));
       way='list';await refresh();
-      if(returning&&document.querySelector('#app .ph-bar'))way='gift';
+      if(returning)way='gift';
       drawDialog(action==='logout'?t('Signed out.','تم تسجيل الخروج.'):t('Email verified.','تم تأكيد البريد.'));
     }catch(error){
       info.textContent=error.name==='AbortError'?'':({
@@ -283,7 +283,7 @@ const DukaanOffers=(()=>{
       modal.onclick=e=>{
         if(e.target===modal||e.target.closest('a')){modal.close();return;}
         const choice=e.target.closest('[data-gift]');
-        if(choice){open('gift',choice.dataset.gift);return;}
+        if(choice){open(choice.dataset.step,choice.dataset.gift);return;}
         const button=e.target.closest('[data-do]');if(button)dialogAction(button.dataset.do);
       };
       modal.onsubmit=e=>{e.preventDefault();dialogAction(e.target.matches('[data-coupon]')?'coupon':'member',e.target);};
@@ -332,7 +332,7 @@ const DukaanOffers=(()=>{
     return `${p?`<div class="deal-savings"><div>${t('Before discount','قبل الخصم')}<bdi>${cash(p.subtotal)}</bdi></div>
       <div><span>${name(p)}</span><bdi>−${cash(p.saving)}</bdi></div>${p.delivery?`<div>${t('Delivery','التوصيل')}<bdi>${cash(p.delivery)}</bdi></div>`:''}</div>`:''}
       ${p?.giftSku?`<div class="gift-review"><b>${t('1 free','قطعة مجانية')} · ${esc(shopPair(shopListing(p.giftSku)?.name||p.name))}</b>
-        ${p.total?t('Extra pieces and packaging are charged separately.','الإضافات والتغليف برسوم منفصلة.'):t('Just pay delivery.','ادفع التوصيل فقط.')} ${feeNote()}
+        ${p.total?t('Extra pieces and packaging are charged separately.','الإضافات والتغليف برسوم منفصلة.'):''} ${feeNote()}
         <details><summary>${t('Delivery rates','رسوم التوصيل')}</summary>${p.zones.map(z=>`<div>${t('Up to '+z.km+' km','حتى '+z.km+' كم')} · ${cash(z.fee)}</div>`).join('')}${t('Further away · custom quote','للمسافات الأبعد · عرض سعر خاص')}</details></div>`:''}
       ${canAdd&&unitPrice(result,rows)?`<small>${unitPrice(result,rows)}</small>`:''}
       ${exceeded?`<small>${t('First order free applies to bags up to ','عرض الطلب الأول المجاني للسلّات حتى ')}${cash(exceeded.maxOrder)}</small>`:''}
@@ -344,7 +344,7 @@ const DukaanOffers=(()=>{
   function hint(product){
     const rules=active().filter(o=>(o.placement!=='quiet'||o.coupon)&&Q.offerMatches(o,product)&&o.locked!=='invitation');
     const o=rules.find(o=>o.method==='volume'||o.method==='bundle')||rules[0];
-    if(gift(o))return `<span class="deal-hint gift-hint">${t('First print free · Just pay delivery','أول قطعة مجانًا · ادفع التوصيل فقط')}${o.locked==='join'?`<button type="button" class="deal-text" data-rewards="join" data-offer-id="${esc(o.id)}">${t('Register','سجّل')}</button>`:''}</span>`;
+    if(gift(o))return `<span class="deal-hint gift-hint">${t('First print free','أول قطعة مجانًا')}${o.locked==='join'?`<button type="button" class="deal-text" data-rewards="join" data-offer-id="${esc(o.id)}">${t('Register','سجّل')}</button>`:''}</span>`;
     return o?`<span class="deal-hint">${o.audience==='all'?'':esc(group(o))+' · '}${o.method==='bundle'||o.method==='delivery'?'':name(o)+' · '}${esc(description(o))}</span>`:'';
   }
   function update(){

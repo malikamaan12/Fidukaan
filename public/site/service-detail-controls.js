@@ -148,11 +148,11 @@ render=function() {
   releaseAvailability();releaseAvailability=()=>{};
   const ticket=++catalogueRender;
   const previous=document.getElementById('enquiry');
-  const [requested,idRequested]=location.hash.replace(/^#\/?/,'').split('/');
+  const [requested,idRequested]=studioRoute().replace(/^#\/?/,'').split('/');
   if(requested==='portfolio'||(['service','contact'].includes(requested)&&idRequested&&!ServiceQuotes.isProduction(idRequested))){
     history.replaceState(history.state,'',idRequested==='storefront'?'#/shop/bag':'#/shop');
   }
-  const hash=location.hash,[page,id,slug]=hash.replace(/^#\/?/,'').split('/');
+  const hash=studioRoute(),[page,id,slug]=hash.replace(/^#\/?/,'').split('/');
   if((page==='admin'||page==='partners')&&!studioAccess.ready){
     releaseProductStudio();releaseProductStudio=()=>{};
     document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';
@@ -166,13 +166,15 @@ render=function() {
   }
   if(page==='privacy'||page==='help'){
     if(page==='help'&&id&&!shopCatalogueReady()){waitForCatalogue(ticket);return;}
-    const item=page==='help'&&id?shopListing(id):null;
+    const item=page==='help'&&id?shopListing(ServiceQuotes.productSku(id)):null;
     if(item?.comingSoon){renderComingSoon({product:item,name:shopPair(item.name)});return;}
     const quoteItem=item?.printDetails?.quoteOnly?item:null;
     releaseProductStudio();releaseProductStudio=()=>{};
     document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';
     app.innerHTML=studioAccess.page(page,quoteItem);
-    document.title=app.querySelector('h1').textContent+' | '+studioText('Dukaan Qatar','دكان قطر');
+    if(location.hash.startsWith('#/')||!document.querySelector('meta[name=dukaan-route]')){
+      document.title=app.querySelector('h1').textContent+' | '+studioText('Dukaan Qatar','دكان قطر');
+    }
     document.getElementById('language').onclick=toggleStudioLanguage;studioAccess.bindQuestion(quoteItem);
     DukaanStorefront.mount(page,id,slug);
     if(page==='help')bindStudioSocialSection();
@@ -203,17 +205,19 @@ render=function() {
   const returning=serviceContact?.route===hash?serviceContact:null;
   const returningFromService=returning?.form;
   const restore=(previous?.dataset.contactRoute===hash?previous:null) || returningFromService || (contact && previous?.dataset.giftEnquiry==='true' ? previous : fromEditor?.form);
-  const brand=studioText('Dukaan Qatar','دكان قطر');
-  const name=services.find(s=>s.id===id);
-  const titles={shop:page==='shop'?shopPageTitle(id,slug):'',builder:studioText('Design a gift','صمّم هديتك'),jewellery:studioText('Name necklace studio','استوديو قلادات الأسماء'),partners:studioText('Partner account','حساب الشريك'),contact:t().navContact,admin:L().admin};
-  const inventoryTitle=slug==='report'?studioText('Chain stock report','تقرير مخزون السلاسل'):studioText('Chain inventory','مخزون السلاسل');
-  document.title=(page==='admin'&&id==='partners'?studioText('Partner accounts','حسابات الشركاء'):page==='admin'&&id==='catalogue'?studioText('Product catalogue','كتالوج المنتجات'):page==='admin'&&id==='inventory'?inventoryTitle:page==='service'&&name?title(name):titles[page]||ServiceQuotes.printHomeTitle(lang))+' | '+brand;
-  if(page==='service' && (id==='3d-printing' && slug==='model' || id==='uv-printing' && slug==='studio')){
-    document.title=(id==='3d-printing'?studioText('3D print builder','مصمّم الطباعة ثلاثية الأبعاد'):studioText('UV print studio','استوديو طباعة UV'))+' | '+brand;
+  if(location.hash.startsWith('#/')||!document.querySelector('meta[name=dukaan-route]')){
+    const brand=studioText('Dukaan Qatar','دكان قطر');
+    const name=services.find(s=>s.id===id);
+    const titles={shop:page==='shop'?shopPageTitle(id,slug):'',builder:studioText('Design a gift','صمّم هديتك'),jewellery:studioText('Name necklace studio','استوديو قلادات الأسماء'),partners:studioText('Partner account','حساب الشريك'),contact:t().navContact,admin:L().admin};
+    const inventoryTitle=slug==='report'?studioText('Chain stock report','تقرير مخزون السلاسل'):studioText('Chain inventory','مخزون السلاسل');
+    document.title=(page==='admin'&&id==='partners'?studioText('Partner accounts','حسابات الشركاء'):page==='admin'&&id==='catalogue'?studioText('Product catalogue','كتالوج المنتجات'):page==='admin'&&id==='inventory'?inventoryTitle:page==='service'&&name?title(name):titles[page]||ServiceQuotes.printHomeTitle(lang))+' | '+brand;
+    if(page==='service' && (id==='3d-printing' && slug==='model' || id==='uv-printing' && slug==='studio')){
+      document.title=(id==='3d-printing'?studioText('3D print builder','مصمّم الطباعة ثلاثية الأبعاد'):studioText('UV print studio','استوديو طباعة UV'))+' | '+brand;
+    }
+    const metadata=document.querySelector('meta[name=description]');
+    if(metadata)metadata.content=page==='shop'?studioText('Shop 3D-printed gifts, lamps, vases and desk accessories in Qatar. Compare sizes, finishes and prices in QAR.','تسوّق الهدايا والمصابيح والمزهريات ومستلزمات المكتب المطبوعة ثلاثية الأبعاد في قطر. قارن المقاسات والتشطيبات والأسعار بالريال القطري.'):ServiceQuotes.printHomeDescription(lang);
+    if(metadata&&page==='shop'&&shopListing(id))metadata.content=ServiceQuotes.shopCardDescription(shopListing(id),lang);
   }
-  const metadata=document.querySelector('meta[name=description]');
-  if(metadata)metadata.content=page==='shop'?studioText('Shop 3D-printed gifts, lamps, vases and desk accessories in Qatar. Compare sizes, finishes and prices in QAR.','تسوّق الهدايا والمصابيح والمزهريات ومستلزمات المكتب المطبوعة ثلاثية الأبعاد في قطر. قارن المقاسات والتشطيبات والأسعار بالريال القطري.'):ServiceQuotes.printHomeDescription(lang);
-  if(metadata&&page==='shop'&&shopListing(id))metadata.content=ServiceQuotes.shopCardDescription(shopListing(id),lang);
   priorDetailRender();
   DukaanStorefront.mount(page,id,slug);
   DukaanOffers.mount(page);

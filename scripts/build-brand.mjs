@@ -152,7 +152,7 @@ const revisions = new Map(entries.map(([name, bytes]) => [
 const placements = [
   'public/site/index.html', 'public/site/quote.html', 'public/site/print-status.html',
   'public/site/studio-layout.js', 'public/site/editorial-home.js', 'public/site/gift-packing-ui.js',
-  'experience/packed-packaging.js', 'app/p/[sku]/route.ts', 'app/layout.tsx', 'lib/shop-index.ts','public/dukaan.webmanifest',
+  'experience/packed-packaging.js', 'lib/product-page.ts', 'app/layout.tsx', 'lib/shop-index.ts','public/dukaan.webmanifest',
 ];
 for (const path of placements) {
   const url = new URL('../' + path, import.meta.url);

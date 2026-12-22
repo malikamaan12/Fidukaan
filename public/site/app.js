@@ -18,6 +18,7 @@ function initialStudioLanguage(){
   if(['en','ar'].includes(pathLocale))return pathLocale;
   const selected=new URLSearchParams(location.search).get('lang');
   if(selected==='ar'||selected==='en')return selected;
+  if(document.querySelector('meta[name=dukaan-route]'))return document.documentElement.lang==='ar'?'ar':'en';
   try{const saved=localStorage.getItem('studio-lang');if(saved==='en'||saved==='ar')return saved;}catch{}
   return document.documentElement.lang==='ar'?'ar':'en';
 }
@@ -25,19 +26,21 @@ let lang=initialStudioLanguage();const app=document.getElementById('app');const 
 function toggleStudioLanguage(){
   lang=lang==='en'?'ar':'en';
   try{localStorage.setItem('studio-lang',lang);}catch{}
+  const destination=ServiceQuotes.publicPath(lang,studioRoute());
+  if(destination){location.assign(destination);return;}
   const url=new URL(location.href);
   if(url.searchParams.has('lang')){url.searchParams.set('lang',lang);history.replaceState(history.state,'',url);}
   render();
   window.dispatchEvent(new Event('dukaan-language'));
 }
-function nav(){let c=t(),ar=lang==='ar';return `<nav class="nav wrap">${studioHomeLink('brand')}<div class="navlinks"><a href="#/shop">${ar?'المتجر':'Shop'}</a><a class="hide-mobile" href="#/services">${c.navServices}</a><a class="hide-mobile" href="#/approach">${c.navWork}</a><a class="hide-mobile" href="#/builder">${c.navCreate}</a><details class="nav-menu"><summary>${ar?'القائمة':'Menu'}</summary><div class="nav-dropdown"><a href="#/services">${c.navServices}</a><a href="#/shop/bag">${lang==='ar'?'سلّة عرض السعر':'Quote bag'}</a><a href="#/approach">${c.navWork}</a><a href="#/builder">${c.navCreate}</a><a href="#/jewellery">${ar?'صمّم قلادة باسمك':'Design a name necklace'}</a><a href="#/partners">${ar?'حساب الشريك':'Partner account'}</a><a href="#/admin">${ar?'مساحة الفريق':'Team workspace'}</a></div></details><button class="lang" id="language" aria-label="Switch language">${ar?'English':'العربية'}</button><a class="pill ${location.hash==='#/'||!location.hash?'':'light'}" href="#/contact">${c.navContact}</a></div></nav>`}
+function nav(){let c=t(),ar=lang==='ar';return `<nav class="nav wrap">${studioHomeLink('brand')}<div class="navlinks"><a href="#/shop">${ar?'المتجر':'Shop'}</a><a class="hide-mobile" href="#/services">${c.navServices}</a><a class="hide-mobile" href="#/approach">${c.navWork}</a><a class="hide-mobile" href="#/builder">${c.navCreate}</a><details class="nav-menu"><summary>${ar?'القائمة':'Menu'}</summary><div class="nav-dropdown"><a href="#/services">${c.navServices}</a><a href="#/shop/bag">${lang==='ar'?'سلّة عرض السعر':'Quote bag'}</a><a href="#/approach">${c.navWork}</a><a href="#/builder">${c.navCreate}</a><a href="#/jewellery">${ar?'صمّم قلادة باسمك':'Design a name necklace'}</a><a href="#/partners">${ar?'حساب الشريك':'Partner account'}</a><a href="#/admin">${ar?'مساحة الفريق':'Team workspace'}</a></div></details><button class="lang" id="language" aria-label="Switch language">${ar?'English':'العربية'}</button><a class="pill ${studioRoute()==='#/'||!studioRoute()?'':'light'}" href="#/contact">${c.navContact}</a></div></nav>`}
 function footer(){return makerFooter();}
 let home,servicePage,builder,contact;
 function subHeader(label,heading,desc,color){return `<header class="subhero" style="--tint:${color||'#a95b38'}">${nav()}<div class="wrap intro"><a class="back" href="#/services">${t().back}</a><div class="eyebrow" style="color:#ffd0b5">${label}</div><h1>${heading}</h1><p>${desc}</p></div></header>`}
 function render(){
   document.documentElement.lang=lang;
   document.documentElement.dir=lang==='ar'?'rtl':'ltr';
-  const parts=location.hash.replace(/^#\/?/,'').split('/'),page=parts[0];
+  const parts=studioRoute().replace(/^#\/?/,'').split('/'),page=parts[0];
   const service=services.find(s=>s.id===parts[1]);
   if(page==='shop')app.innerHTML=shopPage(parts.slice(1));
   else if(page==='service'&&service)app.innerHTML=servicePage(service);

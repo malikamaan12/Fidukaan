@@ -18,7 +18,7 @@ function segment(s:Settings){
 function parse(value:unknown):Settings{
   const s=object(value,'content');
   const path=stringField(s.path,'path',160);
-  if(!/^\/(?:(?:en|ar)(?:\/shop(?:\/collection\/[a-z-]+)?)?|p\/[a-z0-9-]+(?:\?lang=(?:en|ar))?)$/.test(path))return reject('link');
+  if(!/^\/(?:(?:en|ar)(?:\/contact|\/products\/[a-z0-9_-]+|\/shop(?:\/collection\/[a-z-]+)?)?|p\/[a-z0-9-]+(?:\?lang=(?:en|ar))?)$/.test(path))return reject('link');
   const body=typeof s.body==='string'?s.body.trim().replace(/\r\n?/g,'\n'):'';
   if(!body||body.length>4000||/[\u0000-\u0009\u000b-\u001f\u007f]/.test(body))return reject('body');
   return {title:stringField(s.title,'title',90),subject:stringField(s.subject,'subject',135),

@@ -111,7 +111,7 @@ function mountShopGallery(root, product) {
   const caption = root.querySelector('[data-shop-sample-caption]');
   const thumbs = Array.from(root.querySelectorAll('[data-shop-gallery-thumb]'));
   const labels = root.querySelectorAll('[data-shop-gallery-current],[data-shop-gallery-index]');
-  const direction = lang === 'ar' ? -1 : 1, route = location.hash;
+  const direction = lang === 'ar' ? -1 : 1, route = studioRoute();
   let selected = Number(root.dataset.index), touchStart = null, mounted = true;
 
   function select(index) {
@@ -217,7 +217,7 @@ function mountShopGallery(root, product) {
   return () => {
     mounted = false;
     releaseMedia();
-    shopGallerySelection = location.hash === route ? {sku: product.sku, src: photos[selected]} : null;
+    shopGallerySelection = studioRoute() === route ? {sku: product.sku, src: photos[selected]} : null;
     if (dialog.open) dialog.close();
   };
 }

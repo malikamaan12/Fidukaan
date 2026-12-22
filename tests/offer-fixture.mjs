@@ -14,6 +14,8 @@ const bundle=await build({stdin:{
     export * as remove from './app/api/unsubscribe/route.ts';
     export * as activity from './app/api/shop-activity/route.ts';
     export * as product from './app/p/[sku]/route.ts';
+    export * as publicPages from './app/[locale]/[[...sections]]/route.ts';
+    export * as directory from './app/llms.txt/route.ts';
     export * as sitemap from './app/sitemap.xml/route.ts';
     export * from './lib/shop-index.ts';
     export * from './lib/visit-report.ts';

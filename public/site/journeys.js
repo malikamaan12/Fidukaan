@@ -19,7 +19,7 @@
     return 'referral';
   }
   function page(){
-    const [section,item]=location.hash.replace(/^#\/?/,'').split('/');
+    const [section,item]=studioRoute().replace(/^#\/?/,'').split('/');
     if(['admin','partners','privacy'].includes(section))return null;
     if(!section)return 'home';
     if(section==='help')return 'help';
@@ -67,7 +67,7 @@
   function view(){
     clearTimeout(timer);clearTimeout(promptTimer);hide();
     if(!page()||blocked()){lastPage='';return;}
-    const next=location.hash+'-'+locale();
+    const next=studioRoute()+'-'+locale();
     if(next===lastPage)return;
     lastPage=next;
     window.dukaanShopEvent?.('pageview');emit('view');

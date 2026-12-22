@@ -94,14 +94,16 @@ test('server HTML and interactive home present only active 3D prints in both lan
   const page=html(policy);
   for(const key of ['spiral-vase','orbit-lattice-led-shell','joyful-planter']){
     assert.ok(page.includes('data-market-quick="'+key+'"'));
-    assert.ok(html(policy,'ar',true).includes('href="/p/'+key+'?lang=ar"'));
+    assert.ok(html(policy,'ar',true).includes('href="/ar/products/'+key+'"'));
     const paused=html({...policy,paused:[key]});
     assert.doesNotMatch(paused,/print-hero.webp/);
     assert.equal(paused.includes(key),false);
   }
   assert.equal(page.match(/data-market-quick=/g)?.length,3);
-  assert.match(page,/Explore Falcon/);
-  assert.match(html(policy,'ar'),/اكتشف مصباح الصقر/);
+  assert.match(page,/Explore Luma/);
+  assert.match(html(policy,'ar'),/اكتشف مصباح لوما/);
+  assert.ok(page.includes('href="/en/products/luma-wall-projection-lamp"'));
+  assert.ok(page.includes('href="/en/contact"'));
   assert.doesNotMatch(html({...policy,paused:[lamp]}),/falcon-wall-projection-lamp|ph-lamp-title/);
   assert.doesNotMatch(html({...policy,enabled:['awards','print','uv','gifts']}),/collection\/(uv|awards|gifts)|award-acrylic-arch/);
   const closed=html({...policy,enabled:['gifts']});

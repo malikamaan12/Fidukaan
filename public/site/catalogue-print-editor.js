@@ -77,7 +77,7 @@ function mountCataloguePrintDesigner(host,listingSku,id,destination='bag') {
       total.textContent=priced?shopMoney(priced.total/100):'—';
       total.previousElementSibling.textContent=p?.giftSku?t('Subtotal before delivery','المجموع قبل التوصيل'):t('Sample total including setup','الإجمالي التقديري شاملاً التجهيز');
       offers.innerHTML=priced?(p?`<strong>${esc(shopPair(p.name))} · ${t('Save ','وفّر ')}${shopMoney(p.saving/100)}${p.delivery?' · '+t('Delivery included','يشمل التوصيل'):''}</strong>`:DukaanOffers.hint(product))+DukaanOffers.goalMarkup(priced,lines):'';
-      host.querySelector('[data-print-breakdown]').textContent=p?.giftSku?(quantity>1?t('One piece and setup free. Additional pieces at ','قطعة وتجهيزها مجانًا. سعر القطعة الإضافية ')+shopMoney(rate.unit):t('One piece and setup free. Just pay delivery.','قطعة وتجهيزها مجانًا. ادفع رسوم التوصيل فقط.')):DukaanOffers.unitPrice(priced,lines)||shopMoney(rate.unit)+' '+t('per piece','للقطعة')+' + '+shopMoney(rate.setup)+' '+t('setup','للتجهيز');
+      host.querySelector('[data-print-breakdown]').textContent=p?.giftSku?(quantity>1?t('One piece and setup free. Additional pieces at ','قطعة وتجهيزها مجانًا. سعر القطعة الإضافية ')+shopMoney(rate.unit):t('First print free.','قطعتك الأولى مجانًا.')):DukaanOffers.unitPrice(priced,lines)||shopMoney(rate.unit)+' '+t('per piece','للقطعة')+' + '+shopMoney(rate.setup)+' '+t('setup','للتجهيز');
       const rows=Q.printSelectionRows(product,selection,lang);
       host.querySelector('[data-print-selection]').innerHTML=`<h2>${t('Your choices','اختياراتك')}</h2><dl>${rows.map(([label,value])=>`<div><dt>${esc(label)}</dt><dd dir="auto">${esc(value)}</dd></div>`).join('')}</dl>`;
       if(details.qr){
