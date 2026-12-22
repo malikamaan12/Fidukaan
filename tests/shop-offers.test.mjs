@@ -14,8 +14,8 @@ const save=async (extra={},state='live')=>{
   assert.equal(res.status,200);return (await res.json()).id;
 };
 const fetchFeed=async cookie=>(await get(api.feed,cookie)).json();
-const body=async (cookie='',email='shopper@example.test',qty=2,extras={})=>{
-  const product=(await (await api.catalogue.GET()).json()).products.find(p=>p.sku==='spiral-vase');
+const body=async (cookie='',email='shopper@example.test',qty=2,extras={},sku='spiral-vase')=>{
+  const product=(await (await api.catalogue.GET()).json()).products.find(p=>p.sku===sku);
   const lines=[{sku:product.template,quantity:qty,note:'',product:{...product,revision:product.quoteRevision||product.revision}}];
   const {offers}=extras.offerCode?await (await send(api.feed,{action:'apply',code:extras.offerCode},cookie)).json():await fetchFeed(cookie);
   const {promotion}=priceOffers(offers,offerRows(normalizeBag(lines)),0,!!extras.partnerCode);
@@ -52,8 +52,19 @@ test('the classic storefront and team scripts parse before deployment',async()=>
   const base=new URL('../public/site/',import.meta.url);
   const html=await readFile(new URL('index.html',base),'utf8');
   const scripts=[...html.matchAll(/<script src="([\w.-]+\.js)(?:\?[^"]*)?"/g)].map(m=>m[1]);
-  for(const name of ['admin-offers.js','shop-offers.js','shop.js','catalogue-print-editor.js'])assert.ok(scripts.includes(name));
+  for(const name of ['admin-offers.js','shop-offers.js','shop.js','catalogue-print-editor.js','storefront.js'])assert.ok(scripts.includes(name));
   for(const filename of scripts)new Script(await readFile(new URL(filename,base),'utf8'),{filename});
+});
+test('shop launch icons have the declared sizes and all shortcuts stay on the public store',async()=>{
+  const base=new URL('../public/',import.meta.url);
+  const manifest=JSON.parse(await readFile(new URL('dukaan.webmanifest',base),'utf8'));
+  assert.equal(manifest.display,'standalone');
+  assert.deepEqual(manifest.shortcuts.map(s=>s.url),['/site/#/shop/collection/print','/site/#/service/3d-printing/model/upload','/site/#/shop/bag']);
+  for(const {src,sizes} of [...manifest.icons,{src:'/site/brand/dukaan-tab.png',sizes:'32x32'},{src:'/site/brand/dukaan-touch.png',sizes:'180x180'}]){
+    const bytes=await readFile(new URL(src.slice(1).split('?')[0],base));
+    assert.equal(bytes.toString('ascii',1,4),'PNG');
+    assert.equal(bytes.readUInt32BE(16)+'x'+bytes.readUInt32BE(20),sizes);
+  }
 });
 test('one-time login rejects expired codes and stops after five incorrect entries',async t=>{
   const {sql}=init(t);
@@ -179,6 +190,81 @@ test('only one checkout reserves the final redemption when requests race',async 
   const statuses=await Promise.all(submissions.map(async data=>(await send(api.checkout,data)).status));
   assert.deepEqual(statuses.sort(),[201,409]);
   assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM enquiries').get().n,1);
+});
+test('the live welcome gift covers one of five active prints and its setup, never extras or packaging',async t=>{
+  const {sql}=database({launch:true});t.after(()=>sql.close());
+  const [campaign]=(await fetchFeed()).offers;
+  assert.equal(campaign.locked,'join');
+  assert.equal(campaign.placement,'both');
+  assert.equal(campaign.keys.length,5);
+  const {products}=await (await api.catalogue.GET()).json();
+  const free={...campaign,locked:''};
+  for(const sku of campaign.keys){
+    const product=products.find(p=>p.sku===sku);
+    assert.equal(product.comingSoon,false);
+    const rows=offerRows(normalizeBag([{sku:product.template,quantity:1,product,note:''}]));
+    assert.equal(priceOffers([campaign],rows).promotion,null);
+    assert.equal(priceOffers([free],rows).total,0);
+    assert.equal(priceOffers([free],rows).promotion.giftSku,sku);
+    rows[0].quantity=4;
+    assert.equal(priceOffers([free],rows,680).total,3*rows[0].unit+680);
+  }
+  const other=row(9000,2,'spiral-vase',1500);
+  assert.equal(priceOffers([free],[other]).promotion,null);
+  const bag=[other,row(1800,2,campaign.keys[0],2000),row(2800,2,campaign.keys[2],2000)];
+  assert.equal(priceOffers([free],bag).promotion.saving,4800);
+  for(const override of [{keys:[]},{zones:[]},{zones:[{km:5,fee:50},{km:5,fee:50}]},{delivery:50},{audience:'all'}]){
+    assert.equal(cleanOffer({...free,code:'',limit:0,...override}),null);
+  }
+});
+test('first-print quote enforces stored distance bands, custom fees beyond 20 km, and a single redemption',async t=>{
+  const {sql}=database({launch:true});t.after(()=>sql.close());
+  const email='first@example.test',cookie=await join(t,email);
+  const submission=()=>body(cookie,email,1,{},'cookie-coaster');
+  const unstamped=await submission();unstamped.delete('offerStamp');
+  assert.equal((await send(api.checkout,unstamped,cookie)).status,409);
+  const second=await submission();
+  const accepted=await send(api.checkout,await submission(),cookie);
+  assert.equal(accepted.status,201);
+  const {id,promotion}=await accepted.json();
+  assert.equal(promotion.total,0);
+  assert.equal(promotion.giftSku,'cookie-coaster');
+  assert.equal((await send(api.checkout,second,cookie)).status,409);
+  assert.equal((await fetchFeed(cookie)).offers.length,0);
+  assert.equal((await send(api.manager,{action:'state',id:promotion.id,revision:1,state:'frozen'})).status,200);
+  assert.equal((await fetchFeed()).offers.length,0);
+  const {serviceQuote}=await (await api.admin.GET(new Request('https://example.test/api/admin?id='+id))).json();
+  const items=serviceQuote.items.map(x=>({...x,description:x.labels.en}));
+  const draft={action:'quote',id,items,validUntil:''};
+  for(const [deliveryDistanceM,deliveryMinor] of [[null,3000],[-1,3000],[20001,0],[5001,3000],[5000,5000],[20000,6000]]){
+    assert.equal((await send(api.admin,{...draft,deliveryDistanceM,deliveryMinor})).status,400);
+  }
+  for(const [deliveryDistanceM,deliveryMinor] of [[0,3000],[5000,3000],[5001,5000],[20000,5000],[20001,7250]]){
+    const quote=await send(api.admin,{...draft,deliveryDistanceM,deliveryMinor});
+    assert.equal(quote.status,201);
+    const saved=sql.prepare('SELECT * FROM quotes WHERE id=?').get((await quote.json()).id);
+    assert.equal(saved.delivery_distance_m,deliveryDistanceM);
+    assert.equal(saved.delivery_minor,deliveryMinor);
+  }
+});
+test('a welcome bag containing paid extras keeps the saved item credit when the distance rules change',async t=>{
+  const {sql}=database({launch:true});t.after(()=>sql.close());
+  const email='extras@example.test',cookie=await join(t,email);
+  const pending=await body(cookie,email,3,{},'tyre-initial-keyring');
+  const req=await send(api.checkout,await body(cookie,email,3,{},'tyre-initial-keyring'),cookie);
+  assert.equal(req.status,201);
+  const {id,promotion}=await req.json();
+  assert.equal(promotion.total,5600);
+  const [o]=(await fetchFeed()).offers;
+  const edit={action:'edit',id:o.id,revision:o.revision,state:'live',settings:{...o,code:'',limit:0,keys:['cookie-coaster'],zones:[{km:5,fee:3500},{km:20,fee:5500}]}};
+  assert.equal((await send(api.manager,edit)).status,200);
+  assert.equal((await send(api.checkout,pending,cookie)).status,409);
+  const {serviceQuote}=await (await api.admin.GET(new Request('https://example.test/api/admin?id='+id))).json();
+  const items=serviceQuote.items.map(x=>({...x,description:x.labels.en}));
+  const draft={action:'quote',id,items,validUntil:'',deliveryMinor:3000,deliveryDistanceM:4700};
+  assert.equal((await send(api.admin,{...draft,deliveryMinor:3500})).status,400);
+  assert.equal((await send(api.admin,{...draft,items:items.map(x=>({...x,quantity:1}))})).status,400);
+  assert.equal((await send(api.admin,draft)).status,201);
 });
 test('first order requires a verified email, once only, and locks the fee in a delivery-only quote',async t=>{
   const {sql}=init(t),email='one@example.test';

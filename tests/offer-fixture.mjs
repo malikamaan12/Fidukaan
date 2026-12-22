@@ -27,9 +27,10 @@ const bundle=await build({stdin:{
   }
 }]});
 export const api=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'));
-export function database(){
+export function database({launch=false}={}){
   const sql=new DatabaseSync(':memory:');
   for(const migration of migrations)sql.exec(migration);
+  if(!launch)sql.exec("DELETE FROM shop_offers WHERE id='8ecabcff-b967-4c81-844a-3039740a7129'");
   const db={prepare(source){
     const q=sql.prepare(source);
     const stmt=(...args)=>({bind:stmt,first:async()=>q.get(...args),all:async()=>({results:q.all(...args)}),

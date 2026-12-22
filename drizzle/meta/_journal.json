@@ -316,6 +316,13 @@
       "when": 1797967693471,
       "tag": "0044_gift_delivery",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "6",
+      "when": 1797967925956,
+      "tag": "0045_first_print",
+      "breakpoints": true
     }
   ]
 }
