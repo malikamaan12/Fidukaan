@@ -1,5 +1,6 @@
 import worker from "./index";
 import { cloudflareRequest } from "../lib/cloudflare-auth.mjs";
+import { storeRedirect } from "../lib/public-origin.mjs";
 import { notifyStudio } from "../lib/enquiry-mail";
 import {dispatchMail} from "../lib/marketing";
 import { isStudioFilm, serveStudioFilm } from "../lib/launch-video.mjs";
@@ -17,13 +18,8 @@ export default {
     await dispatchMail(env.DB,env);
   },
   async fetch(request: Request, env: Cloudflare.Env, ctx: ExecutionContext<{ CONNECTORS?: ConnectorBinding }>) {
-    const url = new URL(request.url);
-    if ((request.method === 'GET' || request.method === 'HEAD') &&
-        (url.hostname === 'www.fidukaan.com' || (url.hostname === 'fidukaan.com' && url.protocol === 'http:'))) {
-      url.protocol = 'https:';
-      url.host = 'fidukaan.com';
-      return Response.redirect(url.href, 301);
-    }
+    const redirect = storeRedirect(request);
+    if (redirect) return redirect;
     if (env.ASSETS && isStudioFilm(new URL(request.url).pathname) &&
         (request.method === "GET" || request.method === "HEAD")) {
       return serveStudioFilm(request, env.ASSETS);

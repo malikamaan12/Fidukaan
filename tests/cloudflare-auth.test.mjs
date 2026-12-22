@@ -4,6 +4,24 @@ import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from "jose";
 import { accessSettings, cloudflareRequest, safeAuthReturn, verifiedRequest, verifyAccessIdentity } from "../lib/cloudflare-auth.mjs";
 import { validateCloudflareDeployment } from "../scripts/cloudflare-config.mjs";
 import { isStudioFilm, serveStudioFilm } from "../lib/launch-video.mjs";
+import { storeRedirect } from "../lib/public-origin.mjs";
+
+test("public links use the production origin without relocating team and quote sessions", () => {
+  const domain="https://fidukaan.com", workers="https://fidukaan.fidukaan.workers.dev";
+  for(const host of [workers,"https://www.fidukaan.com","http://fidukaan.com"]){
+    for(const path of ["/","/en","/en/contact","/ar/products/spiral-vase?ref=abc","/p/spiral-vase?lang=ar","/sitemap.xml","/llms.txt"]){
+      const result=storeRedirect(new Request(host+path));
+      assert.equal(result.status,301);
+      assert.equal(result.headers.get("location"),domain+path);
+      assert.equal(storeRedirect(new Request(domain+path)),null);
+    }
+  }
+  for(const path of ["/site/","/site/quote.html","/api/admin","/signin-with-chatgpt","/callback","/api/offers"]){
+    assert.equal(storeRedirect(new Request(workers+path)),null);
+  }
+  assert.equal(storeRedirect(new Request(workers+"/en/shop",{method:"POST"})),null);
+  assert.equal(storeRedirect(new Request("http://localhost:8787/en/shop")),null);
+});
 
 test("the launch video serves full downloads, media probes, seek ranges and invalid offsets", async () => {
   const url = "https://fidukaan.com/site/first-print.mp4";
