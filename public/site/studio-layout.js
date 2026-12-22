@@ -37,12 +37,13 @@ function studioNavigation(projectHref='#/contact',projectLabel=t().navContact,se
         <div class="studio-menu-links">
           <a href="#/">${studioText('Home','الرئيسية')}</a>
           <a href="#/shop">${studioText('Shop all products','تصفّح كل المنتجات')}</a>
-          <a href="#/shop/build-a-box">${studioText('Build a gift box','كوّن صندوق هدايا')}</a>
+          ${collectionOpen('print')?`<a href="#/service/3d-printing/model">${studioText('3D print builder','مصمّم الطباعة ثلاثية الأبعاد')}</a>`:''}
+          <a href="#/shop/build-a-box">${studioText('Build a gift box','كوّن صندوق هدايا')}${collectionOpen('gifts')?'':availabilityBadge()}</a>
           <a href="#/services">${labels.navServices}</a>
-          <a href="#/shop/collection/decor">${studioText('Personalised decor','ديكور حسب الطلب')}</a>
+          <a href="#/shop/collection/decor">${studioText('Personalised decor','ديكور حسب الطلب')}${collectionOpen('decor')?'':availabilityBadge()}</a>
           <a href="#/shop/bag">${studioText('Quote bag','سلّة عرض السعر')}</a><a href="#/approach">${labels.navWork}</a>
-          <a href="#/builder">${labels.navCreate}</a>
-          <a href="#/jewellery">${studioText('Design a name necklace','صمّم قلادة باسمك')}</a>
+          <a href="#/builder">${labels.navCreate}${collectionOpen('gifts')?'':availabilityBadge()}</a>
+          <a href="#/jewellery">${studioText('Design a name necklace','صمّم قلادة باسمك')}${collectionOpen('jewellery')&&!shopListing('name-necklace')?.comingSoon?'':availabilityBadge()}</a>
           <a href="#/contact">${labels.navContact}</a>
           <a href="#/partners">${studioText('Partner account','حساب الشريك')}</a>
           <a href="#/admin">${studioText('Team workspace','مساحة الفريق')}</a>

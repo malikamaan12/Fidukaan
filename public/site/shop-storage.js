@@ -104,6 +104,7 @@ async function changeShopBag(fn,expectedRevision,key='bag',completedDraft){
   return bag;
 }
 async function sendBagLineToBox(id,sourceRevision,boxRevision,mode){
+  if(!collectionOpen('gifts'))throw Error('coming_soon');
   if(!['move','copy'].includes(mode))throw Error('design');
   const db=await openShopDB();
   const moved=await new Promise((resolve,reject)=>{
@@ -137,6 +138,7 @@ function shopLinePayload(line){
   return {sku:line.sku,quantity:line.quantity,note:line.note||'',...(line.product?{product:line.product}:{}),...(line.uvPlan?{uvPlan:line.uvPlan}:{}),...(line.spec?{spec:line.spec}:{})};
 }
 async function saveShopLine(input,editId,stamp,key='bag',expectedRevision,completedDraft){
+  if(shopListing(shopLineSku(input))?.comingSoon||(key==='box'&&!collectionOpen('gifts')))throw Error('coming_soon');
   const normalized=ServiceQuotes.normalizeBag([shopLinePayload(input)])?.[0];
   if(!normalized||(input.file?.name||'')!==ServiceQuotes.shopAttachment(normalized))throw Error('design');
   if(input.file)normalized.artworkDigest=await ServiceQuotes.shopArtworkDigest(normalized,await input.file.arrayBuffer());
@@ -245,7 +247,7 @@ async function postShopOrder(order,contact,language){
   if(response.status===400||response.status===409){
     const error=await response.json().catch(()=>null);
     if(['partner_code','partner_changed','partner_locked'].includes(error?.reason))throw Error(error.reason);
-    if(error?.reason==='catalogue_changed'||error?.reason==='chain_stock'){
+    if(['catalogue_changed','chain_stock','coming_soon','availability_changed'].includes(error?.reason)){
       try{await ensureShopCatalogue(true);}catch{throw Error('catalogue');}
       throw Object.assign(Error(error.reason),{available:error.available,requested:error.requested});
     }
@@ -261,6 +263,8 @@ function shopFailure(e){
   if(e?.message==='partner_changed')return t('The partner terms just changed. Submit your request again to use the current terms.','تغيّرت شروط الشريك للتو. أعد إرسال الطلب لتطبيق الشروط الحالية.');
   if(e?.message==='partner_locked')return t('This request already has a referral recorded. Use the original partner code to retrieve its reference.','سُجّلت إحالة لهذا الطلب بالفعل. استخدم رمز الشريك الأصلي لاسترجاع رقم الطلب.');
   if(e?.message==='catalogue')return t('The catalogue could not be refreshed. Please try again.','تعذّر تحديث الكتالوج. يرجى المحاولة مجدداً.');
+  if(e?.message==='coming_soon')return shopCatalogueNotice('coming_soon');
+  if(e?.message==='availability_changed')return t('Availability changed. Review your bag before sending.','تغيّر التوافر. راجع سلّتك قبل الإرسال.');
   if(e?.message==='unavailable')return t('This item is currently unavailable in the shop.','هذه القطعة غير متوفرة في المتجر حالياً.');
   if(e?.message==='chain_stock')return Number.isSafeInteger(e.available)&&Number.isSafeInteger(e.requested)?shopChainStockMessage(e):t('Chain availability changed. Check the available quantity or choose another chain.','تغيّر مخزون السلاسل. راجع الكمية المتاحة أو اختر سلسلة أخرى.');
   if(e?.message==='catalogue_changed')return t('The catalogue has changed. Review the marked items before requesting your quote.','تغيّر الكتالوج. راجع القطع المحدّدة قبل طلب عرض السعر.');

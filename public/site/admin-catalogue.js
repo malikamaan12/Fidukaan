@@ -453,9 +453,9 @@ const dukaanCatalogueAdmin = (() => {
     if (!root) return;
     const savedState = resume;
     resume = null;
-    let products, templates, taxonomy;
+    let products, templates, taxonomy, availability;
     try {
-      ({products,templates,taxonomy={revision:0,categories:[]}}=await request());
+      ({products,templates,taxonomy={revision:0,categories:[]},availability}=await request());
       if (!Array.isArray(products) || !Array.isArray(templates) || !templates.length || !Array.isArray(taxonomy?.categories)) throw new Error();
     } catch (error) {
       if (!root.isConnected) return;
@@ -470,7 +470,15 @@ const dukaanCatalogueAdmin = (() => {
       return;
     }
     if (!root.isConnected) return;
-    root.innerHTML = workspace();
+    root.innerHTML = `<details class="cat-panel cat-availability">
+      <summary>${t('Shop availability','توافر المتجر')} <span data-open-count></span></summary>
+      <p>${t('Switch a collection on to take orders. Closed collections stay visible as “Coming soon”. Changes save immediately.','فعّل المجموعة لتلقّي الطلبات. تظهر المجموعات المغلقة بعبارة «قريبًا». تُحفظ التغييرات فورًا.')}</p>
+      <div class="cat-switch-grid" data-shop-switches></div>
+      <p>${t('An item can be ordered through any open collection it belongs to. Turn an item off here to pause it everywhere. Hidden products stay hidden.','يمكن طلب القطعة من أي مجموعة مفتوحة تنتمي إليها. أوقف القطعة هنا لإيقاف طلبها في كل المجموعات. تبقى المنتجات المخفية مخفية.')}</p>
+      <div class="cat-pause-item"><label>${t('Individual item','منتج محدد')}<select data-pick-product></select></label>
+        <div data-item-switch></div></div>
+      <div role="status" class="cat-message" data-availability-status></div>
+    </details>` + workspace();
     const find = selector => root.querySelector(selector);
     const editor = find('[data-catalogue-editor]');
     const search = find('[data-catalogue-search]');
@@ -912,7 +920,64 @@ const dukaanCatalogueAdmin = (() => {
       find('[data-catalogue-export]').disabled = busy || exportPending || !rows.length;
     }
 
+    const switches=find('[data-shop-switches]'), picker=find('[data-pick-product]');
+    const availabilityStatus=find('[data-availability-status]');
+    let savingAvailability=false;
+    function availabilitySwitch(scope,key,label,enabled) {
+      return `<label class="cat-availability-toggle">
+        <input type="checkbox" role="switch" data-scope="${scope}" data-switch-key="${html(key)}" ${enabled?'checked':''} ${savingAvailability?'disabled':''}>
+        <span>${html(label)}</span></label>`;
+    }
+    function drawItemSwitch() {
+      const item=products.find(product=>product.sku===picker.value);
+      const allowed=item&&!availability.paused.includes(item.sku.toLowerCase());
+      find('[data-item-switch]').innerHTML=item?availabilitySwitch('product',item.sku,
+        allowed?t('Enabled for open collections','مفعّل في المجموعات المفتوحة'):t('Paused everywhere','متوقف في كل المجموعات'),allowed):'';
+    }
+    function drawAvailability() {
+      if(!availability)return;
+      const keys=Object.keys(ServiceQuotes.shopGroups);
+      const count=products.filter(p=>ServiceQuotes.shopProductOpen(p,availability)).length;
+      find('[data-open-count]').textContent=t(
+        `${availability.enabled.length} of ${keys.length} collections open · ${count} items available`,
+        `${numberText(availability.enabled.length)} من ${numberText(keys.length)} مجموعات مفتوحة · ${numberText(count)} منتج متاح`);
+      switches.innerHTML=keys.map(key=>availabilitySwitch('collection',key,groupName(key),availability.enabled.includes(key))).join('');
+      const selected=picker.value;
+      picker.innerHTML=products.filter(p=>p.active).sort((a,b)=>pair(a.name).localeCompare(pair(b.name),lang))
+        .map(p=>`<option value="${html(p.sku)}" ${p.sku===selected?'selected':''}>${html(pair(p.name))} · ${html(p.sku)}${availability.paused.includes(p.sku.toLowerCase())?' · '+t('Paused','متوقف'):''}</option>`).join('');
+      drawItemSwitch();
+    }
+    picker.addEventListener('change',drawItemSwitch);
+    find('.cat-availability').addEventListener('change',async event=>{
+      const input=event.target;
+      if(!input.matches('input[data-switch-key]')||savingAvailability)return;
+      const {scope,switchKey:key}=input.dataset;
+      savingAvailability=true;
+      find('.cat-availability').querySelectorAll('input,select').forEach(el=>el.disabled=true);
+      availabilityStatus.textContent=t('Saving…','جارٍ الحفظ…');
+      try{
+        const result=await request({action:'availability',scope,key,enabled:input.checked,expectedRevision:availability.revision});
+        availability=result.availability;
+        window.dispatchEvent(new Event('dukaan-catalogue-changed'));
+        availabilityStatus.textContent=t('Saved. The shop is updated.','تم الحفظ وتحديث المتجر.');
+      }catch(error){
+        availabilityStatus.textContent=t('Could not save. Check the switch and try again.','تعذّر الحفظ. راجع المفتاح وحاول مجددًا.');
+        try{
+          availability=(await request()).availability;
+          if(error.status===409)availabilityStatus.textContent=t('Another change was saved first. Review the latest settings and try again.','حُفظ تعديل آخر قبلك. راجع الإعدادات الحالية وحاول مجددًا.');
+        }catch{}
+      }finally{
+        savingAvailability=false;
+        picker.disabled=false;
+        if(root.isConnected){
+          drawList();
+          [...root.querySelectorAll('[data-switch-key]')].find(el=>el.dataset.scope===scope&&el.dataset.switchKey===key)?.focus({preventScroll:true});
+        }
+      }
+    });
+
     function drawList() {
+      drawAvailability();
       const visible=products.filter(item=>item.active).length,review=products.filter(item=>DukaanOperations.readiness(item).length).length;
       find('[data-catalogue-readiness-summary]').innerHTML=`<p class="ops-note">${t('Whole catalogue · checks use saved product details.','الكتالوج بالكامل · تعتمد الفحوصات على بيانات المنتج المحفوظة.')}</p><div class="ops-summary">${[[t('Visible products','المنتجات الظاهرة'),visible],[t('Hidden products','المنتجات المخفية'),products.length-visible],[t('Products needing review','منتجات تحتاج إلى مراجعة'),review]].map(([label,value])=>`<div>${label}<strong>${numberText(value)}</strong></div>`).join('')}</div>`;
       const rows = matchingProducts();
@@ -941,7 +1006,7 @@ const dukaanCatalogueAdmin = (() => {
           ${DukaanOperations.readiness(item).map(key=>`<span class="ops-tag">${html(pair(DukaanOperations.readinessLabels[key]))}</span>`).join('')}
           ${discounted?`<span class="cat-item-prices"><span class="cat-sr-only">${fieldTitle('unit')}</span><del><bdi>${html(money(Math.round(item.unit*100)))}</bdi></del>
           <span class="cat-sr-only">${fieldTitle('salePrice')}</span><bdi>${html(money(Math.round(item.salePrice*100)))}</bdi></span>`:''}</span>
-          <span class="cat-item-states"><span class="cat-state ${item.active?'visible':''}">${item.active?t('Visible','ظاهر'):t('Hidden','مخفي')}</span>
+          <span class="cat-item-states"><span class="cat-state ${ServiceQuotes.shopProductOpen(item,availability)?'visible':''}">${!item.active?t('Hidden','مخفي'):ServiceQuotes.shopProductOpen(item,availability)?t('Visible','ظاهر'):t('Coming soon','قريبًا')}</span>
             ${discounted?`<span class="cat-promo-badge ${item.clearance?'is-clearance':''}">${item.clearance?t('Clearance','تصفية'):t('On sale','عليه خصم')}</span>`:''}
             ${item.featured?`<span class="cat-featured">${t('Featured','مميّز')}</span>`:''}</span>
         </button></div>`;

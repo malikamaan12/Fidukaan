@@ -1,5 +1,13 @@
 # Shop records and original artwork
 
+## Shop availability
+
+Open **Team workspace → Product catalogue → Shop availability**. Each switch saves immediately. Use the collection switches to open or close ordering, then use **Individual item** to pause or restore a specific listing. These changes require no deployment.
+
+The shop starts with only **3D prints** open. A visible product can be ordered if at least one of its collections is open and it is enabled for open collections. An item pause applies everywhere, including after a collection reopens. The product editor’s visibility setting still controls whether a listing appears at all.
+
+Closed listings show **Coming soon** in English and **قريبًا** in Arabic. An old bag can be edited, but customers must remove closed items before requesting a quote. Existing enquiries and receipts stay intact. Gift boxes follow **Custom gifts**. The model builder follows **3D prints**.
+
 ## Finding an enquiry
 
 Open the owner workspace and search by customer, email or full enquiry reference. Service and status filters apply to the entire archive. The result count shows all matches and the total size of the archive. Next and Previous use the same creation boundary and expiry time so new submissions do not shift an ongoing search. Clear the filters or reload to include new arrivals. Team access continues to use the configured studio owner.

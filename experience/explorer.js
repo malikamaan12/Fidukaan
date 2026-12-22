@@ -32,7 +32,7 @@ export function bindExplorer(root,{paused,signal}) {
     poster.alt=current.dataset.photoAlt;
     photoName.textContent=current.dataset.photoName;
     heading.textContent=name;category.textContent=current.dataset.category;
-    description.textContent=current.dataset.description;link.href=current.hash;
+    description.textContent=current.dataset.description;link.href=current.hash;link.textContent=current.dataset.action;
     link.setAttribute('aria-label',(rtl?'استكشف خدمة ':'Explore ')+name);
     count.textContent=number.format(i+1);
     if(announce)status.textContent=name+' · '+number.format(i+1)+' / '+number.format(links.length);

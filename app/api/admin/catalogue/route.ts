@@ -1,3 +1,4 @@
+import {readAvailability,saveAvailability} from '../../../../lib/shop-availability-store';
 import { env } from 'cloudflare:workers';
 import { notifyAfterChainStock } from '../../../../lib/chain-alert-mail';
 import { isStudioAdmin } from '../../../../lib/admin-access';
@@ -33,7 +34,7 @@ export async function GET(request:Request) {
     const url=new URL(request.url);
     if(url.searchParams.get('view')==='moveHistory')return await readMoveHistory(env.DB,url);
     const {products,taxonomy}=await catalogueWithTaxonomy(env.DB,true);
-    return json({products:Array.from(products.values()),templates:templateProducts(),taxonomy});
+    return json({products:Array.from(products.values()),templates:templateProducts(),taxonomy,availability:await readAvailability(env.DB)});
   } catch(error){return failure(error);}
 }
 const csvLimit=1024*1024;
@@ -87,6 +88,10 @@ export async function POST(request:Request) {
   try {
     const {payload,photo,csv,files}=await readRequest(request);
     if(!payload || typeof payload!=='object')throw new CatalogueError('invalid_field',400,'payload');
+    if(payload.action==='availability'){
+      if(photo||csv||files.length)throw new CatalogueError('invalid_field',400,'payload');
+      return json({availability:await saveAvailability(env.DB,payload)});
+    }
     if(payload.action==='undoMove'){
       if(photo||csv||files.length)throw new CatalogueError('invalid_field',400,'payload');
       return json(await undoCatalogueMove(env.DB,payload.moveId));

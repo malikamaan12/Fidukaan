@@ -18,7 +18,7 @@ function giftBoxPage(){
   const sizes=Object.entries(Q.giftBoxSizes).map(([key,size])=>`<label class="box-size" data-size-option="${key}">
       <input type="radio" name="boxSize" value="${key}" ${key==='small'?'checked':''}><span>${shopPair(size.name)}</span>
       <small>${Q.giftBoxDimensionsLabel(key,lang)}</small></label>`).join('');
-  const filters=[['',t('All','الكل')],...shopGroupOrder.map(group=>[group,shopPair(Q.shopGroups[group])])];
+  const filters=[['',t('All','الكل')],...shopGroupOrder.filter(collectionOpen).map(group=>[group,shopPair(Q.shopGroups[group])])];
   return `<main class="shop-shell box-shell" data-edition="box" data-shop data-gift-box>
     ${studioNavigation('#/shop/bag',t('Quote bag','سلّة عرض السعر'))}
     <div class="shop-wrap">
@@ -102,7 +102,7 @@ function giftBoxLine(line){
   return `<article class="box-line" data-box-line="${esc(line.id)}">
     <img ${shopPhotoAttrs(p, shopListingImage(p), '64px')} width="64" height="64" alt="">
     <div><strong>${esc(name)}</strong>${detail?`<small dir="auto">${esc(detail)}</small>`:''}${line.note?`<small>${t('Delivery or packing note','ملاحظة التوصيل أو التغليف')} · <bdi dir="auto">${esc(line.note)}</bdi></small>`:''}
-    ${state==='unavailable'?'':state==='replaced'?`<a href="${shopDesignPath(p.sku,null,'box')}">${t('Customise the updated product','خصّص المنتج المحدّث')}</a>`:`<a href="${shopDesignPath(p.sku,line.id,'box')}">${t('Edit design','عدّل التصميم')}</a>`}
+    ${state==='unavailable'||state==='coming_soon'?'':state==='replaced'?`<a href="${shopDesignPath(p.sku,null,'box')}">${t('Customise the updated product','خصّص المنتج المحدّث')}</a>`:`<a href="${shopDesignPath(p.sku,line.id,'box')}">${t('Edit design','عدّل التصميم')}</a>`}
     ${state==='current'?'':`<small>${shopCatalogueNotice(state)}</small>`}
     ${line.sku==='name-necklace'?'<small class="chain-inventory" data-box-chain-stock role="status" hidden></small>':''}
     <div class="box-line-controls">
@@ -111,7 +111,7 @@ function giftBoxLine(line){
         <span data-box-qty>${shopNumber(line.quantity)}</span>
         <button type="button" data-box-step="1" aria-label="${t('Increase quantity','زيادة الكمية')}" ${line.quantity>=10000?'disabled':''}>+</button>
       </div><button class="box-remove" type="button" data-box-remove aria-label="${esc(t('Remove ','احذف ')+name)}">${t('Remove','حذف')}</button></div></div>
-    <bdi>${['combination_unavailable','option_removed'].includes(state)?'—':shopMoney(line.quantity*Math.round(rate.unit*100)/100)}</bdi></article>`;
+    <bdi>${['coming_soon','combination_unavailable','option_removed'].includes(state)?'—':shopMoney(line.quantity*Math.round(rate.unit*100)/100)}</bdi></article>`;
 }
 
 function mountGiftBox(host){
@@ -139,7 +139,7 @@ function mountGiftBox(host){
     const amounts=[[t('Items','القطع'),costs.pieces],[t('Design setup','تجهيز التصاميم'),costs.setup],
       ...charges.map(row=>[t('Packaging','التغليف')+' · '+shopPair(Q.giftBoxPackaging[row.packaging].name)+' · '+(split?shopNumber(row.quantity)+' × ':'')+shopPair(Q.giftBoxSizes[row.size].name),row.quantity*Q.giftBoxPrice(row.packaging,row.size)]),
       [split?t('Combined sample total','الإجمالي التقديري لكل الصناديق'):t('Sample total','الإجمالي التقديري'),costs.total]];
-    const missing=box?.lines.some(line=>['combination_unavailable','option_removed'].includes(shopLineListingState(line)));
+    const missing=box?.lines.some(line=>['coming_soon','combination_unavailable','option_removed'].includes(shopLineListingState(line)));
     $('[data-box-totals]').innerHTML=amounts.map(([label,value],i)=>`<div><dt>${esc(label)}</dt><dd><bdi ${i===amounts.length-1?'data-box-total':''}>${missing && (i===0 || i===amounts.length-1)?'—':shopMoney(value)}</bdi></dd></div>`).join('');
     for(const label of host.querySelectorAll('[data-pack-option]')){
       const material=label.dataset.packOption;
@@ -265,8 +265,9 @@ function mountGiftBox(host){
     if(temporary)noticeTimer=setTimeout(()=>{if(alive)status.textContent='';},3200);
   }
   function drawFilter(){
+    if(giftBoxFilter&&!collectionOpen(giftBoxFilter))giftBoxFilter='';
     for(const button of host.querySelectorAll('[data-box-filter]'))button.setAttribute('aria-pressed',String(button.dataset.boxFilter===giftBoxFilter));
-    $('[data-box-cards]').innerHTML=shopFeatured().filter(sku=>!giftBoxFilter||ServiceQuotes.catalogueCollections(shopListing(sku)).includes(giftBoxFilter)).map(giftBoxCard).join('');
+    $('[data-box-cards]').innerHTML=shopFeatured().filter(sku=>!shopListing(sku).comingSoon&&(!giftBoxFilter||ServiceQuotes.catalogueCollections(shopListing(sku)).includes(giftBoxFilter))).map(giftBoxCard).join('');
   }
   function drawPack(key){
     const pack=Q.giftBoxPackaging[key],photo=$('[data-pack-photo]');
@@ -443,7 +444,7 @@ function mountGiftBox(host){
       }
     }catch(err){
       if(alive){
-        if(err.message==='catalogue_changed'){drawFilter();drawSelection();report(err);}
+        if(['catalogue_changed','availability_changed','coming_soon'].includes(err.message)){drawFilter();drawSelection();report(err);}
         else if(err.message==='chain_stock'){
           showBoxStock();
           if(shopChainStockBlocked(box.lines))showStatus('');else report(err);

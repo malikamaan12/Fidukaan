@@ -1,3 +1,5 @@
+import {shopProductOpen} from './shop-availability';
+import type {Availability} from './shop-availability-store';
 import {CatalogueError} from './catalogue-error';
 import {assignedPath,defaultCategoryPath,readTaxonomy,storedCategoryPath,taxonomyQuery,type CategoryPath,type Taxonomy,type TaxonomyRow} from './catalogue-categories';
 export {CatalogueError} from './catalogue-error';
@@ -280,7 +282,7 @@ export async function writeEdits(db:D1Database,pending:Pending[],before:D1Prepar
     throw error;
   }
 }
-export type CatalogueGuard = {references:{key:string; revision:number}[]; stale:string[]};
+export type CatalogueGuard = {references:{key:string; revision:number}[]; stale:string[]; closed:string[]; policy:Availability};
 export const catalogueChanged = (skus:string[],language:string) => Response.json({
   error:language==='ar'?'تغيّرت بيانات بعض المنتجات. راجع سلّتك قبل طلب عرض السعر.':'Some product details changed. Review your bag before requesting a quote.',
   field:'lines',reason:'catalogue_changed',skus:[...new Set(skus)]
@@ -290,7 +292,7 @@ export const newerCatalogueVersions="SELECT DISTINCT v.sku FROM json_each(?) j J
 
 type SubmittedLine = {sku?:unknown; product?:{sku?:unknown;revision?:unknown}|null};
 // Resolve only identity/revision from the browser. All listing text, prices and photos come from storage.
-export async function resolveShopSubmission(db:D1Database,lines:SubmittedLine[]):Promise<CatalogueGuard> {
+export async function resolveShopSubmission(db:D1Database,lines:SubmittedLine[],policy:Availability):Promise<CatalogueGuard> {
   const references=lines.map(line=>{
     if(!line || !isShopItem(line.sku))throw new CatalogueError('invalid_field',400,'lines');
     const sku=line.product==null?line.sku:line.product.sku;
@@ -307,17 +309,18 @@ export async function resolveShopSubmission(db:D1Database,lines:SubmittedLine[])
     history.set(row.sku_key+':'+row.revision,p);
     if((heads.get(row.sku_key)?.revision||0)<row.revision)heads.set(row.sku_key,p);
   }
-  const stale:string[]=[];
+  const stale:string[]=[],closed:string[]=[];
   for(const [i,{key,revision}] of references.entries()){
     const line=lines[i],original=templateProduct(key);
     const selected=revision===0?original:history.get(key+':'+revision);
     const current=heads.get(key)||original;
     if(!selected || selected.template!==line.sku)throw new CatalogueError('invalid_field',400,'lines');
     if(!selected.active || !current?.active || current.quoteRevision!==selected.quoteRevision)stale.push(selected.sku);
+    else if(!shopProductOpen(current,policy))closed.push(selected.sku);
     // Older shop clients can send the display revision. Canonicalise it to the same order and idempotency key.
     references[i].revision=selected.quoteRevision;
     if(selected.quoteRevision>0)line.product={...customerProduct(selected),revision:selected.quoteRevision};
     else delete line.product; // Preserve legacy enquiry fingerprints for untouched templates.
   }
-  return {references,stale};
+  return {references,stale,closed,policy};
 }

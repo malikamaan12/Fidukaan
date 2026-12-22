@@ -288,6 +288,13 @@
       "when": 1797135795558,
       "tag": "0040_admin_csv_imports",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "6",
+      "when": 1797913227541,
+      "tag": "0041_shop_availability",
+      "breakpoints": true
     }
   ]
 }

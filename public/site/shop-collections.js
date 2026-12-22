@@ -91,7 +91,7 @@ function shopBreadcrumbs(links) {
 }
 
 function relatedPieces(listing) {
-  const tr=studioText,collection=ServiceQuotes.catalogueCollections(listing)[0],more=shopFeatured().filter(sku=>sku!==listing.sku && ServiceQuotes.catalogueCollections(shopListing(sku)).includes(collection)).slice(0,3);
+  const tr=studioText,collection=shopActiveGroup(listing),more=shopFeatured().filter(sku=>sku!==listing.sku && !shopListing(sku).comingSoon && ServiceQuotes.catalogueCollections(shopListing(sku)).includes(collection)).slice(0,3);
   if(!more.length)return '';
   return `<section class="piece-related" aria-labelledby="related-title"><header>
     <h2 id="related-title">${tr('More from this collection','قطع أخرى من المجموعة')}</h2>
@@ -115,7 +115,14 @@ function bindCollectionPhoto(frame) {
 }
 
 function collectionOpening(group) {
-  const tr=studioText, edition=collectionEditions[group];
+  const tr=studioText;
+  if(!group&&!collectionOpen('gifts')){
+    if(collectionOpen('print'))return collectionOpening('print');
+    const first=shopAvailability.enabled.find(key=>Object.hasOwn(collectionEditions,key));
+    if(first)return collectionOpening(first);
+    return `<header class="shop-collection-head"><h1>${tr('The Dukaan shop','متجر دكان')}</h1>${shopAvailability.enabled.length?'':availabilityBadge()}</header>`;
+  }
+  const edition=collectionEditions[group];
   const browse=label=>`<button class="edition-browse" type="button" data-shop-browse>${label}</button>`;
   if(edition) {
     const name=shopPair(ServiceQuotes.shopGroups[group]);
@@ -125,7 +132,7 @@ function collectionOpening(group) {
     return `<header class="collection-cover shop-collection-head market-collection-cover" data-edition="${group}">
       <div class="collection-copy"><h1>${esc(name)}</h1><p>${studioPair(edition.description)}</p>
         <div class="edition-actions">${browse(tr('Browse pieces','تصفّح القطع'))}
-          <a class="edition-link" href="${edition.studio}">${studioPair(edition.link)}</a></div></div>
+          ${closedDestination(edition.studio)?'':`<a class="edition-link" href="${edition.studio}">${studioPair(edition.link)}</a>`}</div></div>
       <figure class="collection-photo" data-collection-photo><img ${attrs} alt="${esc(cover?cover.alt:studioPair(edition.alt))}" width="900" height="650" fetchpriority="high"></figure>
     </header>`;
   }

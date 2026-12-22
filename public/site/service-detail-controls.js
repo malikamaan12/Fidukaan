@@ -94,7 +94,54 @@ function waitForCatalogue(ticket){
     main.querySelector('button').onclick=render;
   });
 }
+function closedDestination(hash) {
+  const [page,id,slug,sku]=hash.replace(/^#\/?/,'').split('/');
+  const t=studioText, groups=ServiceQuotes.shopGroups;
+  const collection=key=>({group:key,name:shopPair(groups[key])});
+  if(page==='shop'){
+    if(id==='collection'&&Object.hasOwn(groups,slug)&&!collectionOpen(slug))return collection(slug);
+    if(id==='build-a-box'&&!collectionOpen('gifts'))return {group:'gifts',name:t('Build a gift box','كوّن صندوق هدايا')};
+    const product=shopListing(id==='build-a-box'&&slug==='design'?sku:id);
+    if(product?.comingSoon)return {product,name:shopPair(product.name)};
+  }
+  if(page==='builder'&&!collectionOpen('gifts'))return collection('gifts');
+  if(page==='jewellery'&&(!collectionOpen('jewellery')||shopListing('name-necklace')?.comingSoon))return collection('jewellery');
+  if(page==='service'||page==='contact'){
+    const service=services.find(s=>s.id===id);
+    if(page==='contact'&&id==='gifts'&&draft?.kind==='jewellery')return closedDestination('#/jewellery');
+    if(page==='service'&&id==='uv-printing'&&slug==='studio'&&shopListing(sku)?.comingSoon)return closedDestination('#/shop/'+sku);
+    if(service&&!serviceOpen(id))return {name:title(service),service:id};
+    if(!id&&page==='contact'&&!services.some(s=>serviceOpen(s.id)))return {name:t('Custom orders','طلبات خاصة')};
+  }
+  return null;
+}
+
+function renderComingSoon({name,product,group,service}) {
+  releaseProductStudio();releaseProductStudio=()=>{};
+  document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';
+  const tr=studioText;
+  const piece=product||(group&&shopListings().find(p=>ServiceQuotes.catalogueCollections(p).includes(group)));
+  const photo=service&&homeStudioPhotos()[service];
+  const image=piece?`<img ${shopPhotoAttrs(piece,shopListingImage(piece),'(max-width:700px) 92vw, 530px')} alt="${esc(shopPair(piece.name))}" width="620" height="454">`:
+    photo?homeProductPhoto(photo.image,photo.alt,'(max-width:700px) 92vw, 530px'):'';
+  const destination=collectionOpen('print')?'#/shop/collection/print':'#/shop';
+  const link=collectionOpen('print')?tr('Browse 3D prints','تصفّح المطبوعات ثلاثية الأبعاد'):tr('Browse the shop','تصفّح المتجر');
+  document.title=name+' · '+comingSoonLabel()+' | '+tr('Dukaan','دكان');
+  app.innerHTML=`<main class="shop-shell storefront-pages">${studioNavigation('#/shop/bag',tr('Quote bag','سلّة عرض السعر'))}
+    <div class="shop-wrap"><section class="availability-preview">
+      ${image?`<figure>${image}</figure>`:''}
+      <div>${availabilityBadge()}<h1>${esc(name)}</h1>
+        <p>${tr('We’re getting this ready. Orders will open here soon.','نعمل على التجهيز. سنفتح باب الطلبات هنا قريبًا.')}</p>
+        <a class="shop-btn" href="${destination}">${link}</a>
+        <a class="shop-inline" href="#/help">${tr('Contact the studio','تواصل مع الاستوديو')}</a>
+      </div></section></div></main>`;
+  document.getElementById('language').onclick=toggleStudioLanguage;
+  window.scrollTo({top:0,behavior:'instant'});
+}
+
+let releaseAvailability=()=>{};
 render=function() {
+  releaseAvailability();releaseAvailability=()=>{};
   const ticket=++catalogueRender;
   const previous=document.getElementById('enquiry');
   const [requested,idRequested]=location.hash.replace(/^#\/?/,'').split('/');
@@ -122,14 +169,19 @@ render=function() {
     if(page==='help')bindStudioSocialSection();
     window.scrollTo({top:0,behavior:'instant'});return;
   }
-  if(!['admin','partners','contact'].includes(page) && !shopCatalogueReady()){
-    if(!['','services','approach'].includes(page) || typeof refreshMakerProducts!=='function'){
-      waitForCatalogue(ticket);return;
-    }
-    ensureShopCatalogue().then(()=>{
-      const landing=app.querySelector('.studio-home');
-      if(ticket===catalogueRender && landing)refreshMakerProducts(landing);
-    }).catch(()=>{ /* The landing page's collection and gift-box links remain usable. */ });
+  if(!['admin','partners'].includes(page)){
+    if(!shopCatalogueReady()){waitForCatalogue(ticket);return;}
+    const revision=shopAvailability.revision, closed=closedDestination(hash);
+    // An unrelated setting change must not wipe a designer with work in progress.
+    const editing=page==='builder'||page==='jewellery'||page==='service'||(page==='shop'&&slug==='customise');
+    releaseAvailability=watchShopBrowseCatalogue(()=>{
+      if(ticket!==catalogueRender)return;
+      if((!editing&&shopAvailability.revision!==revision) || !!closed!==!!closedDestination(hash)){
+        if(app.firstElementChild?.matches('.studio-home'))app.firstElementChild.remove();
+        render();
+      }
+    });
+    if(closed){renderComingSoon(closed);return;}
   }
   const contact=hash==='#/contact/gifts';
   if (editingGiftEnquiry && !contact && !(page==='service' && id==='gifts' && editingGiftEnquiry.kind==='service') &&

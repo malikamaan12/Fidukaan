@@ -1,5 +1,13 @@
 // A listing has its own SKU. Its template selects the physical designer and packing geometry.
 let publicShopListings = null;
+let shopAvailability = {revision:0,enabled:[]};
+const collectionOpen = key => shopAvailability.enabled.includes(key);
+const serviceOpen = id => ServiceQuotes.shopServiceOpen(id,shopAvailability);
+const comingSoonLabel = () => studioText('Coming soon','قريبًا');
+const availabilityBadge = () => `<small class="availability-badge">${comingSoonLabel()}</small>`;
+const openCollectionsFirst = (a,b) => Number(collectionOpen(b))-Number(collectionOpen(a));
+const shopActiveGroup = p => ServiceQuotes.catalogueCollections(p).find(collectionOpen) || ServiceQuotes.catalogueCollections(p)[0];
+const listingsOpenFirst = (a,b) => Number(shopListing(a).comingSoon)-Number(shopListing(b).comingSoon);
 let publicShopCategories = new Map();
 let shopCatalogueRequest = null;
 let shopCatalogueGeneration = 0;
@@ -42,11 +50,12 @@ async function ensureShopCatalogue(force = false, {revalidate = false} = {}) {
   if (shopCatalogueReady() && !revalidate) return;
   const generation = shopCatalogueGeneration;
   const request = (async () => {
-    let products, taxonomy;
+    let products, taxonomy, availability;
     try {
       const response = await fetch('/api/catalogue', {cache: 'no-store'});
       if (!response.ok) throw Error('catalogue');
-      ({products, taxonomy} = await response.json());
+      ({products, taxonomy, availability} = await response.json());
+      if(!Array.isArray(availability?.enabled)||!Number.isSafeInteger(availability.revision))throw Error('catalogue');
     } catch (error) {
       if (generation !== shopCatalogueGeneration) return ensureShopCatalogue();
       throw error;
@@ -76,13 +85,14 @@ async function ensureShopCatalogue(force = false, {revalidate = false} = {}) {
       }
       const category = categories.get(product.categoryId);
       const subcategory = category?.subcategories.get(product.subcategoryId);
-      next.set(key, {...saved, group: template.group, categoryId:category?.id??null, subcategoryId:subcategory?.id??null,
+      next.set(key, {...saved, comingSoon:product.comingSoon!==false, group: template.group, categoryId:category?.id??null, subcategoryId:subcategory?.id??null,
         regularUnit:product.regularUnit??saved.unit,
         salePrice:product.salePrice??null,clearance:product.clearance===true,featured:product.featured===true,merchandising:product.merchandising,gallery});
     }
     publicShopListings = next;
+    shopAvailability = availability;
     publicShopCategories = categories;
-    shopBrowseVersion = JSON.stringify([taxonomy?.categories ?? [], products.filter(p => p.active !== false)
+    shopBrowseVersion = JSON.stringify([availability.revision, taxonomy?.categories ?? [], products.filter(p => p.active !== false)
       .map(p => [p.sku, p.revision, p.categoryId, p.subcategoryId])]);
     shopCatalogueReadAt = Date.now();
     loadedShopGeneration = generation;
@@ -158,7 +168,7 @@ function shopListing(sku) {
 
 function shopListingForTemplate(template) {
   const original = shopListing(template);
-  return original?.template === template ? original : shopListings().find(p => p.template === template);
+  return original?.template === template ? original : shopListings().find(p => p.template === template&&!p.comingSoon);
 }
 
 function shopPhotoAllowed(template, photo) {
@@ -250,6 +260,7 @@ function showShopChainStock(node,stock,text=shopChainStockMessage(stock)) {
 function shopLineListingState(line) {
   const current = shopListing(shopLineSku(line));
   if (!current) return 'unavailable';
+  if (current.comingSoon) return 'coming_soon';
   if (current.template !== line.sku) return 'replaced';
   if(line.sku==='name-necklace'){
     const issue=necklaceSelectionIssue(line.spec,current.necklaceOptions);
@@ -265,6 +276,7 @@ function shopPricedNecklace(line) {
 }
 
 function shopCatalogueNotice(state) {
+  if(state==='coming_soon')return studioText('Coming soon. Remove this item to request a quote for the rest.','قريبًا. أزل هذه القطعة لطلب عرض سعر لبقية المنتجات.');
   if(state==='combination_unavailable')return studioText('Choose an available chain length and finish to continue.','اختر طولاً وتشطيباً متاحين للسلسلة للمتابعة.');
   if(state==='option_removed')return studioText('A selected font or chain is no longer offered. Edit the necklace to choose a replacement.','أحد الخطوط أو السلاسل المختارة لم يعد متوفراً. عدّل القلادة واختر بديلاً.');
   if (state === 'changed') return studioText('This item has updated details or prices.','تغيّرت تفاصيل هذه القطعة أو أسعارها.');

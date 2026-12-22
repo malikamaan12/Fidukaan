@@ -1,4 +1,6 @@
 import {env} from 'cloudflare:workers';
+import {readAvailability} from '../../../lib/shop-availability-store';
+import {shopProductOpen} from '../../../lib/shop-availability';
 import {activeProduct,customerProduct} from '../../../lib/catalogue-store';
 import {shopListingSample} from '../../../lib/shop-bag';
 import {shopSamplePhoto} from '../../../lib/shop-catalogue';
@@ -28,10 +30,11 @@ export async function GET(request:Request,{params}:{params:Promise<{sku:string}>
     const p=await activeProduct(env.DB,sku);
     if(!p)return unavailable(404);
     const index=ar?1:0, name=p.name[index], description=p.description[index], sample=shopListingSample(customerProduct(p),lang);
-    const price=sample?sample.unit+sample.setup:null;
+    const open=shopProductOpen(p,await readAvailability(env.DB));
+    const price=open&&sample?sample.unit+sample.setup:null;
     const format=new Intl.NumberFormat(ar?'ar-QA-u-nu-arab':'en-QA',{style:'currency',currency:'QAR'});
-    const label=p.clearance?t('Clearance','تصفية'):p.salePrice!==null?t('Sale','تخفيض'):'';
-    const priceText=price===null?t('Ask about availability','استفسر عن التوافر'):t('One piece, including setup · ','قطعة واحدة شاملة التجهيز · ')+format.format(price);
+    const label=!open?'':p.clearance?t('Clearance','تصفية'):p.salePrice!==null?t('Sale','تخفيض'):'';
+    const priceText=!open?t('Coming soon','قريبًا'):price===null?t('Ask about availability','استفسر عن التوافر'):t('One piece, including setup · ','قطعة واحدة شاملة التجهيز · ')+format.format(price);
     const title=name+' · '+t('Dukaan','دكان');
     const summary=[label,priceText,description].filter(Boolean).join(' · ');
     const canonical=new URL('/p/'+encodeURIComponent(p.sku),url.origin);

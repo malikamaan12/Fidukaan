@@ -294,3 +294,11 @@ export const adminCsvImports = sqliteTable('admin_csv_imports', {
  createdAt:integer('created_at').notNull(),
  guard:integer('guard').notNull().default(1)
 },t=>[check('admin_csv_import_guard',sql`${t.guard} = 1`)]);
+
+// A launch schedule is independent from product publication and pricing history.
+export const shopAvailability = sqliteTable('shop_availability', {
+ id:integer('id').primaryKey().notNull(),
+ revision:integer('revision').notNull().default(1),
+ enabled:text('enabled').notNull().default('["print"]'),
+ paused:text('paused').notNull().default('[]')
+},t=>[check('shop_availability_singleton',sql`${t.id} = 1`)]);

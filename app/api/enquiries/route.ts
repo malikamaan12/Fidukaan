@@ -1,3 +1,5 @@
+import {shopServiceOpen} from '../../../lib/shop-availability';
+import {availabilityGuard,readAvailability,unavailableResponse} from '../../../lib/shop-availability-store';
 import { CatalogueError, newerCatalogueVersions, resolveShopSubmission, type CatalogueGuard } from '../../../lib/catalogue-store';
 import { selectedNecklaceProduct } from '../../../lib/necklace-custom';
 import {chainQuoteDesigns} from '../../../lib/chain-quote-demand';
@@ -58,25 +60,29 @@ export async function POST(request:Request){
   }
   const previous=await receipt();
   if(previous)return previous;
+  const policy=question?null:await readAvailability(env.DB);
+  if(policy && service!=='storefront' && !shopServiceOpen(service,policy,selection?.quoteScope?.item))return unavailableResponse(language);
   let catalogue:CatalogueGuard|undefined;
   if(service==='storefront') {
     if(!env.DB||!env.BUCKET)return fail('Storage is not available',503);
     const lines=selection?.quoteScope?.lines;
     if(Array.isArray(lines) && lines.length>0 && lines.length<=shopBagLimit) {
-      try{catalogue=await resolveShopSubmission(env.DB,lines);}
+      try{catalogue=await resolveShopSubmission(env.DB,lines,policy!);}
       catch(error){
         if(error instanceof CatalogueError)return Response.json({error:language==='ar'?'راجع المنتجات في سلّتك.':'Check the products in your bag.',field:'lines',reason:error.code},{status:error.status});
         throw error;
       }
     }
   }
+  if(service==='storefront'&&!catalogue)return fail(msg('Check your bag.','راجع سلّتك.'));
   let necklaceGuard:CatalogueGuard|undefined,necklaceProduct:ReturnType<typeof catalogueSnapshot>=null;
   if(service==='gifts' && selection?.quoteScope?.item==='name-necklace') {
     if(!env.DB)return fail('Storage is not available',503);
     const revision=selection.necklaceRevision??0;
     const line={sku:'name-necklace',product:{sku:'name-necklace',revision}};
-    try{necklaceGuard=await resolveShopSubmission(env.DB,[line]);}
+    try{necklaceGuard=await resolveShopSubmission(env.DB,[line],policy!);}
     catch(error){if(error instanceof CatalogueError)return necklaceChanged(language);throw error;}
+    if(necklaceGuard.closed.length)return unavailableResponse(language);
     if(necklaceGuard.stale.length)return necklaceChanged(language);
     if(line.product)necklaceProduct=catalogueSnapshot(line.product,'name-necklace');
   }
@@ -118,14 +124,15 @@ export async function POST(request:Request){
   try {
     const requirements=necklaceGuard?chainQuoteDesigns({service,scope:result.design.quoteScope,necklaceProduct}).map(({sku,key,quantity})=>({sku,key,quantity})):[];
     const stock=requirements.length?JSON.stringify(requirements):null;
-    const guard=(necklaceGuard?' WHERE NOT EXISTS ('+newerCatalogueVersions+')':'')+(stock?' AND NOT EXISTS ('+stockShortageQuery+')':'');
+    const guard=(policy?' WHERE '+availabilityGuard:'')+(necklaceGuard?' AND NOT EXISTS ('+newerCatalogueVersions+')':'')+(stock?' AND NOT EXISTS ('+stockShortageQuery+')':'');
     const saved=await env.DB.prepare('INSERT OR IGNORE INTO enquiries (id,name,email,service,details,language,design,file_key,file_name,status,notes,created_at,direct_request_key,direct_request_hash) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?'+guard)
-      .bind(id,name,email,service,details,language,design,fileKey,fileName,'new','',Date.now(),key||null,fingerprint,...(necklaceGuard?[JSON.stringify(necklaceGuard.references)]:[]),...(stock?[stock]:[])).run();
+      .bind(id,name,email,service,details,language,design,fileKey,fileName,'new','',Date.now(),key||null,fingerprint,...(policy?[policy.revision]:[]),...(necklaceGuard?[JSON.stringify(necklaceGuard.references)]:[]),...(stock?[stock]:[])).run();
     writeResolved=true;
     inserted=!!saved.meta.changes;
     if(!inserted){
       const original=await receipt();
       if(original)return original;
+      if(policy&&(await readAvailability(env.DB)).revision!==policy.revision)return unavailableResponse(language,true);
     }
     if(!inserted && necklaceGuard){
       const shortage=stock?await firstStockShortage(env.DB,stock):null;

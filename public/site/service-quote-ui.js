@@ -25,7 +25,7 @@ function serviceCard(id,source) {
   }
   const attrs=coverSku?shopPhotoAttrs({template:coverSku},photo,'(max-width: 680px) 100vw, 480px'):'src="'+esc(photo)+'"';
   return `<div class="production-card" ${studio?'id="draft-summary"':''}><a class="service-world-link" href="${href}"><img ${attrs} alt="" width="640" height="420"><span>${label}</span></a>
-    ${id==='gifts'&&!studio?`<a class="production-studio-link" href="#/jewellery">${studioText('Design a name necklace','صمّم قلادة باسمك')}</a>`:''}</div>`;
+    ${id==='gifts'&&!studio&&!closedDestination('#/jewellery')?`<a class="production-studio-link" href="#/jewellery">${studioText('Design a name necklace','صمّم قلادة باسمك')}</a>`:''}</div>`;
 }
 
 function serviceEnquiryLayout(id,form,editorSummary) {
@@ -87,7 +87,8 @@ function serviceField(key,field) {
   }
   let control;
   if (field.type==='select') control=`<select id="${id}" name="${key}" ${field.optional?'':'required'} ${described}><option value="">${studioText('Choose an option','اختر أحد الخيارات')}</option>
-    ${Object.entries(field.options).map(([value,name])=>`<option value="${value}">${esc(studioPair(name))}</option>`).join('')}</select>`;
+    ${Object.entries(field.options).filter(([value])=>value==='name-necklace'?!closedDestination('#/jewellery'):
+      key!=='item'||!Object.hasOwn(field.options,'name-necklace')||collectionOpen('gifts')).map(([value,name])=>`<option value="${value}">${esc(studioPair(name))}</option>`).join('')}</select>`;
   else if (key==='designNote') control=`<textarea id="${id}" name="${key}" maxlength="${field.max}" dir="auto" ${described}></textarea>`;
   else if (field.type==='text'||field.type==='measurement') control=`<input type="text" id="${id}" name="${key}" ${field.type==='measurement'?'inputmode="decimal"':''} maxlength="${field.max||10}" dir="auto" ${field.optional?'':'required'} ${described}>`;
   else {

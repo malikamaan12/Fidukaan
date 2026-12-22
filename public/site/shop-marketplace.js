@@ -11,17 +11,18 @@ function marketSearch(group) {
 function marketCategoryLinks(group) {
   const t=studioText, products=shopFeatured().map(shopListing);
   const short={'':t('All','الكل'),qatar:t('Qatar','قطر'),corporate:t('Corporate','للشركات'),office:t('Office','المكتب'),packaging:t('Packaging','التغليف'),signage:t('Signage','اللافتات'),awards:t('Awards','الجوائز'),uv:t('UV prints','طباعة UV'),fabric:t('Fabric','أقمشة'),print:t('3D prints','طباعة 3D'),gifts:t('Gifts','هدايا'),jewellery:t('Jewellery','مجوهرات'),decor:t('Decor','ديكور')};
-  return ['',...shopGroupOrder].map(key=>{
+  return ['',...shopGroupOrder.slice().sort(openCollectionsFirst)].map(key=>{
+    const closed=key&&!collectionOpen(key);
     const label=key?shopPair(ServiceQuotes.shopGroups[key]):t('All products','كل المنتجات');
     const piece=key&&(products.find(p=>ServiceQuotes.catalogueCollections(p)[0]===key)||products.find(p=>ServiceQuotes.catalogueCollections(p).includes(key)));
     const cover=piece?`<img ${shopPhotoAttrs(piece,shopListingImage(piece),'44px')} width="44" height="44" alt="">`:'<i class="market-grid-icon" aria-hidden="true"></i>';
-    return `<a href="#/shop${key?'/collection/'+key:''}" aria-label="${esc(label)}"${key===(group||'')?' aria-current="page"':''}><span class="market-category-picture">${cover}</span><span class="market-category-label">${esc(label)}</span><span class="market-category-short">${short[key]}</span></a>`;
+    return `<a href="#/shop${key?'/collection/'+key:''}" aria-label="${esc(label+(closed?' · '+comingSoonLabel():''))}"${key===(group||'')?' aria-current="page"':''}><span class="market-category-picture">${cover}</span><span class="market-category-label">${esc(label)}${closed?availabilityBadge():''}</span><span class="market-category-short">${short[key]}${closed?availabilityBadge():''}</span></a>`;
   }).join('');
 }
 
 function marketFeatureCards() {
   const t=studioText, products=shopFeatured().map(shopListing);
-  const picks=['jewellery','print','gifts','decor','uv'].map(group=>products.find(p=>p.group===group)).filter(Boolean).slice(0,2);
+  const picks=products.filter(p=>!p.comingSoon).slice(0,2);
   return picks.map(product=>{
     const rate=ServiceQuotes.shopListingSample(product,lang);
     const price=rate?`<span class="market-feature-price"><bdi>${shopMoney(shopLineTotalMinor(rate,1)/100)}</bdi> ${t('incl. setup','شامل التجهيز')}</span>`:'';
@@ -53,7 +54,7 @@ function mountMarketPreview(host) {
   function refresh() {
     if(!selected)return;
     const listing=shopListing(selected);
-    if(!listing){if(dialog.open)dialog.close();return;}
+    if(!listing||listing.comingSoon){if(dialog.open)dialog.close();return;}
     const html=marketQuickContent(listing);
     if(previous===html)return;
     const hadFocus=dialog.contains(document.activeElement);
@@ -63,7 +64,7 @@ function mountMarketPreview(host) {
   }
   function open(event) {
     const button=event.target.closest('[data-market-quick]');
-    if(!button||!shopListing(button.dataset.marketQuick))return;
+    if(!button||shopListing(button.dataset.marketQuick)?.comingSoon!==false)return;
     trigger=button;selected=button.dataset.marketQuick;
     refresh();dialog.showModal();
   }

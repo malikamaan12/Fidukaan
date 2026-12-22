@@ -12,12 +12,13 @@ function designMatchesService(design, service) {
 }
 contact=function(id) {
   const c=t(),l=L(),ar=lang==='ar',showDraft=designMatchesService(draft,id);
-  const service=id||'gifts';
+  const offered=services.filter(s=>serviceOpen(s.id)||(s.id==='gifts'&&showDraft&&draft?.kind==='jewellery'&&!closedDestination('#/jewellery')));
+  const service=id||offered[0]?.id;
   const summary=showDraft?`<div class="draft-summary" id="draft-summary"><strong>${draft.kind==='service'?(ar?'ملخص المشروع':'Project brief'):l.design}</strong><dl>${Object.entries(draft).filter(([k,v])=>!k.endsWith('Code')&&k!=='kind'&&k!=='quoteScope'&&k!=='printPlan'&&k!=='uvPlan'&&v!==''&&v!=null).map(([k,v])=>`<div><dt>${esc(({product:ar?'المنتج':'Product',inscription:ar?'الاسم على التعليقة':'Name on the pendant',metal:ar?'لون المعدن':'Metal colour',message:ar?'الرسالة':'Message',colour:ar?'اللون':'Colour',placement:ar?'الموضع':'Placement',method:ar?'الطريقة':'Method',quantity:ar?'الكمية':'Quantity',ink:ar?'لون النص':'Text colour',textSize:ar?'حجم النص':'Text size',material:ar?'المادة':'Material',dimensions:ar?'الأبعاد المطلوبة':'Requested dimensions',finish:ar?'التشطيب':'Finish',filename:ar?'الملف':'File',scope:ar?'نطاق الاهتمام':'Areas of interest',goals:ar?'تفاصيل الفكرة':'Project details',timeline:ar?'الإطار الزمني':'Timeline',targetDate:ar?'التاريخ المستهدف':'Target date'})[k]||jewelleryStyleLabels[k]?.[ar?1:0]||jewellerySizes[k]?.label?.[ar?1:0]||k)}</dt><dd dir="auto">${esc(designDisplayValue(draft,k,v))}</dd></div>`).join('')}</dl><a class="textlink" href="${draft.kind==='jewellery'?'#/jewellery':draft.kind==='gift'?'#/builder':draft.kind==='service'?'#/service/'+draft.serviceCode+(draft.serviceCode==='gifts'?'/brief':''):'#/service/3d-printing'}">${ar?'تعديل التفاصيل':'Edit details'}</a></div>`:'';
   const contactFields=`<label>${c.name}<input required name="name" maxlength="150" autocomplete="name"></label>
     <label>${c.email}<input required type="email" name="email" maxlength="254" autocomplete="email"></label>`;
   const form=`<form class="form" id="enquiry" data-draft-service="${showDraft?service:''}">
-    <label>${c.service}<select name="service">${services.map(s=>`<option value="${s.id}" ${service===s.id?'selected':''}>${title(s)}</option>`).join('')}</select></label>
+    <label>${c.service}<select name="service">${offered.map(s=>`<option value="${s.id}" ${service===s.id?'selected':''}>${title(s)}</option>`).join('')}</select></label>
     <div data-service-fields hidden></div>
     <div class="tide-contact-pair">${contactFields}</div>
     <label><span data-notes-label>${c.details}</span><textarea name="details" maxlength="5000" placeholder="${l.placeholder}"></textarea></label>
@@ -96,6 +97,11 @@ async function submitStudioEnquiry(event) {
     const result = await response.json();
     if (!response.ok) {
       const active=currentForm();
+      if(['coming_soon','availability_changed'].includes(result.reason)){
+        invalidateShopCatalogue();
+        if(location.hash===route)render();
+        return;
+      }
       if(result.reason==='chain_stock'){
         await active.refreshNecklacePrice?.();
         throw new Error(active.necklaceStockIssue||result.error);
