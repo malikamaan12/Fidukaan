@@ -67,7 +67,7 @@ function giftBoxPage(){
               <small id="box-counter"></small>
             </div>
             <div class="box-fit-review" data-box-fit-review><strong data-box-fit-summary></strong><p data-box-fit-advice hidden></p><button type="button" data-box-upgrade hidden></button> <button type="button" data-box-split hidden></button> <button class="box-fit-link" type="button" data-box-view-fit>${t('See the fit in 3D','تحقّق من المقاس في المعاينة ثلاثية الأبعاد')}</button></div>
-            <dl class="box-totals" data-box-totals></dl>
+            <div data-box-deal class="deal-summary"></div><dl class="box-totals" data-box-totals></dl>
             <p class="chain-inventory" data-box-stock-issue role="status" hidden></p>
             <p data-box-catalogue-notice hidden></p><button type="button" class="shop-btn light" data-box-catalogue-review hidden>${t('Update item details and prices','حدّث تفاصيل القطع وأسعارها')}</button>
             <form class="box-quote" data-box-quote>
@@ -131,6 +131,7 @@ function mountGiftBox(host){
     showShopChainStock($('[data-box-stock-issue]'),shortage);
     form.querySelector('[type=submit]').disabled=currentFit?.mode!=='fits'||!lines.length||giftBoxSending||stale||lines.some(l=>shopLineListingState(l)!=='current')||!!shortage;
   }
+  let offerStamp='';
   function showFit(info){
     currentFit=info;
     const {mode,name,heading,advice,action,offer,costs,size,packaging,split,boxCount}=info;
@@ -140,6 +141,11 @@ function mountGiftBox(host){
       ...charges.map(row=>[t('Packaging','التغليف')+' · '+shopPair(Q.giftBoxPackaging[row.packaging].name)+' · '+(split?shopNumber(row.quantity)+' × ':'')+shopPair(Q.giftBoxSizes[row.size].name),row.quantity*Q.giftBoxPrice(row.packaging,row.size)]),
       [split?t('Combined sample total','الإجمالي التقديري لكل الصناديق'):t('Sample total','الإجمالي التقديري'),costs.total]];
     const missing=box?.lines.some(line=>['coming_soon','combination_unavailable','option_removed'].includes(shopLineListingState(line)));
+    const rows=Q.offerRows((box?.lines||[]).map(shopPricedNecklace));
+    const priced=rows.length&&!missing?DukaanOffers.preview(rows,Math.round(costs.packing*100),form.elements.email.value):null;
+    offerStamp=Q.promotionStamp(priced?.promotion);
+    $('[data-box-deal]').innerHTML=priced?DukaanOffers.summary(priced,rows,false,form.elements.email.value):'';
+    if(priced?.promotion)amounts[amounts.length-1]=[priced.promotion.delivery?t('Including delivery','يشمل التوصيل'):t('After discount','بعد الخصم'),priced.total/100];
     $('[data-box-totals]').innerHTML=amounts.map(([label,value],i)=>`<div><dt>${esc(label)}</dt><dd><bdi ${i===amounts.length-1?'data-box-total':''}>${missing && (i===0 || i===amounts.length-1)?'—':shopMoney(value)}</bdi></dd></div>`).join('');
     for(const label of host.querySelectorAll('[data-pack-option]')){
       const material=label.dataset.packOption;
@@ -311,6 +317,11 @@ function mountGiftBox(host){
       packing.update([],{packaging:box.giftBox.packaging,message:''});
       form.elements.name.value='';form.elements.email.value='';
       receipt.innerHTML=`<img src="shop-media/box-${box.receipt.packaging}.webp" alt="" width="540" height="360"><div><h1>${box.receipt.boxes>1?t('One quote requested for '+shopNumber(box.receipt.boxes)+' gift boxes.','تم طلب عرض سعر واحد لصناديق الهدايا وعددها '+shopNumber(box.receipt.boxes)+'.'):t('Gift box quote requested.','تم طلب عرض سعر الصندوق.')}</h1><p>${t('Your enquiry reference','الرقم المرجعي لطلبك')} <bdi data-box-reference>${esc(box.receipt.id)}</bdi></p><button type="button" class="shop-btn box-main-btn" data-box-new>${t('Build another box','كوّن صندوقاً آخر')}</button> <a href="#/shop">${t('Back to the shop','العودة إلى المتجر')}</a></div>`;
+      if(box.receipt.promotion){
+        const p=box.receipt.promotion,info=document.createElement('p');
+        info.textContent=shopPair(p.name)+' · '+t('Saved ','وفّرت ')+shopMoney(p.saving/100)+' · '+t('Total ','المجموع ')+shopMoney(p.total/100);
+        receipt.querySelector('[data-box-new]').before(info);
+      }
       return;
     }
     host.querySelector('[name=boxSize][value="'+(box.giftBox.size||'small')+'"]').checked=true;
@@ -418,8 +429,16 @@ function mountGiftBox(host){
   };
   recipient.oninput=()=>{updatePacking();setField('recipient',recipient.value);};
   message.oninput=()=>{drawCount();updatePacking();setField('message',message.value,box?.giftBox.split?drawSelection:undefined);};
-  form.elements.partnerCode.oninput=e=>updateShopPartnerCode(e.target.value);
-  for(const key of ['name','email'])form.elements[key].oninput=e=>{giftBoxContact[key]=e.target.value;};
+  function refreshDeals(){
+    if(!alive||!box||box.receipt||giftBoxSending)return;
+    const email=form.elements.email,member=DukaanOffers.customer();
+    if(member&&!email.value&&!email.dataset.edited){email.value=member.email;giftBoxContact.email=email.value;email.dataset.auto=member.email;}
+    if(!member&&email.dataset.auto===email.value){giftBoxContact.email=email.value='';delete email.dataset.auto;}
+    if(currentFit)showFit(currentFit);
+  }
+  window.addEventListener('dukaan-offers',refreshDeals);
+  form.elements.partnerCode.oninput=e=>{updateShopPartnerCode(e.target.value);DukaanOffers.partnerChanged();refreshDeals();};
+  for(const key of ['name','email'])form.elements[key].oninput=e=>{giftBoxContact[key]=e.target.value;if(key==='email'){e.target.dataset.edited='yes';refreshDeals();}};
   form.onsubmit=async event=>{
     event.preventDefault();
     if(!box||!box.lines.length||currentFit?.mode!=='fits'||giftBoxSending||stale||box.lines.some(l=>shopLineListingState(l)!=='current')||shopChainStockBlocked(box.lines))return;
@@ -432,10 +451,11 @@ function mountGiftBox(host){
       if(shopChainStockBlocked(box.lines))throw Error('chain_stock');
       const order=box,current=await getShopBag('box');
       if(stale||current.revision!==order.revision)throw Error('stale');
-      reference=await postShopOrder(order,contact,locale);
+      const confirmation=await postShopOrder(order,{...contact,offerStamp},locale);
+      reference=confirmation.id;DukaanOffers.refresh().catch(()=>{});
       box=await shopRecord('box',latest=>{
         if(latest?.revision!==order.revision)return latest;
-        return {...shopEmptyBag('box'),receipt:{id:reference,packaging:order.giftBox.packaging,boxes:order.giftBox.split?Q.splitBoxCount(order.giftBox.split):1}};
+        return {...shopEmptyBag('box'),receipt:{id:reference,promotion:confirmation.promotion,packaging:order.giftBox.packaging,boxes:order.giftBox.split?Q.splitBoxCount(order.giftBox.split):1}};
       });
       Object.assign(giftBoxContact,{name:'',email:''});form.elements.name.value='';form.elements.email.value='';
       if(alive){
@@ -444,7 +464,7 @@ function mountGiftBox(host){
       }
     }catch(err){
       if(alive){
-        if(['catalogue_changed','availability_changed','coming_soon'].includes(err.message)){drawFilter();drawSelection();report(err);}
+        if(['offer_changed','catalogue_changed','availability_changed','coming_soon'].includes(err.message)){drawFilter();drawSelection();report(err);}
         else if(err.message==='chain_stock'){
           showBoxStock();
           if(shopChainStockBlocked(box.lines))showStatus('');else report(err);
@@ -478,5 +498,5 @@ function mountGiftBox(host){
   },()=>!!box?.lines.some(l=>l.sku==='name-necklace'));
   const settled=event=>{if(event.detail!==host)loadBox();};
   drawFilter();loadBox();window.addEventListener('dukaan-box-settled',settled);
-  return ()=>{alive=false;boxPrices.dispose();packing.dispose();clearTimeout(noticeTimer);window.removeEventListener('dukaan-box-settled',settled);};
+  return ()=>{alive=false;window.removeEventListener('dukaan-offers',refreshDeals);boxPrices.dispose();packing.dispose();clearTimeout(noticeTimer);window.removeEventListener('dukaan-box-settled',settled);};
 }

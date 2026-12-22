@@ -153,6 +153,7 @@ const originalRender=render;render=function(){releaseProductStudio();releaseProd
     else if(section==='activity')app.innerHTML=shopActivityPage();
     else if(section==='partners')app.innerHTML=adminPartnersPage();
     else if(section==='catalogue')app.innerHTML=adminCataloguePage();
+    else if(section==='offers')app.innerHTML=OfferManager.page();
     else if(section==='inventory')app.innerHTML=inventory.page();
     else app.innerHTML=adminPage();
     document.getElementById('language').onclick=toggleStudioLanguage;
@@ -162,6 +163,7 @@ const originalRender=render;render=function(){releaseProductStudio();releaseProd
     }
     else if(section==='activity')mountShopActivity();
     else if(section==='catalogue')mountAdminCatalogue();
+    else if(section==='offers')releaseProductStudio=OfferManager.mount();
     else if(section==='inventory')releaseProductStudio=inventory.mount();
     else if(section==='enquiry' && /^#\/admin\/enquiry\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(location.hash)){
       const id=location.hash.split('/')[3];

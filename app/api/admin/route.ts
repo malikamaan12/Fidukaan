@@ -12,6 +12,7 @@ import { deliveryState, isFreshOffer } from '../../../lib/quote-validity';
 import { savedTideBrief, catalogueQuoteTemplate } from '../../../lib/tide-catalogue';
 import { definitions, savedBrief } from '../../../lib/service-quotes';
 import { suggestedTeamQuote } from '../../../lib/shop-quote-history';
+import {validOfferQuote,savedOffer} from '../../../lib/shop-promotions';
 import { chainQuoteBinding, chainQuoteDesigns, chainQuoteTemplateRefs, prepareChainQuote } from '../../../lib/chain-quote-demand';
 import { isStudioAdmin as allowed } from '../../../lib/admin-access';
 const err=(message:string,status=400)=>Response.json({error:message},{status,headers:{'Cache-Control':'no-store'}});
@@ -130,12 +131,14 @@ export async function POST(request:Request){
    return result.meta.changes?json({ok:true,status:d.status}):json({code:'quote_closed'},409);
  }
  if(d.action==='quote'){
-  if(!Array.isArray(d.items)||!d.items.length||d.items.length>50)return err('Add at least one quote item');
+  const brief=savedBrief(enquiry.service,enquiry.design,enquiry.file_name||'');
+  const reward=savedOffer(brief);
+  if(!Array.isArray(d.items)||!d.items.length||d.items.length>(reward?51:50))return err('Add at least one quote item');
   const items=d.items.map(x=>({description:String(x.description||'').trim().slice(0,300),quantity:Number(x.quantity),price:Number(x.price),necklaceRef:x.necklaceRef}));
-  if(items.some(x=>!x.description||!Number.isFinite(x.quantity)||x.quantity<=0||x.quantity>100000||!Number.isFinite(x.price)||x.price<0||x.price>10000000||Math.abs(x.price*100-Math.round(x.price*100))>0.00001))return err('Invalid quote item');
+  if(items.some(x=>!x.description||!Number.isFinite(x.quantity)||x.quantity<=0||x.quantity>100000||!Number.isFinite(x.price)||x.price>10000000||Math.abs(x.price*100-Math.round(x.price*100))>0.00001))return err('Invalid quote item');
   const delivery=Number(d.deliveryMinor??0),validUntil=String(d.validUntil||'');if(!Number.isSafeInteger(delivery)||delivery<0||delivery>1000000000||!validDate(validUntil))return err('Invalid quote details');
   const language=d.language==='ar'?'ar':'en';let revisionOf:string|null=null;
-  const brief=savedBrief(enquiry.service,enquiry.design,enquiry.file_name||'');
+  if(!validOfferQuote(items,reward,delivery))return json({code:'offer_mismatch'},400);
   const prepared=prepareChainQuote(brief,items,d.necklaceQuantities);
   if(!prepared)return json({error:language==='ar'?'حدّد عدد القلائد لكل تصميم في العرض.':'Confirm the number of necklaces offered for each design.',reason:'necklace_quantities'},400);
   if(d.revisionOf){const original=await env.DB.prepare('SELECT id FROM quotes WHERE id=? AND enquiry_id=?').bind(d.revisionOf,d.id).first();if(!original)return err('Original quote not found',404);revisionOf=d.revisionOf;}

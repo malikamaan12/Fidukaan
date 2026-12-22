@@ -110,12 +110,28 @@ update.onsubmit=async ev=>{
 const form=root.querySelector('#quote-form'),container=root.querySelector('#quote-items'),heading=root.querySelector('#quote-form-heading'),cancel=root.querySelector('#cancel-revision'),delivery=form.elements.namedItem('delivery'),quoteStatus=root.querySelector('#quote-status');let revisionOf=null;
 function updateTotal(){let sub=[...container.querySelectorAll('.quote-row')].reduce((n,row)=>n+lineMinor({quantity:Number(row.querySelector('.qty').value)||0,price:Number(row.querySelector('.price').value)||0}),0),d=Math.round((Number(delivery.value)||0)*100);root.querySelector('#quote-subtotal').textContent=money(sub)+' QAR';root.querySelector('#quote-total').textContent=money(sub+d)+' QAR';container.querySelectorAll('.quote-row').forEach(row=>row.querySelector('.line-total').textContent=money(lineMinor({quantity:Number(row.querySelector('.qty').value)||0,price:Number(row.querySelector('.price').value)||0})||0)+' QAR')}
 const necklaceEditor=bindQuotedNecklaces(container,chainDesigns,updateTotal);
+const campaignCredit=template?.brief?.scope?.promotion;
+if(campaignCredit){
+  const note=document.createElement('p');note.className='admin-reward-note';
+  note.textContent=shopPair(campaignCredit.name)+' · '+studioText('Saved discount','الخصم المحفوظ')+' '+shopMoney(campaignCredit.saving/100);
+  container.before(note);
+  if(campaignCredit.method==='delivery'){
+    delivery.defaultValue=money(campaignCredit.delivery);delivery.readOnly=true;
+    note.textContent+=' · '+studioText('Delivery only','التوصيل فقط')+' '+shopMoney(campaignCredit.delivery/100);
+  }
+}
 function addItem(item={description:'',quantity:1,price:0}){
-  if(container.children.length>=50)return;
+  if(container.children.length>=(campaignCredit?51:50))return;
   const row=document.createElement('div');row.className='quote-row';
   if(item.necklaceRef)row.dataset.necklaceRef=item.necklaceRef;
   row.innerHTML=`<label>${a.description}<input class="desc" required maxlength="300" value="${esc(item.description)}"></label><label>${a.quantity}<input class="qty" type="number" min="0.01" max="100000" step="0.01" value="${esc(item.quantity)}" required></label><label>${a.unit}<input class="price" type="number" min="0" max="10000000" step="0.01" value="${esc(item.price)}" required></label><div class="quote-line"><small>${a.line}</small><strong class="line-total"></strong><button type="button" class="secondary">${a.remove}</button></div>`;
   if(item.necklaceRef){const qty=row.querySelector('.qty');qty.min='0';qty.step='1';}
+  if(item.price<0&&campaignCredit){
+    row.classList.add('admin-reward-row');
+    row.querySelector('.price').removeAttribute('min');
+    for(const input of row.querySelectorAll('input'))input.readOnly=true;
+    row.querySelector('button').hidden=true;
+  }
   row.querySelector('button').onclick=()=>{row.remove();necklaceEditor.removed(row.dataset.necklaceRef);updateTotal();};
   row.oninput=updateTotal;container.appendChild(row);updateTotal();
 }
@@ -153,6 +169,7 @@ form.onsubmit=async ev=>{
     const r=await fetch('/api/admin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
     if(!r.ok){
       const error=await r.json().catch(()=>null);
+      if(error?.code==='offer_mismatch'){quoteStatus.textContent=studioText('Keep the saved discount and check the subtotal. A free order must total its delivery fee.','حافظ على الخصم المحفوظ وتحقق من المجموع. يجب أن تساوي قيمة الطلب المجاني رسوم التوصيل.');return;}
       if(error?.code==='artwork_erased'){quoteStatus.textContent=quoteDecisionMessage(error.code);return;}
       if(error?.reason==='necklace_quantities'){quoteStatus.textContent=studioText('Confirm the number of necklaces offered for each design.','حدّد عدد القلائد لكل تصميم في العرض.');return;}
       throw Error();

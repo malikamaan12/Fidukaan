@@ -4,6 +4,8 @@ import {deductApprovedStock,firstStockShortage,recordApprovedStock,recordStockDr
 import {newQuoteToken,tokenHash} from './quote-mail';
 import {quoteExpiry} from './quote-validity';
 import {savedBrief} from './service-quotes';
+import {customerKeySql} from './shop-members';
+import {savedOffer} from './shop-promotions';
 
 export type QuoteForDecision={
   id:string; enquiry_id:string; status:string; valid_until:string; items:string;
@@ -65,6 +67,9 @@ export async function decideQuote(db:D1Database,request:Request,q:QuoteForDecisi
     ) SELECT 1 FROM newer JOIN quote_deliveries receipt ON receipt.quote_id=newer.id)`:'';
   const lifecycle=`EXISTS (SELECT 1 FROM quotes target JOIN enquiries e ON e.id=target.enquiry_id
     WHERE target.id=? AND e.id=? AND target.status IN (${offline?"'draft','issued','accepted'":"'issued'"})
+      ${decision==='accepted'&&savedOffer(inventory.brief)?.audience==='first'?
+        `AND e.member_key NOT IN (SELECT ${customerKeySql} FROM enquiries e WHERE e.status='accepted'
+          AND NOT EXISTS(SELECT 1 FROM enquiry_workflow w WHERE w.enquiry_id=e.id AND w.is_test=1))`:''}
       ${offline?'':"AND e.status NOT IN ('accepted','declined')"}
       ${undelivered}
       AND NOT EXISTS (SELECT 1 FROM quotes sibling JOIN quote_deliveries other ON other.quote_id=sibling.id

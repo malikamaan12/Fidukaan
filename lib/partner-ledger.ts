@@ -14,11 +14,11 @@ function subtotal(items:string){
   let minor=0;
   for(const raw of lines){
     if(typeof raw?.quantity!=='number'||!Number.isFinite(raw.quantity)||raw.quantity<=0||
-      typeof raw.price!=='number'||!Number.isFinite(raw.price)||raw.price<0)return reject('invalid_settlement',409);
+      typeof raw.price!=='number'||!Number.isFinite(raw.price))return reject('invalid_settlement',409);
     minor+=raw.quantity*Math.round(raw.price*100);
   }
   const result=Math.round(minor);
-  if(!Number.isSafeInteger(result))return reject('invalid_settlement',409);
+  if(!Number.isSafeInteger(result)||result<0)return reject('invalid_settlement',409);
   return result;
 }
 function referralDto(row:Referral,staff:boolean) {

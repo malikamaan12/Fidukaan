@@ -170,7 +170,7 @@ async function saveShopLine(input,editId,stamp,key='bag',expectedRevision,comple
 function shopLineTotalMinor(rates,quantity){
   return Math.round(rates.setup*100)+quantity*Math.round(rates.unit*100);
 }
-async function finishShopBag(order,id,requestedAt){
+async function finishShopBag(order,id,requestedAt,promotion){
   const sent=new Map(order.lines.map(line=>[line.id,line.stamp]));
   const receipt={id,requestedAt,pieces:0,totalMinor:0};
   const charges=ServiceQuotes.shopSetupCharges(order.lines);
@@ -178,6 +178,7 @@ async function finishShopBag(order,id,requestedAt){
     receipt.pieces+=line.quantity;
     receipt.totalMinor+=shopLineTotalMinor(charges[i],line.quantity);
   }
+  if(promotion){receipt.promotion=promotion;receipt.totalMinor=promotion.total;}
   const bag=await shopRecord('bag',current=>{
     const latest=current||shopEmptyBag('bag');
     const remaining=latest.lines.filter(line=>!sent.has(line.id)||sent.get(line.id)!==line.stamp);
@@ -232,6 +233,8 @@ async function postShopOrder(order,contact,language){
   const code=String(contact.partnerCode||'').trim().toUpperCase();
   if(code)data.set('partnerCode',code);
   data.set('service','storefront');data.set('language',language);data.set('requestKey',order.revision);
+  data.set('offerStamp',contact.offerStamp||'');
+  if(DukaanOffers.code())data.set('offerCode',DukaanOffers.code());
   const quoteScope={lines:order.lines.map(line=>{
     const payload=shopLinePayload(line);
     if(payload.product)payload.product={sku:payload.product.sku,revision:payload.product.revision};
@@ -246,6 +249,10 @@ async function postShopOrder(order,contact,language){
   const response=await fetch('/api/enquiries',{method:'POST',body:data});
   if(response.status===400||response.status===409){
     const error=await response.json().catch(()=>null);
+    if(error?.reason==='offer_changed'){
+      await DukaanOffers.refresh().catch(()=>{});
+      throw Error('offer_changed');
+    }
     if(['partner_code','partner_changed','partner_locked'].includes(error?.reason))throw Error(error.reason);
     if(['catalogue_changed','chain_stock','coming_soon','availability_changed'].includes(error?.reason)){
       try{await ensureShopCatalogue(true);}catch{throw Error('catalogue');}
@@ -253,12 +260,13 @@ async function postShopOrder(order,contact,language){
     }
   }
   if(!response.ok)throw Error('send');
-  const {id}=await response.json();
+  const {id,promotion}=await response.json();
   if(typeof id!=='string'||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id))throw Error('send');
-  return id;
+  return {id,promotion};
 }
 function shopFailure(e){
   const t=studioText;
+  if(e?.message==='offer_changed')return t('The offer or eligibility changed. Check the updated total before submitting again.','تغيّر العرض أو شروط الاستحقاق. راجع الإجمالي الجديد قبل الإرسال مجددًا.');
   if(e?.message==='partner_code')return t('This partner code is unavailable. Check the code or clear it to continue.','رمز الشريك غير متاح. تحقّق من الرمز أو امسحه للمتابعة.');
   if(e?.message==='partner_changed')return t('The partner terms just changed. Submit your request again to use the current terms.','تغيّرت شروط الشريك للتو. أعد إرسال الطلب لتطبيق الشروط الحالية.');
   if(e?.message==='partner_locked')return t('This request already has a referral recorded. Use the original partner code to retrieve its reference.','سُجّلت إحالة لهذا الطلب بالفعل. استخدم رمز الشريك الأصلي لاسترجاع رقم الطلب.');

@@ -1,5 +1,19 @@
 # Shop records and original artwork
 
+## Offers and discounts
+
+Open [Team workspace → Offers & discounts](https://fidukaan.fidukaan.workers.dev/site/#/admin/offers). Choose an example or **New offer**, add English and Arabic titles and check the price simulator. Examples are inactive until published. The simulator tests one eligible product against the current rule in isolation. The shop compares all qualifying rules.
+
+* Choose percentage, fixed QAR, spend tiers, per-product quantity tiers, buy X/get Y, or first order free. Spend thresholds include eligible merchandise at current catalogue prices and optionally setup. QAR 100 at 10% and QAR 200 at 25% use the highest reached tier. Quantity breaks combine designs of the same SKU. Multi-buy discounts apply to the lowest priced pieces in a qualifying set. Both quantity methods exclude setup.
+* For a delivery-only first order, enter a positive delivery fee. The promotion covers all priced items, setup and gift packing. Set a maximum eligible bag value to control exposure. An empty or zero maximum allows a bag of any value. A bag above the maximum loses the entire offer. Check the total request limit before publishing.
+* Target products, collections or the whole priced shop. Bespoke services, quote-only prints and coming-soon items do not qualify. The largest eligible saving applies once per bag. Discounts do not stack. Use a private code to hide a deal until a customer enters it. General limits and one-per-email limits count saved requests, including pending and declined quotes. Retrying the same request returns the original receipt.
+* Registration uses a single-use email code sent by Resend. Customers have ten minutes and five attempts. The session cookie lasts 30 days. For first orders the shop checks the verified address against earlier approvals and outstanding first-order discounts. Gmail aliases count as one address. Email checks cannot prevent the use of unrelated accounts.
+* Members can share their personal link from **View offers**. A new member must join through the link before their first approved order. Choose a number of distinct referred friends and either verified registrations or approved orders. Order rewards count friends who request a quote while signed in and approve it. These totals use lifetime qualifying referrals. A separate invited-member campaign can reward the friend. Sharing alone earns no credit.
+* For affiliate campaigns, use **Partner accounts** to manage partners and their rates. Active partners can copy their shop and product links. A shopper's partner code is checked again at submission. The commission estimate reflects the discounted value.
+* Set an optional date range, weekdays and hours in Doha time. The start is inclusive and the end exclusive. Overnight hours belong to the starting weekday. Choose ticker, popup, both or bag only. Popups appear once per browser tab for that published revision on the home or catalogue page.
+* **Save as draft** keeps a rule offline. **Publish** follows its schedule. **Freeze** stops new uses, **Resume** retains the schedule and usage, and **Duplicate** starts a separate offer. Deletion removes the rule. Existing requests retain their discount. An open shopping tab refreshes within a minute and at schedule boundaries. The server checks eligibility again when the request arrives and asks for review if the discount has changed.
+* The quote includes a separate saved credit. The delivery-only offer locks the fee and requires all other costs to match the credit. The shop continues to collect quote requests for studio approval.
+
 ## Shop availability
 
 Open **Team workspace → Product catalogue → Shop availability**. Each switch saves immediately. Use the collection switches to open or close ordering, then use **Individual item** to pause or restore a specific listing. These changes require no deployment.

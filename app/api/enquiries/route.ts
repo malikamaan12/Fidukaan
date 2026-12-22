@@ -90,7 +90,7 @@ export async function POST(request:Request){
   if(!result.design)return Response.json({error:msg(result.error||'Check the service brief.','راجع تفاصيل الطلب.'),field:result.field,reason:result.reason},{status:400});
   if(necklaceProduct)Object.assign(result.design,{necklaceProduct:selectedNecklaceProduct(necklaceProduct,result.design.quoteScope)});
   design=JSON.stringify(result.design);
-  if(service==='storefront' && catalogue)return saveShopEnquiry(env.DB,env.BUCKET,data,design,name,email,language==='ar'?'ar':'en',details,catalogue);
+  if(service==='storefront' && catalogue)return saveShopEnquiry(env.DB,env.BUCKET,data,design,name,email,language==='ar'?'ar':'en',details,catalogue,request);
   let qrFile:ArrayBuffer|undefined=body;
   if(service==='uv-printing'&&uvAttachmentName(selection?.quoteScope?.uvPlan)){
     if(!(file instanceof File))return fail(msg('Missing artwork.','أرفق ملف التصميم.'));

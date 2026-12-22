@@ -43,6 +43,7 @@ function marketQuickContent(product) {
       ${sample?`<figcaption>${t('AI-generated sample design','تصميم توضيحي مولّد بالذكاء الاصطناعي')}</figcaption>`:''}</figure>
     <div class="market-preview-copy"><small>${shopPair(product.printDetails?.process||ServiceQuotes.shopGroups[product.group])}</small><h2 id="market-preview-title">${esc(name)}</h2>
       <p>${esc(shopPair(product.description))}</p><div class="market-preview-price">${shopOfferLabel(product)}${shopListingPrices(product)}</div>
+      <div data-deal-sku="${esc(product.sku)}">${DukaanOffers.hint(product)}</div>
       ${ServiceQuotes.printMediaButtons(product,lang)}
       <div class="market-preview-actions"><a class="market-primary" href="${shopDesignPath(product.sku)}">${product.printDetails?.quoteOnly?t('Request a quote','اطلب عرض سعر'):t('Personalise this item','خصّص هذه القطعة')}</a>
       <a class="market-text-link" href="#/shop/${encodeURIComponent(product.sku)}">${t('Full product details','تفاصيل المنتج كاملة')}</a></div>

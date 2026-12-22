@@ -223,10 +223,12 @@ export const partnerEntries = sqliteTable('partner_entries', {
 ]);
 
 export const enquiries = sqliteTable('enquiries', {
+ offerId:text('offer_id'), offerSaving:integer('offer_saving'), memberKey:text('member_key'), firstReward:integer('first_reward'),
  id: text('id').primaryKey(), name: text('name').notNull(), email: text('email').notNull(), service: text('service').notNull(), details: text('details').notNull(), language: text('language').notNull(), design: text('design').notNull().default(''), fileKey: text('file_key'), fileName: text('file_name'), status: text('status').notNull().default('new'), notes: text('notes').notNull().default(''), createdAt: integer('created_at').notNull(),
  partnerId: text('partner_id'), partnerCode: text('partner_code'), partnerTerms: text('partner_terms'), partnerEstimateMinor: integer('partner_estimate_minor'),
  directRequestKey: text('direct_request_key'), directRequestHash: text('direct_request_hash')
-}, t=>[index('enquiries_partner_date').on(t.partnerId,t.createdAt),uniqueIndex('enquiries_direct_request').on(t.directRequestKey),index('enquiries_created_id').on(t.createdAt,t.id)]);
+}, t=>[index('enquiries_partner_date').on(t.partnerId,t.createdAt),uniqueIndex('enquiries_direct_request').on(t.directRequestKey),index('enquiries_created_id').on(t.createdAt,t.id),
+ index('enquiries_offer').on(t.offerId,t.memberKey),index('enquiries_member').on(t.memberKey,t.status)]);
 export const enquiryArtworkErasures = sqliteTable('enquiry_artwork_erasures', {
   enquiryId: text('enquiry_id').primaryKey(),
   storageKey: text('storage_key'),
@@ -302,3 +304,19 @@ export const shopAvailability = sqliteTable('shop_availability', {
  enabled:text('enabled').notNull().default('["print"]'),
  paused:text('paused').notNull().default('[]')
 },t=>[check('shop_availability_singleton',sql`${t.id} = 1`)]);
+
+export const shopOffers = sqliteTable('shop_offers', {
+ id:text('id').primaryKey().notNull(),
+ revision:integer('revision').notNull(), state:text('state').notNull(),
+ settings:text('settings').notNull(), updatedAt:integer('updated_at').notNull()
+});
+export const shopMembers = sqliteTable('shop_members', {
+ emailKey:text('email_key').primaryKey().notNull(), invite:text('invite').notNull(),
+ invitedBy:text('invited_by'), joinedAt:integer('joined_at').notNull()
+},t=>[uniqueIndex('shop_members_invite').on(t.invite),index('shop_members_from').on(t.invitedBy)]);
+export const shopSignins = sqliteTable('shop_signins', {
+ id:text('id').primaryKey().notNull(), emailKey:text('email_key').notNull(), email:text('email').notNull(),
+ proof:text('proof'), attempts:integer('attempts').notNull().default(0), client:text('client').notNull(),
+ createdAt:integer('created_at').notNull(),expiresAt:integer('expires_at').notNull(), session:text('session')
+},t=>[uniqueIndex('shop_signins_session').on(t.session),index('shop_signins_address').on(t.emailKey,t.createdAt),
+ index('shop_signins_client').on(t.client,t.createdAt),index('shop_signins_expiry').on(t.expiresAt)]);

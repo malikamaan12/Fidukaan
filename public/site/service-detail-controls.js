@@ -212,6 +212,7 @@ render=function() {
   const metadata=document.querySelector('meta[name=description]');
   if(metadata)metadata.content=['','services','approach'].includes(page)?ServiceQuotes.printHomeDescription(lang):studioText('Design personalised gifts, name jewellery, custom decor, UV prints and 3D-printed pieces in Qatar. Request one quote for your bag.','صمّم هدايا ومجوهرات بأسماء وقطع ديكور ومطبوعات UV وقطعاً مطبوعة ثلاثية الأبعاد في قطر. اطلب عرض سعر واحداً لكل ما في سلّتك.');
   priorDetailRender();
+  DukaanOffers.mount(page);
   if(page==='contact')bindStudioSocialSection();
   const enquiry=document.getElementById('enquiry');
   if (enquiry) {

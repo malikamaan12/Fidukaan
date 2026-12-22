@@ -9,6 +9,7 @@ function teamNavigation(active) {
   const sections=[
     ['enquiries','#/admin','Enquiries','الاستفسارات'],
     ['catalogue','#/admin/catalogue','Product catalogue','كتالوج المنتجات'],
+    ['offers','#/admin/offers','Offers & discounts','العروض والخصومات'],
     ['inventory','#/admin/inventory','Chain inventory','مخزون السلاسل'],
     ['partners','#/admin/partners','Partner accounts','حسابات الشركاء'],
     ['activity','#/admin/activity','Shop activity','نشاط المتجر']

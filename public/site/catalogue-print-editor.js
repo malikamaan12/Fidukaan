@@ -49,7 +49,10 @@ function mountCataloguePrintDesigner(host,listingSku,id,destination='bag') {
       }
     }
     const galleryRelease=mountShopGallery(host.querySelector('[data-shop-gallery]'),product);
-    release=typeof galleryRelease==='function'?galleryRelease:()=>{};
+    const offers=document.createElement('div');offers.className='deal-estimate';
+    host.querySelector('.catalogue-live-price').after(offers);
+    window.addEventListener('dukaan-offers',render);
+    release=()=>{window.removeEventListener('dukaan-offers',render);if(typeof galleryRelease==='function')galleryRelease();};
     host.querySelector('#language').onclick=async()=>{await write;if(alive)toggleStudioLanguage();};
     refreshShopBadge();
     function read(){
@@ -67,8 +70,12 @@ function mountCataloguePrintDesigner(host,listingSku,id,destination='bag') {
     }
     function render(){
       const rate=Q.printListingRates(product,selection);
-      host.querySelector('[data-print-total]').textContent=quantity?shopMoney(shopLineTotalMinor(rate,quantity)/100):'—';
-      host.querySelector('[data-print-breakdown]').textContent=shopMoney(rate.unit)+' '+t('per piece','للقطعة')+' + '+shopMoney(rate.setup)+' '+t('setup','للتجهيز');
+      const lines=Q.offerRows([{sku:product.template,product,quantity:quantity||0}],[rate]);
+      const priced=quantity?DukaanOffers.preview(lines):null;
+      host.querySelector('[data-print-total]').textContent=priced?shopMoney(priced.total/100):'—';
+      const p=priced?.promotion;
+      offers.innerHTML=priced?(p?`<strong>${esc(shopPair(p.name))} · ${t('Save ','وفّر ')}${shopMoney(p.saving/100)}${p.delivery?' · '+t('Delivery included','يشمل التوصيل'):''}</strong>`:DukaanOffers.hint(product))+DukaanOffers.goalMarkup(priced,lines):'';
+      host.querySelector('[data-print-breakdown]').textContent=DukaanOffers.unitPrice(priced,lines)||shopMoney(rate.unit)+' '+t('per piece','للقطعة')+' + '+shopMoney(rate.setup)+' '+t('setup','للتجهيز');
       const rows=Q.printSelectionRows(product,selection,lang);
       host.querySelector('[data-print-selection]').innerHTML=`<h2>${t('Your choices','اختياراتك')}</h2><dl>${rows.map(([label,value])=>`<div><dt>${esc(label)}</dt><dd dir="auto">${esc(value)}</dd></div>`).join('')}</dl>`;
       if(details.qr){
