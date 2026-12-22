@@ -316,7 +316,7 @@ export async function resolveShopSubmission(db:D1Database,lines:SubmittedLine[],
     const current=heads.get(key)||original;
     if(!selected || selected.template!==line.sku)throw new CatalogueError('invalid_field',400,'lines');
     if(!selected.active || !current?.active || current.quoteRevision!==selected.quoteRevision)stale.push(selected.sku);
-    else if(!shopProductOpen(current,policy))closed.push(selected.sku);
+    else if(current.printDetails?.quoteOnly||!shopProductOpen(current,policy))closed.push(selected.sku);
     // Older shop clients can send the display revision. Canonicalise it to the same order and idempotency key.
     references[i].revision=selected.quoteRevision;
     if(selected.quoteRevision>0)line.product={...customerProduct(selected),revision:selected.quoteRevision};

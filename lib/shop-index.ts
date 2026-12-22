@@ -4,6 +4,7 @@ import {currentCatalogue,customerProduct} from './catalogue-store';
 import {shopCardDescription,shopGroups,shopSamplePhoto} from './shop-catalogue';
 import {shopListingSample} from './shop-bag';
 import {catalogueCollections} from './catalogue-print';
+import {printHomepage,printHomeTitle,printHomeDescription} from './print-home';
 import shell from '../public/site/index.html?raw';
 
 export const htmlEscape=(value:string)=>value.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]!);
@@ -22,25 +23,29 @@ export async function shopIndex(request:Request,db:D1Database|undefined,locale:s
   const [products,policy]=await Promise.all([livePieces(db),readAvailability(db)]);
   const soon=t('Coming soon','قريبًا');
   const paused=(key:string)=>!policy.enabled.includes(key);
-  const title=group?groups[group][i]+(paused(group)?' · '+soon:''):section?t('The Dukaan shop','متجر دكان'):t('Personalised gifts, prints and decor in Qatar','هدايا ومطبوعات وديكور حسب الطلب في قطر');
-  const description=group&&paused(group)?soon:t('Personalise a piece, choose its finish and request one quote from Dukaan in Qatar.','خصّص قطعتك واختر التشطيب واطلب عرض سعر واحداً من دكان في قطر.');
+  const title=group?groups[group][i]+(paused(group)?' · '+soon:''):section?t('The Dukaan shop','متجر دكان'):printHomeTitle(locale);
+  const description=!section?printHomeDescription(locale):group&&paused(group)?soon:t('Personalise a piece, choose its finish and request one quote from Dukaan in Qatar.','خصّص قطعتك واختر التشطيب واطلب عرض سعر واحداً من دكان في قطر.');
   const format=new Intl.NumberFormat(ar?'ar-QA-u-nu-arab':'en-QA',{style:'currency',currency:'QAR'});
-  products.sort((a,b)=>Number(shopProductOpen(b,policy))-Number(shopProductOpen(a,policy)));
-  const pieces=products.filter(p=>!group||catalogueCollections(p).includes(group)).map(p=>{
+  if(section)products.sort((a,b)=>Number(shopProductOpen(b,policy))-Number(shopProductOpen(a,policy)));
+  const pieces=!section?[]:products.filter(p=>!group||catalogueCollections(p).includes(group)).map(p=>{
     const amount=shopListingSample(p,locale);
     const url='/p/'+encodeURIComponent(p.sku)+'?lang='+locale;
     const photo=shopSamplePhoto(p.template,p.image,locale);
     const process=p.printDetails&&'process' in p.printDetails?p.printDetails.process:undefined;
     const label=Array.isArray(process)&&typeof process[i]==='string'?process[i]:groups[p.group][i];
     const responsive=photo?' srcset="'+htmlEscape(photo.srcset)+'" sizes="(max-width:850px) 48vw, (max-width:1500px) 31vw, 460px"':'';
-    const price=!shopProductOpen(p,policy)||(group&&paused(group))?'<span class="availability-badge">'+soon+'</span>':amount?'<span class="shop-single-price"><bdi>'+format.format(amount.unit+amount.setup)+'</bdi> '+t('for one, incl. setup','للقطعة الواحدة شاملة التجهيز')+'</span>':'';
+    const price=!shopProductOpen(p,policy)||(group&&paused(group))?'<span class="availability-badge">'+soon+'</span>':p.printDetails?.quoteOnly?'<span class="shop-single-price">'+t('Price on request','السعر عند الطلب')+'</span>':amount?'<span class="shop-single-price"><bdi>'+format.format(amount.unit+amount.setup)+'</bdi> '+t('for one, incl. setup','للقطعة الواحدة شاملة التجهيز')+'</span>':'';
     return '<article class="shop-card"><div class="shop-card-face"><a href="'+url+'"><span class="shop-card-picture"><img width="310" height="227" loading="lazy" src="'+htmlEscape(new URL(p.image,origin+'/site/').href)+'"'+responsive+' alt=""></span><div><small class="shop-card-meta">'+htmlEscape(label)+'</small><h2>'+htmlEscape(p.name[i])+'</h2><p class="shop-card-description">'+htmlEscape(shopCardDescription(p,locale))+'</p>'+price+'</div></a></div></article>';
   });
   const nav=Object.entries(groups).map(([key,value])=>'<a href="/'+locale+'/shop/collection/'+key+'"'+(group===key?' aria-current="page"':'')+'>'+htmlEscape(value[i])+(paused(key)?' · '+soon:'')+'</a>').join(' ');
   const previous=ar?'en':'ar';
-  const fallback='<main class="shop-shell storefront-pages marketplace market-static" id="main-content"><header class="studio-nav"><a class="studio-wordmark" href="/'+locale+'" aria-label="'+t('Dukaan home','صفحة دكان الرئيسية')+'"><img class="dukaan-signature" width="472" height="286" src="brand/dukaan-header.svg?v=755fc97a2fc8" alt=""></a><a href="'+path(previous)+'" lang="'+previous+'">'+t('العربية','English')+'</a></header><div class="shop-wrap"><nav class="shop-filter market-categories" aria-label="'+t('Product collections','مجموعات المنتجات')+'"><a href="/'+locale+'/shop"'+(!group?' aria-current="page"':'')+'>'+t('All products','كل المنتجات')+'</a>'+nav+'</nav><h1>'+htmlEscape(title)+'</h1><p>'+description+'</p><div class="shop-grid">'+pieces.join('')+'</div></div></main>';
+  const fallback=!section?printHomepage({
+    locale, server:true, enabled:policy.enabled,
+    products:products.map(p=>({...p,comingSoon:!shopProductOpen(p,policy)}))
+  }):'<main class="shop-shell storefront-pages marketplace market-static" id="main-content"><header class="studio-nav"><a class="studio-wordmark" href="/'+locale+'" aria-label="'+t('Dukaan home','صفحة دكان الرئيسية')+'"><img class="dukaan-signature" width="472" height="286" src="brand/dukaan-header.svg?v=755fc97a2fc8" alt=""></a><a href="'+path(previous)+'" lang="'+previous+'">'+t('العربية','English')+'</a></header><div class="shop-wrap"><nav class="shop-filter market-categories" aria-label="'+t('Product collections','مجموعات المنتجات')+'"><a href="/'+locale+'/shop"'+(!group?' aria-current="page"':'')+'>'+t('All products','كل المنتجات')+'</a>'+nav+'</nav><h1>'+htmlEscape(title)+'</h1><p>'+description+'</p><div class="shop-grid">'+pieces.join('')+'</div></div></main>';
   const head='<base href="/site/"><link rel="canonical" href="'+htmlEscape(origin+path(locale))+'">'+alternateShopLinks(origin,path)+
     '<meta property="og:title" content="'+htmlEscape(title)+'"><meta property="og:description" content="'+description+'"><meta property="og:locale" content="'+(ar?'ar_QA':'en_QA')+'">'+
+    (!section&&fallback.includes('shop-media/print-hero.webp')?'<meta property="og:image" content="'+htmlEscape(origin)+'/site/shop-media/print-hero.webp">':'')+
     '<meta name="dukaan-route" content="#/'+segments.join('/')+'"><script src="/site/catalogue-entry.js"></script>';
   const html=shell.replace('<html lang="en">','<html lang="'+locale+'" dir="'+(ar?'rtl':'ltr')+'">').replace('<head>','<head>'+head)
     .replace(/<title>[^<]*<\/title>/,'<title>'+htmlEscape(title)+' | '+t('Dukaan','دكان')+'</title>')

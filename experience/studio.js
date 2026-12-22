@@ -1,8 +1,6 @@
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import LocomotiveScroll from 'locomotive-scroll';
-import { bindExplorer, rememberWorld } from './explorer.js';
-import { bindHomeFeature } from './home-feature.js';
 
 gsap.registerPlugin(ScrollTrigger);
 ScrollTrigger.config({ignoreMobileResize:true});
@@ -13,7 +11,6 @@ const fine=matchMedia('(pointer: fine)');
 let userPaused=false;
 try { userPaused=localStorage.getItem('dukaan-pause-motion')==='yes'; } catch {}
 let releasePage=()=>{}, driver=null, mounted=null, routeKey='';
-let arrivingPose=null;
 const paused=()=>reduce.matches||userPaused;
 
 function setScrollDriver(enabled) {
@@ -35,6 +32,12 @@ function setScrollDriver(enabled) {
 function bindMenu(root,signal) {
   const menu=root.querySelector('.studio-menu');
   if(!menu)return;
+  if(menu.matches('.ph-menu')){
+    document.addEventListener('click',e=>{if(!menu.contains(e.target))menu.open=false;},{signal});
+    document.addEventListener('keydown',e=>{
+      if(e.key==='Escape'&&menu.open){menu.open=false;menu.querySelector('summary').focus();}
+    },{signal});
+  }
   root.addEventListener('click',e=>{
     const jump=e.target.closest('[data-work-jump]');
     if(driver && jump){
@@ -50,7 +53,7 @@ function bindMenu(root,signal) {
       if(!target)return;
       e.preventDefault();
       const top=Math.round(window.scrollY+target.getBoundingClientRect().top);
-      if(location.hash!==link.hash)history.pushState(null,'',link.hash);
+      if(location.hash!==link.hash)history.pushState(null,'',location.pathname+location.search+link.hash);
       target.focus({preventScroll:true});
       if(driver)driver.scrollTo(top,{duration:.7,force:true});
       else target.scrollIntoView({behavior:paused()?'instant':'smooth'});
@@ -60,67 +63,11 @@ function bindMenu(root,signal) {
     const route=link.hash.slice(2);
     if(!['','services','approach'].includes(route))return;
     const target=route ? document.getElementById(route) : root;
+    if(!target)return;
     e.preventDefault();
-    if(location.hash!==link.hash)history.pushState(null,'',link.hash);
+    if(location.hash!==link.hash)history.pushState(null,'',location.pathname+location.search+link.hash);
     if(driver)driver.scrollTo(target,{duration:.85,force:true});
     else target.scrollIntoView({behavior:paused()?'instant':'smooth'});
-  },{signal});
-}
-
-function bindWorldTransition(page,signal,explorer,captureService) {
-  const home=!!explorer;
-  const serviceSurface=root=>root.querySelector('[data-atelier-art][data-mode=photo] .atelier-still')||root.querySelector('.studio-specimen [data-surface]');
-  page.addEventListener('click',event=>{
-    const link=event.target.closest(home?'[data-gallery-open]':'.specimen-back');
-    if(!link || event.defaultPrevented || event.button!==0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey)return;
-    const id=home?link.hash.split('/')[2]:page.querySelector('[data-scene]').dataset.scene;
-    rememberWorld(id);
-    if(paused() || !page.animate || document.documentElement.classList.contains('world-travelling'))return;
-    if(home && page.querySelector('[data-explorer-photo]').dataset.scene!==id)return;
-    const source=home?page.querySelector('.gallery-object [data-surface]'):serviceSurface(page), start=source.getBoundingClientRect();
-    if(!start.width || !start.height || start.bottom<0 || start.top>innerHeight)return;
-    const destination=link.hash, control=new AbortController();
-    const ghost=document.createElement('img'), animations=[];
-    const pose=home?explorer.snapshot(id):source.matches('.atelier-still')?null:captureService();
-    ghost.src=pose?.image||source.querySelector('img').src;
-    ghost.alt='';ghost.className='world-flight';ghost.setAttribute('aria-hidden','true');
-    if(pose)ghost.style.objectFit='fill';
-    let nextFrame=0,expiry=0;
-    function cleanup(){
-      control.abort();clearTimeout(expiry);cancelAnimationFrame(nextFrame);
-      for(const animation of animations)animation.cancel();
-      ghost.remove();
-      document.documentElement.classList.remove('world-travelling');arrivingPose=null;
-    }
-    function place(rect){
-      Object.assign(ghost.style,{left:rect.left+'px',top:rect.top+'px',width:rect.width+'px',height:rect.height+'px'});
-    }
-    function arrive(){
-      if(location.hash!==destination){cleanup();return;}
-      const next=app.firstElementChild;
-      const target=home?serviceSurface(next):next.querySelector('.gallery-object [data-surface]');
-      if(!target){cleanup();return;}
-      const end=target.getBoundingClientRect();
-      if(end.width<1 || end.height<1 || end.bottom<0 || end.top>innerHeight){cleanup();return;}
-      place(end);
-      const dx=start.left-end.left,dy=start.top-end.top;
-      const origin=`translate(${dx}px,${dy}px) scale(${start.width/end.width},${start.height/end.height})`;
-      const timing={duration:490,easing:'cubic-bezier(.22,.7,.22,1)',fill:'both'};
-      const flight=ghost.animate([{transform:origin,opacity:1},{opacity:1,offset:.62},{transform:'none',opacity:0}],timing);
-      animations.push(flight,target.animate([{opacity:0},{opacity:0,offset:.42},{opacity:1}],timing));
-      flight.onfinish=cleanup;
-    }
-    event.preventDefault();
-    arrivingPose=home?pose:null;place(start);document.body.append(ghost);
-    document.documentElement.classList.add('world-travelling');
-    window.addEventListener('hashchange',()=>{
-      if(location.hash!==destination){cleanup();return;}
-      nextFrame=requestAnimationFrame(()=>{nextFrame=requestAnimationFrame(arrive);});
-    },{signal:control.signal});
-    for(const type of ['pointerdown','keydown','wheel'])
-      window.addEventListener(type,cleanup,{signal:control.signal,capture:true,once:true,passive:true});
-    expiry=setTimeout(cleanup,1400);
-    location.hash=destination;
   },{signal});
 }
 
@@ -128,7 +75,7 @@ function mount(force=false) {
   const page=app.firstElementChild;
   if(page===mounted&&!force)return;
   const nextKey=location.hash.split('/').slice(0,3).join('/');
-  const transitioning=!!mounted && routeKey!==nextKey && !paused() && !document.documentElement.classList.contains('world-travelling');
+  const transitioning=!!mounted && routeKey!==nextKey && !paused();
   releasePage(); mounted=page; routeKey=nextKey;
   const home=page?.matches('.studio-home');
   const section=home?page:page?.querySelector('[data-service-stage]');
@@ -143,9 +90,6 @@ function mount(force=false) {
   const ar=document.documentElement.dir==='rtl';
   const text=(en,arabic)=>ar?arabic:en;
   let scene=null,started=false,playhead=0,manualLayers=null;
-  const initialPose=!home && arrivingPose?.id===host.dataset.scene?arrivingPose:null;
-  if(initialPose?.image)host.querySelector('.studio-poster').src=initialPose.image;
-  if(!home)rememberWorld(host.dataset.scene);
   const slider=page.querySelector('[data-model-layers]'), output=page.querySelector('[data-layer-value]'), sync=page.querySelector('[data-layer-sync]');
   const percent=new Intl.NumberFormat(ar?'ar-QA-u-nu-arab':'en',{style:'percent',maximumFractionDigits:0});
   function updateLayers(){
@@ -162,7 +106,7 @@ function mount(force=false) {
   sync?.addEventListener('click',()=>{manualLayers=null;updateLayers();slider.focus({preventScroll:true});},{signal});
   updateLayers();
   const button=host?.querySelector('[data-motion-toggle]');
-  const motionButtons=[button,page.querySelector('[data-hero-motion]')].filter(Boolean);
+  const motionButtons=[button].filter(Boolean);
   function labelMotionControl(){
     for(const control of motionButtons){
       control.hidden=reduce.matches;
@@ -173,17 +117,13 @@ function mount(force=false) {
   }
   labelMotionControl();
   bindMenu(page,signal);
-  const opening=page.querySelector('[data-maker-opening]');
-  const feature=opening?bindHomeFeature(opening,{paused:still,signal}):null;
-  const explorer=home?bindExplorer(page.querySelector('[data-world-gallery]'),{paused:still,signal}):null;
-  bindWorldTransition(page,signal,explorer,()=>scene?.snapshot());
   const lazy=host?new IntersectionObserver(async entries=>{
     if(started||!entries.some(e=>e.isIntersecting))return;
     started=true;lazy.disconnect();
     try{
       const {mountScene}=await import('./scenes.js');
       if(!signal.aborted){
-        scene=mountScene(host,{paused:still,initialProgress:manualLayers??playhead,initialPose,signal});
+        scene=mountScene(host,{paused:still,initialProgress:manualLayers??playhead,signal});
         if(slider)slider.disabled=false;
       }
     }catch{
@@ -231,7 +171,7 @@ function mount(force=false) {
     userPaused=!userPaused;
     try { localStorage.setItem('dukaan-pause-motion',userPaused?'yes':'no'); } catch {}
     if(initiallyStill){
-      const anchor=event.currentTarget.closest('.maker-feature,.gallery-card')||section, before=anchor.getBoundingClientRect().top;
+      const anchor=section, before=anchor.getBoundingClientRect().top;
       mount(true);
       const top=Math.round(window.scrollY+anchor.getBoundingClientRect().top-before);
       window.scrollTo({top,behavior:'instant'});driver?.scrollTo(top,{immediate:true,force:true});
@@ -239,7 +179,7 @@ function mount(force=false) {
     }
     still=paused();
     document.documentElement.classList.toggle('motion-paused',still);
-    labelMotionControl();scene?.setPaused(still);explorer?.setPaused(still);feature?.setPaused(still);
+    labelMotionControl();scene?.setPaused(still);
     if(sync)sync.textContent=still?text('Reset','إعادة ضبط'):text('Follow scroll','مزامنة مع التمرير');
     setScrollDriver(!still&&fine.matches);
     for(const trigger of triggers){

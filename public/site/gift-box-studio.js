@@ -267,7 +267,7 @@ function mountGiftBox(host){
   function drawFilter(){
     if(giftBoxFilter&&!collectionOpen(giftBoxFilter))giftBoxFilter='';
     for(const button of host.querySelectorAll('[data-box-filter]'))button.setAttribute('aria-pressed',String(button.dataset.boxFilter===giftBoxFilter));
-    $('[data-box-cards]').innerHTML=shopFeatured().filter(sku=>!shopListing(sku).comingSoon&&(!giftBoxFilter||ServiceQuotes.catalogueCollections(shopListing(sku)).includes(giftBoxFilter))).map(giftBoxCard).join('');
+    $('[data-box-cards]').innerHTML=shopFeatured().filter(sku=>!shopListing(sku).comingSoon&&!shopListing(sku).printDetails?.quoteOnly&&(!giftBoxFilter||ServiceQuotes.catalogueCollections(shopListing(sku)).includes(giftBoxFilter))).map(giftBoxCard).join('');
   }
   function drawPack(key){
     const pack=Q.giftBoxPackaging[key],photo=$('[data-pack-photo]');

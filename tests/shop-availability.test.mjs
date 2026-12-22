@@ -4,6 +4,12 @@ import {readFile,readdir} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {DatabaseSync} from 'node:sqlite';
 import {build} from 'esbuild';
+import {printHomepage} from '../lib/print-home.js';
+import {printMedia,printMediaButtons} from '../lib/print-media.js';
+import {buildPiece,builders} from '../experience/print-models.js';
+import {Box3,Vector3} from 'three';
+import {catalogueSnapshot} from '../lib/shop-product.js';
+import {shopListingSample,readBag} from '../lib/shop-bag.js';
 import {shopProductOpen,shopServiceOpen} from '../lib/shop-availability.js';
 
 const bundle=await build({stdin:{
@@ -76,4 +82,90 @@ test('order validation uses authoritative current products and can suspend every
   const reopened=await change(db,suspended,'collection','print',true);
   const paused=await change(db,reopened,'product','hoodie-name-pen-cup',false);
   assert.equal((await order(paused)).closed.length,2);
+});
+
+test('server HTML and interactive home present only active 3D prints in both languages',async t=>{
+  const db=database(t),catalogue=await currentCatalogue(db),policy=await readAvailability(db);
+  const html=(config,locale='en',server=false)=>printHomepage({locale,server,enabled:config.enabled,
+    products:[...catalogue.values()].map(p=>({...p,comingSoon:!shopProductOpen(p,config)}))});
+  const lamp='falcon-wall-projection-lamp';
+  const page=html(policy);
+  for(const key of ['spiral-vase','orbit-lattice-led-shell','joyful-planter']){
+    assert.ok(page.includes('data-market-quick="'+key+'"'));
+    assert.ok(html(policy,'ar',true).includes('href="/p/'+key+'?lang=ar"'));
+    const paused=html({...policy,paused:[key]});
+    assert.doesNotMatch(paused,/print-hero.webp/);
+    assert.equal(paused.includes(key),false);
+  }
+  assert.equal(page.match(/data-market-quick=/g)?.length,3);
+  assert.match(page,/Explore Falcon/);
+  assert.match(html(policy,'ar'),/اكتشف مصباح الصقر/);
+  assert.doesNotMatch(html({...policy,paused:[lamp]}),/falcon-wall-projection-lamp|ph-lamp-title/);
+  assert.doesNotMatch(html({...policy,enabled:['awards','print','uv','gifts']}),/collection\/(uv|awards|gifts)|award-acrylic-arch/);
+  const closed=html({...policy,enabled:['gifts']});
+  assert.match(closed,/Coming soon/);
+  assert.doesNotMatch(closed,/data-market-quick|shop\/collection|service\/3d-printing|falcon-wall-projection-lamp/);
+  const few=printHomepage({locale:'en',enabled:['print','awards'],products:[
+    {...catalogue.get('award-acrylic-arch'),comingSoon:false},
+    {...catalogue.get('spiral-vase'),active:false,comingSoon:false},
+    {...catalogue.get('hoodie-name-pen-cup'),comingSoon:false,name:['A <pen> & "ink"','قلم']}
+  ]});
+  assert.match(few,/A &lt;pen&gt; &amp; &quot;ink&quot;/);
+  assert.doesNotMatch(few,/award-acrylic-arch|spiral-vase/);
+});
+
+test('Falcon is a real, pausable lamp listing that cannot be ordered as a zero-price bag line',async t=>{
+  const db=database(t),policy=await readAvailability(db),catalogue=await currentCatalogue(db);
+  const lamp=catalogue.get('falcon-wall-projection-lamp');
+  assert.equal(lamp.subcategoryId,'lighting');
+  assert.equal(shopProductOpen(lamp,policy),true);
+  const snapshot=catalogueSnapshot(lamp,lamp.template);
+  assert.equal(snapshot.printDetails.quoteOnly,true);
+  assert.equal(shopListingSample(snapshot),null);
+  const line={sku:lamp.template,product:snapshot,quantity:1,note:''};
+  assert.equal(readBag([line]),null);
+  const manipulated={...snapshot,printDetails:{...snapshot.printDetails,quoteOnly:false}};
+  const guard=await resolveShopSubmission(db,[{...line,product:manipulated}],policy);
+  assert.deepEqual(guard.closed,[lamp.sku]);
+  const paused=await change(db,policy,'product',lamp.sku,false);
+  assert.equal(shopProductOpen(lamp,paused),false);
+  assert.ok(shopProductOpen(catalogue.get('spiral-vase'),paused));
+});
+
+test('each featured print has matching bilingual media, with no media actions on paused listings', async t=>{
+  const catalogue=await currentCatalogue(database(t));
+  const featured=Object.keys(builders);
+  assert.equal(featured.length,8);
+  for(const sku of featured){
+    assert.ok(catalogue.has(sku),sku);
+    const item={...catalogue.get(sku), comingSoon:false};
+    const media=printMedia(item,'en');
+    assert.equal(media.sku,sku);
+    assert.notEqual(media.alt,printMedia(item,'ar').alt);
+    assert.match(printMediaButtons(item,'ar'),/شاهد الفيديو/);
+    assert.match(printMediaButtons(item,'en'),/View in 3D/);
+    for(const paused of [{comingSoon:true},{active:false},{sku:'new-design'}]){
+      assert.equal(printMediaButtons({...item,...paused},'en'),'');
+    }
+    const file=path=>readFile(new URL('../public/site/'+path,import.meta.url));
+    const [image,video]=await Promise.all([file(media.image),file(media.film)]);
+    assert.equal(image.toString('ascii',8,12),'WEBP');
+    assert.equal(video.toString('ascii',4,8),'ftyp');
+    assert.ok(video.indexOf('moov')>0 && video.indexOf('moov')<video.indexOf('mdat'),sku+' streams before full download');
+  }
+});
+
+test('every interactive piece has finite geometry and is centred for orbiting',()=>{
+  for(const sku of Object.keys(builders)){
+    const group=buildPiece(sku);
+    const box=new Box3().setFromObject(group);
+    assert.ok(box.getCenter(new Vector3()).length()<1e-5,sku);
+    assert.ok(box.getSize(new Vector3()).toArray().every(d=>Number.isFinite(d)&&d>0),sku);
+    group.traverse(node=>{
+      if(!node.isMesh)return;
+      for(const key of ['position','normal']){
+        assert.ok(node.geometry.attributes[key].array.every(Number.isFinite),sku+' '+key);
+      }
+    });
+  }
 });

@@ -14,6 +14,7 @@ const cataloguePrintAdmin=(()=>{
       <div class="cat-language-grid">${groups}</div>
       <fieldset class="cat-print-collections"><legend>${t('Show in shop collections','إظهار ضمن مجموعات المتجر')}</legend>${['qatar','corporate','office','packaging','signage','awards','jewellery','print','uv','fabric','decor','gifts'].map(group=>`<label class="cat-publish"><input type="checkbox" name="print-collection-${group}" ${(input['print-collection-'+group]??q.catalogueCollections({...draft,printDetails:details}).includes(group))?'checked':''}>${h(q.shopGroups[group][lang==='ar'?1:0])}</label>`).join('')}<small>${t('Choose at least one. Pieces can appear in several collections.','اختر مجموعة واحدة على الأقل. يمكن عرض القطع في أكثر من مجموعة.')}</small></fieldset>
       <details><summary>${t('Customer option headings and making process','عناوين خيارات العميل وطريقة الصنع')}</summary><div class="cat-language-grid">${Object.entries(q.printChoiceLabels(details)).map(([key,label])=>['en','ar'].map((language,i)=>textField('print-label-'+key+'-'+language,label[i]+' · '+language,label[i],`maxlength="80" dir="${i?'rtl':'ltr'}"`)).join('')).join('')}${['en','ar'].map((language,i)=>textField('print-process-'+language,t('Making process · '+language,'طريقة الصنع · '+language),details.process?.[i]||'',`maxlength="160" dir="${i?'rtl':'ltr'}"`)).join('')}</div></details>
+      <label class="cat-publish"><input type="checkbox" name="print-quote-only" ${(input['print-quote-only']??details.quoteOnly)?'checked':''}>${t('Price on request · send enquiries directly to the studio','السعر عند الطلب · إرسال الاستفسارات مباشرة إلى الاستوديو')}</label>
       <label class="cat-publish"><input type="checkbox" name="print-personalisation" ${(input['print-personalisation']??details.personalisation)?'checked':''}>${t('Allow an English or Arabic name or message','السماح بإضافة اسم أو رسالة بالعربية أو الإنجليزية')}</label>
       <label class="cat-publish"><input type="checkbox" name="print-artwork" ${(input['print-artwork']??details.artwork)?'checked':''}>${t('Allow an artwork or reference photo upload','السماح برفع تصميم أو صورة مرجعية')}</label>
       <label class="cat-publish"><input type="checkbox" name="print-qr" ${(input['print-qr']??details.qr)?'checked':''}>${t('Allow a QR destination link and preview','السماح برابط مستهدف لرمز QR ومعاينته')}</label>
@@ -34,6 +35,7 @@ const cataloguePrintAdmin=(()=>{
     if(!input)return q.normalizePrintDetails(draft.printDetails||q.defaultPrintDetails());
     const previous=draft.printDetails||q.defaultPrintDetails();
     const details={version:1,size:['width','depth','height'].map(v=>Number(input['print-'+v])),personalisation:input['print-personalisation'],care:['en','ar'].map(v=>input['print-care-'+v]),leadTime:['en','ar'].map(v=>input['print-lead-'+v])};
+    if(input['print-quote-only'])details.quoteOnly=true;
     details.artwork=input['print-artwork']===true;
     details.qr=input['print-qr']===true;
     details.dimensionLabel=['en','ar'].map(v=>input['print-dimension-label-'+v]);

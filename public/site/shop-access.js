@@ -27,7 +27,8 @@ const studioAccess=(()=>{
     const visibility=()=>{if(document.hidden)report();};
     document.addEventListener('visibilitychange',visibility);window.addEventListener('pagehide',report);
   }
-  let loading,ready=false,focusTarget='',questionDraft={},questionStatus=null,sending=false;
+  let loading,ready=false,focusTarget='';
+  const questions=new Map();
   function asset(node){
     const script=node.tagName==='SCRIPT',url=script?node.src:node.href;
     if(loaded.has(url))return Promise.resolve();
@@ -71,17 +72,17 @@ const studioAccess=(()=>{
     if(e.target.closest('.skip-main')){e.preventDefault();focusOn(heading(),true);}
   },true);
   new MutationObserver(()=>{if(typeof studioText==='function')updateFocus();}).observe(document.getElementById('app'),{childList:true});
-  function page(kind){
+  function page(kind,product=null){
     const t=studioText,help=kind==='help';
-    const title=help?t('Ask the studio','اسأل الاستوديو'):t('Your details and artwork','بياناتك وملفات التصميم');
-    const submitText=t('Send question','أرسل سؤالك');
+    const title=product?esc(shopPair(product.name)):help?t('Ask the studio','اسأل الاستوديو'):t('Your details and artwork','بياناتك وملفات التصميم');
+    const submitText=product?t('Request a quote','اطلب عرض سعر'):t('Send question','أرسل سؤالك');
     const heading='<a href="#/shop">'+t('Back to the shop','العودة إلى المتجر')+'</a><h1>'+title+'</h1>';
     const section=(heading,copy)=>'<section><h2>'+heading+'</h2><p>'+copy+'</p></section>';
-    const contents=help?'<div>'+heading+'<p>'+t('Ask about pickup, delivery, timing, a change to your order or a return. Include your reference if you have one. We reply to the email you enter.','اسأل عن الاستلام أو التوصيل أو المواعيد أو تعديل طلب أو إرجاعه. أضف رقمك المرجعي إن توفر. سنردّ على بريدك الإلكتروني.')+'</p>'+
+    const contents=help?'<div>'+heading+'<p>'+(product?t('Tell us the quantity and any details you have in mind. We’ll email you a quote.','أخبرنا بالكمية وأي تفاصيل تهمّك وسنرسل إليك عرض سعر عبر البريد الإلكتروني.'):t('Ask about pickup, delivery, timing, a change to your order or a return. Include your reference if you have one. We reply to the email you enter.','اسأل عن الاستلام أو التوصيل أو المواعيد أو تعديل طلب أو إرجاعه. أضف رقمك المرجعي إن توفر. سنردّ على بريدك الإلكتروني.'))+'</p>'+
       '<p>'+t('Or email us at','أو راسلنا على')+' <a href="mailto:info@fidukaan.com" dir="ltr">info@fidukaan.com</a></p></div>'+
       '<form id="studio-question" class="form"><label>'+L().name+'<input name="name" maxlength="150" required autocomplete="name" dir="auto"></label>'+
       '<label>'+L().email+'<input name="email" type="email" required maxlength="254" autocomplete="email" dir="ltr"></label>'+
-      '<label>'+t('Your question','سؤالك')+'<textarea name="details" required maxlength="5000" dir="auto"></textarea></label><button class="shop-btn" type="submit">'+submitText+'</button><p role="status"></p></form>':
+      '<label>'+(product?t('Quantity and details','الكمية والتفاصيل'):t('Your question','سؤالك'))+'<textarea name="details" required maxlength="'+(product?4750:5000)+'" dir="auto"></textarea></label><button class="shop-btn" type="submit">'+submitText+'</button><p role="status"></p></form>':
       section(t('When you design','أثناء التصميم'),t('Your browser keeps your bag and saved designs on this device. Clearing site data removes local copies. Camera try-on uses your camera on this device. The studio does not receive the camera feed.','يحفظ المتصفح سلّتك وتصاميمك المحفوظة على هذا الجهاز. يؤدي مسح بيانات الموقع إلى حذف النسخ المحلية. تستخدم تجربة القلادة الكاميرا على جهازك ولا يتلقى الاستوديو بث الكاميرا.'))+
       section(t('When you send an enquiry','عند إرسال استفسار'),t('Dukaan stores your name, email, order notes, selected options and any original files you submit. The studio uses these to review your artwork, prepare the quote and make approved items. Your quote may contain a private approval link. Share it only with the person who should decide.','يحفظ دكان اسمك وبريدك وملاحظات الطلب والخيارات التي اخترتها والملفات الأصلية التي ترسلها. يستخدم الاستوديو هذه البيانات لمراجعة التصميم وإعداد عرض السعر وتنفيذ القطع المعتمدة. قد يتضمن العرض رابطاً خاصاً للاعتماد. شاركه مع الشخص المخوّل باتخاذ القرار فقط.'))+
       section(t('Questions or removal requests','الاستفسارات وطلبات الحذف'),t('Use the studio form with your enquiry reference to ask for a copy, correction or removal of artwork. We verify the request and check whether a quote or production job still needs the files. The studio confirms availability, pickup or delivery and timing for each order.','استخدم نموذج الاستوديو وأضف مرجع استفسارك لطلب نسخة أو تصحيح بياناتك أو حذف ملف تصميم. نتحقق من الطلب ومن حاجة عرض السعر أو عملية الإنتاج إلى الملفات. يؤكد الاستوديو توافر القطع وطريقة الاستلام أو التوصيل وموعد كل طلب.'))+
@@ -91,26 +92,32 @@ const studioAccess=(()=>{
     if(help)return '<main class="storefront-pages studio-contact">'+studioNavigation()+'<div class="studio-help">'+contents+'</div>'+studioSocialSection()+'</main>'+makerFooter();
     return studioNavigation()+'<main class="studio-help">'+heading+contents+'</main>'+makerFooter();
   }
-  function bindQuestion(){
+  function bindQuestion(product=null){
     const form=document.getElementById('studio-question');if(!form)return;
-    for(const k of ['name','email','details'])form.elements[k].value=questionDraft[k]||'';
+    const key=product?.sku||'';
+    if(!questions.has(key))questions.set(key,{draft:{},status:null,sending:false});
+    const question=questions.get(key);
+    for(const k of ['name','email','details'])form.elements[k].value=question.draft[k]||'';
     const update=()=>{
-      const current=document.getElementById('studio-question');if(!current)return;
-      current.querySelector('button').disabled=sending;
-      current.querySelector('[role=status]').textContent=questionStatus?.id?L().sent+' '+questionStatus.id:questionStatus?.error?L().error:'';
+      const current=document.getElementById('studio-question');if(!current||current.dataset.question!==key)return;
+      current.querySelector('button').disabled=question.sending;
+      current.querySelector('[role=status]').textContent=question.status?.id?L().sent+' '+question.status.id:question.status?.error?L().error:'';
     };
+    form.dataset.question=key;
     update();
-    form.oninput=()=>{questionDraft=Object.fromEntries(new FormData(form));questionStatus=null;update();};
+    form.oninput=()=>{question.draft=Object.fromEntries(new FormData(form));question.status=null;update();};
     form.onsubmit=async event=>{
-      event.preventDefault();if(sending||!form.reportValidity())return;
+      event.preventDefault();if(question.sending||!form.reportValidity())return;
       const data=new FormData(form);
-      data.set('service','studio-question');data.set('language',lang);sending=true;update();
+      if(product)data.set('details',studioText('Quote request for ','طلب عرض سعر لمنتج ')+shopPair(product.name)+' ['+product.sku+']\n'+data.get('details'));
+      data.set('service','studio-question');data.set('language',lang);question.sending=true;update();
       try{
         const received=await enquiryAttempt(data,null,null);
         const response=await fetch('/api/enquiries',{method:'POST',body:data}),result=await response.json();
         if(!response.ok||!result.id)throw new Error();
-        received();questionStatus=result;questionDraft={};document.getElementById('studio-question')?.reset();
-      }catch{questionStatus={error:true};}finally{sending=false;update();}
+        received();question.status=result;question.draft={};const current=document.getElementById('studio-question');
+        if(current?.dataset.question===key)current.reset();
+      }catch{question.status={error:true};}finally{question.sending=false;update();}
     };
   }
   return {get ready(){return ready;},loadWorkspace,privacy,page,bindQuestion};

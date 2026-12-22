@@ -80,15 +80,18 @@ window.addEventListener('dukaan-catalogue-changed',()=>{
 window.addEventListener('storage',event=>{
   if(event.key==='dukaan-catalogue-update')invalidateShopCatalogue();
 });
-function waitForCatalogue(ticket){
+function waitForCatalogue(ticket, keepPreview=false){
   releaseProductStudio();releaseProductStudio=()=>{};
   document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';
-  app.innerHTML=`<div class="catalogue-wait">${studioNavigation('#/shop/bag',studioText('Quote bag','سلّة عرض السعر'))}<main role="status"><p>${studioText('Loading products…','جارٍ تحميل المنتجات…')}</p></main></div>`;
-  document.getElementById('language').onclick=toggleStudioLanguage;
+  if(!keepPreview){
+    app.innerHTML=`<div class="catalogue-wait">${studioNavigation('#/shop/bag',studioText('Quote bag','سلّة عرض السعر'))}<main role="status"><p>${studioText('Loading products…','جارٍ تحميل المنتجات…')}</p></main></div>`;
+    document.getElementById('language').onclick=toggleStudioLanguage;
+  }
   ensureShopCatalogue().then(()=>{
     if(ticket===catalogueRender)render();
   }).catch(()=>{
     if(ticket!==catalogueRender)return;
+    if(keepPreview)return; // Product and language links still work without the live catalogue.
     const main=app.querySelector('main');
     main.innerHTML='<p>'+studioText('The catalogue could not be loaded.','تعذّر تحميل الكتالوج.')+'</p><button class="secondary" type="button">'+studioText('Try again','حاول مجدداً')+'</button>';
     main.querySelector('button').onclick=render;
@@ -161,22 +164,27 @@ render=function() {
     });return;
   }
   if(page==='privacy'||page==='help'){
+    if(page==='help'&&id&&!shopCatalogueReady()){waitForCatalogue(ticket);return;}
+    const item=page==='help'&&id?shopListing(id):null;
+    if(item?.comingSoon){renderComingSoon({product:item,name:shopPair(item.name)});return;}
+    const quoteItem=item?.printDetails?.quoteOnly?item:null;
     releaseProductStudio();releaseProductStudio=()=>{};
     document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';
-    app.innerHTML=studioAccess.page(page);
+    app.innerHTML=studioAccess.page(page,quoteItem);
     document.title=app.querySelector('h1').textContent+' | '+studioText('Dukaan Qatar','دكان قطر');
-    document.getElementById('language').onclick=toggleStudioLanguage;studioAccess.bindQuestion();
+    document.getElementById('language').onclick=toggleStudioLanguage;studioAccess.bindQuestion(quoteItem);
     if(page==='help')bindStudioSocialSection();
     window.scrollTo({top:0,behavior:'instant'});return;
   }
   if(!['admin','partners'].includes(page)){
-    if(!shopCatalogueReady()){waitForCatalogue(ticket);return;}
+    const onHome=['','services','approach'].includes(page);
+    if(!shopCatalogueReady()){waitForCatalogue(ticket,onHome&&!!app.querySelector('[data-print-preview]'));return;}
     const revision=shopAvailability.revision, closed=closedDestination(hash);
     // An unrelated setting change must not wipe a designer with work in progress.
     const editing=page==='builder'||page==='jewellery'||page==='service'||(page==='shop'&&slug==='customise');
     releaseAvailability=watchShopBrowseCatalogue(()=>{
       if(ticket!==catalogueRender)return;
-      if((!editing&&shopAvailability.revision!==revision) || !!closed!==!!closedDestination(hash)){
+      if(onHome || (!editing&&shopAvailability.revision!==revision) || !!closed!==!!closedDestination(hash)){
         if(app.firstElementChild?.matches('.studio-home'))app.firstElementChild.remove();
         render();
       }
@@ -197,12 +205,12 @@ render=function() {
   const name=services.find(s=>s.id===id);
   const titles={shop:page==='shop'?shopPageTitle(id,slug):'',builder:studioText('Design a gift','صمّم هديتك'),jewellery:studioText('Name necklace studio','استوديو قلادات الأسماء'),partners:studioText('Partner account','حساب الشريك'),contact:t().navContact,admin:L().admin};
   const inventoryTitle=slug==='report'?studioText('Chain stock report','تقرير مخزون السلاسل'):studioText('Chain inventory','مخزون السلاسل');
-  document.title=(page==='admin'&&id==='partners'?studioText('Partner accounts','حسابات الشركاء'):page==='admin'&&id==='catalogue'?studioText('Product catalogue','كتالوج المنتجات'):page==='admin'&&id==='inventory'?inventoryTitle:page==='service'&&name?title(name):titles[page]||studioText('Personalised gifts, prints and decor','هدايا ومطبوعات وديكور حسب الطلب'))+' | '+brand;
+  document.title=(page==='admin'&&id==='partners'?studioText('Partner accounts','حسابات الشركاء'):page==='admin'&&id==='catalogue'?studioText('Product catalogue','كتالوج المنتجات'):page==='admin'&&id==='inventory'?inventoryTitle:page==='service'&&name?title(name):titles[page]||ServiceQuotes.printHomeTitle(lang))+' | '+brand;
   if(page==='service' && (id==='3d-printing' && slug==='model' || id==='uv-printing' && slug==='studio')){
     document.title=(id==='3d-printing'?studioText('3D print builder','مصمّم الطباعة ثلاثية الأبعاد'):studioText('UV print studio','استوديو طباعة UV'))+' | '+brand;
   }
   const metadata=document.querySelector('meta[name=description]');
-  if(metadata)metadata.content=studioText('Design personalised gifts, name jewellery, custom decor, UV prints and 3D-printed pieces in Qatar. Request one quote for your bag.','صمّم هدايا ومجوهرات بأسماء وقطع ديكور ومطبوعات UV وقطعاً مطبوعة ثلاثية الأبعاد في قطر. اطلب عرض سعر واحداً لكل ما في سلّتك.');
+  if(metadata)metadata.content=['','services','approach'].includes(page)?ServiceQuotes.printHomeDescription(lang):studioText('Design personalised gifts, name jewellery, custom decor, UV prints and 3D-printed pieces in Qatar. Request one quote for your bag.','صمّم هدايا ومجوهرات بأسماء وقطع ديكور ومطبوعات UV وقطعاً مطبوعة ثلاثية الأبعاد في قطر. اطلب عرض سعر واحداً لكل ما في سلّتك.');
   priorDetailRender();
   if(page==='contact')bindStudioSocialSection();
   const enquiry=document.getElementById('enquiry');

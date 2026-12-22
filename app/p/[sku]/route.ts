@@ -34,7 +34,7 @@ export async function GET(request:Request,{params}:{params:Promise<{sku:string}>
     const price=open&&sample?sample.unit+sample.setup:null;
     const format=new Intl.NumberFormat(ar?'ar-QA-u-nu-arab':'en-QA',{style:'currency',currency:'QAR'});
     const label=!open?'':p.clearance?t('Clearance','تصفية'):p.salePrice!==null?t('Sale','تخفيض'):'';
-    const priceText=!open?t('Coming soon','قريبًا'):price===null?t('Ask about availability','استفسر عن التوافر'):t('One piece, including setup · ','قطعة واحدة شاملة التجهيز · ')+format.format(price);
+    const priceText=!open?t('Coming soon','قريبًا'):p.printDetails?.quoteOnly?t('Price on request','السعر عند الطلب'):price===null?t('Ask about availability','استفسر عن التوافر'):t('One piece, including setup · ','قطعة واحدة شاملة التجهيز · ')+format.format(price);
     const title=name+' · '+t('Dukaan','دكان');
     const summary=[label,priceText,description].filter(Boolean).join(' · ');
     const canonical=new URL('/p/'+encodeURIComponent(p.sku),url.origin);

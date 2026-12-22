@@ -295,6 +295,13 @@
       "when": 1797913227541,
       "tag": "0041_shop_availability",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "6",
+      "when": 1797915961151,
+      "tag": "0042_falcon_wall_projection_lamp",
+      "breakpoints": true
     }
   ]
 }

@@ -22,6 +22,7 @@ await build({
         studio: fromRoot('experience/studio.js'),
         'uv-output': fromRoot('experience/uv-output.js'),
         viewer: fromRoot('experience/viewer.js'),
+        'print-object': fromRoot('experience/print-object.js'),
         gift: fromRoot('experience/gift-studio.js'),
         'gift-packing': fromRoot('experience/gift-packing-stage.js'),
         jewellery: fromRoot('experience/jewellery-studio.js'),
@@ -54,7 +55,7 @@ function withRevision(file) {
   const digest = createHash('sha256').update(readFileSync(new URL(file,site))).digest('hex').slice(0,14);
   return file+'?v='+digest;
 }
-const imports = Object.fromEntries(['gift','jewellery','viewer','camera','uv-output','gift-packing'].map(name => {
+const imports = Object.fromEntries(['gift','jewellery','viewer','camera','uv-output','gift-packing','print-object'].map(name => {
   const file='./interactive/'+name+'.js';
   return [file,withRevision(file)];
 }));
