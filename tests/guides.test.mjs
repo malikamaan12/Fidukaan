@@ -1,7 +1,7 @@
 import {readFileSync, readdirSync} from 'node:fs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {loadGuides, topics, directory, relatedTo, site} from '../lib/guide-library.mjs';
+import {loadGuides, topics, directory, relatedTo, site, guideManifest} from '../lib/guide-library.mjs';
 import {articlePage,libraryPage} from '../scripts/guide-pages.mjs';
 import {tools,guideTool,searchKey,guideValue} from '../public/site/guide-tools.mjs';
 
@@ -15,7 +15,12 @@ const graph=html=>JSON.parse(html.match(/<script type="application\/ld\+json">(.
 
 test('all published guides appear once in discovery data with working internal links',()=>{
   assert.ok(articles.length>=100);
-  assert.deepEqual(index,articles.map(({slug,title,image,date,ar})=>({slug,title,titleAr:ar.title,image,date})));
+  assert.deepEqual(index,guideManifest(articles));
+  for(const [i,a] of articles.entries()){
+    assert.equal(index[i].ar.title,a.ar.title);
+    assert.equal(index[i].title,a.title);
+    assert.equal(index[i].product,a.product);
+  }
   assert.equal(new Set(articles.map(a=>a.description)).size,articles.length);
   assert.equal(graph(library).at(-1).mainEntity.numberOfItems,articles.length);
   assert.ok(library.includes('href="'+site+directory+'"'));

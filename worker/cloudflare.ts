@@ -4,12 +4,14 @@ import { storeRedirect } from "../lib/public-origin.mjs";
 import { indexNowProof } from "../lib/indexnow.mjs";
 import { notifyStudio } from "../lib/enquiry-mail";
 import {dispatchMail} from "../lib/marketing";
+import {publishScheduledGuide} from "../lib/guide-publisher";
 import { isStudioFilm, serveStudioFilm } from "../lib/launch-video.mjs";
 import type { ConnectorBinding } from "../lib/connector-contract.mjs";
 
 export default {
-  async scheduled(event:ScheduledController,env:Cloudflare.Env) {
+  async scheduled(event:ScheduledController,env:Cloudflare.Env,ctx:ExecutionContext) {
     if(!env.DB)return;
+    ctx.waitUntil(publishScheduledGuide(env,event.scheduledTime));
     if(new Date(event.scheduledTime).getUTCMinutes()===0){
       await env.DB.batch([
         env.DB.prepare("DELETE FROM visit_events WHERE id IN (SELECT id FROM visit_events WHERE at<? LIMIT 10000)").bind(Date.now()-90*86400000),

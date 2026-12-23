@@ -17,6 +17,8 @@ const bundle=await build({stdin:{
     export * as publicPages from './app/[locale]/[[...sections]]/route.ts';
     export * as directory from './app/llms.txt/route.ts';
     export * as sitemap from './app/sitemap.xml/route.ts';
+    export * as publisher from './lib/guide-publisher.ts';
+    export * as publicationStatus from './app/api/guide-publications/route.ts';
     export * from './lib/shop-index.ts';
     export * from './lib/visit-report.ts';
     export * from './lib/marketing.ts';

@@ -13,7 +13,7 @@
     "check:cloudflare": "node scripts/cloudflare.mjs check",
     "deploy:cloudflare": "node scripts/cloudflare.mjs deploy",
     "preview:cloudflare": "node scripts/cloudflare.mjs preview",
-    "test:cloudflare": "node --test tests/cloudflare-auth.test.mjs tests/admin-daily.test.mjs tests/admin-csv-import.test.mjs tests/enquiry-mail.test.mjs tests/shop-availability.test.mjs tests/shop-offers.test.mjs tests/growth.test.mjs",
+    "test:cloudflare": "node --test tests/cloudflare-auth.test.mjs tests/admin-daily.test.mjs tests/admin-csv-import.test.mjs tests/enquiry-mail.test.mjs tests/shop-availability.test.mjs tests/shop-offers.test.mjs tests/growth.test.mjs tests/guides.test.mjs tests/guide-publishing.test.mjs",
     "start": "node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js dev --config dist/server/wrangler.json --local --persist-to .wrangler/state --ip 127.0.0.1 --inspector-port 0",
     "lint": "eslint . --ignore-pattern dist --ignore-pattern .next",
     "db:generate": "drizzle-kit generate",

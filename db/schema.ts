@@ -1,5 +1,16 @@
 import {sql} from 'drizzle-orm';
 import { sqliteTable, text, integer, index, primaryKey, uniqueIndex, check } from 'drizzle-orm/sqlite-core';
+export const guideSchedule=sqliteTable('guide_schedule',{
+  id:integer('id').primaryKey(),enabled:integer('enabled').notNull().default(1),launchDay:text('launch_day').notNull()
+});
+export const guidePublications=sqliteTable('guide_publications',{
+  day:text('day').notNull(),slot:integer('slot').notNull(),attempt:integer('attempt').notNull().default(0),
+  lease:text('lease'),leaseUntil:integer('lease_until').notNull().default(0),result:text('result').notNull().default('pending'),
+  updatedAt:integer('updated_at').notNull(),publishedAt:integer('published_at'),visible:integer('visible').notNull().default(1),
+  slug:text('slug').unique(),title:text('title').unique(),titleAr:text('title_ar').unique(),
+  topic:text('topic'),preview:text('preview'),content:text('content')
+},t=>[primaryKey({columns:[t.day,t.slot]}),index('guide_visible').on(t.visible,t.day,t.slot).where(sql`published_at is not null`),
+  index('guide_recent').on(t.topic,t.publishedAt)]);
 export const shopActivity = sqliteTable('shop_activity', {
  day:text('day').notNull(),language:text('language').notNull(),metric:text('metric').notNull(),count:integer('count').notNull()
 },t=>[primaryKey({columns:[t.day,t.language,t.metric]})]);

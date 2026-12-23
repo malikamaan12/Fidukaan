@@ -116,7 +116,19 @@ export function articlePage(a,all,version,lang='en'){
   return page({lang,slug,headline:title,description,hero:a,body,graph,date,version});
 }
 
-export function libraryPage(all,version,lang='en'){
+const localDate=(day,lang)=>new Date(day+'T00:00:00Z').toLocaleDateString(lang==='ar'?'ar-QA-u-nu-latn':'en-GB',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
+export function archivePage(day,rows,version,lang){
+  const {t,local,arrow}=markup(lang);
+  const headline=t('Guides for ','أدلة يوم ')+localDate(day,lang);
+  const description=t('Dukaan’s Qatar printing and gifting guides for ','أدلة دكان للطباعة والهدايا في قطر ليوم ')+localDate(day,lang)+'.';
+  const body=`<div class="mast"><h1>${headline}</h1><a href="${guideRoot(lang)}">${t('All guides','كل الأدلة')} ${arrow}</a></div>
+    <div class="links">${rows.map(a=>`<a href="${pathFor(lang,a.slug)}"><span>${escape(local(a).title)}</span><b aria-hidden="true">${arrow}</b></a>`).join('')}</div>`;
+  const graph={'@type':'CollectionPage',name:headline,mainEntity:{'@type':'ItemList',numberOfItems:rows.length,
+    itemListElement:rows.map((a,i)=>({'@type':'ListItem',name:local(a).title,position:i+1,url:route(lang,a.slug)}))}};
+  return page({lang,slug:'archive/'+day,headline,description,hero:rows[0],body,graph,version});
+}
+
+export function libraryPage(all,version,lang='en',archives=[],latest=[]){
   const {t,topic,local,arrow,photo,rail}=markup(lang);
   const [lead,...picks]=featured.map(s=>all.find(a=>a.slug===s));
   const headline=t('3D printing and gift guides for Qatar','أدلة الطباعة ثلاثية الأبعاد والهدايا في قطر');
@@ -132,11 +144,13 @@ export function libraryPage(all,version,lang='en'){
         return `<a href="${pathFor(lang,a.slug)}" data-find="${escape(find)}"><span>${escape(item.title)}</span><b aria-hidden="true">${arrow}</b></a>`;
       }).join('')}</div></section>`;
   }).join('');
-  const body=`<div class="mast"><h1>${t('3D printing <em>&amp;</em> gifting in Qatar','الطباعة ثلاثية الأبعاد <em>والهدايا في قطر</em>')}</h1><p><a href="#browse">${t('Browse all '+all.length+' guides','تصفّح الأدلة ('+all.length+')')} ↓</a></p></div>
+  const newest=latest.length?`<section class="fresh"><h2>${t('New guides','أحدث الأدلة')}</h2><div class="next">${latest.slice(0,3).map(rail).join('')}</div></section>`:'';
+  const earlier=archives.length?`<section><h2>${t('Earlier editions','الإصدارات السابقة')}</h2><nav class="topics">${archives.map(day=>`<a href="${pathFor(lang,'archive/'+day)}">${localDate(day,lang)}</a>`).join('')}</nav></section>`:'';
+  const body=`<div class="mast"><h1>${t('3D printing <em>&amp;</em> gifting in Qatar','الطباعة ثلاثية الأبعاد <em>والهدايا في قطر</em>')}</h1><p><a href="#browse">${t((archives.length?'Browse ':'Browse all ')+all.length+' guides','تصفّح الأدلة ('+all.length+')')} ↓</a></p></div>
     <div class="picks"><a class="feature" href="${pathFor(lang,lead.slug)}"><div class="photo">${photo(lead,true)}</div><small>${escape(topic[lead.topic])}</small><h2>${escape(local(lead).title)} ${arrow}</h2></a>
     <div class="editors"><h2>${t('For teams and buyers','للشركات وفرق المشتريات')}</h2>${picks.map(rail).join('')}</div></div>
-    <section id="browse"><div class="searchline"><h2>${t('Browse the guides','تصفّح الأدلة')}</h2><label hidden class="query">${t('Find a guide','ابحث عن دليل')}<input type="search" autocomplete="off" placeholder="${t('Try lamps, calculator or template','جرّب مصابيح، حاسبة أو نموذج')}"></label></div>
-    <nav class="topics" aria-label="${t('Guide topics','مواضيع الأدلة')}">${links}</nav><p class="count" role="status" hidden></p>${list}</section>`;
+    ${newest}<section id="browse"><div class="searchline"><h2>${t('Browse the guides','تصفّح الأدلة')}</h2><label hidden class="query">${t('Find a guide','ابحث عن دليل')}<input type="search" autocomplete="off" placeholder="${t('Try lamps, calculator or template','جرّب مصابيح، حاسبة أو نموذج')}"></label></div>
+    <nav class="topics" aria-label="${t('Guide topics','مواضيع الأدلة')}">${links}</nav><p class="count" role="status" hidden></p>${list}</section>${earlier}`;
   const graph={'@type':'CollectionPage',name:headline,mainEntity:{'@type':'ItemList',numberOfItems:all.length,
     itemListElement:all.map((a,i)=>({'@type':'ListItem',name:local(a).title,position:i+1,url:route(lang,a.slug)}))}};
   return page({lang,headline,description,hero:lead,body,graph,version});
