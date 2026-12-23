@@ -1,0 +1,332 @@
+{
+  "date": "2026-12-23",
+  "topic": "tenders",
+  "articles": [
+    {
+      "slug": "qatar-3d-printing-tender-search",
+      "brief": [
+        "Opportunity tracking note",
+        "Buyer [entity] · Notice [ID] · Official listing [link] · Checked [date and time]",
+        "Deliverable [item] · Unit [piece or set] · Quantity [count] · Delivery [site and deadline]",
+        "Required activity and eligibility [document and clause]. Evidence held [reference]. Questions still open [list].",
+        "Clarifications close [date] · Samples due [date] · Submission time and zone [deadline]",
+        "Latest amendment checked [reference] · Owner [role] · Decision [proceed, clarify or decline]"
+      ],
+      "title": "Finding relevant 3D printing and gift tenders in Qatar",
+      "description": "Look for the item being purchased as well as the production method. A request for event souvenirs may describe the finished piece without mentioning 3D printing at all.",
+      "product": "qatar-heritage-map-frame",
+      "image": "/site/shop-media/edition-04/qatar-heritage-map-frame.webp",
+      "label": "Qatar heritage map frame",
+      "ref": "portal",
+      "sections": [
+        [
+          "Build a small search list",
+          "Use Qatar’s Ministry of Finance procurement portal as a starting point for state opportunities. Try terms for the outcome such as commemorative gifts, exhibition models, desk accessories and presentation pieces. Include Arabic terms such as هدايا تذكارية and طباعة ثلاثية الأبعاد. For a private company, use its own published supplier channel."
+        ],
+        [
+          "Screen the scope before bidding",
+          "Read the issuing entity, closing time, required activity, eligibility conditions and sample instructions in the current notice and documents. A broad event contract may include logistics, installation or services beyond the printed item. Mark which parts your team can evidence and which need clarification."
+        ],
+        [
+          "Keep an opportunity record",
+          "Write down the notice reference, official link, last check date, next deadline and a named owner. Check the issuing channel for amendments before committing resources. A product catalogue is useful for exploring designs. Only the buyer’s current documents can establish what a specific bid requires."
+        ]
+      ],
+      "steps": [
+        "Search by deliverable in both languages",
+        "Read eligibility and sample conditions",
+        "Log the reference and next decision date"
+      ]
+    },
+    {
+      "slug": "rfq-custom-gifts-qatar",
+      "brief": [
+        "Request for quotation",
+        "Please quote [quantity] [pieces or sets] for [event]. Each set contains [contents]. See drawing [version] for dimensions and finish. Personalisation varies by [field].",
+        "Supply one [sample type] by [date] for approval against [acceptance criteria]. Deliver the full quantity in [packaging] to [delivery points and quantities] by [date].",
+        "Show design, sample, production, packing, transport and other charges in QAR. List exclusions, validity, reorder prices and the last date for corrections.",
+        "Please send questions by [date] and your response by [date and time] through [channel]."
+      ],
+      "title": "Writing a request for quotation for custom printed gifts",
+      "description": "A useful RFQ gives suppliers the same object to price and the same way to demonstrate acceptance. Start with a use case the buyer can test.",
+      "product": "turbo-card-holder",
+      "image": "/site/shop-media/edition-04/turbo-card-holder.webp",
+      "label": "Workshop turbo card holder",
+      "ref": "portal",
+      "sections": [
+        [
+          "Describe the job in one paragraph",
+          "An example for a Doha trade event could read “Supply 150 individual desk holders for a 90 × 55 mm business card, with a raised workshop emblem, one approved colour and one sleeve per piece. Deliver to one reception desk by the agreed date.” Add the card thickness, capacity and footprint limit where they affect use."
+        ],
+        [
+          "Request an itemised response",
+          "Ask for design preparation, one finished sample, production, assembly, sleeves, transport and any other charges as separate lines. Ask bidders to identify which amounts recur on reorder, state quotation validity and show what happens if the final quantity changes. Use the mandated price schedule where a formal buyer supplies one."
+        ],
+        [
+          "Close the loop with a sample",
+          "Supply a real card and ask for a photograph or demonstration of the holder with it inserted. Confirm how approval will be recorded and who can authorise changes. For formal procurement, put all clarifications through the channel specified by the buyer."
+        ]
+      ],
+      "steps": [
+        "State the object and acceptance test",
+        "Separate fixed and repeat charges",
+        "List the required response documents"
+      ]
+    },
+    {
+      "slug": "tender-compliance-matrix",
+      "brief": [
+        "A row to repeat for each requirement",
+        "Clause [document, version and number] · Requirement [one exact obligation]",
+        "Mandatory status [as stated by buyer] · Unit and quantity [as issued]",
+        "Response [what will be provided] · Evidence [file name, page and sample ID]",
+        "Gap or clarification [reference] · Responsible reviewer [role] · Resolution due [date]",
+        "Final status [open, verified or exception] · Checked in exported submission [date and initials]"
+      ],
+      "title": "A simple compliance table for a gift supply tender",
+      "description": "Turn the tender into a list of individual obligations. Pair every required feature with evidence a reviewer can find in a few seconds.",
+      "product": "skyline-desk-organiser",
+      "image": "/site/shop-media/edition-03/skyline-desk-organiser.webp",
+      "label": "City blocks desk organiser",
+      "ref": "portal",
+      "sections": [
+        [
+          "Split compound requirements",
+          "A line asking for a bilingual desk organiser, an individual presentation box and delivery to three locations contains three different commitments. Create a row for each while keeping the original clause reference. Add the buyer’s exact unit, the proposed response, an evidence location and one owner. Preserve the buyer’s own response format."
+        ],
+        [
+          "Distinguish a promise from evidence",
+          "For the language row, reference the numbered proof with both scripts. For packaging, cite an actual packing drawing or sample photo. For delivery, give the site allocation and timing plan if permitted. Mark any unanswered item as open with a date for resolution. A catalogue image alone cannot establish that a custom specification has been met."
+        ],
+        [
+          "Run a reverse check",
+          "Give a colleague only the table and final submission files. Ask them to find each item using its reference. If the page numbers changed during export, correct the links and repeat the check. Search for late amendments before freezing the document set."
+        ]
+      ],
+      "steps": [
+        "Keep a row per obligation",
+        "Reference the approved evidence",
+        "Recheck page numbers after export"
+      ]
+    },
+    {
+      "slug": "tender-sample-submission",
+      "brief": [
+        "Internal sample dispatch record",
+        "Notice [reference] · Lot [number] · Item [line] · Sample [anonymous code, if required]",
+        "Contents [count and description] · Packed condition [photo reference] · Sealed [date and time]",
+        "Authorised destination [as issued] · Receiving window [time and zone] · Handover [method]",
+        "Receipt reference [number] · Proof filed [location] · Return or retention instruction [clause]",
+        "Use the buyer’s prescribed label and packaging for the parcel. Keep this record with your team."
+      ],
+      "title": "Submitting a physical sample alongside a technical proposal",
+      "description": "A sample has two identities. It is a physical demonstration of the product and a numbered item someone must match to the right submission.",
+      "product": "ridge-wall-organiser",
+      "image": "/site/shop-media/edition-03/ridge-wall-organiser.webp",
+      "label": "Ridge entryway shelf",
+      "ref": "portal",
+      "sections": [
+        [
+          "Read the sample instruction literally",
+          "Find the required quantity, permitted identification, handover location, deadline and receipt process in the buyer’s instructions. Check whether unbranded or anonymous presentation is required before marking the piece or its box. Send uncertainties through the official clarification channel. Physical delivery and online filing can have separate deadlines."
+        ],
+        [
+          "Make the comparison repeatable",
+          "For a wall organiser, record the overall dimensions, surface finish, supplied components and anything shown only for styling. Include the drawing revision in the supporting file where permitted. A full-size side view can make shelf depth much easier to review. Avoid suggesting mounting performance without supporting evidence."
+        ],
+        [
+          "Keep a matching internal record",
+          "Photograph the sample and its packaging before handover. Retain a second reference piece if practical and allowed. Record the receipt or acknowledgement in the bid file. If a substitution is necessary later, obtain the buyer’s required approval before changing the specification."
+        ]
+      ],
+      "steps": [
+        "Check sample labelling rules",
+        "Match the sample to its drawing",
+        "Save the acknowledgement separately"
+      ]
+    },
+    {
+      "slug": "bill-of-quantities-gift-sets",
+      "title": "Pricing sets and pieces in a gift bill of quantities",
+      "description": "Write the unit of supply beside every number. One gift set containing two charms, one ring and a printed card can appear as several different quantities in a workshop.",
+      "product": "pixel-cube-keyring",
+      "image": "/site/shop-media/edition-03/pixel-cube-keyring.webp",
+      "label": "Pixel pals cube charm pair",
+      "ref": "portal",
+      "sections": [
+        [
+          "Translate the buyer’s unit into components",
+          "For 250 sets of two charms each, plan for 500 charm bodies. If each set shares a ring, the workshop needs 250 rings. If both charms must work independently, it needs 500. A single unanswered question doubles that component. Ask for clarification before calculating the final rate."
+        ],
+        [
+          "Keep the submitted schedule intact",
+          "Use the buyer’s stated unit and document structure. Make a separate internal sheet for component counts, assembly labour, rejected parts and packaging. Confirm whether setup and delivery belong inside the rate or on their own lines. Divide a fixed amount across the correct number of finished sets only when the pricing instructions call for it."
+        ],
+        [
+          "Follow one set through the process",
+          "Lay a sample and every included component on a table. Compare that view with the written scope. Then multiply the accepted set by the ordered quantity and reconcile the total against the proposed packing list."
+        ]
+      ],
+      "steps": [
+        "Confirm the billable unit",
+        "Count hardware per finished set",
+        "Reconcile the total with the packing list"
+      ]
+    },
+    {
+      "slug": "supplier-prequalification-qatar",
+      "title": "Preparing a 3D printing supplier file for a Qatar buyer",
+      "description": "Build a short evidence file that answers what your workshop can produce, how it checks the result and which commitments it can support today.",
+      "product": "mechanical-dragon-bust",
+      "image": "/site/shop-media/in-use/mechanical-dragon-bust.webp",
+      "label": "Chrome crest dragon bust",
+      "ref": "qualification",
+      "sections": [
+        [
+          "Keep eligibility separate from capability",
+          "For state procurement, review the Ministry of Finance classification information and the conditions for the actual opportunity. Check the relevant activity, current status and any stated limits with the issuing authority. For a private buyer, obtain its onboarding checklist. A portfolio of attractive pieces cannot establish formal eligibility."
+        ],
+        [
+          "Choose evidence with a purpose",
+          "A detailed display model can demonstrate surface finish. A matched group of identical pieces can demonstrate consistency. A packing record can show how orders are counted. Label each example with the process, approximate size and scope of work your team actually carried out. Separate visual concepts from photographs of delivered work."
+        ],
+        [
+          "Keep the file current",
+          "Give every document an owner, a version and a review date. Remove expired material from the submission folder. Obtain permission before sharing a customer’s logo or project details. Use the buyer’s approved secure route for any requested confidential records."
+        ]
+      ],
+      "steps": [
+        "Check the buyer’s current eligibility list",
+        "Label examples by actual scope",
+        "Review document dates and permissions"
+      ]
+    },
+    {
+      "slug": "3d-printing-tender-clarifications",
+      "brief": [
+        "Clarification request",
+        "Regarding [notice and lot], [document, page and clause] specifies [first wording]. The quantity schedule at [line] specifies [second wording].",
+        "Please confirm which unit should be priced, the number of components in each unit and whether the sample is part of the stated total.",
+        "This affects the unit rate and the packing count. Please identify any revised schedule to use in the response."
+      ],
+      "title": "How to ask a precise question about a print specification",
+      "description": "A clarification should identify the clause, the ambiguity and the decision that changes the quote. A single clear question is easier to answer than a general request for detail.",
+      "product": "orbit-lattice-led-shell",
+      "image": "/site/shop-media/edition-03/orbit-lattice-led-shell.webp",
+      "label": "Orbit lattice lantern shell",
+      "ref": "portal",
+      "sections": [
+        [
+          "Spot the missing boundary",
+          "An enquiry for decorative lanterns might show an illuminated sample while the written line mentions only a printed shell. List the separate components suggested by the image. Identify which ones affect procurement, assembly, testing and packing. Check the annexes for an answer before writing."
+        ],
+        [
+          "Make the question answerable",
+          "A useful draft is “For item 7, should the quoted unit include a light module and power accessories, or only the decorative shell? If a module is required, please identify its specification and acceptance evidence.” Ask separately about installation if the location drawing appears to imply it. Use the official route and deadline in the documents."
+        ],
+        [
+          "Apply the reply everywhere",
+          "Save the dated response and its reference. If the scope changes, update the component list, sample plan, packaging, price and delivery calculation together. Give the revised version to everyone contributing to the bid. Check whether an amendment changes the closing date."
+        ]
+      ],
+      "steps": [
+        "Cite the clause and illustration",
+        "Ask one boundary question at a time",
+        "Carry the buyer’s answer into every affected file"
+      ]
+    },
+    {
+      "slug": "vendor-scorecard-custom-printing",
+      "tool": "score",
+      "title": "A supplier scorecard for a private custom printing purchase",
+      "description": "Decide how you will judge proposals before opening prices. A simple private buying exercise can combine a physical test, a cost comparison and a delivery review.",
+      "product": "modular-desk-trays",
+      "image": "/site/shop-media/edition-02/modular-desk-trays.webp",
+      "label": "Stack desk tray set",
+      "ref": "portal",
+      "sections": [
+        [
+          "Separate mandatory checks",
+          "A desk tray that misses a fixed drawer dimension cannot be rescued by a high colour score. List the pass conditions first, such as usable fit, required documents and the latest acceptable handover. Test those conditions consistently and record the evidence. A formal tender follows its own published evaluation rules."
+        ],
+        [
+          "Try a weighted example",
+          "For an internal shortlist, assign 40 points to sample quality, 35 to delivered cost and 25 to delivery confidence. A reviewer scoring these areas 4, 3 and 5 out of 5 would award 32, 21 and 25 points. That gives 78 out of 100. Define what earns each grade before testing."
+        ],
+        [
+          "Investigate disagreement",
+          "If one reviewer gives fit a five and another gives it a two, compare the actual drawer measurements and the test setup. Keep a brief reason beside each score. A decision record should explain the observable difference between the leading options."
+        ]
+      ],
+      "steps": [
+        "Agree pass conditions first",
+        "Set the weights and grading scale",
+        "Record evidence behind each score"
+      ]
+    },
+    {
+      "slug": "tender-amendment-version-control",
+      "title": "Keeping a bid consistent when a buyer changes the quantity",
+      "description": "A change from 200 units to 260 can reach much further than the price column. Recalculate every item that depends on the final quantity.",
+      "product": "suitcase-savings-box",
+      "image": "/site/shop-media/edition-03/suitcase-savings-box.webp",
+      "label": "Next trip savings case",
+      "ref": "portal",
+      "sections": [
+        [
+          "Trace the change through the pack",
+          "If a carton holds 24 gifts, 200 pieces require nine cartons and 260 require eleven. Count inserts, cards and labels again. If two locations share the order, calculate each destination separately. Confirm that the extra cartons fit the agreed collection arrangement."
+        ],
+        [
+          "Review the schedule and evidence",
+          "At an illustrative rate of 50 packed units per working day, production alone moves from four days to six. Ask the maker to confirm updated capacity and material availability. Check whether any sample quantity, deadline or document condition also changed in the amendment. Record the reference exactly as issued."
+        ],
+        [
+          "Prevent mixed versions",
+          "Move the old files out of the final submission folder while retaining them in your internal record. Export the final documents and search for the previous quantity wherever it appears. Have a second reader compare the cover sheet, schedule and technical proposal against the latest buyer instructions."
+        ]
+      ],
+      "steps": [
+        "Log the amendment reference",
+        "Recalculate cartons and working days",
+        "Search final documents for the old quantity"
+      ]
+    },
+    {
+      "slug": "delivery-acceptance-bulk-supplier",
+      "brief": [
+        "Delivery reconciliation",
+        "Delivery note [ID] · Order line [ID] · Site [name] · Handover [local date and time]",
+        "Expected [count] · Received [count] · Unopened [count] · Checked [count]",
+        "Accepted after checking [count] · Held for review [count and reason] · Missing [count]",
+        "Photographs [references] · Replacement or shortfall owner [role] · Follow-up [due date]",
+        "Record physical receipt and quality approval separately using the agreed process."
+      ],
+      "title": "Preparing a handover pack for a bulk supply contract",
+      "description": "Give the receiving team a way to match goods, quantities and approvals without searching an entire email thread. Organise the pack in the order a carton will be checked.",
+      "product": "stackable-storage-box",
+      "image": "/site/shop-media/edition-02/stackable-storage-box.webp",
+      "label": "Nest lidded storage duo",
+      "ref": "portal",
+      "sections": [
+        [
+          "Start with the order reference",
+          "List the buyer’s order number, delivery location, agreed item description, approved sample revision and expected quantities. Add a carton range for each line. Follow any prescribed delivery forms and confirm who can acknowledge receipt. A security desk may only be authorised to log arrival."
+        ],
+        [
+          "Record exceptions precisely",
+          "Suppose 100 units are expected. If 98 arrive in acceptable condition and two need review, record 100 received, 98 accepted and two held, subject to the buyer’s process. Attach a photo and carton reference for each held item. This protects the count from being misread as a shortage."
+        ],
+        [
+          "Keep the correction visible",
+          "Agree who will collect, replace or review the held pieces. Link any replacement note to the original delivery and record the new outcome. Check the contract for the documents required before invoicing. A signed courier receipt alone may leave product inspection outstanding."
+        ]
+      ],
+      "steps": [
+        "Match cartons to the order",
+        "Separate receipt from acceptance",
+        "Track unresolved units to closure"
+      ]
+    }
+  ]
+}

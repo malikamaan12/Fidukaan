@@ -1,0 +1,293 @@
+{
+  "date": "2026-12-23",
+  "topic": "finish",
+  "articles": [
+    {
+      "slug": "smooth-premium-3d-print-finish",
+      "brief": [
+        "A finish specification",
+        "Face A [marked front] will be seen from [distance] under [room lighting]. Compare it with [sample ID] from straight ahead and from the side.",
+        "Face B [grip or touch surface] should feel [description]. Keep [raised letters or texture] crisp. Position any visible seam along [preferred edge].",
+        "Please show a curved sample with the proposed finish and a close-up of the smallest lettering. Confirm the dimensions of [fit feature] after finishing."
+      ],
+      "title": "How to specify a smooth finish on a 3D printed gift",
+      "description": "“Smooth” can describe touch, appearance or both. Give the maker a surface to match, a viewing distance and a list of details that must stay crisp.",
+      "product": "sculpted-dress-vase",
+      "image": "/site/shop-media/edition-02/sculpted-dress-vase.webp",
+      "label": "Draped gown stem vase",
+      "ref": "design",
+      "sections": [
+        [
+          "Choose the surface that matters most",
+          "On a dress-shaped vase, the broad folds catch light while the narrow waist and edges define the shape. Ask for a small curved sample with the same finish as the final piece. Look along the surface under side lighting and across it in the room where it will stand. Inspect the rim separately."
+        ],
+        [
+          "Compare the finishing options",
+          "Ask which surfaces can be refined after printing, how the process affects dimensions and whether a coating changes the colour or sheen. A soft matte finish can still show subtle layer lines. An aggressively smoothed sample may lose the ridge that made a fold convincing."
+        ],
+        [
+          "Write the approval clearly",
+          "Photograph the front, back and rim of the selected sample. A practical approval might specify a continuous matte front at arm’s length, a seam confined to the back and clearly separated folds. Keep the sample for the production comparison."
+        ]
+      ],
+      "steps": [
+        "Agree what smooth means",
+        "Review a curved sample in side light",
+        "Protect the sharp details on the drawing"
+      ]
+    },
+    {
+      "slug": "pla-petg-qatar-indoor-gifts",
+      "title": "PLA or PETG for a desk gift in Qatar?",
+      "description": "Choose the material around the object’s hottest expected location and the way people handle it. A shelf in an air-conditioned office and a parked car are different environments.",
+      "product": "joyful-planter",
+      "image": "/site/shop-media/in-use/joyful-planter.webp",
+      "label": "Little joy planter cover",
+      "ref": "materials",
+      "sections": [
+        [
+          "Describe the full journey",
+          "Write down where the piece will be stored, how it reaches the recipient and where it will be displayed. Many PLA grades are easy to print with fine detail. Common PETG grades can have higher heat resistance, but each formulation behaves differently. Ask for the actual material’s data sheet and discuss the shape and load with the maker."
+        ],
+        [
+          "Use a planter as the test case",
+          "For a decorative cover around an existing nursery pot, check the fit with the actual insert and saucer. Decide whether the cover stands near a sunny window. If the design needs to contain water, ask about a separate suitable liner and the intended use of the finished part."
+        ],
+        [
+          "Remove avoidable uncertainty",
+          "Arrange an indoor handover where possible. Never assume a filament family alone makes a part suitable for extended heat, outdoor exposure or standing water. Request a representative sample for the conditions you expect."
+        ]
+      ],
+      "steps": [
+        "Describe storage and display conditions",
+        "Check the specified material grade",
+        "Try the real insert and saucer"
+      ]
+    },
+    {
+      "slug": "matte-or-gloss-finish",
+      "title": "Matte or gloss for a 3D printed display?",
+      "description": "Choose the finish while looking at the object from its normal viewing position. Reflection can bring out a sculpted edge or hide the hands of a clock.",
+      "product": "brake-disc-clock",
+      "image": "/site/shop-media/edition-03/brake-disc-clock.webp",
+      "label": "Pit lane wall clock",
+      "ref": "materials",
+      "sections": [
+        [
+          "Give the light a route",
+          "Place a matte and a glossy sample on a vertical board at the proposed display height. Stand at the room entrance, sit at a desk and walk past the board. Note when a bright ceiling panel appears on the surface. A small glossy accent can catch the eye while a larger area reflects the whole room."
+        ],
+        [
+          "Compare a practical detail",
+          "On a decorative clock body, put paper pointers in the proposed hand colour against each sample. Check the hour positions that cross a bright feature. If a pointer disappears in the reflection, try a different contrast or keep the dial area matte. Confirm which hardware is included in the quotation."
+        ],
+        [
+          "Agree how to maintain it",
+          "Handle both samples and inspect them again under side light. Ask the studio which cleaning method suits the final coating. Save a photograph of the chosen combination and mark the boundaries between finishes on the proof."
+        ]
+      ],
+      "steps": [
+        "Inspect from three positions",
+        "Check contrast across the dial",
+        "Mark the finish boundaries"
+      ]
+    },
+    {
+      "slug": "layer-height-visible-detail",
+      "title": "Will finer layers improve this 3D print?",
+      "description": "Look for shallow slopes and rounded tops first. Finer layers can reduce visible steps there, while a missing slot or a coarse model may need a different change.",
+      "product": "orbit-lattice-led-shell",
+      "image": "/site/shop-media/edition-03/orbit-lattice-led-shell.webp",
+      "label": "Orbit lattice lantern shell",
+      "ref": "design",
+      "sections": [
+        [
+          "Separate three causes of roughness",
+          "An exported polygon can leave a straight edge around a curve. A stack of layers can produce steps up a slope. Support removal can leave a local patch. Mark each issue on a photo. Ask which stage produced it so you can compare the right remedies."
+        ],
+        [
+          "Compare a meaningful slice",
+          "Choose one section of the model containing a curved rib and an opening. Ask for two samples with the same material and orientation but different layer heights. Hold them at the viewing distance of the final piece. Inspect the shadow as well as the visible face if it surrounds a light."
+        ],
+        [
+          "Read the time estimate",
+          "For a 60 mm height, uniform 0.2 mm layers give about 300 layers. At 0.1 mm the count becomes about 600. Actual print time also depends on the path and machine settings. Ask for both estimates before deciding what extra detail is worth."
+        ]
+      ],
+      "steps": [
+        "Identify where the texture begins",
+        "Compare like-for-like samples",
+        "Request both time estimates"
+      ]
+    },
+    {
+      "slug": "print-orientation-strength",
+      "title": "Why the direction of a 3D print matters for a hook",
+      "description": "A hook can look identical from the front when printed in two directions. The layer arrangement, surface marks and behaviour under load can still differ.",
+      "product": "botanical-wall-organiser",
+      "image": "/site/shop-media/edition-03/botanical-wall-organiser.webp",
+      "label": "Leaf landing wall organiser",
+      "ref": "design",
+      "sections": [
+        [
+          "Draw how the part is used",
+          "Sketch the back plate, the hook and the point where a lightweight item touches it. Draw the direction of pull. Show the designer where a hand might tug while taking the item off. Material deposited in layers can behave differently along the layers and across them. Ask how the proposed orientation handles the actual use."
+        ],
+        [
+          "Review the root of the hook",
+          "The transition between the hook and the body deserves a close look. Ask whether a rounded transition, shorter projection or different build direction would improve the prototype. Compare versions using the same material and agreed test conditions. Keep the appearance review separate from any assessment of load capacity."
+        ],
+        [
+          "Confirm the complete installation",
+          "The printed piece, fixings and wall all affect the result. Ask a qualified installer to assess the intended location and obtain the maker’s stated use limits. Avoid assigning a load rating from a photograph or a single informal trial."
+        ]
+      ],
+      "steps": [
+        "Sketch the direction of use",
+        "Check the junction on the prototype",
+        "Confirm mounting and stated use limits"
+      ]
+    },
+    {
+      "slug": "printed-vase-fresh-or-dried-flowers",
+      "title": "Can a printed vase hold fresh flowers?",
+      "description": "Use dry stems unless the finished vessel is explicitly intended to hold water. A separate suitable liner can make fresh flowers possible inside a decorative printed shell.",
+      "product": "spiral-vase",
+      "image": "/site/shop-media/in-use/spiral-vase.webp",
+      "label": "Twist sculptural vase",
+      "ref": "materials",
+      "sections": [
+        [
+          "Measure the liner before the shell",
+          "Choose a water vessel that stands securely on its own. Measure the widest point including the lip, then the height and base diameter. Compare these with the smallest opening along the entire path into the decorative vase. A broad shoulder inside the shell is little help if the neck blocks insertion."
+        ],
+        [
+          "Try the arrangement at full height",
+          "Mock up the stem height and check whether the arrangement pulls to one side. Place the liner on its own base and make sure it can be lifted out without pulling on delicate ribs. Ask the studio how much clearance the finished surface needs. Check the furniture protection underneath."
+        ],
+        [
+          "Plan the weekly routine",
+          "A liner that cannot come out easily is awkward to empty and clean. Walk through removal, refilling and replacement with the sample. If the space is too tight, use a smaller liner or keep the sculpture as a dry display."
+        ]
+      ],
+      "steps": [
+        "Measure the lip and opening",
+        "Check the balance with stems",
+        "Practise removing the liner"
+      ]
+    },
+    {
+      "slug": "surface-seam-on-curved-print",
+      "title": "Where should the seam go on a curved 3D print?",
+      "description": "A small repeated start point can appear as a line on a curved surface. Give the maker a preferred viewing side before deciding where that line should fall.",
+      "product": "bottle-cap-clock",
+      "image": "/site/shop-media/edition-03/bottle-cap-clock.webp",
+      "label": "Pop cap wall clock",
+      "ref": "design",
+      "sections": [
+        [
+          "Mark the front on a drawing",
+          "Photograph the proposed position in the room and draw an arrow from the main viewing point. For a clock with a sculpted rim, look for a recessed groove near the edge. On a cylinder, the area facing the wall may be a better candidate. Ask whether the slicing workflow can place the seam there."
+        ],
+        [
+          "Test a small ring",
+          "A short ring with the same curvature and finish can demonstrate how the seam catches light. Rotate the sample beside a window. A scattered arrangement can spread small marks across several faces, while an aligned arrangement can leave a single visible line. Compare the two on the actual shape."
+        ],
+        [
+          "Include assembly in the decision",
+          "A planned seam behind a label is useful only if the label sits flat and covers the correct spot. Mark the position relative to a permanent feature such as the top of the dial. Save that view for repeat production."
+        ]
+      ],
+      "steps": [
+        "Draw the main viewing arrow",
+        "Rotate a test ring in daylight",
+        "Locate the seam relative to a fixed feature"
+      ]
+    },
+    {
+      "slug": "multi-colour-3d-print-inlays",
+      "title": "Raised colour, separate inlay or painted detail?",
+      "description": "The right way to add colour depends on the size of the detail and how often it will be touched. Compare the edges as carefully as the colour itself.",
+      "product": "tyre-initial-keyring",
+      "image": "/site/shop-media/edition-02/tyre-initial-keyring.webp",
+      "label": "Tread initial keyring",
+      "ref": "design",
+      "sections": [
+        [
+          "Look at the outline",
+          "A bold initial can work as a raised second colour if the maker offers that process. A separate inlay may suit a larger recessed shape with a defined border. Fine figurine details may call for a painted finish. Ask the studio to show which options are feasible for the actual lettering and which add assembly steps."
+        ],
+        [
+          "Consider what happens in a pocket",
+          "For a keyring, inspect the transition between the letter and the surrounding face. Ask whether a protruding corner can catch on fabric. A sample carried with a typical set of keys can reveal rubbing points. Discuss how the colour is retained and what wear the supplier expects."
+        ],
+        [
+          "Compare production at two quantities",
+          "One painted sample and a run of 100 inlays can have very different cost drivers. Request separate estimates for design preparation, colour changes, manual finishing and assembly. Keep the same size and artwork while comparing."
+        ]
+      ],
+      "steps": [
+        "Define the smallest coloured detail",
+        "Inspect the edge with real keys",
+        "Compare sample and repeat labour"
+      ]
+    },
+    {
+      "slug": "filament-colours-small-batches",
+      "example": [12,18,10,8,0],
+      "title": "Combining several colours in one print order",
+      "description": "Count the number of different production groups as well as the total quantity. A handful of colour changes can alter the amount of unused space in each run.",
+      "product": "sunny-duck-swing-charm",
+      "image": "/site/shop-media/edition-03/sunny-duck-swing-charm.webp",
+      "label": "Sunny duck swing charm",
+      "tool": "batch",
+      "sections": [
+        [
+          "Draw a colour allocation",
+          "Imagine an order for 36 charms with room for 12 per run. A single colour takes three full runs. Three colours split 18, 10 and 8 may require four runs if each colour is produced separately. A balanced split of 12, 12 and 12 could fit three. Confirm the actual machine layout with the studio."
+        ],
+        [
+          "Protect the important distinctions",
+          "If each colour identifies a department, the allocation may be fixed. If the colours simply add variety, ask the organiser whether a more even mix is acceptable. Another option is a common printed body with a different coloured card or tag for each team."
+        ],
+        [
+          "Make a packing key",
+          "Ask for a labelled swatch or approved sample of every colour. Give each a short code. Put the same code on the carton note and the allocation sheet so staff do not have to distinguish similar shades in a dim store room."
+        ]
+      ],
+      "steps": [
+        "Write the quantity for each colour",
+        "Check capacity per colour run",
+        "Match swatch codes to carton labels"
+      ]
+    },
+    {
+      "slug": "prototype-to-small-production",
+      "title": "When a 3D prototype is ready for a small production run",
+      "description": "A prototype answers a design question. Before ordering a batch, ask whether the same result can be reproduced, inspected and packed consistently.",
+      "product": "cat-earbud-rest",
+      "image": "/site/shop-media/edition-03/cat-earbud-rest.webp",
+      "label": "Tiny lift earbud rest",
+      "ref": "design",
+      "sections": [
+        [
+          "Use the correct reference object",
+          "An earbud rest should be checked with the exact case or accessory it is intended to hold. Test placement, removal and access to any charging opening that matters. Photograph the fit and mark the design version. Record variations between device generations rather than relying on a shared product family name."
+        ],
+        [
+          "Ask for a short pilot",
+          "A few pieces made in the proposed production orientation can expose small differences in fit and finish. Put them side by side on a flat surface. Try the same reference object in each and note where it binds or rocks. Ask the maker to describe any change from the original prototype."
+        ],
+        [
+          "Freeze the repeatable details",
+          "Save the agreed file, colour, finish, inspection method and packaging layout together. Define what must come back for review if a process changes. A later reorder is much easier when both teams know which features were critical and which were optional."
+        ]
+      ],
+      "steps": [
+        "Confirm the reference model",
+        "Compare several pilot pieces",
+        "Save the acceptance method with the design"
+      ]
+    }
+  ]
+}

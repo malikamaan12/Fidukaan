@@ -1,0 +1,319 @@
+{
+  "date": "2026-12-23",
+  "topic": "bulk",
+  "articles": [
+    {
+      "slug": "bulk-3d-printing-qatar",
+      "brief": [
+        "Bulk order enquiry",
+        "We need [quantity] finished [item] for [occasion] in [area, Qatar] by [day and time]. Each piece measures [width × depth × height in mm].",
+        "The breakdown is [colour, quantity and language per group]. Each unit needs [personalisation] and [packaging].",
+        "Please confirm the latest dates for artwork, name changes and sample approval. How many checked and packed units can you deliver per day? Please price the sample, full run and transport separately in QAR."
+      ],
+      "title": "Planning a bulk 3D printing order in Qatar",
+      "description": "Divide the order into repeatable parts, personal details and packing operations. Each one can have a different limit on how many pieces finish in a day.",
+      "product": "name-pencil-topper",
+      "image": "/site/shop-media/edition-03/name-pencil-topper.webp",
+      "label": "Name pencil sleeve",
+      "tool": "batch",
+      "sections": [
+        [
+          "Count finished gifts",
+          "A school orders 240 name sleeves in four colours. If one approved layout holds 16 pieces, the theoretical minimum is 15 runs. If each colour needs its own run and there are 60 of each, the supplier needs four runs per colour. That is 16 runs even before allowing for replacements. Ask how many approved pieces fit the actual layout."
+        ],
+        [
+          "Find the slowest step",
+          "Suppose 80 sleeves leave the printer in a day but staff can verify and pack only 50 names. The delivery plan should follow the packed count. Ask for the expected daily totals after finishing, name matching and any inspection. Confirm who handles the extra work if the guest list changes."
+        ],
+        [
+          "Release in smaller groups",
+          "For four classes, approve a sample from each colour and pack by class. A teacher can then count one group without disturbing the others. Leave some time between final packing and the school handover to correct a missing name."
+        ]
+      ],
+      "steps": [
+        "Count by colour and design",
+        "Ask for daily packed output",
+        "Agree the handover by group"
+      ]
+    },
+    {
+      "slug": "minimum-order-quantity-custom-gifts",
+      "example": [90,24,0,0],
+      "title": "When does a larger gift order actually save money?",
+      "description": "A quantity discount helps only when the extra pieces have a use. Compare the total cost per gift you expect to hand out at the event.",
+      "product": "pixel-cube-keyring",
+      "image": "/site/shop-media/edition-03/pixel-cube-keyring.webp",
+      "label": "Pixel pals cube charm pair",
+      "tool": "cost",
+      "sections": [
+        [
+          "Read the price breaks carefully",
+          "Suppose 90 sets cost QAR 24 each and 100 cost QAR 22 each. The first basket is QAR 2,160. The second costs QAR 2,200. The extra ten sets cost just QAR 40 together, but the order still takes more cash. Confirm whether a price break applies to the whole order or only the units above it."
+        ],
+        [
+          "Give spares a value",
+          "If all 90 confirmed guests attend and every spare stays in storage, the larger order costs about QAR 24.44 per used set. If you can reuse ten plain sets next month, the effective figure changes. Dated or named items have fewer chances to be reused."
+        ],
+        [
+          "Ask about mixed orders",
+          "A pair of cube charms may be priced as a single gift. Check whether the quantity threshold counts individual charms, finished pairs or identical colours. Obtain both totals with the same setup, packing and delivery assumptions before deciding."
+        ]
+      ],
+      "steps": [
+        "Write down confirmed recipients",
+        "Check how the price break works",
+        "Identify a real use for leftovers"
+      ]
+    },
+    {
+      "slug": "bulk-order-production-schedule",
+      "title": "Building a realistic production calendar for 300 gifts",
+      "description": "Work backward from the time someone can receive the cartons. A deadline at the venue is different from a deadline at the printer.",
+      "product": "articulated-fox-charm",
+      "image": "/site/shop-media/in-use/articulated-fox-charm.webp",
+      "label": "Little wanderer fox charm",
+      "tool": "days",
+      "sections": [
+        [
+          "Start with packed capacity",
+          "In a planning exercise, 300 gifts at 60 inspected and packed pieces per working day require five production days. If the maker quotes machine output alone, ask about cleaning, assembly, inspection and packing. A small articulated charm can take time to check even when it prints in a large group."
+        ],
+        [
+          "Place the approvals on the calendar",
+          "Allow a separate sample review and specify who can approve it. Then mark the five production days, a correction window and delivery. Count actual opening days for the studio, receiving office and venue. A day when nobody can sign for the delivery adds no usable handover time."
+        ],
+        [
+          "Practise a delay",
+          "Move the sample decision one working day later on your calendar. Decide in advance whether a partial delivery, simpler finish or different handover window would still work. Ask the supplier to confirm that alternative in writing. A revised plan should still include the agreed quality checks."
+        ]
+      ],
+      "steps": [
+        "Confirm packed daily capacity",
+        "Name the person approving the sample",
+        "Test a one-day approval delay"
+      ]
+    },
+    {
+      "slug": "first-article-approval-printing",
+      "brief": [
+        "Sample approval record",
+        "Job [reference] · Sample [ID] · Drawing [revision] · Reviewed [date]",
+        "I checked the sample against [dimensions], [colour reference] and [approved text]. The mating part used was [description].",
+        "Photos [file names] show the front, back and underside. Changes requested [list or none].",
+        "Decision [hold for revised sample / release quantity]. The release applies to [version and variants] only. Approved by [role] on [date]."
+      ],
+      "title": "What to sign off on the first printed sample",
+      "description": "Use the first finished piece as a reference for the rest of the order. A useful approval describes appearance, fit and packing in terms another person can repeat.",
+      "product": "stackable-storage-box",
+      "image": "/site/shop-media/edition-02/stackable-storage-box.webp",
+      "label": "Nest lidded storage duo",
+      "ref": "design",
+      "sections": [
+        [
+          "Start with a physical action",
+          "For a stackable box, open the lid, place the intended contents inside and stack a second filled box on top. Try the operation again after removing and replacing the lid. Mark which face is the front. A tidy photograph cannot show a lid that catches when the box is full."
+        ],
+        [
+          "Define the review conditions",
+          "Agree on the drawing version, the dimensions that control fit and the viewing position for cosmetic checks. If a small seam is acceptable at the back, photograph that location and identify the surface that must stay clear. Discuss the acceptable variation with the maker before measuring the batch."
+        ],
+        [
+          "Keep the approved piece available",
+          "Write the sample code and date on its package. Give the buyer and production lead the same approval record. If the supplier changes a material or moves the seam, request a comparison piece before releasing the remaining quantity."
+        ]
+      ],
+      "steps": [
+        "Test the filled object",
+        "Mark the main viewing face",
+        "Save the signed sample code"
+      ]
+    },
+    {
+      "slug": "packing-labels-bulk-delivery",
+      "brief": [
+        "Carton label",
+        "Order [reference] · Destination [building, gate and receiving desk]",
+        "Box [number] of [total for this stop] · [count] pieces",
+        "Item [code] · Colour [code] · Group [range of anonymous IDs]",
+        "Receiving window [date and local time] · Delivery note [reference]",
+        "Packed by [initials] · Count verified by [initials]"
+      ],
+      "title": "A carton labelling system for multi-site orders in Doha",
+      "description": "Build the packing list around the people opening the boxes. Someone at a reception desk should know where a carton goes without reading every recipient name.",
+      "product": "explorer-bag-charm",
+      "image": "/site/shop-media/edition-02/explorer-bag-charm.webp",
+      "label": "Little explorer bag charm",
+      "tool": "cartons",
+      "sections": [
+        [
+          "Divide by destination first",
+          "Suppose West Bay needs 75 pieces and Lusail needs 45. At 20 per carton, the first location needs four cartons and the second needs three. Combining all 120 into six full cartons would make someone split a box at the first stop. Seven destination-specific cartons may save a recount."
+        ],
+        [
+          "Give each label four fields",
+          "Use a destination code, carton number within that stop, quantity and order reference. A label reading WB 04/04 · 15 pieces · Order 27 tells the receiver that the final West Bay box is deliberately short. Put any individual names on an internal list accessible to the coordinator."
+        ],
+        [
+          "Rehearse a missing box",
+          "Remove one carton from the staging area. Ask a colleague to identify the missing number and expected quantity using only the manifest. If they need to open the other boxes, revise the labels. Record each stop’s accepted quantity separately on delivery day."
+        ]
+      ],
+      "steps": [
+        "Split quantities by destination",
+        "Label partially filled cartons",
+        "Check a missing carton against the manifest"
+      ]
+    },
+    {
+      "slug": "bulk-order-spares",
+      "title": "How many spare gifts should an event organiser order?",
+      "description": "Separate changes to the guest list from replacements for damaged pieces. A spare with the wrong name may solve neither problem.",
+      "product": "headphones-name-keyring",
+      "image": "/site/shop-media/edition-03/headphones-name-keyring.webp",
+      "label": "On repeat character keyring",
+      "tool": "spares",
+      "sections": [
+        [
+          "Estimate a plausible late list",
+          "Start with confirmed guests, then ask the registration lead how many additions they could actually accept. For an event with 180 confirmations and room for eight more, eight neutral pieces cover the registration gap. Decide separately how many contingency pieces fit the budget. A fixed percentage can hide the difference between the two needs."
+        ],
+        [
+          "Keep the last step flexible",
+          "A headphone charm could use a shared main body and a replaceable name strap if the supplier can make them separately. Ask whether a late name can be produced in time. If the answer is uncertain, prepare a blank version with a handwritten card for late guests."
+        ],
+        [
+          "Count what leaves the venue",
+          "Give the reserve box to one person. Record whether a spare covered a damaged piece, an extra attendee or a spelling correction. After the event, compare unused reserve with the reasons logged. Those figures are a better basis for the next order than an arbitrary percentage."
+        ]
+      ],
+      "steps": [
+        "Ask for the room’s remaining capacity",
+        "Separate blank spares from named pieces",
+        "Record why each reserve was used"
+      ]
+    },
+    {
+      "slug": "bulk-gift-quality-inspection",
+      "brief": [
+        "Inspection log for one batch",
+        "Batch [ID] · Quantity received [count] · Approved sample [ID]",
+        "Units selected [IDs and how selected]. Compare each with the approved sample under [lighting].",
+        "Record the observed fit, spelling, colour and surface condition for each unit. Photo reference [file].",
+        "Accepted [count] · Set aside [count] · Untested [count]. Resolve any difference from the quantity received.",
+        "Next action [inspect further, replace or release] · Owner [role] · Due [date]."
+      ],
+      "title": "Receiving a batch of customised gifts without losing track",
+      "description": "Separate a quantity check from a fit check. A carton can contain exactly the right number of gifts and still have the wrong colour or a repeated name.",
+      "product": "elephant-glasses-rest",
+      "image": "/site/shop-media/edition-02/elephant-glasses-rest.webp",
+      "label": "Trunk glasses rest",
+      "sections": [
+        [
+          "Set up three spaces",
+          "Keep unopened cartons on one side, checked pieces in the middle and anything that needs clarification in a clearly marked area. Give each issue a carton number and item reference. Photograph the label with the affected piece. This lets the supplier trace the problem without opening every box again."
+        ],
+        [
+          "Choose the right check for each risk",
+          "Reconcile every personalised name with the approved list. For a shared physical feature such as the bridge on a glasses stand, agree an inspection plan with the supplier before the order. Use the same representative pair of glasses and the same approved sample for comparison. If fit varies, isolate the affected group and agree the next check."
+        ],
+        [
+          "Close the record",
+          "For each carton, add accepted pieces, held pieces and missing pieces. That total should match the expected count. Keep a separate list of replacements due and give the receiving lead a date to check them before the event."
+        ]
+      ],
+      "steps": [
+        "Prepare a reference object",
+        "Match all personalised names",
+        "Reconcile accepted, held and missing quantities"
+      ]
+    },
+    {
+      "slug": "changing-names-after-proof",
+      "brief": [
+        "Correction notice",
+        "Please hold unit [anonymous ID] on order [reference]. The approved list is changing from revision [number] to [number].",
+        "Replace [exact earlier text] with [exact new text]. Match the enclosed artwork [filename] for both scripts.",
+        "Please confirm the unit’s production stage, the change cost and any effect on delivery before proceeding. Send a new proof for this unit. All other entries stay as approved."
+      ],
+      "title": "How to change a name after approving a bulk proof",
+      "description": "Send a short change list with stable item numbers. Resending the entire spreadsheet without a revision note makes it hard to see which pieces need attention.",
+      "product": "modest-style-keyring",
+      "image": "/site/shop-media/edition-03/modest-style-keyring.webp",
+      "label": "Everyday elegance character keyring",
+      "sections": [
+        [
+          "Ask where production has reached",
+          "An item still in layout can be easier to change than one already printed, finished or boxed. Give the supplier the affected ID and ask whether that item can be held while the rest continue. Get confirmation before assuming a pause has happened."
+        ],
+        [
+          "Write one row per change",
+          "A clear entry might read “Item 042 · approved v3 · change Mariam to Maryam · keep base colour · new proof required”. Include the exact replacement text in both scripts if necessary. Attach only the revised artwork that is relevant to that item. Ask for any extra charge and timing impact before authorising a remake."
+        ],
+        [
+          "Follow the item through packing",
+          "Check the new proof against the change list. Once accepted, update the label, seating list and packing record together. If the original piece already exists, agree how it will be separated so two versions cannot reach the event table."
+        ]
+      ],
+      "steps": [
+        "Identify the item and current stage",
+        "Approve the changed text and charge",
+        "Update the outside label too"
+      ]
+    },
+    {
+      "slug": "repeat-order-colour-variation",
+      "title": "Matching a second print run to last season’s gifts",
+      "description": "A photograph from an old event is a starting point. A retained reference piece makes it possible to compare size, finish and colour under the same conditions.",
+      "product": "branch-jewellery-tree",
+      "image": "/site/shop-media/edition-03/branch-jewellery-tree.webp",
+      "label": "Branch jewellery tree",
+      "sections": [
+        [
+          "Rebuild the original order record",
+          "Find the approved design revision, material description, finish, packaging and quantity. Ask whether the model or material has changed since the last order. For a jewellery tree, compare the widest branch spacing as well as overall height. A close colour match cannot fix a branch that no longer fits the box."
+        ],
+        [
+          "Compare side by side",
+          "Place the original and a new sample against a neutral surface under the same light. Rotate both together. A glossy edge may look lighter from one angle even when the body colour is close. Check an area of the old piece that has seen little handling or daylight."
+        ],
+        [
+          "Decide how to use a difference",
+          "If the match is visibly different, consider a deliberate second colour for the new cohort. Keep each set internally consistent and label stock by edition. If the pieces must sit together on one display, require approval of the paired sample before proceeding."
+        ]
+      ],
+      "steps": [
+        "Recover the design revision",
+        "Compare protected surfaces under one light",
+        "Record a decision for mixed stock"
+      ]
+    },
+    {
+      "slug": "bulk-gift-packaging-waste",
+      "title": "Reducing empty space in a corporate gift shipment",
+      "description": "Measure a finished pack before ordering every outer carton. A small change in the individual sleeve can change how many complete gifts fit across a row.",
+      "product": "cookie-coaster",
+      "image": "/site/shop-media/in-use/cookie-coaster.webp",
+      "label": "Cookie desk coaster",
+      "tool": "layer",
+      "sections": [
+        [
+          "Draw the first layer",
+          "Imagine a usable carton floor of 400 × 300 mm and square gift packs 102 mm across. A simple straight layout holds three across and two deep, or six per layer. A 97 mm pack could fit four by three, or twelve. That arithmetic assumes the quoted dimensions already allow for protection and handling clearance."
+        ],
+        [
+          "Find the unused millimetres",
+          "Check folded seams, oversized cards and decorative tabs. A narrower card or a different fold might remove excess space without changing the gift. Keep protective material where it prevents rubbing or impact. Ask the packer to confirm the maximum stacked load and handling weight."
+        ],
+        [
+          "Prove the layout physically",
+          "Make one full layer with the proposed sleeves. Lift out the central piece and see whether the adjacent packs are disturbed. Check the final carton for room to close, count and label it. Compare the number of cartons and total packed weight before making any environmental claim."
+        ]
+      ],
+      "steps": [
+        "Measure the inner floor",
+        "Test a complete layer",
+        "Compare packed weight and carton count"
+      ]
+    }
+  ]
+}

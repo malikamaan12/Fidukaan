@@ -1,0 +1,302 @@
+{
+  "date": "2026-12-23",
+  "topic": "light",
+  "articles": [
+    {
+      "slug": "wall-projection-lamp-qatar",
+      "brief": [
+        "Ask for two Luma previews",
+        "I am choosing a projection for [room] in [area]. The usable patch is [width × height in cm] above [furniture]. The wall is [colour and texture]. I have marked a known measurement in the attached photo.",
+        "Please compare [first motif] and [second motif] on that photo at the same scale. Keep the pattern clear of [objects]. We normally leave [nearby lights] on in the evening.",
+        "For each option, please specify the fixture size, projected span, mounting requirements and what the quoted price covers."
+      ],
+      "title": "Choosing a wall projection lamp for a home in Qatar",
+      "description": "Start with the patch of wall you want to light. A projection lamp occupies two spaces, the fixture itself and the much larger pattern around it.",
+      "product": "luma-wall-projection-lamp",
+      "image": "/site/shop-media/in-use/falcon-wall-projection-lamp.webp",
+      "label": "Luma Wall Projection Lamp",
+      "sections": [
+        [
+          "Mark the available wall",
+          "Take a straight-on photo with a tape measure visible. Record the clear width between curtains, cabinets or frames and the height from the furniture to the ceiling. Mark any switches or wall lights. For a console, check where the tallest vase or flowers sit when the room is in use."
+        ],
+        [
+          "Match the motif to the space",
+          "Dukaan’s Luma concepts include wings, a Doha skyline, palm fronds and a crescent with stars. A long skyline suits a broad clear band. Palm fronds can frame a taller opening. The crescent leaves more empty wall around the focal point. Ask for a scaled preview of two options on the same photograph."
+        ],
+        [
+          "Agree what the quote covers",
+          "Request the fixture dimensions, projected area under the proposed lighting conditions, light source, mounting arrangement and any separate installation work. A concept image shows a direction. Review the actual effect in the evening before approving a repeated design for several rooms."
+        ]
+      ],
+      "steps": [
+        "Measure the unobstructed wall",
+        "Compare two designs at one scale",
+        "Confirm the light source and installation scope"
+      ]
+    },
+    {
+      "slug": "shadow-lamp-projection-size",
+      "title": "How big will a shadow lamp’s pattern be?",
+      "description": "A small screen can cast a large pattern. For a simple point light, the ratio of two distances gives a first estimate of the shadow width.",
+      "product": "luma-wall-projection-lamp",
+      "image": "/site/shop-media/in-use/shadow-palm.webp",
+      "label": "Luma Wall Projection Lamp",
+      "ref": "optics",
+      "tool": "shadow",
+      "sections": [
+        [
+          "Measure from the same starting point",
+          "In a simplified experiment the light, a flat cut-out and a parallel wall line up. Measure from the light to the cut-out, then from the light to the wall. Divide the second distance by the first. Multiply the cut-out width by that ratio. Use the same units throughout."
+        ],
+        [
+          "Try a paper example",
+          "Imagine a 60 mm cut-out placed 80 mm from a point light. The wall is 400 mm from the same light. The ratio is five, giving a projected width of about 300 mm. Moving the cut-out to 100 mm from the source, with the wall fixed, reduces the estimate to 240 mm."
+        ],
+        [
+          "Know when to ask for a mock-up",
+          "A real wall fixture may use several emitters, angled panels or curved openings. The image can spread unevenly, and the edges may be soft. The calculation illustrates a flat optical setup. For a Luma installation ask the maker for a measured projection test using the selected design."
+        ]
+      ],
+      "steps": [
+        "Measure both distances from the light",
+        "Keep the wall and mask parallel in the example",
+        "Compare the estimate with a physical test"
+      ]
+    },
+    {
+      "slug": "shadow-lamp-blurry-edges",
+      "title": "Why a shadow lamp can look blurry on the wall",
+      "description": "Soft edges can come from the size of the light source, the gap to the wall or the wall surface. Test one variable at a time before changing the motif.",
+      "product": "luma-wall-projection-lamp",
+      "image": "/site/shop-media/in-use/shadow-moon.webp",
+      "label": "Luma Wall Projection Lamp",
+      "ref": "optics",
+      "sections": [
+        [
+          "Find the soft border",
+          "Look at one large shape and one small gap in the pattern. An extended light source can illuminate part of the area behind an edge, producing a transition called a penumbra. If two soft borders meet, a tiny star opening or the space between feathers can appear to vanish."
+        ],
+        [
+          "Compare two surfaces",
+          "Ask the studio to project the same sample onto a smooth neutral panel and a sample of your wall finish at the same distance. If the edge looks clean on the panel but broken on the wall, texture is contributing. If both views are soft, ask about the source and screen geometry."
+        ],
+        [
+          "Choose which details should stay sharp",
+          "A moon intended as a soft background glow may benefit from a gentle edge. A skyline depends on clear steps between towers. Mark the smallest gap you need to recognise and ask for a proof under ordinary room lighting. Leave changes to the fixture to its maker."
+        ]
+      ],
+      "steps": [
+        "Pick one edge and one gap",
+        "Compare smooth and textured surfaces",
+        "Approve the effect in ordinary room light"
+      ]
+    },
+    {
+      "slug": "doha-skyline-shadow-lamp",
+      "title": "Composing a Doha skyline projection above a console",
+      "description": "Choose the skyline’s baseline before fixing the centre of the lamp. A long horizontal pattern looks convincing when its lowest points clear the objects on the console.",
+      "product": "luma-wall-projection-lamp",
+      "image": "/site/shop-media/in-use/shadow-skyline.webp",
+      "label": "Luma Wall Projection Lamp",
+      "ref": "corniche",
+      "sections": [
+        [
+          "Trace the occupied area",
+          "Take a photograph from the doorway. Draw around the console, books, vase and any seasonal decorations. On a second copy, draw the largest unobstructed rectangle above those shapes. Its width and height are the starting dimensions for the projected skyline. Measure the real wall to give the drawing scale."
+        ],
+        [
+          "Build a recognisable rhythm",
+          "Work from a view of Doha Bay that matters to you. Pick a tall landmark, a lower neighbour and a pause of open sky. Ask the designer to test a simplified outline. Closely spaced window openings may merge long before the large silhouette loses its identity."
+        ],
+        [
+          "Check the off-centre view",
+          "Stand at both ends of the console and look back towards the wall. A side cabinet or a reflection in glass can interrupt the pattern from one seat. Move a paper outline to compare positions before discussing mounting with the installer. Ask for an evening proof with the console fully dressed."
+        ]
+      ],
+      "steps": [
+        "Trace the furniture and objects",
+        "Mark the skyline baseline",
+        "Check both ends of the room"
+      ]
+    },
+    {
+      "slug": "palm-shadow-lamp-entryway",
+      "title": "Framing an entrance with a palm shadow lamp",
+      "description": "A palm motif can echo the shape of an entrance. The key measurement is how much of each frond stays on the visible wall when the door opens.",
+      "product": "luma-wall-projection-lamp",
+      "image": "/site/shop-media/in-use/shadow-palm.webp",
+      "label": "Luma Wall Projection Lamp",
+      "sections": [
+        [
+          "Map the movement first",
+          "Take one photograph with the door closed and one with it fully open. Include the edge of a nearby mirror, hanging coats and any curtain track. Shade everything that covers the wall in either view. The space left on both drawings is the most dependable area for the central pattern."
+        ],
+        [
+          "Test the direction of the leaves",
+          "Cut two broad arcs from paper and position them on a drawing of the entrance. Point the longest arc into the hallway, then turn it towards the door. Compare the view while walking in. If the tips disappear around a corner, simplify the outer leaves or reduce the proposed spread."
+        ],
+        [
+          "Think about the mirror",
+          "From the entrance, check whether the mirror will reflect the source directly towards someone arriving. Ask the maker and installer to review the proposed angle and fixture position. Keep regular entrance lighting available for everyday use and treat the projection as a decorative layer."
+        ]
+      ],
+      "steps": [
+        "Photograph both door positions",
+        "Check where the longest frond ends",
+        "Review reflections from the entrance"
+      ]
+    },
+    {
+      "slug": "crescent-stars-shadow-lamp",
+      "title": "A crescent and stars projection for a quiet bedroom",
+      "description": "Choose the part of the wall you see from the pillow as well as the doorway. A comfortable decorative scene should work from both positions.",
+      "product": "luma-wall-projection-lamp",
+      "image": "/site/shop-media/in-use/shadow-moon.webp",
+      "label": "Luma Wall Projection Lamp",
+      "sections": [
+        [
+          "Mark the view from the bed",
+          "Sit in the usual reading position and take a picture of the wall. Repeat from the pillow. Draw a small circle where the crescent should appear and mark the area occupied by the headboard. Ask the maker for the position of the visible light source relative to those two viewpoints."
+        ],
+        [
+          "Start with fewer stars",
+          "A cluster of fine openings can blend into a patch of light as the image spreads. Compare a sparse pattern with a denser version on the same wall colour. Look for a clean gap between the crescent tips and the nearest star. A quiet outline may remain clearer when a bedside lamp is on."
+        ],
+        [
+          "Plan the evening routine",
+          "Tell the studio whether you want a short decorative effect or a longer evening glow. Ask which approved controls are available with the proposed light source and how the user will reach them. Confirm separate reading light and the installation arrangement with the supplier."
+        ]
+      ],
+      "steps": [
+        "Review the view from the pillow",
+        "Compare two star densities",
+        "Check the available controls"
+      ]
+    },
+    {
+      "slug": "shadow-lamp-wall-colour-texture",
+      "title": "Will a shadow lamp work on a dark or textured wall?",
+      "description": "Test the light against the actual wall finish. Paint colour affects the brightness you see, and raised texture can break a continuous edge into smaller shadows.",
+      "product": "luma-wall-projection-lamp",
+      "image": "/site/shop-media/in-use/falcon-wall-projection-lamp.webp",
+      "label": "Luma Wall Projection Lamp",
+      "ref": "optics",
+      "sections": [
+        [
+          "Make a comparison panel",
+          "Get a sample of the wall finish on a board large enough to show one complete part of the motif. Place a smooth pale card beside it at the same angle. Ask for the same projection across both. Use the comparison to spot which details disappear first on the intended surface."
+        ],
+        [
+          "Test normal ambient light",
+          "Look at the wall with curtains open, with the usual ceiling lights on and at the time you expect to use the lamp. Phone cameras often brighten a dim scene automatically. Keep the camera exposure fixed where possible and make the final choice by eye."
+        ],
+        [
+          "Adjust the composition",
+          "If a finely cut pattern looks busy against textured plaster, try fewer openings and broader gaps. If dark paint absorbs too much reflected light, ask about a lighter removable backing panel or a different location. Recheck the appearance when the lamp is off as the backing will still be visible."
+        ]
+      ],
+      "steps": [
+        "Compare paint samples side by side",
+        "Keep camera exposure consistent",
+        "Check the unlit wall as well"
+      ]
+    },
+    {
+      "slug": "projector-lamp-or-lantern",
+      "title": "Wall projection lamp or decorative lantern shell?",
+      "description": "Choose a wall projection lamp when the pattern across the room is the main attraction. Choose a lantern shell when you want the object itself to catch the eye on a shelf.",
+      "product": "alpine-glow-led-shell",
+      "image": "/site/shop-media/in-use/alpine-glow-led-shell.webp",
+      "label": "Alpine glow lantern shell",
+      "sections": [
+        [
+          "Compare what the viewer sees",
+          "A wall design can spread beyond a small fixture and make an empty surface feel occupied. It needs a clear area and an agreed position. A lantern shell has a visible silhouette even in daylight. Its openings may create patterns nearby, but the result depends on the insert and surroundings."
+        ],
+        [
+          "Use the same room as a test",
+          "Imagine a rented flat with a narrow sideboard and a large framed picture above it. A projected scene could overlap the artwork. A compact mountain lantern placed to one side leaves the picture intact. In a reception with a blank wall, a broad skyline projection could be the more useful choice."
+        ],
+        [
+          "Compare complete costs",
+          "Ask separately about the decorative body, compatible cool LED, controls, mounting and installation. Confirm any permission needed before fitting a wall piece. For a movable lantern, check access to the approved insert and how it is removed for maintenance."
+        ]
+      ],
+      "steps": [
+        "Choose whether the wall or object is the focus",
+        "Check space and fitting permission",
+        "Price all required components"
+      ]
+    },
+    {
+      "slug": "logo-shadow-lamp-reception",
+      "brief": [
+        "Reception mock-up brief",
+        "The main viewing position is [place] approximately [distance] from the wall. Visitors first approach from [direction]. The wall receives [daylight and interior lighting].",
+        "Test the approved symbol [artwork file] at [desired projected width]. Compare the full mark with the approved compact version.",
+        "Please show both options from the entrance and the desk, each with normal reception lighting. Highlight any detail that disappears at the agreed viewing distance."
+      ],
+      "title": "Can a company logo work as a reception shadow pattern?",
+      "description": "Test the logo as a single silhouette before asking for a custom projection. The spaces inside letters and the direction of the light can change its identity.",
+      "product": "luma-wall-projection-lamp",
+      "image": "/site/shop-media/in-use/shadow-skyline.webp",
+      "label": "Luma Wall Projection Lamp",
+      "ref": "optics",
+      "sections": [
+        [
+          "Reduce the artwork",
+          "Use an authorised version of the mark. Turn it into one solid colour and inspect the enclosed spaces in letters such as A, O and P. In a cut-out screen, an isolated centre may need a bridge or another construction method. Ask the designer to show any bridge in the projected proof."
+        ],
+        [
+          "Check orientation and contrast",
+          "A mark that reads correctly on a drawing may face the wrong way when viewed through an assembled panel. Ask for a photograph of the projection from the visitor’s position. Test with the usual reception lights on and the glass entrance visible. Check the lettering with someone unfamiliar with the project."
+        ],
+        [
+          "Keep visitor information clear",
+          "If a fine wordmark fails the test, consider an approved symbol as decorative lighting with the full company name on a separate surface. Keep essential directions on permanent readable signs. Confirm commissioning feasibility, artwork permission and installation with the relevant teams before placing an order."
+        ]
+      ],
+      "steps": [
+        "Check letter centres and bridges",
+        "Verify orientation from the entrance",
+        "Keep essential directions independently readable"
+      ]
+    },
+    {
+      "slug": "wall-lamp-measurement-brief",
+      "brief": [
+        "Wall survey notes",
+        "Room [name] · Photo [ID] · Reference length visible in photo [cm]",
+        "Clear wall from left to right [cm] · Furniture top to ceiling [cm] · Tallest object above furniture [cm]",
+        "Nearest obstruction [position relative to a fixed corner] · Surface [colour, texture and sheen]",
+        "Preferred centre of light pattern [height from floor] · Desired overall span [cm]",
+        "Evening lighting [fixtures normally on] · Existing connection location if known [description] · Questions for installer [list]"
+      ],
+      "title": "What to include in a custom shadow lamp enquiry",
+      "description": "A useful wall lamp enquiry includes a measured photo, the desired pattern and the lighting conditions. The studio can then discuss the fixture and the projected image separately.",
+      "product": "luma-wall-projection-lamp",
+      "image": "/site/shop-media/edition-03/falcon-wall-projection-lamp.webp",
+      "label": "Luma Wall Projection Lamp",
+      "sections": [
+        [
+          "Photograph the wall twice",
+          "Stand opposite the wall and keep the camera level. Include a known dimension such as the measured width of a console. Take a second photo from the intended seat or entrance, using the lights you normally switch on. Crop out people, documents and personal details that the designer does not need."
+        ],
+        [
+          "Write a five-line brief",
+          "For example, a client might give a clear wall width of 180 cm, a height of 110 cm above the console, a warm-white textured surface, an evening viewing distance of three metres and a preference for a palm outline. Add a sketch of any nearby mirror or door. These measurements describe the room only."
+        ],
+        [
+          "Ask for two views in return",
+          "Request an unlit view of the fixture and a lit view showing the approximate pattern boundary. Ask which dimensions are estimates and which were measured on a sample. Get the mounting method, power requirements and installer responsibilities confirmed before agreeing to the final position."
+        ]
+      ],
+      "steps": [
+        "Send two views with a known dimension",
+        "Describe the wall and viewing distance",
+        "Request lit and unlit previews"
+      ]
+    }
+  ]
+}

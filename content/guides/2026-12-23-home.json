@@ -1,0 +1,287 @@
+{
+  "date": "2026-12-23",
+  "topic": "home",
+  "articles": [
+    {
+      "slug": "phone-stand-case-measurements",
+      "brief": [
+        "Phone stand measurement card",
+        "Case fitted [type] · Phone width [mm] · Maximum thickness near lower edge [mm] · Lip above screen [mm]",
+        "Charging plug body [width × thickness in mm] · Length before cable bends [mm] · Port offset from left edge [mm]",
+        "Orientation [portrait, landscape or both] · Desired use [tapping, video calls or viewing] · Desk space [mm]",
+        "Please test that the cable clears the base and that a tap near each upper corner leaves the stand stable."
+      ],
+      "title": "Will a 3D printed phone stand fit your case?",
+      "description": "Measure your phone with its everyday case fitted. The case lip, camera bump and charging plug can each affect a different part of the stand.",
+      "product": "cat-phone-stand",
+      "image": "/site/shop-media/edition-02/cat-phone-stand.webp",
+      "label": "Purr phone stand",
+      "ref": "design",
+      "sections": [
+        [
+          "Check the contact points",
+          "Rest the phone upright against a folded piece of card. Mark where the lower edge meets the desk and where the back first touches the card. Measure the thickness at the intended slot. If a raised camera ring reaches the back support, include its projection in a side sketch."
+        ],
+        [
+          "Allow space for a cable",
+          "Connect the cable you normally use. Measure from the bottom of the phone to the point where the cable begins to bend naturally. Show the maker whether it should exit forward, behind or through a central opening. A thick plug housing can need a wider route than the lead itself."
+        ],
+        [
+          "Test the viewing position",
+          "Try a paper profile at the height of your workstation. Check portrait and landscape if you use both. On a prototype, tap the corners, unlock the screen and remove the phone with one hand. Report any movement before choosing the final colour."
+        ]
+      ],
+      "steps": [
+        "Measure with the case installed",
+        "Sketch the connector and its exit",
+        "Test the screen corners on the prototype"
+      ]
+    },
+    {
+      "slug": "cable-organiser-desk-fit",
+      "title": "Choosing a cable organiser that releases the right lead",
+      "description": "Record the diameter of the cable and the width of its plug separately. One determines the fit of the groove and the other determines how the lead can be inserted.",
+      "product": "pebble-cable-organiser",
+      "image": "/site/shop-media/edition-02/pebble-cable-organiser.webp",
+      "label": "Pebble cable trio",
+      "sections": [
+        [
+          "Make a cable inventory",
+          "Lay the actual charging leads side by side. Label them by device. If you only have a ruler, wrap a narrow strip of paper once around a round lead, mark the overlap and measure the distance. Divide that circumference by about 3.14 for an approximate diameter. Use width and thickness for flat cables."
+        ],
+        [
+          "Choose the right entry",
+          "A side-opening guide can accept a lead without passing the plug through a closed hole. Ask the maker whether the cable should slide freely or stay in place when unplugged. Test the thickest and thinnest leads without forcing either into the sample."
+        ],
+        [
+          "Lay out the desk",
+          "Mark the proposed position with a sticky note. Pull the device towards you and return it to its normal charging position. Leave room for the cable to move naturally, then decide whether one guide or a spaced group makes it easier to reach the right lead."
+        ]
+      ],
+      "steps": [
+        "Measure cable and connector separately",
+        "Choose a sliding or holding fit",
+        "Check the path with the device in use"
+      ]
+    },
+    {
+      "slug": "glasses-stand-bridge-width",
+      "title": "How to choose a glasses stand for a particular frame",
+      "description": "The width printed on a glasses arm tells only part of the story. Check the nose pads, folded arms and lowest point of the lenses against the actual support.",
+      "product": "elephant-glasses-rest",
+      "image": "/site/shop-media/edition-02/elephant-glasses-rest.webp",
+      "label": "Trunk glasses rest",
+      "sections": [
+        [
+          "Look at the frame from underneath",
+          "Place the glasses on a clean soft cloth and examine where the bridge can rest. Adjustable nose pads may extend below the bridge and touch a stand first. Measure the available gap where the support would sit. A photo beside a ruler helps explain the shape without relying on the lens prescription."
+        ],
+        [
+          "Check the balance",
+          "Fold the arms as you normally would. Do they overlap neatly or push the frame forward? Ask for a side view showing the folded glasses on the proposed stand. Look for any contact with the lens surfaces and check the clearance beneath a deep frame."
+        ],
+        [
+          "Use the normal routine",
+          "Try the sample on the bedside table or desk. Put the glasses down and pick them up without looking closely. If a temple catches, ask about a wider approach or a lower support. A useful stand makes the resting point easy to find."
+        ]
+      ],
+      "steps": [
+        "Measure the bridge contact area",
+        "Check the folded side profile",
+        "Keep lenses clear of hard surfaces"
+      ]
+    },
+    {
+      "slug": "controller-holder-gaming-desk",
+      "title": "Choosing a controller rest for a gaming desk",
+      "description": "A controller rest should support the body without pressing a trigger or trapping a charging cable. Use the exact controller model when requesting a fit check.",
+      "product": "sculpted-face-controller-rest",
+      "image": "/site/shop-media/edition-03/sculpted-face-controller-rest.webp",
+      "label": "Muse controller rest",
+      "sections": [
+        [
+          "Sketch the underside",
+          "Set the controller on a soft surface and photograph the underside beside a ruler. Identify the grips, trigger movement, rear buttons and any attached battery pack. Accessories that change the outline can move the balance point. A drawing of the intended contact areas helps the maker choose the cradle shape."
+        ],
+        [
+          "Place it in the gaming setup",
+          "Mark a paper footprint behind the keyboard. Move the mouse through a normal sweep and check the path your hand takes when picking up the controller. A sculptural base needs room around the grips as well as under them. Decide if you want the front to face the chair or the room."
+        ],
+        [
+          "Check the finished sample",
+          "Set the controller down gently and look for movement at the base. Confirm that controls remain free and the device lifts out cleanly. If you want cable access, ask for a separate photo with the connector fitted. A display rest alone provides no charging electronics."
+        ]
+      ],
+      "steps": [
+        "Identify the exact controller version",
+        "Mark buttons that must stay clear",
+        "Test pickup beside the keyboard"
+      ]
+    },
+    {
+      "slug": "drawer-organiser-measuring-guide",
+      "example": [300,285],
+      "title": "Measuring a desk drawer for modular trays",
+      "description": "Measure the usable opening and the inside of the drawer separately. A tray can fit once inside yet be impossible to lower through the opening.",
+      "product": "modular-desk-trays",
+      "image": "/site/shop-media/edition-02/modular-desk-trays.webp",
+      "label": "Stack desk tray set",
+      "tool": "clearance",
+      "sections": [
+        [
+          "Find the narrowest point",
+          "Pull the drawer to its normal stop. Measure the width at the front, middle and back. Note rails, exposed screws, rounded corners and the space under the desk when the drawer closes. A low obstruction near the back can limit the height of a tray that slides past it."
+        ],
+        [
+          "Plan with real objects",
+          "Lay out pens, clips and cables on paper. Draw a rectangle around each group with enough room for a fingertip. Three 95 mm trays across a 300 mm drawer occupy 285 mm, leaving 15 mm to share between walls and gaps. Decide how much movement is acceptable before specifying filler pieces."
+        ],
+        [
+          "Test the route in and out",
+          "Fold a paper box the size of the largest proposed module. Lower it through the actual opening, place the tallest intended object inside and close the drawer slowly. If the mock-up bends, divide the long tray into two smaller pieces or change its orientation."
+        ]
+      ],
+      "steps": [
+        "Measure at three positions",
+        "Leave room for fingertips",
+        "Try a folded paper module"
+      ]
+    },
+    {
+      "slug": "tissue-box-cover-fit",
+      "title": "Sizing a sculptural cover for a tissue box",
+      "description": "Measure a new refill from the brand you actually buy. The opening, seam and maximum width can all change when a carton is full.",
+      "product": "croissant-tissue-box",
+      "image": "/site/shop-media/edition-02/croissant-tissue-box.webp",
+      "label": "Morning croissant tissue cover",
+      "sections": [
+        [
+          "Measure the carton in use",
+          "Place it on a flat surface. Measure the longest side, shortest side and height including any raised flaps. Find the distance from one short edge to the centre of the dispensing slot. A cover with a perfectly centred opening may pull at the tissues if the refill opening is offset."
+        ],
+        [
+          "Check the refill path",
+          "Ask how the empty carton comes out. For a bottom-loading cover, measure the narrowest inside dimension beneath any decorative folds. For a removable top, allow enough room to grip it. Keep the largest edge accessible when deciding where the cover will sit."
+        ],
+        [
+          "Try the first and last tissues",
+          "Use a full carton to check whether the first sheet moves freely. Repeat with a nearly empty box to see whether the refill lifts out of position. If you alternate between pack sizes, send both sets of measurements and ask about a removable spacer."
+        ]
+      ],
+      "steps": [
+        "Record the slot position",
+        "Check how a refill slides in",
+        "Test a full and nearly empty carton"
+      ]
+    },
+    {
+      "slug": "jewellery-stand-necklace-length",
+      "title": "Choosing a jewellery stand that keeps chains separate",
+      "description": "Measure the drop of a necklace as it hangs, including its pendant. The length printed on the jewellery box rarely tells you how much clear vertical space it needs.",
+      "product": "branch-jewellery-tree",
+      "image": "/site/shop-media/edition-03/branch-jewellery-tree.webp",
+      "label": "Branch jewellery tree",
+      "sections": [
+        [
+          "Map the collection",
+          "Close the clasp and hang the chain over a pencil held horizontally. Measure from the pencil to the bottom of the pendant. Repeat with the longest and shortest pieces. If you often leave a clasp open, measure that arrangement too. The simplest layout gives each long necklace a path to the base without crossing a lower branch."
+        ],
+        [
+          "Space the branches",
+          "Draw the stand at actual size and mark the widest pendant on a small paper cut-out. Swing it gently at the planned hook position. Move the next hook if the pieces would touch. Reserve shorter branches for rings or bracelets and check that their ends are easy to reach."
+        ],
+        [
+          "Test a retrieval",
+          "Choose a necklace in the middle of the drawing and trace its route off the branch. If it must lift over another piece, stagger the heights or use a second stand. Ask the studio about the intended load and finish before hanging delicate jewellery."
+        ]
+      ],
+      "steps": [
+        "Measure each hanging drop",
+        "Allow space around wide pendants",
+        "Check the removal path"
+      ]
+    },
+    {
+      "slug": "planter-cover-nursery-pot",
+      "title": "A planter cover that fits its nursery pot and saucer",
+      "description": "Size the decorative cover around the complete nursery setup. A saucer or rolled rim can be wider than the nominal pot diameter.",
+      "product": "strong-planter",
+      "image": "/site/shop-media/edition-02/strong-planter.webp",
+      "label": "Grow strong planter cover",
+      "sections": [
+        [
+          "Measure four points",
+          "Record the pot’s top diameter including the rim, base diameter, total height and the outside width of the saucer. A tapered pot can fit through the top and still jam near the bottom. Show the maker a side photograph with a ruler and mark where the pot should sit relative to the decorative face."
+        ],
+        [
+          "Decide what should remain visible",
+          "Some people like a strip of the nursery pot showing above the cover so they can lift it out easily. Others want the rim hidden. Try both positions with a paper collar. Check whether leaves would cover the character’s expression or make removal difficult."
+        ],
+        [
+          "Think through watering",
+          "Use a suitable separate container and drainage arrangement for the plant. Confirm the printed cover’s intended use and care with the maker. Practise lifting out the inner pot over a tray before placing the display on furniture. A decorative shell alone provides no assurance of watertightness."
+        ]
+      ],
+      "steps": [
+        "Measure the rim and saucer",
+        "Choose the visible rim height",
+        "Check removal without pulling the plant"
+      ]
+    },
+    {
+      "slug": "business-card-holder-capacity",
+      "title": "How many business cards should a counter holder fit?",
+      "description": "Measure a real stack of your cards. Paper thickness, lamination and raised printing can change the space required even when the cards have the same width and height.",
+      "product": "turbo-card-holder",
+      "image": "/site/shop-media/edition-04/turbo-card-holder.webp",
+      "label": "Workshop turbo card holder",
+      "ref": "design",
+      "sections": [
+        [
+          "Calculate the stack depth",
+          "Stack 20 finished cards without compressing them and measure the combined thickness. If it is 7 mm, the average is 0.35 mm per card. Forty cards would occupy approximately 14 mm before adding room to remove them. Embossed details can change the result, so test a full stack as well."
+        ],
+        [
+          "Protect the information",
+          "Slide the front card behind a strip of paper representing the holder’s lip. Check that the name and essential contact lines remain visible. If the design uses a code, verify that it scans with the card seated. Try the actual card orientation and the lighting at the counter."
+        ],
+        [
+          "Match the refill interval",
+          "If the reception team hands out about 12 cards a day and checks the stand every three days, plan for at least 36 between refills. Compare that requirement with the available depth. A small reserve in a drawer can keep the visible holder compact."
+        ]
+      ],
+      "steps": [
+        "Measure a stack of 20",
+        "Check the front card behind the lip",
+        "Choose a realistic refill interval"
+      ]
+    },
+    {
+      "slug": "small-entryway-organiser-doha",
+      "title": "Designing a landing spot for keys in a small entryway",
+      "description": "Follow the trip from the front door to the place you usually drop your keys. The right location is often easier to identify than the right organiser.",
+      "product": "botanical-wall-organiser",
+      "image": "/site/shop-media/edition-03/botanical-wall-organiser.webp",
+      "label": "Leaf landing wall organiser",
+      "sections": [
+        [
+          "Observe one ordinary evening",
+          "List what you are actually carrying when you arrive. Separate items that can sit in a shallow tray from things you prefer to hang. Measure the longest key set including its strap. If a wall pocket will hold mail, fold a sample envelope and check how much needs to remain visible."
+        ],
+        [
+          "Test the footprint without drilling",
+          "Tape a paper outline to the proposed area using a method suitable for the finish. Add a string the length of the key set below it. Open the door fully and walk past with a bag. Check for switches and handles around the edges. Compare a tabletop tray if the wall is unsuitable."
+        ],
+        [
+          "Choose the installation separately",
+          "Ask the property contact about permitted changes and have a qualified installer confirm the wall, fixings and intended load. If choosing a freestanding tray, place a paper template on the console and make sure it leaves space for the door to open."
+        ]
+      ],
+      "steps": [
+        "Measure the longest hanging item",
+        "Test the complete door swing",
+        "Compare a freestanding tray before mounting"
+      ]
+    }
+  ]
+}

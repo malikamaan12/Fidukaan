@@ -67,3 +67,4 @@ for (const page of ['index.html','quote.html','print-status.html']) {
       (_,start,end) => start+JSON.stringify({imports})+end);
   if (versioned !== html) writeFileSync(entry,versioned);
 }
+await import('./build-guides.mjs');

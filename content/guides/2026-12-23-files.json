@@ -1,0 +1,300 @@
+{
+  "date": "2026-12-23",
+  "topic": "files",
+  "articles": [
+    {
+      "slug": "3d-printing-service-doha-file-brief",
+      "brief": [
+        "A print request for a local studio",
+        "Revision [file name] is in [units]. At full size the part measures [width × depth × height in mm]. Please confirm the imported dimensions.",
+        "The part needs to [task] and meets [other object] at [marked surfaces]. The critical dimension is [value and acceptable range]. The most visible face is marked in [image].",
+        "I need [sample quantity] for a fit test and may order [repeat quantity]. Please flag any proposed geometry changes before printing and quote delivery to [area] by [date]."
+      ],
+      "title": "What to send a 3D printing service in Doha",
+      "description": "Send one design file, one picture showing the intended result and a short description of what the part must do. Include the dimensions in millimetres.",
+      "product": "cactus-pen-cup",
+      "image": "/site/shop-media/edition-03/cactus-pen-cup.webp",
+      "label": "Desert desk cactus cup",
+      "ref": "design",
+      "sections": [
+        [
+          "Describe the object in use",
+          "A useful brief for a pencil pot might say “The cup has to fit a shelf 105 mm deep and hold eight thick markers. The front should face the aisle. The back can show a seam.” With that information a maker can check which details matter before estimating the print."
+        ],
+        [
+          "Identify the current file",
+          "Give the model a recognisable filename such as Cactus_v04_mm. Include a screenshot of the intended orientation and a dimensioned drawing if fit matters. Dukaan’s model upload accepts files up to 10 MB. For a larger design ask the studio how to share it before simplifying away details."
+        ],
+        [
+          "Request the decision you need",
+          "For a first prototype, ask what can be learned from one piece and which features might require redesign. For several identical gifts, ask for separate sample and repeat prices. Include the receiving area in Qatar and the day you need the finished item in hand."
+        ]
+      ],
+      "steps": [
+        "Mark dimensions in millimetres",
+        "Name the latest file revision",
+        "Describe the most important fit or finish"
+      ]
+    },
+    {
+      "slug": "stl-or-3mf-print-file",
+      "title": "STL or 3MF for a custom print?",
+      "description": "Use a mesh file when the shape is the main information. If parts, colours or units matter, ask whether the studio’s workflow can preserve them in a 3MF project.",
+      "product": "mechanical-dragon-bust",
+      "image": "/site/shop-media/edition-04/mechanical-dragon-bust.webp",
+      "label": "Chrome crest dragon bust",
+      "ref": "format",
+      "sections": [
+        [
+          "Know what may travel with the file",
+          "An STL describes a surface using triangles and does not reliably communicate the intended unit. A 3MF package can hold units, separate objects and material information. Software differs in what it imports. Send a reference image with labels even when a colour assignment appears correct in your own preview."
+        ],
+        [
+          "Try a two-part example",
+          "Consider a dragon display with a dark body and a light plinth. If you send separate meshes, use a common origin and name the parts Body and Base. For a 3MF, open the exported project again and verify that selecting the plinth leaves the body separate. Ask the studio which format it accepts before upload."
+        ],
+        [
+          "Keep an editable source",
+          "Save the original design project beside the manufacturing export. A later request to widen the base or remove an engraved date is easier when the editable geometry is still available. Send the intended overall height with either format."
+        ]
+      ],
+      "steps": [
+        "Confirm the accepted extension",
+        "Reopen and count the parts",
+        "Supply one known measurement"
+      ]
+    },
+    {
+      "slug": "stl-wrong-size-millimetres",
+      "title": "Why an STL arrives at the wrong size",
+      "description": "Compare one known measurement before scaling a model. A part drawn in inches and interpreted in millimetres can appear 25.4 times smaller than intended.",
+      "product": "pebble-cable-organiser",
+      "image": "/site/shop-media/edition-02/pebble-cable-organiser.webp",
+      "label": "Pebble cable trio",
+      "ref": "format",
+      "tool": "scale",
+      "sections": [
+        [
+          "Choose a trustworthy dimension",
+          "Use the overall width between two flat faces or a dimension marked on the original drawing. Avoid an angled edge you cannot identify in both views. If a cable guide should measure 38.1 mm across but the import shows 1.5 mm, dividing 38.1 by 1.5 gives a factor of 25.4."
+        ],
+        [
+          "Check all three axes",
+          "Apply the same factor to each axis only when the original proportions are right. Measure height and depth independently afterwards. If the width agrees but the slot is still too narrow, the problem is in the design or the chosen clearance. Scaling the entire object again would change the outside too."
+        ],
+        [
+          "Make the fix durable",
+          "Set the intended export unit in the source software where possible. Reopen the new export in a separate viewer and take a screenshot with the overall dimensions visible. Add the real cable diameter to the request so the maker can review the slot separately."
+        ]
+      ],
+      "steps": [
+        "Choose a known span",
+        "Check the other two axes",
+        "Reopen the corrected export"
+      ]
+    },
+    {
+      "slug": "sketch-to-3d-print-qatar",
+      "title": "From a hand sketch to a printable object in Qatar",
+      "description": "A useful sketch answers questions a single photograph cannot. Show the front, side and top, then indicate what the object touches or holds.",
+      "product": "artist-hand-card-holder",
+      "image": "/site/shop-media/edition-04/artist-hand-card-holder.webp",
+      "label": "Maker’s hand card holder",
+      "ref": "design",
+      "sections": [
+        [
+          "Draw the part around its contents",
+          "For a card holder, start with a rectangle representing the actual stack. Mark its width, thickness and exposed height. Add the slot around it. Draw a finger reaching for the top card. This simple line can reveal that a decorative hand or brush is in the way."
+        ],
+        [
+          "Separate fixed dimensions from preferences",
+          "Circle dimensions that must stay fixed, such as the maximum counter depth and the width of the cards. Mark softer choices like the curve of the base with a different colour. Give the designer a reference for the desired look that you have permission to use. Avoid relying on the perspective of a phone photo for measurements."
+        ],
+        [
+          "Ask for an intermediate view",
+          "Before detailed sculpting, request a simple side profile or block model showing the angle and footprint. Cut that outline from card and try it on the counter. Once the proportions work, agree the finer decorative elements and the cost of further revisions."
+        ]
+      ],
+      "steps": [
+        "Draw three views",
+        "Circle the fixed dimensions",
+        "Approve the silhouette before detailing"
+      ]
+    },
+    {
+      "slug": "thin-text-3d-printing",
+      "title": "Why fine lettering disappears in a 3D print",
+      "description": "Inspect the thinnest stroke and the smallest space between strokes. Both have to survive when an outline becomes a series of deposited lines.",
+      "product": "name-pencil-topper",
+      "image": "/site/shop-media/edition-03/name-pencil-topper.webp",
+      "label": "Name pencil sleeve",
+      "ref": "design",
+      "sections": [
+        [
+          "Look beyond the font size",
+          "Two fonts at the same nominal size can have very different stroke widths. Compare the stem of an English letter, the inner opening of a loop and any separate Arabic dots. A decorative flourish that looks smooth on a large screen can disappear once the artwork is reduced to a pencil sleeve."
+        ],
+        [
+          "Ask for a toolpath comparison",
+          "Have the maker preview two or three versions using the intended printer settings. Examine the layers that form the tops of the letters. If a thin section has no continuous path, thicken it selectively or simplify the outline. Increasing every line equally can fill small openings."
+        ],
+        [
+          "Test legibility after finishing",
+          "Make a small sample on the same curved or flat background. Inspect it after the proposed smoothing or paint, since a coating can narrow the gaps. Read the name at normal distance and check that it still looks right under light from the side."
+        ]
+      ],
+      "steps": [
+        "Find the smallest gap",
+        "Inspect the sliced lettering",
+        "Read the finished sample at normal distance"
+      ]
+    },
+    {
+      "slug": "design-clearance-fit-test",
+      "title": "Choosing clearance for a sliding part",
+      "description": "Define whether a clearance is measured per side or across the whole opening. The same number can describe two very different fits.",
+      "product": "duo-cotton-organiser",
+      "image": "/site/shop-media/edition-03/duo-cotton-organiser.webp",
+      "label": "Daily duo vanity organiser",
+      "ref": "design",
+      "tool": "clearance",
+      "sections": [
+        [
+          "Write the relationship down",
+          "Suppose a removable rectangular insert measures 40 mm wide. A test opening of 40.6 mm leaves 0.6 mm total, or 0.3 mm on each side when centred. Those dimensions illustrate the calculation. A suitable gap depends on the machine, material, shape, orientation and finish."
+        ],
+        [
+          "Print the joint on its own",
+          "Model a short section of the actual rail or socket with three labelled openings near the proposed size. Use the intended build direction and finish. Try the same insert in each opening. If the part has a long track, follow the short test with a longer one to expose twisting or binding."
+        ],
+        [
+          "Define a pass in ordinary language",
+          "A tray that slides out under its own weight behaves differently from one that needs a light pull. Decide which behaviour you need and test it again after finishing. Save the chosen sample with a sketch identifying the dimension and the reference surfaces."
+        ]
+      ],
+      "steps": [
+        "Label total and per-side gaps",
+        "Test three versions of the joint",
+        "Repeat the fit check after finishing"
+      ]
+    },
+    {
+      "slug": "3d-model-export-facets",
+      "title": "Why a round vase looks faceted after export",
+      "description": "Look at the outline of the exported mesh against a plain background. A perfectly smooth modelling view can hide the straight edges that arrive at the printer.",
+      "product": "spiral-vase",
+      "image": "/site/shop-media/edition-02/spiral-vase.webp",
+      "label": "Twist sculptural vase",
+      "ref": "design",
+      "sections": [
+        [
+          "Check a curved edge first",
+          "Zoom in on the lip of a vase in the exported file. If you can count broad straight sections, the original curve was approximated with relatively few triangles. A display setting that smooths shading may make the surface look round without changing its geometry. Turn on the mesh view to confirm."
+        ],
+        [
+          "Compare two export settings",
+          "Export the same object again with a finer surface tolerance or smaller permitted angle between faces. Keep the units and intended dimensions fixed. Check the rim, the deepest groove and the foot. A huge increase in file size adds little value if those areas look identical at the final scale."
+        ],
+        [
+          "Keep a practical upload size",
+          "If the file exceeds Dukaan’s 10 MB upload limit, remove hidden construction objects and unused copies before reducing the whole mesh. Reopen the final file. Check the dimensions and count the expected shells before handing it over."
+        ]
+      ],
+      "steps": [
+        "Inspect the rim silhouette",
+        "Compare two mesh exports",
+        "Remove unused geometry before reducing detail"
+      ]
+    },
+    {
+      "slug": "overhangs-and-support-marks",
+      "title": "Where support marks may appear on a sculptural print",
+      "description": "Mark the surfaces people will see and touch. The maker can then choose where temporary supports are acceptable and where a different orientation is worth trying.",
+      "product": "tentacle-controller-rest",
+      "image": "/site/shop-media/edition-03/tentacle-controller-rest.webp",
+      "label": "Tidal grip controller rest",
+      "ref": "design",
+      "sections": [
+        [
+          "Follow a single overhang",
+          "On a sculptural controller rest, trace a tentacle from the base towards its tip. A section that curves back over empty space may need temporary support during printing. Contact points can leave a different texture after removal. Ask for a view of the support layout from below."
+        ],
+        [
+          "Compare two orientations",
+          "One orientation may keep the front clean while moving supports into the cradle where the controller sits. Another might keep the contact surface smooth but place marks on the outer curve. Use the actual controller dimensions to decide which areas matter. Ask how accessible each support will be during cleanup."
+        ],
+        [
+          "Consider a deliberate split",
+          "If a tip traps supports, a separate piece joined along a natural ridge may be easier to finish. Request a drawing of the join and a sample of the finished edge. Check how the design sits with the controller in place before approving a larger run."
+        ]
+      ],
+      "steps": [
+        "Mark visible and contact faces",
+        "Review support access from below",
+        "Check the join with the object in use"
+      ]
+    },
+    {
+      "slug": "large-3d-print-section-joints",
+      "title": "Splitting a large display model into printable sections",
+      "description": "Place a joint where the eye already expects a change in shape. An architectural corner or a gap between buildings can conceal a seam better than a broad flat wall.",
+      "product": "skyline-desk-organiser",
+      "image": "/site/shop-media/edition-03/skyline-desk-organiser.webp",
+      "label": "City blocks desk organiser",
+      "ref": "design",
+      "sections": [
+        [
+          "Map the constraints",
+          "Ask the studio for its usable build space in the intended orientation. Measure the finished display location, the narrowest access point and the proposed transport box. A model can fit the printer in two pieces yet require three to travel through a particular entrance."
+        ],
+        [
+          "Draw a joint plan",
+          "For a skyline, number the buildings from left to right and mark the front face on every drawing. Place a proposed joint in the valley between towers. Ask for alignment features and a short test section using the real finish. Include the connector when checking the size of each transport piece."
+        ],
+        [
+          "Rehearse the assembly",
+          "Lay out a full-size paper base and mark the position of each section. Check whether the last piece can slide into place once the neighbouring sections are installed. If the display travels between venues, agree who handles assembly and how parts will be labelled for return."
+        ]
+      ],
+      "steps": [
+        "Record printer and access limits",
+        "Number the sections on a drawing",
+        "Rehearse fitting the final section"
+      ]
+    },
+    {
+      "slug": "prototype-review-checklist",
+      "brief": [
+        "Test record for the next prototype",
+        "Revision [ID] had one change from the previous print [description]. We expected [observable result].",
+        "Test setup [object used, orientation and measurement method]. Actual result [measurement and photo reference].",
+        "Keep [feature that worked]. Revise [one feature] by [amount and direction]. Retest with the same [object] before changing [next feature]."
+      ],
+      "title": "How to review a first prototype without redesigning everything",
+      "description": "Choose one decision for the first prototype. A phone rest can prove the viewing angle and cable clearance before anyone invests in the final colour.",
+      "product": "cheese-phone-rest",
+      "image": "/site/shop-media/in-use/cheese-phone-rest.webp",
+      "label": "Little wedge phone rest",
+      "ref": "design",
+      "sections": [
+        [
+          "Set a repeatable task",
+          "Use the intended phone with its normal case. Put the rest on the actual desk, sit at the usual distance and place the screen in portrait orientation. Try a tap near the upper corner. Record whether the stand moves, the phone rocks or the lip obscures a control."
+        ],
+        [
+          "Measure before suggesting a fix",
+          "Write “charging plug touches the desk when inserted” and add a side photo with a ruler. Jumping straight to “make the stand bigger” leaves the designer guessing which change matters. A small opening or a different angle might solve the problem within the existing footprint."
+        ],
+        [
+          "Carry one revision forward",
+          "Mark each observation as a required correction, a preference or an item to leave alone. Ask for a second prototype with the required change and repeat the same task. Once the fit is stable, request a finish sample and full quote for the final quantity."
+        ]
+      ],
+      "steps": [
+        "Use the normal case and charger",
+        "Photograph the observed issue",
+        "Repeat the same task on revision two"
+      ]
+    }
+  ]
+}

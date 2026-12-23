@@ -1,0 +1,291 @@
+{
+  "date": "2026-12-23",
+  "topic": "events",
+  "articles": [
+    {
+      "slug": "exhibition-giveaways-doha",
+      "brief": [
+        "Booth stock sheet for one shift",
+        "Event [name] · Booth [number] · Shift [time] · Count owner [role]",
+        "Opening stock [count] + replenishment [count] − closing stock [count] = total removed [count].",
+        "Of the pieces removed, [count] went to appointments, [count] went to visitors and [count] were samples or damaged. Record any difference [reason].",
+        "Set aside [count] for booked visitors next shift. The most common question about the object was [question]."
+      ],
+      "title": "Choosing a useful giveaway for a Doha exhibition",
+      "description": "Imagine the visitor unpacking a conference bag the following morning. A small cable guide can earn a place on the desk if it fits a lead they actually carry.",
+      "product": "pebble-cable-organiser",
+      "image": "/site/shop-media/in-use/pebble-cable-organiser.webp",
+      "label": "Pebble cable trio",
+      "sections": [
+        [
+          "Try a ten-second demonstration",
+          "Place a loose charging lead beside the sample and let a colleague work out how to use it. Observe whether they can insert and remove it without explanation. Try two commonly used cable diameters and note which ones fit. A short demonstration at the stand can become the start of a useful conversation."
+        ],
+        [
+          "Count conversations as well as visitors",
+          "If three staff each expect 20 meaningful conversations per shift over four shifts, the working estimate is 240 handovers. Compare that with past booth records, stock capacity and the organiser’s rules. Keep a separate quantity for planned appointments so those packs stay available."
+        ],
+        [
+          "Design the handover",
+          "Give the item a small card with the company name and a clear explanation of its purpose. Place the contact link where someone can read it after leaving the hall. Pack each shift’s allowance separately and record what remains when the next team arrives."
+        ]
+      ],
+      "steps": [
+        "Time the demonstration",
+        "Set aside appointment stock",
+        "Count unused pieces after each shift"
+      ]
+    },
+    {
+      "slug": "conference-qr-card-holder",
+      "title": "Designing a reusable QR display for an event counter",
+      "description": "Put the changing information on a replaceable card and give the printed holder a longer life. The same stand can serve registration, a menu or a feedback desk.",
+      "product": "gelato-card-holder",
+      "image": "/site/shop-media/edition-04/gelato-card-holder.webp",
+      "label": "Gelato counter card holder",
+      "sections": [
+        [
+          "Start with the scan position",
+          "Set the holder at the actual counter height and insert a paper proof. Walk towards it with a phone as a guest would. The front edge should leave the full code and a clear margin visible. Check for a reflection from overhead lights and a tilt that makes the code difficult to frame."
+        ],
+        [
+          "Try several real phones",
+          "Print the final artwork at its intended size. Test from the front and from each side on more than one device. Open the destination over a mobile connection and make sure the first screen identifies the event. Include a short readable web address for visitors who prefer to type it."
+        ],
+        [
+          "Plan the changeover",
+          "Mark the reverse of each card with its location and session. A coordinator can swap a registration card for a feedback card without replacing the display. Test both links once more after setup, especially if the venue uses different lighting from the proofing room."
+        ]
+      ],
+      "steps": [
+        "Keep the code clear of the lip",
+        "Test from both sides with real devices",
+        "Label replacement cards by session"
+      ]
+    },
+    {
+      "slug": "sports-team-keepsakes-qatar",
+      "title": "Turning a sports team roster into personal keepsakes",
+      "description": "A number, a team colour and a small shared motif can identify each member of a squad. Decide how to handle duplicate numbers before producing the first piece.",
+      "product": "gym-charm-keyring",
+      "image": "/site/shop-media/edition-02/gym-charm-keyring.webp",
+      "label": "Lift club charm keyring",
+      "sections": [
+        [
+          "Make the roster match the occasion",
+          "For a training group, a dumbbell charm and a short initial can work across several disciplines. For a cycling club, use a single rider silhouette with a card showing the season. Ask the organiser to confirm which marks the group is allowed to reproduce. Give coaches and volunteers their own wording."
+        ],
+        [
+          "Check the awkward numbers",
+          "View 6 and 9 with the charm hanging freely. A small underline or consistent flat base can clarify orientation. Keep 01 and 1 distinct if the team uses both. Import the numbers as text so the leading zero survives the move from spreadsheet to proof."
+        ],
+        [
+          "Organise the handout",
+          "Arrange the pieces in the order the announcer will call the team. Keep a second printed roster with a collection column and a separate bag for absent members. For junior groups, coordinate names through the organiser and avoid adding unnecessary personal information."
+        ]
+      ],
+      "steps": [
+        "Check duplicate and leading-zero numbers",
+        "Confirm wording for support staff",
+        "Arrange the gifts in presentation order"
+      ]
+    },
+    {
+      "slug": "wedding-table-numbers-3d-print",
+      "title": "Testing 3D printed table numbers before a wedding",
+      "description": "A table number has to be readable from the path a guest will actually take. Use a full-size mock-up beside the flowers before choosing a decorative font.",
+      "product": "spectacles-card-stand",
+      "image": "/site/shop-media/edition-02/spectacles-card-stand.webp",
+      "label": "Frame of Mind card stand",
+      "sections": [
+        [
+          "Start at the aisle",
+          "Build one sample table with plates, a centrepiece and the proposed number. Ask a friend to approach from the entrance and then from the far side. Mark the first point at which the number can be read comfortably. If guests approach from behind, compare a double-sided card in a reusable stand."
+        ],
+        [
+          "Test the difficult pairs",
+          "Print 6, 8, 9, 11 and 17 in the proposed design. Under evening lighting, fine shadows and reflective edges can close up small openings. Try a darker backing or a simpler numeral before asking for a taller piece that might block conversation across the table."
+        ],
+        [
+          "Plan for the seating update",
+          "A removable number lets the venue swap tables while keeping the base. Confirm the card thickness, slot depth and balance on the chosen linen. Pack the sets in room order and include a seating diagram showing the entrance."
+        ]
+      ],
+      "steps": [
+        "Walk the real approach route",
+        "Compare difficult numerals under evening lights",
+        "Check the slot with final card stock"
+      ]
+    },
+    {
+      "slug": "event-model-transport-doha",
+      "title": "Moving a delicate display model across Doha",
+      "description": "Design the journey around the part most likely to catch or bend. A roof edge, antenna or projecting sign may need more thought than the entire base.",
+      "product": "souq-courtyard-miniature",
+      "image": "/site/shop-media/edition-03/souq-courtyard-miniature.webp",
+      "label": "Souq courtyard miniature",
+      "tool": "box",
+      "sections": [
+        [
+          "Draw a no-contact map",
+          "Photograph the model from above and both sides. Mark the solid base areas where an insert can touch it and the projections that should stay clear. Ask the maker whether loose details can travel separately. Label each piece and photograph the assembled position before packing."
+        ],
+        [
+          "Check the route through the venue",
+          "Measure the packed dimensions and confirm the vehicle opening, loading entrance and lift access with the venue. Include time for access checks and the walk from unloading to the stand. Agree who receives the model and where the empty packaging will stay during the event."
+        ],
+        [
+          "Rehearse unpacking in reverse",
+          "Have someone who did not pack the model follow the instructions. Watch which part they reach for first. Add lifting tabs or a clearer diagram if a fragile feature looks like a handle. Keep the unpacking sequence with the return packaging for the final day."
+        ]
+      ],
+      "steps": [
+        "Mark safe support points",
+        "Confirm access for the packed model",
+        "Rehearse unpacking and return packing"
+      ]
+    },
+    {
+      "slug": "qatar-school-workshop-3d-models",
+      "title": "Planning a school design workshop around one printed shape",
+      "description": "Use a finished sample to ask a question pupils can answer with paper, a ruler and observation. A book-shaped planter is a useful way to explore inside and outside dimensions.",
+      "product": "book-planter",
+      "image": "/site/shop-media/edition-02/book-planter.webp",
+      "label": "Story garden planter cover",
+      "sections": [
+        [
+          "Set a small design challenge",
+          "Give each group a clean empty pot and ask them to design a paper cover that resembles three books. The cover should hide the pot while allowing someone to lift it out. Ask the groups to measure the rim as well as the base. A wider rim changes the opening needed."
+        ],
+        [
+          "Make two prototypes",
+          "Have the class fold a first version in card and try the fit. Ask each group to change only one dimension for the second version and explain what improved. Compare with a prepared 3D printed example. Look at the corners where thickness takes space away from the opening."
+        ],
+        [
+          "Leave time for reflection",
+          "Ask pupils to sketch the part in section and label the gap around the pot. Collect anonymous design sheets rather than personal details. Agree the classroom materials and supervision with the school. Any machine work can stay with the studio while the class explores the design problem."
+        ]
+      ],
+      "steps": [
+        "Measure the rim and base",
+        "Change one dimension at a time",
+        "Compare the paper and printed versions"
+      ]
+    },
+    {
+      "slug": "event-registration-name-gifts",
+      "title": "A faster collection desk for personalised event gifts",
+      "description": "A collection desk slows down when staff have to search every box for a name. Give each gift a short reference that points to one small group of packages.",
+      "product": "portrait-name-keyring",
+      "image": "/site/shop-media/edition-03/portrait-name-keyring.webp",
+      "label": "Mini me portrait keyring",
+      "sections": [
+        [
+          "Sort before you arrive",
+          "For 160 guests, create eight trays of 20 numbered slots. Use the registration reference to assign a slot and keep a separate lookup list for the team. A guest with code F12 can be directed to tray F even if several names sound alike. Confirm how bilingual names will appear on the list."
+        ],
+        [
+          "Test a busy arrival",
+          "Ask two colleagues to find ten random references while someone records the time. Include a missing reference and a corrected spelling. If one exception stops the queue, create a separate point for changes. Keep the reserves nearby but distinct from the preassigned pieces."
+        ],
+        [
+          "Protect the handover",
+          "Show only the information a volunteer needs to match a package. Mark collected items immediately to avoid duplicate handovers. Reconcile the number of unclaimed pieces with the register before sending anything back to the organiser. Agree who takes responsibility for the remaining packages."
+        ]
+      ],
+      "steps": [
+        "Assign one tray and slot per gift",
+        "Run ten practice collections",
+        "Reconcile unclaimed items at closing"
+      ]
+    },
+    {
+      "slug": "museum-shop-souvenirs-qatar",
+      "title": "Testing a small souvenir collection for a Qatar gift shop",
+      "description": "Start with one story told at three sizes. A counter item, a shelf piece and a presentation gift let a shop test how visitors respond to the same idea.",
+      "product": "pearl-dhow-relief-frame",
+      "image": "/site/shop-media/edition-04/pearl-dhow-relief-frame.webp",
+      "label": "Pearl and sail relief frame",
+      "sections": [
+        [
+          "Build the range around a motif",
+          "A dhow outline could appear on a small charm, a shallow desk relief and a framed scene. Keep one detail consistent across the three versions, such as the sail angle. Ask the venue to approve any connection to its collection, name or artwork before proposing branded pieces for retail."
+        ],
+        [
+          "Use the actual shelf",
+          "Place paper mock-ups inside the retail display with price cards in position. A low shelf may hide the dedication on the bottom edge. Check how many packages fit behind the display piece and how easily a customer can pick one up. Show the packed size for visitors carrying luggage."
+        ],
+        [
+          "Read a pilot fairly",
+          "Record how many of each size were available, sold and returned during the same period. Note any day an item sold out. A piece that sold five out of five in two days tells a different story from five sales across a month. Reorder against demand and available space."
+        ]
+      ],
+      "steps": [
+        "Choose a common visual detail",
+        "Check display and reserve space",
+        "Record days in stock alongside sales"
+      ]
+    },
+    {
+      "slug": "event-award-personalisation",
+      "brief": [
+        "One award per record",
+        "Stage order [number] · Award category [approved text] · Recipient ID [code]",
+        "Engraving line 1 [exact spelling] · Line 2 [title or achievement] · Line 3 [event and year]",
+        "Show proof [revision] to [approving role]. Record approval [date].",
+        "Pack with the stage number on the outer sleeve. The presenter should see [identifier] while the front faces the audience. Assign final checking to [role]."
+      ],
+      "title": "Planning awards when the winners are still unknown",
+      "description": "Split the design into a permanent award and a changeable winner detail. Agree how late the second part can arrive before relying on a last-minute update.",
+      "product": "scholar-graduation-figure",
+      "image": "/site/shop-media/edition-03/scholar-graduation-figure.webp",
+      "label": "The next chapter graduate",
+      "sections": [
+        [
+          "Design two complete versions",
+          "One approach gives each award a fixed category and a removable name plate. Another keeps the category on the object and puts the winner’s full name on a certificate. Ask which construction the studio can actually produce. Check a sample with the longest plausible name before ordering the bases."
+        ],
+        [
+          "Protect the reveal",
+          "Give each category a code and mark the packaging where only the stage manager needs to see it. Keep the winner list with the authorised organiser. If names are released only during the ceremony, arrange the later insertion or delivery of the approved name component in advance."
+        ],
+        [
+          "Practise a handover",
+          "Line up the boxes in programme order and compare the label on each with the running sheet. Rehearse a tie or an absent winner. Decide which generic piece can cover an unexpected category and where the recipient’s corrected details will be recorded afterwards."
+        ]
+      ],
+      "steps": [
+        "Set the last name-change time",
+        "Proof the longest plausible inscription",
+        "Rehearse a tie and an absent winner"
+      ]
+    },
+    {
+      "slug": "reusable-event-display-parts",
+      "title": "Designing event displays that can come back next season",
+      "description": "Identify which information will change before designing the display. A well-fitted slot and an inexpensive insert can keep a sculptural base useful through several events.",
+      "product": "camera-card-holder",
+      "image": "/site/shop-media/edition-04/camera-card-holder.webp",
+      "label": "Focus studio card holder",
+      "sections": [
+        [
+          "Map permanent and temporary elements",
+          "For a photography exhibition, a camera-shaped base could carry a different artist card at each edition. Keep dates, sponsor names and room numbers on the insert. Ask the organiser whether branding permissions extend to later events. Build a second card for the next use while the first sample is still being reviewed."
+        ],
+        [
+          "Test the changeover",
+          "Use the actual printed card with any protective layer or folded edge. Insert and remove it several times. Look for scuffs, curling and a slot that gradually becomes loose. Check that a team member can swap the label with the base in its final position."
+        ],
+        [
+          "Plan the return journey",
+          "Number the bases underneath and keep a diagram of their box positions. Store a blank insert, the digital size template and a photo of a finished example with the kit. At collection, record damage and missing parts before calculating how many replacements the next edition needs."
+        ]
+      ],
+      "steps": [
+        "Move dates onto inserts",
+        "Try a second event’s artwork",
+        "Keep the insert template with the return kit"
+      ]
+    }
+  ]
+}

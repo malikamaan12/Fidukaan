@@ -1,8 +1,13 @@
 import {env} from 'cloudflare:workers';
 import {shopIndex} from '../../../lib/shop-index';
 import {productPage} from '../../../lib/product-page';
+import {serveGuide} from '../../../lib/guide-pages';
 export async function GET(request:Request,{params}:{params:Promise<{locale:string;sections?:string[]}>}){
   const {locale,sections}=await params;
+  if(locale==='guides')return serveGuide(request,env.ASSETS,sections||[]);
+  if((locale==='en'||locale==='ar')&&sections?.[0]==='guides'){
+    return serveGuide(request,env.ASSETS,sections.slice(1));
+  }
   if(['shop','contact','products'].includes(locale)){
     const url=new URL(request.url);
     const language=url.searchParams.get('lang')==='ar'?'ar':'en';
