@@ -34,6 +34,9 @@ test('all published guides appear once in discovery data with working internal l
     assert.equal(article.datePublished,a.date);
     assert.ok(article.wordCount>=155);
     assert.equal(new Set(relatedTo(a,articles).map(other=>other.slug)).size,3);
+    if(a.slug==='wall-projection-lamp-qatar'){
+      for(const pattern of ['palm','moon','skyline'])assert.ok(html.includes('shadow-'+pattern+'.webp'));
+    }
     assert.equal(html.match(/type="checkbox"/g).length,3);
     assert.equal(html.includes('Copy template'),!!a.brief);
     if(a.example)assert.deepEqual([...html.matchAll(/type="number"[^>]*value="([^"]+)"/g)].map(m=>Number(m[1])),a.example);

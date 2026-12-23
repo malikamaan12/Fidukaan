@@ -56,6 +56,7 @@ function calculator(name,example){
 export function articlePage(a,all,version){
   const source = a.ref?resources[a.ref]:null;
   const related = relatedTo(a,all);
+  const patterns=a.slug==='wall-projection-lamp-qatar';
   const reference=source?`<p class="source">Further reading · <a href="${escape(source[1])}">${escape(source[0])}</a></p>`:'';
   const text=[a.description,...a.sections.flat(),...(a.brief||[]),...a.steps].join(' ');
   const hero=`<figure><a class="photo" href="${productLink(a)}">${photo(a,true)}</a>
@@ -71,7 +72,7 @@ export function articlePage(a,all,version){
     <section class="steps"><h2>Your checklist</h2>${a.steps.map(s=>`<label><input type="checkbox"><span>${escape(s)}</span></label>`).join('')}
     <button type="button" data-copy hidden>Copy checklist</button><span role="status"></span></section>
     ${reference}<div class="actions"><a href="${productLink(a)}" class="pill">View ${escape(a.label)} ↗</a><a href="/en/contact">Ask the studio</a></div></div></div>
-    </article><aside aria-label="Related guides"><h2>Keep reading</h2><div class="next">${related.map(rail).join('')}</div></aside>`;
+    </article><aside aria-label="Related guides"${patterns?' class="patterns"':''}><h2>${patterns?'Compare three Luma patterns':'Keep reading'}</h2><div class="next">${related.map(rail).join('')}</div></aside>`;
   const graph={'@type':'Article',headline:a.title,author:{'@id':organisation['@id']},datePublished:a.date,
     articleSection:topics[a.topic],wordCount:text.split(/\s+/).length,mainEntityOfPage:site+a.path,
     about:{'@type':'Thing',name:a.label,url:site+productLink(a)},...(source?{citation:source[1]}:{})};
