@@ -45,7 +45,7 @@ function studioNavigation(projectHref='#/contact',projectLabel=t().navContact,se
           <a href="#/builder">${labels.navCreate}${collectionOpen('gifts')?'':availabilityBadge()}</a>
           <a href="#/jewellery">${studioText('Design a name necklace','صمّم قلادة باسمك')}${collectionOpen('jewellery')&&!shopListing('name-necklace')?.comingSoon?'':availabilityBadge()}</a>
           <a href="#/contact">${labels.navContact}</a>
-          <a href="/en/guides" hreflang="en">${studioText('3D printing guides','أدلة الطباعة بالإنجليزية')}</a>
+          <a href="/${lang}/guides">${studioText('3D printing guides','أدلة الطباعة ثلاثية الأبعاد')}</a>
           <a href="#/partners">${studioText('Partner account','حساب الشريك')}</a>
           <a href="#/admin">${studioText('Team workspace','مساحة الفريق')}</a>
         </div>

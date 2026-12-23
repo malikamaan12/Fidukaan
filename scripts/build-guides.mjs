@@ -1,6 +1,6 @@
-import { readdirSync, readFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, mkdirSync, writeFileSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { loadGuides } from '../lib/guide-library.mjs';
+import { loadGuides, guideLanguages, guideManifest } from '../lib/guide-library.mjs';
 import { articlePage, libraryPage } from './guide-pages.mjs';
 
 const source = new URL('../content/guides/', import.meta.url);
@@ -16,8 +16,15 @@ const version=hash.digest('hex').slice(0,12);
 // Store pre-rendered articles with the other build assets. The Worker only
 // needs the small directory for URL validation, the sitemap and llms.txt.
 mkdirSync(output,{recursive:true});
-const manifest=guides.map(({slug,title,date,image})=>JSON.stringify({slug,title,date,image}));
+const manifest=guideManifest(guides).map(row=>JSON.stringify(row));
+for(const lang of guideLanguages){
+  const destination=new URL(lang+'/',output);
+  mkdirSync(destination,{recursive:true});
+  writeFileSync(new URL('index.txt',destination),libraryPage(guides,version,lang));
+  for(const guide of guides) {
+    if(!existsSync(new URL(guide.image.slice('/site/'.length),site)))throw Error('Missing catalogue image for '+guide.slug);
+    writeFileSync(new URL(guide.slug+'.txt',destination),articlePage(guide,guides,version,lang));
+  }
+}
 writeFileSync(new URL('../guide-index.json',source),'[\n'+manifest.join(',\n')+'\n]\n');
-writeFileSync(new URL('index.txt',output),libraryPage(guides,version));
-for(const guide of guides)writeFileSync(new URL(guide.slug+'.txt',output),articlePage(guide,guides,version));
-console.log('Published guide files in build',guides.length);
+console.log('Bilingual guide pairs in build',guides.length);

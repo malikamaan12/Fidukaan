@@ -6,7 +6,7 @@ import {shopProductOpen} from '../../lib/shop-availability';
 import {productPath} from '../../lib/shop-urls';
 import {printPhotos} from '../../lib/print-media';
 import {guides} from '../../lib/guide-pages';
-import {directory} from '../../lib/guide-library.mjs';
+import {guideRoot} from '../../lib/guide-library.mjs';
 export async function GET(request:Request){
   if(!env.DB)return new Response(null,{status:503});
   const origin=new URL(request.url).origin,[all,policy]=await Promise.all([livePieces(env.DB),readAvailability(env.DB)]);
@@ -20,11 +20,13 @@ export async function GET(request:Request){
   const languages=['en','ar'];
   const urls=pages.flatMap(path=>languages.map(l=>'<url><loc>'+htmlEscape(origin+path(l))+'</loc>'+
     [...languages,'x-default'].map(other=>'<xhtml:link rel="alternate" hreflang="'+other+'" href="'+htmlEscape(origin+path(other==='x-default'?'en':other))+'"/>').join('')+(images.get(path('en'))||'')+'</url>'));
-  const guideRoot=htmlEscape(origin+directory);
-  urls.push('<url><loc>'+guideRoot+'</loc></url>');
-  for(const g of guides){
-    urls.push('<url><loc>'+guideRoot+'/'+g.slug+'</loc><lastmod>'+g.date+'</lastmod><image:image><image:loc>'+
-      htmlEscape(origin+g.image)+'</image:loc></image:image></url>');
+  for(const g of [null,...guides]){
+    const loc=(lang:string)=>htmlEscape(origin+guideRoot(lang)+(g?'/'+g.slug:''));
+    const alternates=[...languages,'x-default'].map(other=>'<xhtml:link rel="alternate" hreflang="'+other+'" href="'+loc(other==='x-default'?'en':other)+'"/>').join('');
+    for(const lang of languages){
+      urls.push('<url><loc>'+loc(lang)+'</loc>'+(g?'<lastmod>'+g.date+'</lastmod>':'')+alternates+
+        (g?'<image:image><image:loc>'+htmlEscape(origin+g.image)+'</image:loc></image:image>':'')+'</url>');
+    }
   }
   return new Response('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">'+urls.join('')+'</urlset>',
     {headers:{'Content-Type':'application/xml; charset=utf-8','Cache-Control':'private, no-store'}});

@@ -15,7 +15,9 @@ img{display:block;width:100%;height:auto}
 header{border-bottom:1px solid var(--line)}
 header nav,footer .wrap,.actions,.trail,.mast,.searchline,figcaption,.links a{display:flex;align-items:center;gap:clamp(16px,3.3vw,44px)}
 header nav{height:86px;font-weight:630}
-.brand{margin-right:auto;width:94px}
+.brand{margin-inline-end:auto;width:94px}
+.switch{color:var(--blue);font-weight:650}
+header nav>a{white-space:nowrap}
 .pill{padding:13px 22px;background:var(--blue);color:white;display:inline-flex;justify-content:center;align-items:center;border-radius:50px;font-weight:640;font-size:16px;letter-spacing:-.02em}
 .pill:hover{color:white;background:#002aaf;text-decoration:none}
 h1,h2{letter-spacing:-.055em;line-height:1.045;font-weight:670;text-wrap:balance}
@@ -41,7 +43,8 @@ h2{font-size:clamp(1.7rem,2.8vw,2.6rem)}
 #browse{padding-top:38px;border-top:2px solid var(--ink)}
 .query{font-size:.92rem;font-weight:620;display:grid;gap:6px;width:min(100%,380px)}
 input,button{font:inherit;color:inherit}
-input[type=search],input[type=number]{border:1px solid #adb2bc;background:white;border-radius:12px;padding:12px 15px;font-size:1rem;font-weight:440;width:100%;min-width:0}
+input[type=search],.inputs input{border:1px solid #adb2bc;background:white;border-radius:12px;padding:12px 15px;font-size:1rem;font-weight:440;width:100%;min-width:0}
+.inputs input[aria-invalid=true]{border-color:#b12115}
 .topics{display:flex;flex-wrap:wrap;gap:12px 24px;padding-block:28px;line-height:1.5;color:var(--blue);font-weight:600}
 .count{padding:8px 0 22px;color:var(--muted)}
 .group{grid-template-columns:1fr 2fr;scroll-margin-top:24px;border-top:1px solid var(--line);padding-block:clamp(34px,5vw,74px)}
@@ -68,12 +71,15 @@ figcaption a,.source a,.actions>a:not(.pill),.credit a{color:var(--blue);font-we
 .calc label{display:grid;gap:6px;align-content:end;font-weight:580;font-size:.9rem}
 .calc output{display:block;color:#143fbc;font-size:1.35rem;font-weight:690;letter-spacing:-.03em;line-height:1.25;margin-bottom:8px}
 .calc small{font-size:.82rem}
+.calc output{white-space:pre-line}
+.calc[data-tool=compare] label:first-child{grid-column:1/-1}
 .steps{border-top:2px solid var(--ink);padding-top:24px}
 .steps label{display:flex;align-items:center;gap:12px;cursor:pointer;padding-block:14px;line-height:1.45;border-bottom:1px solid var(--line);font-size:1.04rem}
 input[type=checkbox]{accent-color:var(--blue);width:21px;height:21px;margin:0;flex-shrink:0;cursor:pointer}
-.copy button{border:none;background:none;color:var(--blue);cursor:pointer;font-weight:650;padding:15px 16px 0 0}
+.copy button{border:none;background:none;color:var(--blue);cursor:pointer;font-weight:650;padding:15px 0 0;padding-inline-end:16px}
 .copy [role=status]{color:var(--muted);font-size:.9rem}
-.brief{border-left:3px solid var(--blue);padding-left:clamp(16px,2vw,26px)}
+.brief{border-inline-start:3px solid var(--blue);padding-inline-start:clamp(16px,2vw,26px)}
+.takeaway{padding:0 0 26px;margin-bottom:30px;border-bottom:1px solid var(--line);color:#143fbc;font-size:clamp(1.17rem,1.55vw,1.38rem);font-weight:610;line-height:1.46;letter-spacing:-.022em}
 .copy .brief p{white-space:pre-line;font-size:1.03rem;line-height:1.65}
 .source{margin-bottom:28px}
 .source a{text-decoration:underline;text-underline-offset:.18em}
@@ -86,7 +92,7 @@ aside{border-top:1px solid var(--line);padding-top:40px;margin-top:var(--gap)}
 .patterns .rail img{aspect-ratio:1;object-fit:cover}
 footer{margin-top:var(--gap);background:#f4f5f7}
 footer .wrap{padding-block:34px;flex-wrap:wrap}
-footer a:first-child{margin-right:auto;color:var(--ink);font-weight:690}
+footer a:first-child{margin-inline-end:auto;color:var(--ink);font-weight:690}
 @media(max-width:930px){
   .next{grid-template-columns:1fr;gap:20px}
   .patterns .next{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -125,4 +131,35 @@ footer a:first-child{margin-right:auto;color:var(--ink);font-weight:690}
   header nav{gap:12px}.brand{width:59px}
   header .pill{font-size:.86rem;padding-inline:12px}
   .calc .inputs{grid-template-columns:1fr}
+}
+@font-face{font-family:PlexAr;src:url(fonts/site/plex-arabic-arabic-400.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:PlexAr;src:url(fonts/site/plex-arabic-arabic-500.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:PlexAr;src:url(fonts/site/plex-arabic-arabic-600.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:PlexAr;src:url(fonts/site/plex-arabic-arabic-700.woff2) format("woff2");font-weight:700;font-display:swap}
+:lang(ar){font-family:PlexAr,DM,Tahoma,Arial,sans-serif}
+html[dir=rtl] *{letter-spacing:normal}
+html[dir=rtl] :lang(en){font-family:DM,Arial,sans-serif}
+[dir=rtl] .mast h1{font-size:clamp(2.35rem,5.6vw,5.7rem);max-width:none;line-height:1.26}
+[dir=rtl] .mast em{display:block;font-family:inherit;font-weight:700;font-style:normal}
+[dir=rtl] h1,[dir=rtl] h2,[dir=rtl] .copy h2{line-height:1.39;font-weight:700}
+[dir=rtl] .intro h1{font-size:clamp(2rem,3.5vw,3.4rem)}
+[dir=rtl] .deck,[dir=rtl] .takeaway{line-height:1.7}
+[dir=rtl] .copy section p{font-size:clamp(1.13rem,1.4vw,1.27rem);line-height:1.95}
+[dir=rtl] .copy .brief p{font-size:1.09rem}
+[dir=rtl] .rail,[dir=rtl] .links a,[dir=rtl] .steps label,[dir=rtl] .calc output{line-height:1.55}
+[dir=rtl] .rail small,[dir=rtl] .feature small,[dir=rtl] .calc label,[dir=rtl] .credit,[dir=rtl] figcaption{font-size:1rem}
+[dir=rtl] .inputs input{text-align:right}
+[dir=rtl] .actions .pill{line-height:1.55}
+[dir=rtl] .calc small{line-height:1.7;font-size:.95rem}
+@media(max-width:570px){
+  header nav{gap:clamp(10px,3.6vw,17px)}
+  .nav-guides{display:none}
+  footer .wrap{gap:12px 8px;font-size:.85rem}
+  [dir=rtl] .takeaway{padding-bottom:19px;margin-bottom:24px}
+}
+@media(max-width:360px){
+  header nav{gap:8px;font-size:.84rem}
+  .brand{width:52px}
+  header .pill{padding:10px 9px}
+  footer .wrap{grid-template-columns:1fr}
 }

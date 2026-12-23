@@ -1,4 +1,6 @@
-import {tools} from './guide-tools.mjs';
+const {guideTool,guideValue,searchKey}=await import('./guide-tools.mjs'+new URL(import.meta.url).search);
+const lang=document.documentElement.lang;
+const ar=lang==='ar';
 const query=document.querySelector('.query');
 if(query){
   query.hidden=false;
@@ -6,10 +8,10 @@ if(query){
   const status=document.querySelector('.count');
   const groups=[...document.querySelectorAll('.group')];
   const entries=[...document.querySelectorAll('[data-find]')].map(row=>({
-    row, haystack:(row.textContent+' '+row.dataset.find).toLowerCase()
+    row, haystack:searchKey(row.textContent+' '+row.dataset.find)
   }));
   function search(){
-    const words=input.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+    const words=searchKey(input.value).split(/\s+/).filter(Boolean);
     let shown=0;
     for(const {row,haystack} of entries){
       row.hidden=!words.every(word=>haystack.includes(word));
@@ -21,6 +23,7 @@ if(query){
     }
     status.hidden=!words.length;
     status.textContent=shown?shown+' matching guide'+(shown===1?'':'s'):'No matching guides. Try a shorter search or clear the field.';
+    if(ar)status.textContent=shown?'عدد الأدلة المطابقة '+shown:'لا توجد أدلة مطابقة. جرّب كلمة أقصر أو امسح البحث.';
   }
   input.addEventListener('input',search);
   search();
@@ -29,11 +32,13 @@ if(query){
 const calc=document.querySelector('[data-tool]');
 if(calc){
   const inputs=[...calc.querySelectorAll('input')];
-  const tool=tools[calc.dataset.tool];
+  const tool=guideTool(calc.dataset.tool,lang);
   function calculate(){
-    calc.querySelector('output').textContent=inputs.every(input=>input.validity.valid)
-      ?tool.result(inputs.map(input=>input.valueAsNumber))
-      :'Check each amount and enter a valid number.';
+    const values=inputs.map((input,i)=>guideValue(input.value,tool.fields[i]));
+    inputs.forEach((el,i)=>el.setAttribute('aria-invalid',String(!Number.isFinite(values[i]))));
+    calc.querySelector('output').textContent=values.every(Number.isFinite)
+      ?tool.result(values)
+      :ar?'تحقق من القيم المميزة وأدخل أرقاماً صحيحة.':'Check each amount and enter a valid number.';
   }
   calc.addEventListener('input',calculate);
   calculate();
@@ -49,7 +54,7 @@ for(const copy of document.querySelectorAll('[data-copy]')){
     const message=copy.nextElementSibling;
     try{
       await navigator.clipboard.writeText(template?.textContent??[document.querySelector('h1').textContent,...items,location.origin+location.pathname].join('\n'));
-      message.textContent='Copied';
-    }catch{message.textContent='Select the text to copy it manually.'}
+      message.textContent=ar?'تم النسخ':'Copied';
+    }catch{message.textContent=ar?'حدّد النص لنسخه يدوياً.':'Select the text to copy it manually.'}
   });
 }

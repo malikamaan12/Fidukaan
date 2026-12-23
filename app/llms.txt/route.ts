@@ -5,7 +5,7 @@ import {readAvailability} from '../../lib/shop-availability-store';
 import {shopCardDescription} from '../../lib/shop-catalogue';
 import {productPath} from '../../lib/shop-urls';
 import {guides} from '../../lib/guide-pages';
-import {directory} from '../../lib/guide-library.mjs';
+import {guideRoot} from '../../lib/guide-library.mjs';
 
 // A human-readable index of the live catalogue. Keep pricing and availability
 // authoritative on the corresponding product pages.
@@ -27,7 +27,8 @@ export async function GET(request:Request){
       lines.push('- ['+plain(p.name[0])+']('+origin+productPath('en',p.sku)+') · ['+plain(p.name[1])+']('+origin+productPath('ar',p.sku)+') — '+plain(shopCardDescription(p,'en')));
     }
   }
-  lines.push('','## Practical guides','','- [3D printing and gift guides for Qatar]('+origin+directory+')');
-  for(const g of guides)lines.push('- ['+plain(g.title)+']('+origin+directory+'/'+g.slug+')');
+  lines.push('','## Practical guides · أدلة الطباعة والهدايا في قطر','',
+    '- [3D printing and gift guides for Qatar]('+origin+guideRoot('en')+') · [الأدلة بالعربية]('+origin+guideRoot('ar')+')');
+  for(const g of guides)lines.push('- ['+plain(g.title)+']('+origin+guideRoot('en')+'/'+g.slug+') · ['+plain(g.titleAr)+']('+origin+guideRoot('ar')+'/'+g.slug+')');
   return new Response(lines.join('\n')+'\n',{headers:{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'public, max-age=300','X-Content-Type-Options':'nosniff'}});
 }
