@@ -1,10 +1,35 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { test } from "node:test";
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from "jose";
 import { accessSettings, cloudflareRequest, safeAuthReturn, verifiedRequest, verifyAccessIdentity } from "../lib/cloudflare-auth.mjs";
 import { validateCloudflareDeployment } from "../scripts/cloudflare-config.mjs";
 import { isStudioFilm, serveStudioFilm } from "../lib/launch-video.mjs";
 import { storeRedirect } from "../lib/public-origin.mjs";
+import { indexNowProof } from "../lib/indexnow.mjs";
+
+test("IndexNow only verifies the configured key at the production root", async () => {
+  const key = "0123456789abcdef".repeat(2);
+  const digest = createHash("sha256").update(key).digest("hex");
+  const domain = "https://fidukaan.com";
+  const path = "/" + key + ".txt";
+  const get = await indexNowProof(new Request(domain + path), digest);
+  assert.equal(get.status, 200);
+  assert.equal(get.headers.get("content-type"), "text/plain; charset=utf-8");
+  assert.equal(get.headers.get("x-robots-tag"), "noindex");
+  assert.equal(await get.text(), key);
+  const head = await indexNowProof(new Request(domain + path, { method: "HEAD" }), digest);
+  assert.equal(head.status, 200);
+  assert.equal(head.body, null);
+  const wrong = await indexNowProof(new Request(domain + "/" + "a".repeat(32) + ".txt"), digest);
+  assert.equal(wrong.status, 404);
+  assert.equal(await wrong.text(), "");
+  assert.equal((await indexNowProof(new Request(domain + path))).status, 404);
+  for (const url of [domain + "/robots.txt", domain + "/llms.txt", domain + "/en" + path, "https://example.org" + path]) {
+    assert.equal(await indexNowProof(new Request(url), digest), null);
+  }
+  assert.equal(await indexNowProof(new Request(domain + path, { method: "POST" }), digest), null);
+});
 
 test("public links use the production origin without relocating team and quote sessions", () => {
   const domain="https://fidukaan.com", workers="https://fidukaan.fidukaan.workers.dev";

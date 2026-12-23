@@ -1,6 +1,7 @@
 import worker from "./index";
 import { cloudflareRequest } from "../lib/cloudflare-auth.mjs";
 import { storeRedirect } from "../lib/public-origin.mjs";
+import { indexNowProof } from "../lib/indexnow.mjs";
 import { notifyStudio } from "../lib/enquiry-mail";
 import {dispatchMail} from "../lib/marketing";
 import { isStudioFilm, serveStudioFilm } from "../lib/launch-video.mjs";
@@ -20,7 +21,12 @@ export default {
   async fetch(request: Request, env: Cloudflare.Env, ctx: ExecutionContext<{ CONNECTORS?: ConnectorBinding }>) {
     const redirect = storeRedirect(request);
     if (redirect) return redirect;
-    if (env.ASSETS && isStudioFilm(new URL(request.url).pathname) &&
+    const { pathname } = new URL(request.url);
+    if (pathname.endsWith(".txt")) {
+      const proof = await indexNowProof(request);
+      if (proof) return proof;
+    }
+    if (env.ASSETS && isStudioFilm(pathname) &&
         (request.method === "GET" || request.method === "HEAD")) {
       return serveStudioFilm(request, env.ASSETS);
     }
