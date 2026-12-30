@@ -17,7 +17,9 @@ export async function validate(bytes){const {object}=await parse(bytes);release(
 export async function mount(host,bytes,ar){
  const {object,box}=await parse(bytes);
  const camera=new T.PerspectiveCamera(32,1,.01,100);
- const size=box.getSize(new T.Vector3()).length();
+ const extent=box.getSize(new T.Vector3());
+ const size=extent.length();
+ extent.divideScalar(size);
  const root=new T.Group();
  object.position.sub(box.getCenter(new T.Vector3()));root.add(object);root.scale.setScalar(2/size);
  const scene=new T.Scene();
@@ -32,10 +34,20 @@ export async function mount(host,bytes,ar){
  const controls=new OrbitControls(camera,canvas);
  controls.enablePan=false;controls.minDistance=1.3;controls.maxDistance=12;
  const draw=()=>renderer.render(scene,camera);
+ // Preserve the chosen angle and the user's zoom when the phone rotates or
+ // the stage expands. A tall model can use more vertical room in portrait.
+ const fit=()=>3.84*Math.max(1,Math.hypot(extent.x,extent.z)/camera.aspect);
+ function zoom(factor){
+  camera.position.multiplyScalar(1/factor);controls.update();draw();
+ }
+ function snapshot(){
+  draw();
+  return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(Error('Image unavailable')),'image/png'));
+ }
  controls.addEventListener('change',draw);
  function view(name){
  const pos={front:[0,0,1],back:[0,0,-1],left:[-1,0,0],right:[1,0,0],top:[0,1,.0001],bottom:[0,-1,.0001],reset:[.23,.24,1]}[name];
- camera.position.set(...pos).normalize().multiplyScalar(3.84*Math.max(1,1/camera.aspect));controls.update();draw();
+ camera.position.set(...pos).normalize().multiplyScalar(fit());controls.update();draw();
  }
  canvas.onkeydown=e=>{
  const s=new T.Spherical().setFromVector3(camera.position);
@@ -45,8 +57,10 @@ export async function mount(host,bytes,ar){
  function resize(){
  const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;
  renderer.setPixelRatio(Math.min(2,window.devicePixelRatio));renderer.setSize(w,h,false);
- camera.aspect=w/h;camera.updateProjectionMatrix();draw();
+ const previous=fit();
+ camera.aspect=w/h;camera.updateProjectionMatrix();
+ camera.position.multiplyScalar(fit()/previous);controls.update();draw();
  }
  const observer=new ResizeObserver(resize);observer.observe(host);resize();view('reset');
- return {view,dispose(){observer.disconnect();controls.dispose();release(object);env.dispose();renderer.dispose();canvas.remove()}};
+ return {view,zoom,snapshot,dispose(){observer.disconnect();controls.dispose();release(object);env.dispose();renderer.dispose();canvas.remove()}};
 }

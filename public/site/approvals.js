@@ -2,6 +2,7 @@ import {whatsappDraft,whatsappNumber} from './approval-messages.js';
 const $=s=>document.querySelector(s),main=$('main'),dialog=$('dialog'),modal=$('#modal');
 const params=new URLSearchParams(location.search),admin=location.pathname==='/dashboard/orders'||params.has('admin'),ar=params.get('lang')==='ar',t=(e,a)=>ar?a:e;
 const key=location.hash.slice(1);
+if(!admin)document.body.classList.add('customerPage');
 let session='',lockTimer;
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const teamUrl='/dashboard'+(ar?'?lang=ar':'');
@@ -13,7 +14,7 @@ const eventNames={reassign:t('Customer changed','تم تغيير العميل'),
 const dimensions={width:t('Width','العرض'),height:t('Height','الارتفاع'),depth:t('Depth','العمق')};
 const mm=t('mm','مم'),cancel=t('Cancel','إلغاء'),back=t('All orders','كل الطلبات'),save=t('Save','حفظ');
 let releaseDraft;
-let seen=new Set(),data,order,viewer,photoUrl,selected=0,epoch=0,timer;
+let seen=new Set(),data,order,releaseMedia,selected=0,epoch=0,timer;
 document.documentElement.dir=ar?'rtl':'ltr';document.documentElement.lang=ar?'ar':'en';
 $('#label').textContent=admin?t('Order approvals','اعتماد الطلبات'):t('Design review','مراجعة التصميم');
 $('#lang').textContent=t('العربية','English');
@@ -79,7 +80,8 @@ async function api(action,body={},file,{signal,upload}={}){
  return result;
 }
 function message(text){clearTimeout(timer);$('#message').textContent=text;timer=setTimeout(()=>$('#message').textContent='',6000)}
-function reset(){releaseDraft?.();releaseDraft=null;epoch++;viewer?.dispose();viewer=null;if(photoUrl)URL.revokeObjectURL(photoUrl);photoUrl=null;window.scrollTo(0,0)}
+function reset(){releaseDraft?.();releaseDraft=null;epoch++;releaseMedia?.();releaseMedia=null;
+ $('#lock')?.remove();main.classList.remove('reviewPage','needsDecision');window.scrollTo(0,0)}
 function button(id,text,primary=false){return '<button type="button" id="'+id+'" class="'+(primary?'primary':'')+'">'+text+'</button>'}
 const pill=o=>'<span class="status '+o.state+'">'+status[o.state]+'</span>';
 const field=(label,name,value='',attr='required maxlength="100"')=>`<label>${label}<input name="${name}" value="${esc(value)}" ${attr}></label>`;
@@ -608,28 +610,302 @@ function summary(o,q){
  ${row(t('Total','الإجمالي'),q.total)}${row(t('Paid','المدفوع'),q.paid)}${row(t('Balance due','المتبقي'),q.total-q.paid)}
  ${q.payments?.length?'<h3 class="block">'+t('Payment updates','تحديثات الدفع')+'</h3>'+q.payments.slice().reverse().map(h=>'<div class="line"><small>'+date(h.date)+'</small><strong>'+esc(h.note)+'</strong></div>').join(''):''}</div>`;
 }
+function reviewIcon(name){
+ const shapes={
+  cube:'M12 2 3 7v10l9 5 9-5V7L12 2ZM3 7l9 5 9-5M12 12v10',
+  photo:'M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM3 17l5-5 4 4 4-5 5 6M13 8a1 1 0 1 0 2 0 1 1 0 1 0-2 0',
+  expand:'M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5',
+  close:'M5 5l14 14M19 5 5 19',minus:'M5 12h14',plus:'M5 12h14M12 5v14',
+  reset:'M4 4v6h6M4 10a8 8 0 1 1 1 7',
+  lock:'M7 10V7a5 5 0 0 1 10 0v3m-12 0h14v11H5ZM12 14v3',
+  left:'M15 5l-7 7 7 7',right:'M9 5l7 7-7 7',down:'M6 9l6 6 6-6',
+  quote:'M6 3h12v18l-3-2-3 2-3-2-3 2ZM9 8h6M9 12h5',
+  angles:'M3 12a9 4.5 0 1 1 9 4.5M3 8v4h4M12 5v14'
+ };
+ return `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${shapes[name]}"/></svg>`;
+}
+function iconButton(id,icon,label){
+ return `<button type="button" id="${id}" title="${label}" aria-label="${label}">${reviewIcon(icon)}</button>`;
+}
+function mediaMarkup(){
+ const angle=t('Angles','الزوايا');
+ return `<div class="mediaSlot"><section class="proofMedia" aria-label="${t('Design preview','معاينة التصميم')}">
+  <div class="mediaTop">
+   <div class="mediaSwitch" role="group" aria-label="${t('Preview mode','طريقة العرض')}">
+    <button type="button" id="modelMode" aria-pressed="true">${reviewIcon('cube')}${t('3D','ثلاثي الأبعاد')}</button>
+    <button type="button" id="photo" aria-pressed="false">${reviewIcon('photo')}${t('Image','صورة')}</button>
+   </div>
+   <button type="button" id="expandPreview" aria-haspopup="dialog">${reviewIcon('expand')}${t('Full screen','ملء الشاشة')}</button>
+  </div>
+  <div class="viewport">
+   <div class="mediaSurface" id="modelSurface" role="status">${t('Loading design…','جارٍ تحميل التصميم…')}</div>
+   <div class="mediaSurface" id="imageSurface" role="status" aria-hidden="true">${t('Loading image…','جارٍ تحميل الصورة…')}</div>
+  </div>
+  <div class="mediaControls">
+   <label class="anglePicker">${reviewIcon('angles')}<span>${angle}</span>${reviewIcon('down')}
+    <select id="angle" aria-label="${t('View angle','زاوية العرض')}" disabled>
+     <option value="" disabled>${angle}</option>
+     ${Object.entries(viewLabels).filter(([k])=>k!=='reset').map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}
+    </select>
+   </label>
+   <small id="photoSource" hidden></small>
+   <div class="scaleTools">
+    ${iconButton('smaller','minus',t('Zoom out','تصغير'))}
+    ${iconButton('larger','plus',t('Zoom in','تكبير'))}
+    ${iconButton('restoreView','reset',viewLabels.reset)}
+   </div>
+  </div>
+ </section></div>`;
+}
+function photoControls(surface,img){
+ let zoom=1,x=0,y=0,start,lastTap;
+ const fingers=new Map();
+ function paint(){
+  const scale=Math.min(surface.clientWidth/img.naturalWidth,surface.clientHeight/img.naturalHeight);
+  const dx=Math.max(0,(scale*img.naturalWidth*zoom-surface.clientWidth)/2);
+  const dy=Math.max(0,(scale*img.naturalHeight*zoom-surface.clientHeight)/2);
+  x=Math.max(-dx,Math.min(dx,x));y=Math.max(-dy,Math.min(dy,y));
+  img.style.transform=`translate(${x}px,${y}px) scale(${zoom})`;
+  surface.classList.toggle('magnified',zoom>1);
+ }
+ function change(value,cx=0,cy=0){
+  const next=Math.min(5,Math.max(1,value));
+  x=cx+(x-cx)*next/zoom;y=cy+(y-cy)*next/zoom;zoom=next;paint();
+ }
+ const info=()=>{
+  const [a,b=a]=fingers.values(),rect=surface.getBoundingClientRect();
+  return {cx:(a.x+b.x-rect.left-rect.right)/2,cy:(a.y+b.y-rect.top-rect.bottom)/2,
+   distance:Math.hypot(b.x-a.x,b.y-a.y)};
+ };
+ surface.onpointerdown=e=>{
+  if(e.button!==0)return;
+  surface.setPointerCapture(e.pointerId);
+  fingers.set(e.pointerId,e);
+  start=info();
+  if(fingers.size!==1){lastTap=null;return}
+  if(lastTap&&e.timeStamp-lastTap.timeStamp<310&&Math.hypot(e.x-lastTap.x,e.y-lastTap.y)<22){
+   change(zoom>1?1:2.5,start.cx,start.cy);lastTap=null;
+  }else lastTap=e;
+ };
+ surface.onpointermove=e=>{
+  if(!fingers.has(e.pointerId))return;
+  if(lastTap&&Math.hypot(e.x-lastTap.x,e.y-lastTap.y)>7)lastTap=null;
+  fingers.set(e.pointerId,e);
+  const next=info();
+  x+=next.cx-start.cx;y+=next.cy-start.cy;
+  if(start.distance>0&&next.distance>0)change(zoom*next.distance/start.distance,next.cx,next.cy);
+  else paint();
+  start=next;
+ };
+ surface.onlostpointercapture=e=>{
+  fingers.delete(e.pointerId);start=fingers.size?info():null;
+ };
+ surface.onkeydown=e=>{
+  switch(e.key){
+   case '+':case '=':change(zoom*1.35);break;
+   case '-':change(zoom/1.35);break;
+   case 'Home':change(1);break;
+   case 'ArrowRight':x-=40;break;
+   case 'ArrowLeft':x+=40;break;
+   case 'ArrowUp':y+=40;break;
+   case 'ArrowDown':y-=40;break;
+   default:return;
+  }
+  e.preventDefault();paint();
+ };
+ const observer=new ResizeObserver(paint);observer.observe(surface);
+ return {zoom:factor=>change(zoom*factor),reset:()=>change(1),dispose:()=>observer.disconnect()};
+}
+// Move the same stage into a viewport-sized modal so zoom, rotation and
+// the selected image survive expansion, including browsers without fullscreen.
+function bindExpansion(stage,title){
+ const container=stage.parentNode,expand=$('#expandPreview'),original=expand.innerHTML;
+ const box=document.createElement('div');
+ box.id='reviewLightbox';box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');box.setAttribute('aria-label',title);
+ const background=[$('header'),main,$('#message')];
+ let returnY;
+ function close(){
+  if(!box.isConnected)return;
+  if(document.fullscreenElement===box)document.exitFullscreen().catch(()=>{});
+  for(const el of background)el.inert=false;
+  container.append(stage);container.style.height='';expand.innerHTML=original;expand.setAttribute('aria-haspopup','dialog');
+  box.remove();
+  document.documentElement.classList.remove('reviewExpanded');
+  window.scrollTo(0,returnY);
+  expand.focus({preventScroll:true});
+ }
+ // Keep the order and its approval actions outside the fullscreen element.
+ box.onfullscreenchange=()=>{if(!document.fullscreenElement)close()};
+ box.onkeydown=e=>{
+  if(e.key==='Escape'){e.preventDefault();close();return}
+  if(e.key!=='Tab')return;
+  const focusable=Array.from(box.querySelectorAll('button:enabled,select:enabled,[tabindex="0"]'))
+    .filter(el=>!el.closest('[hidden],[inert]')&&el.getClientRects().length);
+  if(e.shiftKey&&document.activeElement===focusable[0]){e.preventDefault();focusable.at(-1).focus()}
+  else if(!e.shiftKey&&document.activeElement===focusable.at(-1)){e.preventDefault();focusable[0].focus()}
+ };
+ expand.onclick=()=>{
+  if(box.isConnected)return close();
+  returnY=window.scrollY;
+  container.style.height=container.offsetHeight+'px';
+  document.body.append(box);box.append(stage);
+  for(const el of background)el.inert=true;
+  expand.removeAttribute('aria-haspopup');
+  expand.innerHTML=reviewIcon('close')+t('Close','إغلاق');
+  document.documentElement.classList.add('reviewExpanded');
+  expand.focus({preventScroll:true});
+  if(document.fullscreenEnabled&&box.requestFullscreen&&!document.fullscreenElement){
+   box.requestFullscreen({navigationUI:'hide'}).catch(()=>{ /* Keep the full-window view. */ });
+  }
+ };
+ return close;
+}
+function mountReviewMedia(i,id,onReady){
+ const stage=$('.proofMedia'),host=$('#modelSurface'),image=$('#imageSurface');
+ const help=$('.mediaHelp'),modelHelp=help.textContent;
+ const toggle=$('#photo'),model=$('#modelMode'),angle=$('#angle'),source=$('#photoSource');
+ const controls=stage.querySelectorAll('.scaleTools button');
+ const stop=new AbortController(),fetchFile=file=>api('file',{id,file},null,{signal:stop.signal});
+ const endExpansion=bindExpansion(stage,i.name);
+ let viewer,photo,imageUrl,loading=false,imageMode=false,failed=false;
+ function updateTools(){
+  for(const control of controls)control.disabled=imageMode?!photo:!viewer;
+  angle.disabled=!viewer;
+  angle.parentNode.hidden=imageMode;source.hidden=!imageMode;
+  source.textContent=i.photo?t('Reference image','الصورة المرجعية'):t('3D snapshot','لقطة من المجسم');
+ }
+ function mode(showImage){
+  imageMode=showImage;
+  help.textContent=showImage?t('Pinch to zoom · Drag to pan','باعد بين إصبعين للتكبير · اسحب للتحريك'):modelHelp;
+  for(const [surface,btn,active] of [[host,model,!showImage],[image,toggle,showImage]]){
+   surface.setAttribute('aria-hidden',String(!active));
+   surface.inert=!active;btn.setAttribute('aria-pressed',String(active));
+  }
+  updateTools();
+  if(showImage&&!photo)loadPhoto();
+ }
+ function problem(surface,text,retry){
+  const label=document.createElement('p');label.textContent=text;
+  const again=document.createElement('button');again.type='button';
+  again.textContent=t('Retry','إعادة المحاولة');again.onclick=retry;
+  surface.replaceChildren(label,again);
+ }
+ async function loadPhoto(){
+  if(loading||stop.signal.aborted)return;
+  if(!i.photo&&!viewer){
+   if(failed)return problem(image,t('The model could not load for this snapshot.','تعذّر تحميل المجسم لإنشاء اللقطة.'),loadModel);
+   image.textContent=t('Preparing a still from the 3D model…','جارٍ تجهيز لقطة من المجسم…');
+   return;
+  }
+  loading=true;
+  image.textContent=t('Loading image…','جارٍ تحميل الصورة…');
+  try{
+   const blob=i.photo?new Blob([await fetchFile(i.photo)],{type:'image/'+i.photo.split('.').pop().replace('jpg','jpeg')}):await viewer.snapshot();
+   if(stop.signal.aborted)return;
+   imageUrl=URL.createObjectURL(blob);
+   const img=new Image();img.draggable=false;img.alt=i.name;img.src=imageUrl;
+   await img.decode();
+   if(stop.signal.aborted)return;
+   image.replaceChildren(img);image.tabIndex=0;
+   image.setAttribute('aria-label',t('Zoom with + and −. Use arrow keys to pan.','استخدم + و − للتكبير والتصغير والأسهم للتحريك.'));
+   photo=photoControls(image,img);
+  }catch{
+   if(stop.signal.aborted)return;
+   if(imageUrl)URL.revokeObjectURL(imageUrl);
+   problem(image,t('Image could not load.','تعذّر تحميل الصورة.'),loadPhoto);
+  }finally{loading=false;updateTools()}
+ }
+ async function loadModel(){
+  failed=false;
+  host.textContent=t('Loading design…','جارٍ تحميل التصميم…');
+  if(imageMode&&!i.photo)image.textContent=host.textContent;
+  try{
+   const [v,bytes]=await Promise.all([import('./interactive/approval-viewer.js'),fetchFile(i.model)]);
+   if(stop.signal.aborted)return;
+   const instance=await v.mount(host,bytes,ar);
+   if(stop.signal.aborted)return instance.dispose();
+   viewer=instance;
+   updateTools();onReady();
+   if(imageMode&&!i.photo)loadPhoto();
+  }catch{
+   if(stop.signal.aborted)return;
+   failed=true;
+   problem(host,t('3D preview unavailable.','المعاينة ثلاثية الأبعاد غير متاحة.'),loadModel);
+   if(imageMode&&!i.photo)loadPhoto();
+  }
+ }
+ angle.onchange=()=>{viewer?.view(angle.value);angle.parentNode.querySelector('span').textContent=viewLabels[angle.value]};
+ function clearAngle(){angle.value='';angle.parentNode.querySelector('span').textContent=t('Angles','الزوايا')}
+ host.onpointerdown=clearAngle;
+ host.onkeydown=e=>{if(e.key.startsWith('Arrow')||e.key==='Home')clearAngle()};
+ toggle.onclick=()=>mode(true);model.onclick=()=>mode(false);
+ $('#smaller').onclick=()=>(imageMode?photo:viewer)?.zoom(1/1.28);
+ $('#larger').onclick=()=>(imageMode?photo:viewer)?.zoom(1.28);
+ $('#restoreView').onclick=()=>{if(imageMode)photo?.reset();else{viewer?.view('reset');clearAngle()}};
+ mode(false);loadModel();
+ return ()=>{
+  stop.abort();endExpansion();viewer?.dispose();photo?.dispose();
+  if(imageUrl)URL.revokeObjectURL(imageUrl);
+ };
+}
+function reviewTitle(o,i){
+ const title=`<h1 dir="auto">${esc(i.name)}</h1>`;
+ const arrows=o.items.length<2?'':`<div class="itemArrows">
+  ${iconButton('itemBefore',ar?'right':'left',t('Previous item','القطعة السابقة'))}
+  <bdi>${selected+1} / ${o.items.length}</bdi>
+  ${iconButton('itemAfter',ar?'left':'right',t('Next item','القطعة التالية'))}
+ </div>`;
+ return `<div class="customerMeta"><div>
+  <span>${t('Order','طلب')} <bdi>#${esc(o.number)}</bdi> · ${t('Rev.','النسخة')} ${o.revision}</span>
+  <bdi>${esc(o.name)}</bdi></div>${pill(o)}</div>
+  <div class="itemHeading">${title}${arrows}</div>`;
+}
+function orderUpdates(o){
+ const title=t('Order updates','تحديثات الطلب');
+ const header=admin?`<h3>${title}</h3>`:`<small>${t('Activity','سجل الطلب')}</small>`;
+ const body=`<div class="bar">${header}${button('refresh',t('Refresh','تحديث'))}</div><div class="history">${o.history.slice().reverse().map(h=>`<div class="line"><strong>${eventNames[h.event]} · ${h.revision}</strong><small>${date(h.date)}</small>${h.note?'<p>'+esc(h.note)+'</p>':''}</div>`).join('')}</div>`;
+ return admin?`<div class="block">${body}</div>`:`<details class="reviewUpdates"><summary>${title}${reviewIcon('down')}</summary>${body}</details>`;
+}
 function review(){
  reset();const o=order,i=o.items[selected],id=o.id;
  const line=(l,v)=>'<div class="line"><span>'+l+'</span><strong>'+v+'</strong></div>';
  const canApprove=!admin&&o.state==='pending';
+ main.classList.toggle('reviewPage',!admin);
+ main.classList.toggle('needsDecision',canApprove);
  main.innerHTML=`${admin?'<div class="toolbar">'+button('back',back)+'</div>':''}
- <div class="head"><div><div class="eyebrow">${t('Order','الطلب')} #${esc(o.number)} · ${t('Revision','النسخة')} ${o.revision}</div><h1>${esc(o.name)}</h1></div>${pill(o)}</div>
+ ${!admin?reviewTitle(o,i):`<div class="head"><div><div class="eyebrow">${t('Order','الطلب')} #${esc(o.number)} · ${t('Revision','النسخة')} ${o.revision}</div><h1>${esc(o.name)}</h1></div>${pill(o)}</div>`}
  ${admin?`<div class="row customerTools"><bdi>${esc(customerById(o.customer)?.contact)}</bdi>
  ${button('editCustomer',editCustomerText)}
  ${o.canReassign?button('changeCustomer',t('Change customer','تغيير العميل')):''}</div>`:''}
  <div class="split"><div>
- <div class="tabs">${o.items.map((x,j)=>`<button data-index="${j}" aria-pressed="${j===selected}">${j+1} · ${esc(x.name)}</button>`).join('')}</div>
- <div class="stage"><div class="viewport" role="status">${t('Loading design…','جارٍ تحميل التصميم…')}</div>
- <div class="views">${viewButtons()}${i.photo?button('photo',t('Photo','الصورة')):''}</div></div>
- <p class="note">${t('Drag to rotate. Pinch to zoom. Colours may vary on screen.','اسحب للتدوير وباعد بين إصبعين للتكبير. قد تختلف الألوان على الشاشة.')}</p>
- </div><aside><h2>${esc(i.name)}</h2><p class="note">${esc(i.notes)}</p>
- <div class="dims">${Object.entries(dimensions).map(([k,v])=>`<div><small>${v}</small><strong>${i[k]} ${mm}</strong></div>`).join('')}</div>
- ${line(t('Quantity','الكمية'),i.qty)}
- ${admin?`<div class="line"><span>${t('Customer view','عرض العميل')}</span><strong>${o.quotation?withQuote:itemsOnly}</strong>${o.total!==null?button('visibility',o.quotation?t('Hide quotation','إخفاء عرض السعر'):t('Enable quotation','إتاحة عرض السعر')):''}</div>`+summary(o,{...o,prices:o.items.map(x=>x.price)}):o.quotation?`<div class="actions">${button('quote',t('View quotation','عرض السعر'))}</div>`:''}
- ${canApprove?`<div class="actions">${button('approve',t('Approve design','اعتماد التصميم'),true)}${button('changes',t('Request changes','طلب تعديل'))}</div>`:''}
+ ${admin?`<div class="tabs">${o.items.map((x,j)=>`<button data-index="${j}" aria-pressed="${j===selected}">${j+1} · ${esc(x.name)}</button>`).join('')}</div>
+ `:''}
+ ${mediaMarkup()}
+ <p class="mediaHelp">${t('Drag to rotate · Pinch to zoom','اسحب للتدوير · باعد بين إصبعين للتكبير')}</p>
+ </div><aside>${admin?`<h2>${esc(i.name)}</h2><p class="note">${esc(i.notes)}</p>`:''}
+ <div class="dims">${Object.entries(dimensions).map(([k,v])=>`<div><small>${v}</small><strong>${i[k]} <span>${mm}</span></strong></div>`).join('')}
+ ${admin?'':`<div><small>${t('Qty','الكمية')}</small><strong>${i.qty}</strong></div>`}</div>
+ ${admin?line(t('Quantity','الكمية'),i.qty):i.notes?`<p dir="auto" class="note productNote">${esc(i.notes)}</p>`:''}
+ ${admin?`<div class="line"><span>${t('Customer view','عرض العميل')}</span><strong>${o.quotation?withQuote:itemsOnly}</strong>${o.total!==null?button('visibility',o.quotation?t('Hide quotation','إخفاء عرض السعر'):t('Enable quotation','إتاحة عرض السعر')):''}</div>`+summary(o,{...o,prices:o.items.map(x=>x.price)}):o.quotation?`<button id="quote">${reviewIcon('quote')}${t('View quotation','عرض السعر')}${reviewIcon(ar?'left':'right')}</button>`:''}
+ ${canApprove?`<div class="decision"><div class="decisionInner">
+ ${o.items.length>1?'<p id="progress" role="status"></p>':''}
+ <div class="actions">${button('changes',t('Request changes','طلب تعديل'))}
+ ${button('approve',t('Approve design','اعتماد التصميم'),true)}
+ <button type="button" class="primary" id="nextReview" hidden>${t('Next item','القطعة التالية')} ${reviewIcon(ar?'left':'right')}</button>
+ </div></div></div>`:''}
  ${admin?`<div class="actions">${button('revise',t('Revise design','تعديل التصميم'))}${o.total!==null?button('payment',t('Update payment','تحديث الدفع')):''}${o.expires>Date.now()?button('access',qrHeading,true)+button('whatsapp',whatsapp)+button('resetPin',t('Reset PIN','تغيير رمز الدخول')):''}${button('link',t('New private link','رابط خاص جديد'))}${o.expires>Date.now()?button('revoke',t('Revoke link','إلغاء الرابط')):''}</div>`:''}
- <div class="block"><div class="bar"><h3>${t('Order updates','تحديثات الطلب')}</h3>${button('refresh',t('Refresh','تحديث'))}</div><div class="history">${o.history.slice().reverse().map(h=>`<div class="line"><strong>${eventNames[h.event]} · ${h.revision}</strong><small>${date(h.date)}</small>${h.note?'<p>'+esc(h.note)+'</p>':''}</div>`).join('')}</div></div></aside></div>`;
- $('.tabs').onclick=e=>{if(e.target.dataset.index!=null){selected=+e.target.dataset.index;review();$('.tabs [aria-pressed=true]').focus({preventScroll:true})}};
+ ${orderUpdates(o)}
+ ${admin?'':`<small class="colourNote">${t('Colours may vary on screen.','قد تختلف الألوان على الشاشة.')}</small>`}</aside></div>`;
+ const changeItem=(index,focus)=>{
+  selected=index;review();
+  const target=$(focus);
+  if(target)target.focus({preventScroll:true});
+ };
+ if(admin)$('.tabs').onclick=e=>{if(e.target.dataset.index!=null)changeItem(+e.target.dataset.index,'.tabs [aria-pressed=true]')};
+ if($('#itemBefore')){
+  $('#itemBefore').onclick=()=>changeItem((selected+o.items.length-1)%o.items.length,'#itemBefore');
+  $('#itemAfter').onclick=()=>changeItem((selected+1)%o.items.length,'#itemAfter');
+ }
  $('#refresh').onclick=()=>load(id).catch(e=>message(e.message));
  const update=async(action,body={})=>{const result=await api(action,{id,revision:o.revision,version:o.version,...body});await load(id);if(result.pin)share(result.link,result.pin)};
  if(admin){
@@ -666,15 +942,15 @@ function review(){
  }
  }else if(canApprove){
  $('#approve').disabled=true;
- if(o.items.length>1)$('#approve').parentNode.insertAdjacentHTML('beforebegin','<p id="progress" class="note" role="status"></p>');
+ $('#nextReview').onclick=()=>changeItem(o.items.findIndex((_,j)=>!seen.has(j)),'#modelMode');
  $('#approve').onclick=()=>ask(t('Approve this revision?','اعتماد هذه النسخة؟'),'<p>'+t('I confirm the designs, quantities and dimensions for all items below. This approves the design only.','أؤكد التصاميم والكميات والأبعاد لكل القطع أدناه. هذا اعتماد للتصميم فقط.')+'</p>'+o.items.map(x=>'<p>'+x.qty+' × '+esc(x.name)+' · '+[x.width,x.height,x.depth].join(' × ')+' '+mm+'</p>').join(''),t('Confirm approval','تأكيد الاعتماد'),()=>update('approve',{confirm:true}));
  $('#changes').onclick=()=>ask(t('Request changes','طلب تعديل'),'<label>'+t('What should we change?','ما الذي تود تعديله؟')+'<textarea name="note" required maxlength="1000"></textarea></label>',t('Submit request','إرسال الطلب'),f=>update('changes',{note:f.get('note')}));
  }
  if(!admin){
-  $('.head').insertAdjacentHTML('beforeend',button('lock',t('Lock order','قفل الطلب')));
+  $('header').insertAdjacentHTML('beforeend',iconButton('lock','lock',t('Lock order','قفل الطلب')));
   $('#lock').onclick=lockReview;
  }
- const current=epoch,host=$('.viewport');
+ const current=epoch;
  const quote=$('#quote');
  if(quote)quote.onclick=async()=>{
   quote.disabled=true;
@@ -683,24 +959,16 @@ function review(){
    if(epoch===current)ask(t('Quotation','عرض السعر'),'<p>#'+esc(o.number)+'</p>'+summary(o,q));
   }catch(e){message(e.message)}finally{quote.disabled=false}
  };
- const fetchFile=file=>api('file',{id,file});
- const photo=$('#photo');if(photo)photo.disabled=true;
- if(photo)photo.onclick=async()=>{
- if(host.querySelector('img')){host.querySelector('img').remove();photo.textContent=t('Photo','الصورة');return}
- try{if(!photoUrl){const bytes=await fetchFile(i.photo);if(epoch!==current)return;photoUrl=URL.createObjectURL(new Blob([bytes],{type:'image/'+i.photo.split('.').pop().replace('jpg','jpeg')}))}
- const im=new Image();im.alt=i.name;im.src=photoUrl;im.style.background='#eeeae4';host.append(im);photo.textContent=t('3D view','عرض ثلاثي الأبعاد')}catch(e){message(e.message)}
+ const updateDecision=()=>{
+  if(!canApprove)return;
+  const done=seen.size===o.items.length;
+  const next=!done&&seen.has(selected);
+  $('#approve').hidden=next;$('#approve').disabled=!done;
+  $('#nextReview').hidden=!next;
+  if($('#progress'))$('#progress').textContent=t('Reviewed','تمت المراجعة')+' '+'\u2066'+seen.size+' / '+o.items.length+'\u2069';
  };
- $('.views').onclick=e=>{if(e.target.dataset.view){if(host.querySelector('img'))photo.click();viewer?.view(e.target.dataset.view)}};
- Promise.all([import('./interactive/approval-viewer.js'),fetchFile(i.model)]).then(async([v,bytes])=>{
- if(epoch!==current)return;
- const instance=await v.mount(host,bytes,ar);
- if(epoch!==current)return instance.dispose();
- viewer=instance;if(photo)photo.disabled=false;
- if(canApprove){
- seen.add(selected);$('#approve').disabled=seen.size<o.items.length;
- if($('#progress'))$('#progress').textContent=t('Review each item to approve','راجع كل قطعة للاعتماد')+' · '+seen.size+' / '+o.items.length;
- }
- }).catch(()=>{if(epoch===current&&photo)photo.disabled=false;if(epoch===current)host.textContent=t('3D file unavailable. Please request an updated design.','تعذّر عرض الملف. يرجى طلب تصميم جديد.')});
+ updateDecision();
+ releaseMedia=mountReviewMedia(i,id,()=>{seen.add(selected);updateDecision()});
 }
 async function start(){
  if(!admin&&!key)throw Error(errors.missing);

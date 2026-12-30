@@ -105,3 +105,156 @@ dialog:has(#zoomQr[aria-pressed=true]){width:min(740px,96vw);padding:12px}
 #transfer{border:var(--rule);border-radius:12px;padding:14px 18px;margin-top:16px}
 #transfer progress{display:block;width:100%;height:10px;margin-top:12px;accent-color:var(--wine)}
 #edit[inert] .bar button{opacity:.6}
+
+/* Customer review */
+.customerPage{--wine:#1518be;--paper:#faf9f5;--ink:#131631;--rule:1px solid #dfded7;background:var(--paper);color:var(--ink)}
+.customerPage header,.reviewPage{max-width:1120px}
+.customerPage header{height:72px;gap:12px}
+.customerPage header img{width:73px;height:auto}
+.customerPage header span{font-size:14px;font-weight:550}
+.customerPage header button{padding:9px 14px;font-size:14px}
+.customerPage header #lock{width:44px;display:grid;place-items:center;border:0;padding:0}
+.customerPage :focus-visible,.proofMedia :focus-visible{outline-color:#1518be}
+.customerPage .primary:hover{background:#090b8c}
+.customerPage #unlock{margin-top:clamp(25px,8dvh,82px)}
+.customerPage #unlock h1{letter-spacing:0}
+.customerPage #unlock .note{font-size:15px;color:#57596a}
+.customerPage #unlock .error:empty{min-height:0}
+.customerPage #unlock #pin{border-radius:16px;background:#fff}
+.customerPage #unlock .primary{margin-top:10px}
+.customerPage dialog{border-radius:22px}
+.customerPage dialog h2{font-size:clamp(30px,6vw,38px)}
+.customerPage dialog textarea{font-size:16px;min-height:110px}
+.reviewPage{padding-block:26px 46px}
+.reviewPage [hidden],.proofMedia [hidden]{display:none!important}
+.customerMeta,.itemHeading,.itemArrows,#quote,.reviewUpdates summary,.decision button{display:flex;align-items:center}
+.customerMeta,.itemHeading,.reviewUpdates summary{justify-content:space-between;gap:12px}
+.customerMeta>div{display:flex;gap:2px 14px;flex-wrap:wrap;min-width:0;color:#565867;font-size:14px;overflow-wrap:anywhere}
+.customerMeta>div span{font-weight:650;color:var(--ink)}
+.customerMeta .status{flex:none;font-weight:550;font-size:12px;padding:6px 10px}
+.itemHeading{margin:12px 0 22px}
+.reviewPage .itemHeading h1{font:600 clamp(29px,3.3vw,42px)/1.18 DM,Arabic,sans-serif;letter-spacing:-.045em;min-width:0}
+[dir=rtl] .reviewPage .itemHeading h1{letter-spacing:0;line-height:1.4}
+.itemArrows{gap:8px;flex:none}
+.itemArrows button,.scaleTools button{width:44px;height:44px;padding:0;display:grid;place-items:center}
+.itemArrows bdi{font-size:14px;font-variant-numeric:tabular-nums}
+.reviewPage .split{grid-template-columns:minmax(0,1.65fr) minmax(360px,1fr);gap:36px}
+.reviewPage .dims{grid-template-columns:repeat(3,minmax(0,1fr)) minmax(46px,.68fr);margin:0;padding-block:12px 18px;border-bottom:var(--rule);gap:0}
+.reviewPage .dims div{padding-inline:10px;min-width:0}
+.reviewPage .dims div:first-child{padding-inline-start:0;border:0}
+.reviewPage .dims div:last-child{padding-inline-end:0}
+.reviewPage .dims strong{font-size:17px;font-weight:600;margin-top:1px;overflow-wrap:anywhere}
+.reviewPage .dims small,.reviewPage .dims strong span{font-size:13px;font-weight:500;color:#626374}
+.productNote{color:#35374a;font-size:15px;overflow-wrap:anywhere;margin:16px 0}
+.reviewUpdates,#quote{border:0;border-radius:0;border-bottom:var(--rule);margin:0;width:100%;font-size:15px}
+#quote,.reviewUpdates summary{min-height:54px;cursor:pointer;list-style:none;font-weight:600;padding:10px 0}
+#quote{justify-content:flex-start;gap:9px;color:var(--wine);border-top:var(--rule)}
+#quote svg:last-child{margin-inline-start:auto}
+.reviewUpdates summary::-webkit-details-marker{display:none}
+.reviewUpdates[open] summary svg{transform:rotate(180deg)}
+.reviewUpdates .history{font-size:14px;overflow-wrap:anywhere}
+.colourNote{display:block;margin-top:14px;color:#636477}
+.decision{margin-block:18px}
+.decision .actions{margin:0;gap:10px;flex-wrap:nowrap}
+.decision button{justify-content:center;gap:4px;min-height:52px;padding:10px 7px;font-size:14px;font-weight:600}
+.decision .primary:disabled{cursor:default}
+.decision #progress{text-align:center;margin:0 0 8px;color:#535567;font-size:13px}
+.mediaHelp{text-align:center;color:#5a5c6b;font-size:13px;margin:9px auto 0}
+
+/* One stage serves both embedded and expanded viewing. */
+.proofMedia{display:grid;grid-template-rows:auto minmax(0,1fr) auto;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 50% 36%,#fffefa,#eae8e1);border-radius:22px;color:#181a31;min-width:0}
+.proofMedia button,.anglePicker,.mediaTop,.mediaSwitch,.mediaControls,.scaleTools{display:flex;align-items:center}
+.proofMedia button,.anglePicker{justify-content:center;gap:7px;padding:8px 13px;font-size:14px;line-height:1.25;font-weight:550;min-height:44px;border:0;white-space:nowrap}
+.proofMedia svg{flex:none;width:19px;height:19px}
+.proofMedia button:hover{background:#ffffffa6}
+.proofMedia button{-webkit-tap-highlight-color:transparent}
+.proofMedia button:active{box-shadow:inset 0 0 0 2px #898caa}
+.mediaTop,.mediaControls{justify-content:space-between;gap:6px;padding:14px 16px}
+.mediaSwitch,.anglePicker,.scaleTools{background:#ffffffeb;border-radius:40px}
+.mediaSwitch button[aria-pressed=true]{color:white;background:#171a39}
+.mediaSwitch button{min-width:78px}
+.mediaControls{padding-top:6px}
+.mediaTop{padding-bottom:4px}
+.mediaTop #expandPreview{padding-inline:8px}
+.proofMedia .viewport{position:relative;display:block;height:clamp(330px,52vh,560px);overflow:hidden;min-height:0}
+.proofMedia .viewport:before{display:none}
+.mediaSurface{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:10px;overflow:hidden;font-size:15px;overflow-wrap:anywhere}
+.mediaSurface[aria-hidden=true]{visibility:hidden;pointer-events:none}
+#modelSurface::before{content:"";position:absolute;inset:auto 26% 4%;height:5%;background:radial-gradient(ellipse,#4a40282c,transparent 70%);filter:blur(6px)}
+#imageSurface{touch-action:none;user-select:none;-webkit-user-select:none}
+#imageSurface img{pointer-events:none;object-fit:contain}
+#imageSurface.magnified{cursor:grab}
+#imageSurface.magnified:active{cursor:grabbing}
+#imageSurface:focus-visible,.proofMedia canvas:focus-visible{outline:2px solid #1518be;outline-offset:-3px}
+.mediaSurface button{background:white}
+.anglePicker{position:relative;cursor:pointer}
+.anglePicker select{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer;font-size:16px}
+.anglePicker:focus-within{outline:2px solid #1518be;outline-offset:2px}
+.anglePicker svg:nth-of-type(2){width:15px}
+#photoSource{margin-inline-start:5px;font-size:13px;color:#505267}
+.scaleTools{direction:ltr}
+.scaleTools button{width:46px;padding:0}
+.scaleTools button+button{position:relative}
+.scaleTools button+button::before{content:"";position:absolute;left:0;height:16px;width:1px;background:#dfdfdd}
+html.reviewExpanded,html.reviewExpanded body{overflow:hidden;overscroll-behavior:none}
+#reviewLightbox{position:fixed;z-index:50;margin:0;inset:0;padding:0;border:0;border-radius:0;max-width:none;max-height:none;width:100%;height:100vh;height:100dvh;background:#efeee9;overflow:hidden}
+#reviewLightbox::backdrop{background:#efeee9}
+#reviewLightbox:fullscreen{width:100%;height:100%}
+#reviewLightbox .proofMedia{height:100%;border-radius:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#reviewLightbox #modelSurface::before{display:none}
+#reviewLightbox .viewport{height:100%;width:100%;max-height:none}
+#reviewLightbox #expandPreview{background:white;padding-inline:14px}
+@media(max-width:900px){
+ .reviewPage{max-width:620px;padding-top:15px}
+ .reviewPage .split{grid-template-columns:1fr;gap:10px}
+ .reviewPage.needsDecision{padding-bottom:calc(128px + env(safe-area-inset-bottom))}
+ .reviewPage .decision{position:fixed;z-index:3;inset:auto 0 0;margin:0;background:var(--paper);border-top:var(--rule);padding:11px 0 calc(11px + env(safe-area-inset-bottom))}
+ .decisionInner{width:min(92%,620px);margin:auto}
+ html:has(.needsDecision){scroll-padding-bottom:135px}
+ .reviewPage .itemHeading{margin:10px 0 14px}
+ .reviewPage .dims{padding-block:5px 14px}
+ .mediaSlot .viewport{height:clamp(244px,34dvh,410px)}
+}
+@media(max-width:600px){
+ .customerPage header{height:62px;gap:6px}
+ .customerPage header img{width:59px}
+ .customerPage header span{font-size:13px;margin-inline-start:4px}
+ .customerPage header button{font-size:13px;padding:8px 11px}
+ .customerPage header #lock{margin-inline-end:-6px}
+ .customerMeta>div{font-size:13px;gap:1px 10px}
+ .customerMeta .status{font-size:11px}
+ .itemArrows{gap:2px}
+ .itemArrows button{border:0}
+ .itemArrows button:last-child{margin-inline-end:-8px}
+ .reviewPage .itemHeading h1{font-size:26px}
+ .mediaTop,.mediaControls{padding:10px;gap:3px}
+ .mediaTop{padding-bottom:3px}
+ .mediaControls{padding-top:5px}
+ .mediaSwitch button{min-width:0}
+ .proofMedia button,.anglePicker{font-size:13px;gap:5px;padding-inline:10px}
+ .proofMedia .scaleTools button{padding:0}
+ .mediaTop #expandPreview{padding-inline:6px}
+ .reviewPage .dims div{padding-inline:7px}
+ .reviewPage .dims strong{font-size:16px}
+ .reviewPage .dims small,.reviewPage .dims strong span{font-size:12px}
+ .mediaHelp{font-size:12px;margin-top:7px}
+ .productNote{font-size:14px;margin-block:11px}
+ .decision button{min-height:50px}
+ .reviewPage .dims+#quote{border-top:0}
+}
+@media(max-width:365px){
+ .mediaSwitch button{padding-inline:7px}
+ .customerPage header{gap:4px}
+ .reviewPage .dims div{padding-inline:5px}
+ .reviewPage .dims strong{font-size:15px}
+ .decision button{font-size:13px}
+ .mediaTop #expandPreview{padding-inline:3px}
+ .mediaSwitch button svg{width:16px}
+}
+@media(orientation:landscape) and (max-height:520px){
+ #reviewLightbox .proofMedia{grid-template-rows:auto minmax(0,1fr);grid-template-columns:1fr auto}
+ #reviewLightbox .viewport{grid-area:1/1/3/3}
+ #reviewLightbox .mediaTop,#reviewLightbox .mediaControls{z-index:1;align-self:start;grid-area:1/1/2/3;pointer-events:none}
+ #reviewLightbox .mediaControls{grid-area:2/1/3/3;align-self:end}
+ #reviewLightbox :is(.mediaSwitch,button,.anglePicker,.scaleTools){pointer-events:auto}
+}
