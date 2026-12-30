@@ -1,0 +1,136 @@
+type Item={name:string,qty:number,price:number|null,width:number,height:number,depth:number,notes:string,model:string,photo:string};
+type Proof={items:Item[],quotation?:boolean,revision:number,state:string,history:{event:string,date:number,revision:number,note:string}[],paid:number};
+type Row={id:string,number:string,customer:string,name:string,body:string,version:number,expires:number,updated:number};
+const uuid=()=>crypto.randomUUID();
+const hash=async (s:string)=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),x=>x.toString(16).padStart(2,'0')).join('');
+const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'};
+const send=(data:unknown,status=200)=>Response.json(data,{status,headers});
+const fail=(error:string,status=400):never=>{throw send({error},status)};
+function field(s:unknown,n=100,optional=false){
+ if(typeof s!=='string'||s.trim().length>n||(!optional&&!s.trim()))return fail('invalid');
+ return s.trim();
+}
+function num(n:number,max:number,min=1){
+ if(!Number.isSafeInteger(n)||n<min||n>max)return fail('invalid');
+ return n;
+}
+const total=(p:Proof)=>p.items.reduce((sum,i)=>sum+i.qty*(i.price??0),0);
+const priced=(p:Proof)=>p.items.every(i=>i.price!==null);
+function customerView(row:Row,p:Proof){
+ // Send an allowlist. A hidden quotation must never reach the browser,
+ // including through the payment history or the admin's customer record.
+ return {
+  name:row.name,number:row.number,version:row.version,revision:p.revision,state:p.state,
+  quotation:p.quotation===true&&priced(p),
+  items:p.items.map(({name,notes,qty,width,height,depth,model,photo})=>
+    ({name,notes,qty,width,height,depth,model,photo})),
+  history:p.history.filter(h=>h.event!=='payment')
+ };
+}
+
+function view(r:Row){
+ const p:Proof=JSON.parse(r.body);
+ return {id:r.id,number:r.number,customer:r.customer,name:r.name,version:r.version,expires:r.expires,updated:r.updated,...p,total:priced(p)?total(p):null};
+}
+const query='SELECT o.id,o.number,o.customer,o.version,o.expires,o.body,o.updated,c.name FROM approval_orders o JOIN approval_customers c ON c.id=o.customer';
+export async function approvalRequest(req:Request,env:{DB:D1Database,BUCKET:R2Bucket},admin:()=>Promise<boolean>){
+ try{
+ const db=env.DB,bucket=env.BUCKET;
+ if(req.method!=='POST'||req.headers.get('X-Dukaan')!=='proof'||(req.headers.has('origin')&&req.headers.get('origin')!==new URL(req.url).origin))return fail('denied',403);
+ const key=req.headers.get('X-Order-Key');
+ const staff=!key&&await admin();
+ if(!key&&!staff)return fail('denied',403);
+ const now=Date.now();
+ const type=req.headers.get('content-type')||'';
+ if(type!=='application/json'){
+  if(!staff)return fail('denied',403);
+  const ext=({'model/gltf-binary':'glb','image/jpeg':'jpg','image/png':'png','image/webp':'webp'} as Record<string,string>)[type];
+  const length=Number(req.headers.get('content-length'));
+  if(!ext||!length||length>20*1024*1024)return fail('file');
+  const bytes=new Uint8Array(await req.arrayBuffer());
+  const tag=String.fromCharCode(...bytes.slice(0,12));
+  if(bytes.length!==length||!(ext==='glb'?tag.startsWith('glTF')&&bytes[4]===2:ext==='jpg'?bytes[0]===255&&bytes[1]===216:ext==='png'?tag.startsWith('\x89PNG'):tag.slice(8)==='WEBP'))return fail('file');
+  const file=uuid()+'.'+ext;
+  await bucket.put('proofs/'+file,bytes,{httpMetadata:{contentType:type}});
+  return send({file});
+ }
+ if(Number(req.headers.get('content-length'))>100000)return fail('invalid');
+ const d=await req.json<Record<string,any>>();
+ const action=d?.action;
+ if(!d||typeof action!=='string')return fail('invalid');
+ if(!staff&&!['read','quotation','file','approve','changes'].includes(action))return fail('denied',403);
+ if(action==='list'){
+  const customers=(await db.prepare('SELECT * FROM approval_customers ORDER BY created DESC').all()).results;
+  const orders=(await db.prepare(query+' ORDER BY o.updated DESC').all<Row>()).results.map(r=>{
+   const {id,number,name,paid,total,state,updated,quotation}=view(r);
+   return {id,number,name,paid,total,state,updated,quotation};
+  });
+  return send({customers,orders});
+ }
+ if(action==='customer'){
+  const id=uuid();
+  await db.prepare('INSERT INTO approval_customers VALUES (?,?,?,?)').bind(id,field(d.name),field(d.contact,150,true),now).run();
+  return send({id});
+ }
+ const digest=key?await hash(key):'';
+ const row=action==='create'?null:await db.prepare(query+(staff?' WHERE o.id=?':' WHERE o.token=? AND o.expires>?')).bind(...(staff?[field(d.id)]:[digest,now])).first<Row>();
+ if(!row&&action!=='create')return fail('missing',404);
+ const p:Proof=row?JSON.parse(row.body):{items:[],revision:0,state:'pending',paid:0,history:[]};
+ if(row&&action==='read')return send(staff?view(row):customerView(row,p));
+ if(row&&action==='quotation'){
+  if(!p.quotation||!priced(p))return fail('denied',403);
+  if(d.version!==row.version)return fail('stale',409);
+  return send({prices:p.items.map(i=>i.price),total:total(p),paid:p.paid,
+   payments:p.history.filter(h=>h.event==='payment')});
+ }
+ if(action==='file'){
+  const file=field(d.file);
+  if(!p.items.some(i=>i.photo===file||i.model===file))return fail('missing',404);
+  const obj=await bucket.get('proofs/'+file);
+  if(!obj)return fail('missing',404);
+  return new Response(obj.body,{headers:{...headers,'Content-Type':obj.httpMetadata?.contentType||'application/octet-stream'}});
+ }
+ if(row&&d.version!==row.version)return fail('stale',409);
+ const id=row?.id||uuid();
+ let note='',link='';
+ if(action==='create'||action==='revise'){
+  p.quotation=d.quotation===true;
+  if(!Array.isArray(d.items)||!d.items.length||d.items.length>25)return fail('invalid');
+  const file=async (x:unknown,model:boolean)=>{
+   const f=field(x,50,!model);
+   if(!f)return '';
+   if(!/^[a-f0-9-]{36}\.(glb|jpg|png|webp)$/.test(f)||model!==f.endsWith('.glb')||!await bucket.head('proofs/'+f))return fail('file');
+   return f;
+  };
+  p.items=await Promise.all(d.items.map(async(i:Item)=>({name:field(i.name),notes:field(i.notes,1000,true),price:i.price===null&&!p.quotation?null:num(i.price as number,100000000,0),qty:num(i.qty,1000),width:num(i.width,100000),height:num(i.height,100000),depth:num(i.depth,100000),model:await file(i.model,true),photo:await file(i.photo,false)})));
+  if((!priced(p)&&p.paid>0)||total(p)<p.paid)return fail('amount');
+  p.revision++;p.state='pending';
+ }else if(action==='approve'||action==='changes'){
+  if(staff||p.state!=='pending'||d.revision!==p.revision)return fail('stale',409);
+  if(action==='approve'&&d.confirm!==true)return fail('invalid');
+  if(action==='changes')note=field(d.note,1000);
+  p.state=action==='approve'?'approved':'changes';
+ }else if(action==='visibility'){
+  if(typeof d.quotation!=='boolean'||(d.quotation&&!priced(p)))return fail('amount');
+  p.quotation=d.quotation;
+ }else if(action==='payment'){
+  if(!priced(p))return fail('amount');
+  const amount=num(d.paid,total(p),0);
+  if(amount===p.paid)return fail('amount');
+  p.paid=amount;note=(amount/100).toFixed(2)+' QAR';
+ }else if(!['share','revoke'].includes(action))return fail('invalid');
+ if(action==='share'||action==='create')link=uuid()+uuid();
+ if(!['share','revoke','visibility'].includes(action))p.history.push({event:action,date:now,revision:p.revision,note});
+ const expires=link?now+30*86400000:action==='revoke'?0:row?.expires||0;
+ if(!row){
+  const number=field(d.number,50);
+  if(!await db.prepare('SELECT id FROM approval_customers WHERE id=?').bind(field(d.customer)).first())return fail('missing',404);
+  const result=await db.prepare('INSERT OR IGNORE INTO approval_orders VALUES (?,?,?,?,?,1,?,?)').bind(id,number,d.customer,await hash(link),expires,JSON.stringify(p),now).run();
+  if(!result.meta.changes)return fail('duplicate',409);
+ }else{
+  const result=await db.prepare('UPDATE approval_orders SET body=?,updated=?,version=version+1,expires=?'+(link||!expires?',token=?':'')+' WHERE id=? AND version=?').bind(JSON.stringify(p),now,expires,...(link||!expires?[link?await hash(link):null]:[]),id,row.version).run();
+  if(!result.meta.changes)return fail('stale',409);
+ }
+ return send({id,link});
+ }catch(e){if(e instanceof Response)return e;if(e instanceof SyntaxError)return send({error:'invalid'},400);return send({error:'unavailable'},503)}
+}

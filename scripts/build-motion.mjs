@@ -19,6 +19,7 @@ await build({
     rolldownOptions: {
       preserveEntrySignatures: 'strict',
       input: {
+        'approval-viewer': fromRoot('experience/approval-viewer.js'),
         studio: fromRoot('experience/studio.js'),
         'uv-output': fromRoot('experience/uv-output.js'),
         viewer: fromRoot('experience/viewer.js'),
@@ -55,11 +56,11 @@ function withRevision(file) {
   const digest = createHash('sha256').update(readFileSync(new URL(file,site))).digest('hex').slice(0,14);
   return file+'?v='+digest;
 }
-const imports = Object.fromEntries(['gift','jewellery','viewer','camera','uv-output','gift-packing','print-object'].map(name => {
+const imports = Object.fromEntries(['approval-viewer','gift','jewellery','viewer','camera','uv-output','gift-packing','print-object'].map(name => {
   const file='./interactive/'+name+'.js';
   return [file,withRevision(file)];
 }));
-for (const page of ['index.html','quote.html','print-status.html']) {
+for (const page of ['index.html','quote.html','print-status.html','approvals.html']) {
   const entry = new URL(page,site), html = readFileSync(entry,'utf8');
   const versioned = html.replace(/((?:src|href)=")([\w./-]+\.(?:js|css))(?:\?v=[a-f0-9]+)?"/g,
     (_,prefix,file) => prefix+withRevision(file)+'"')

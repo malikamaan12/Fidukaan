@@ -1,0 +1,137 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {readFile} from 'node:fs/promises';
+import {fileURLToPath} from 'node:url';
+import {build} from 'esbuild';
+
+const entry=fileURLToPath(new URL('../lib/order-approvals.ts',import.meta.url));
+const bundle=await build({entryPoints:[entry],bundle:true,write:false,format:'esm',platform:'node'});
+const {approvalRequest}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'));
+const migration=await readFile(new URL('../drizzle/0052_order_approvals.sql',import.meta.url),'utf8');
+const origin='https://fidukaan.com';
+
+async function setup(){
+ const sqlite=new DatabaseSync(':memory:');
+ sqlite.exec(migration);
+ const DB={prepare(sql){
+  const stmt=sqlite.prepare(sql);
+  return {bind(...args){return {
+   first(){return stmt.get(...args)},
+   run(){return {meta:stmt.run(...args)}}
+  }},all(){return {results:stmt.all()}}};
+ }};
+ const files=new Map();
+ const BUCKET={
+  put(name,body,metadata){files.set(name,{body,...metadata})},
+  head(name){return files.has(name)},get(name){return files.get(name)}
+ };
+ async function request(action,data={},key='',staff=false,otherHeaders={}){
+  const file=data instanceof Uint8Array;
+  const headers={'Content-Type':file?'model/gltf-binary':'application/json','X-Dukaan':'proof',Origin:origin,...otherHeaders};
+  if(key)headers['X-Order-Key']=key;
+  if(file)headers['Content-Length']=String(data.length);
+  return approvalRequest(new Request(origin+'/api/approvals',{headers,method:'POST',
+   body:file?data:JSON.stringify({action,...data})}),{DB,BUCKET},async()=>staff);
+ }
+ async function ok(...args){
+  const res=await request(...args);
+  assert.equal(res.status,200);
+  assert.match(res.headers.get('cache-control'),/no-store/);
+  return res.json();
+ }
+ const admin=(action,data)=>ok(action,data,'',true);
+ const {id:customer}=await admin('customer',{name:'Demo',contact:'private@example.com'});
+ const {file:model}=await admin('upload',new Uint8Array([103,108,84,70,2,0,0,0,12,0,0,0]));
+ const item={model,photo:'',qty:2,width:85,depth:90,height:99,name:'Test',notes:'Finish',price:12550};
+ const create=(settings={})=>admin('create',{number:'QA-1',customer,items:[item],...settings});
+ return {request,ok,admin,create,customer,item,sqlite};
+}
+
+test('Only staff can manage customers and orders. Guessed IDs and expired keys fail closed',async()=>{
+ const {request,create,sqlite}=await setup();
+ const {id,link}=await create();
+ for(const action of ['list','read','create','customer','share','payment','visibility','revise','revoke']){
+  assert.equal((await request(action,{id})).status,403);
+  if(action!=='read')assert.equal((await request(action,{id},link,true)).status,403);
+ }
+ assert.equal((await request('list',{},'',true,{Origin:'https://example.org'})).status,403);
+ assert.equal((await request('read',{},id)).status,404);
+ sqlite.prepare('UPDATE approval_orders SET expires=1').run();
+ assert.equal((await request('read',{},link)).status,404);
+});
+
+test('Items-only is default. No price, payment, staff contact or customer ID leaks',async()=>{
+ const {request,create,admin,ok}=await setup();
+ const {id,link}=await create();
+ await admin('payment',{id,version:1,paid:5137});
+ const review=await ok('read',{},link);
+ assert.doesNotMatch(JSON.stringify(review),/QAR|payment|12550|5137|total|price|paid|example.com|customer/i);
+ assert.equal(review.quotation,false);
+ assert.equal((await request('quotation',{version:2},link)).status,403);
+ const staff=await admin('read',{id});
+ assert.equal(staff.paid,5137);
+ assert.equal(staff.total,25100);
+ assert.equal(staff.items[0].price,12550);
+});
+
+test('Quotation is a separate, versioned read and staff can turn it off without losing approval',async()=>{
+ const {request,create,admin,ok}=await setup();
+ const {id,link}=await create({quotation:true});
+ await admin('payment',{id,version:1,paid:3500});
+ const review=await ok('read',{},link);
+ assert.equal(review.quotation,true);
+ assert.doesNotMatch(JSON.stringify(review),/QAR|payment|price|3500|12550|total/);
+ assert.equal((await request('quotation',{version:1},link)).status,409);
+ const quote=await ok('quotation',{version:2},link);
+ assert.deepEqual(quote.prices,[12550]);
+ assert.equal(quote.total,25100);
+ assert.equal(quote.paid,3500);
+ assert.equal(quote.payments.length,1);
+ await ok('approve',{version:2,revision:1,confirm:true},link);
+ await admin('visibility',{id,version:3,quotation:false});
+ assert.equal((await request('quotation',{version:4},link)).status,403);
+ assert.equal((await ok('read',{},link)).state,'approved');
+ assert.equal((await admin('read',{id})).paid,3500);
+});
+
+test('Unpriced items are allowed only for private prices. Missing amounts are not free items',async()=>{
+ const {item,create,admin,request,customer}=await setup();
+ const items=[{...item,price:null}];
+ const {id}=await create({items});
+ assert.equal((await admin('read',{id})).total,null);
+ assert.equal((await request('create',{customer,number:'QA-2',items,quotation:true},'',true)).status,400);
+ assert.equal((await request('visibility',{id,version:1,quotation:true},'',true)).status,400);
+ assert.equal((await request('payment',{id,version:1,paid:25},'',true)).status,400);
+ assert.equal((await request('create',{customer,number:'qa-1',items},'',true)).status,409);
+});
+
+test('Approvals cannot be replayed across revisions, replaced links or revoked links',async()=>{
+ const {request,create,admin,ok,item}=await setup();
+ const {id,link}=await create();
+ const decision={version:1,revision:1,confirm:true};
+ await ok('changes',{...decision,note:'New width'},link);
+ await admin('revise',{id,version:2,items:[{...item,width:125}]});
+ assert.equal((await request('approve',decision,link)).status,409);
+ assert.equal((await request('approve',{...decision,version:3},link)).status,409);
+ const fresh=await admin('share',{id,version:3});
+ assert.equal((await request('read',{},link)).status,404);
+ await ok('approve',{version:4,revision:2,confirm:true},fresh.link);
+ const approved=await admin('read',{id});
+ assert.equal(approved.state,'approved');
+ assert.equal(approved.paid,0);
+ assert.equal((await request('changes',{version:5,revision:2,note:'late'},fresh.link)).status,409);
+ await admin('revoke',{id,version:5});
+ assert.equal((await request('read',{},fresh.link)).status,404);
+});
+
+test('Model reads are restricted to the specific order and the current revision',async()=>{
+ const {request,create,admin,item}=await setup();
+ const {id,link}=await create();
+ assert.equal((await request('file',{file:item.model},link)).status,200);
+ const {file}=await admin('upload',new Uint8Array([103,108,84,70,2,0,0,0,12,0,0,0]));
+ assert.equal((await request('file',{file},link)).status,404);
+ await admin('revise',{id,version:1,items:[{...item,model:file}]});
+ assert.equal((await request('file',{file:item.model},link)).status,404);
+ assert.equal((await request('file',{file},link)).status,200);
+});

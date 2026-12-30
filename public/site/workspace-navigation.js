@@ -8,6 +8,7 @@ function workspaceNavigation(items) {
 function teamNavigation(active) {
   const sections=[
     ['enquiries','#/admin','Enquiries','الاستفسارات'],
+    ['approvals','/site/approvals?admin=1&lang='+lang,'Order approvals','اعتماد الطلبات'],
     ['catalogue','#/admin/catalogue','Product catalogue','كتالوج المنتجات'],
     ['offers','#/admin/offers','Offers & discounts','العروض والخصومات'],
     ['marketing','#/admin/marketing','Email marketing','التسويق بالبريد'],
