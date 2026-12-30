@@ -19,3 +19,10 @@
 /site/interactive/guides/*
   X-Robots-Tag: noindex
   X-Content-Type-Options: nosniff
+
+/dashboard
+  Cache-Control: private, no-store
+  Referrer-Policy: no-referrer
+  X-Robots-Tag: noindex, nofollow
+  X-Frame-Options: DENY
+  Content-Security-Policy: default-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'

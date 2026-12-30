@@ -1,8 +1,8 @@
 import {env} from 'cloudflare:workers';
-import {isStudioAdmin} from '../../../lib/admin-access';
+import {canManageApprovals} from '../../../lib/admin-access';
 import {approvalRequest} from '../../../lib/order-approvals';
 export const POST=(request:Request)=>{
  const {DB,BUCKET}=env;
  if(!DB||!BUCKET)return Response.json({error:'unavailable'},{status:503});
- return approvalRequest(request,{DB,BUCKET},isStudioAdmin);
+ return approvalRequest(request,{DB,BUCKET},canManageApprovals);
 };

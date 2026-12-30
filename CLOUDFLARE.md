@@ -10,10 +10,29 @@ Repository: https://github.com/malikamaan12/Fidukaan
 
 The production site is [fidukaan.com](https://fidukaan.com). The Cloudflare
 zone routes `fidukaan.com/*` and `www.fidukaan.com/*` to the existing Worker.
-Open the [admin workspace](https://fidukaan.fidukaan.workers.dev/site/#/admin)
-and sign in with **fidukaan@gmail.com** using the code emailed by Cloudflare.
-There is no shared admin password. This email is configured in both the runtime
-and build variables so a later GitHub deployment preserves admin access.
+Open the [team dashboard](https://fidukaan.com/dashboard) and choose
+**Continue with email**. The Access application runs on the Workers hostname.
+The shop owner signs in with **fidukaan@gmail.com** using the emailed code.
+This email is configured in both runtime and build variables. Keep it configured
+to retain owner access across deployments.
+
+In **Team access**, the owner adds a name, email address and role, then shares
+the login link. No email goes out when the account is added. Each person uses
+their own approved address to request a sign-in code. The Access policy must
+permit that address to sign in. The verified identity alone grants no staff
+permissions.
+
+| Role | Permissions |
+| --- | --- |
+| Owner | All shop tools and team access management |
+| Admin | All shop tools, including orders and inventory |
+| Orders | Approval customers, orders, designs, payments, quotations, links and customer PINs |
+| Inventory | Chain stock, restocking and inventory reports |
+
+Use **Edit** to change a role or turn off **Allow dashboard access**. The next
+server request checks current permissions. To replace an email address, disable
+the old account before adding its replacement. Customer approval PINs remain
+separate from staff login codes.
 
 The [Cloudflare backend](https://dash.cloudflare.com/43d5654b45206f34ada4d59918f300f2/workers/services/view/fidukaan/production)
 contains the `fidukaan` Worker, the `fidukaan-db` D1 database, and the private
@@ -47,7 +66,7 @@ Customer quote and payout mail retain their separate enablement controls.
 4. Enable the **One-time PIN** login method. Set an **Allow** policy including
    that login method so customers can verify their email to apply as partners.
    This only permits sign-in; the application separately restricts admin
-   privileges to `ADMIN_EMAIL`. Do not create a Bypass policy for the login path.
+   privileges to the configured owner and active team accounts in D1. Do not create a Bypass policy for the login path.
 5. Set Access cookies to **HttpOnly**, **SameSite Lax**, with **Cookie Path
    Attribute disabled**, so the verified session also reaches `/api/*`.
    The production application uses a six-hour session duration.

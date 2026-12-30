@@ -4,7 +4,7 @@ const params=new URLSearchParams(location.search),admin=params.has('admin'),ar=p
 const key=location.hash.slice(1);
 let session='',lockTimer;
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const teamUrl='/site/?lang='+(ar?'ar':'en')+'#/admin';
+const teamUrl='/dashboard?lang='+(ar?'ar':'en');
 const itemsOnly=t('Items only','القطع فقط'),withQuote=t('Items with optional quotation','القطع مع عرض سعر اختياري');
 const money=n=>n==null?'—':new Intl.NumberFormat(ar?'ar-QA':'en-QA',{style:'currency',currency:'QAR'}).format(n/100);
 const date=n=>new Intl.DateTimeFormat(ar?'ar-QA':'en-GB',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Qatar'}).format(n);
@@ -23,7 +23,7 @@ const errors={
  incorrect:t('Incorrect PIN. Check the six digits.','رمز الدخول غير صحيح. تحقق من الأرقام الستة.'),
  locked:t('Too many attempts. Try again in 15 minutes or contact DUKAAN.','محاولات كثيرة. حاول بعد ١٥ دقيقة أو تواصل مع دكان.'),
  mismatch:t('This link does not match the current order.','هذا الرابط لا يطابق الطلب الحالي.'),
- unavailable:t('Service unavailable. Please try again.','الخدمة غير متاحة. حاول مرة أخرى.'),invalid:t('Check the details and try again.','تحقق من البيانات وحاول مجددًا.'),denied:t('Sign in with the studio administrator account.','سجّل الدخول بحساب مسؤول الاستوديو.'),missing:t('This link is unavailable. Ask DUKAAN for a fresh link.','الرابط غير متاح. اطلب رابطًا جديدًا من دكان.'),stale:t('This order changed. Reload before continuing.','تغيّر الطلب. حدّث الصفحة قبل المتابعة.'),amount:t('Check the paid amount against the total.','تحقق من المبلغ المدفوع والإجمالي.'),duplicate:t('That order number already exists.','رقم الطلب موجود بالفعل.'),file:t('Use a GLB or photo under 20 MB.','اختر ملف GLB أو صورة أصغر من ٢٠ ميغابايت.')};
+ unavailable:t('Service unavailable. Please try again.','الخدمة غير متاحة. حاول مرة أخرى.'),invalid:t('Check the details and try again.','تحقق من البيانات وحاول مجددًا.'),denied:t('Sign in with a team account that has order access.','سجّل الدخول بحساب فريق لديه صلاحية إدارة الطلبات.'),missing:t('This link is unavailable. Ask DUKAAN for a fresh link.','الرابط غير متاح. اطلب رابطًا جديدًا من دكان.'),stale:t('This order changed. Reload before continuing.','تغيّر الطلب. حدّث الصفحة قبل المتابعة.'),amount:t('Check the paid amount against the total.','تحقق من المبلغ المدفوع والإجمالي.'),duplicate:t('That order number already exists.','رقم الطلب موجود بالفعل.'),file:t('Use a GLB or photo under 20 MB.','اختر ملف GLB أو صورة أصغر من ٢٠ ميغابايت.')};
 async function api(action,body={},file){
  const headers={'X-Dukaan':'proof','Content-Type':file?(file.name.toLowerCase().endsWith('.glb')?'model/gltf-binary':file.type):'application/json'};
  if(session)headers['X-Review-Session']=session;
@@ -63,7 +63,7 @@ async function load(id){
 }
 function dashboard(){
  reset();
- main.innerHTML=`<p class="toolbar"><a class="muted" href="${teamUrl}">${t('Team workspace','مساحة الفريق')}</a> / ${t('Orders','الطلبات')}</p><div class="head"><h1>${$('#label').textContent}</h1><div class="row">${button('newCustomer',t('New customer','عميل جديد'))}${button('newOrder',t('New order','طلب جديد'),true)}</div></div>
+ main.innerHTML=`<p class="toolbar"><a class="muted" href="${teamUrl}">${t('Team dashboard','لوحة الفريق')}</a> / ${t('Orders','الطلبات')}</p><div class="head"><h1>${$('#label').textContent}</h1><div class="row">${button('newCustomer',t('New customer','عميل جديد'))}${button('newOrder',t('New order','طلب جديد'),true)}</div></div>
  <input type="search" id="search" aria-label="${t('Search','بحث')}" placeholder="${t('Customer name or order number','اسم العميل أو رقم الطلب')}">
  <div class="list" id="orders"></div><h2>${t('Customers','العملاء')}</h2><div id="customers"></div>`;
  function filter(){
@@ -420,11 +420,9 @@ async function start(){
   await fromEnquiry(id);
  }
 }
-if(!admin){
- window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
-}
+window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 start().catch(e=>{
  if(e.locked)return;
  const login='/signin-with-chatgpt?return_to='+encodeURIComponent(location.pathname+location.search);
- main.innerHTML='<h2>'+esc(e.message)+'</h2>'+(admin?'<div class="actions"><a class="btn primary" href="'+login+'">'+t('Sign in','تسجيل الدخول')+'</a><a class="btn" href="'+teamUrl+'">'+t('Team workspace','مساحة الفريق')+'</a></div>':'');
+ main.innerHTML='<h2>'+esc(e.message)+'</h2>'+(admin?'<div class="actions"><a class="btn primary" href="'+login+'">'+t('Sign in','تسجيل الدخول')+'</a><a class="btn" href="'+teamUrl+'">'+t('Team dashboard','لوحة الفريق')+'</a></div>':'');
 });

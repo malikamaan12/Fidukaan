@@ -1,5 +1,5 @@
 import {env} from 'cloudflare:workers';
-import {isStudioAdmin} from '../../../../lib/admin-access';
+import {canManageInventory} from '../../../../lib/admin-access';
 import {InventoryError,inventoryAction,inventoryCounts,inventoryPage,restockWorksheet} from '../../../../lib/chain-alerts';
 import {chainInventoryReport} from '../../../../lib/chain-report';
 import {chainHistoryCsv} from '../../../../lib/chain-history-csv';
@@ -11,7 +11,7 @@ function failure(error:unknown){
   return error instanceof InventoryError?json({error:error.code,field:error.field},error.status):json({error:'storage_unavailable'},503);
 }
 export async function GET(request:Request){
-  if(!await isStudioAdmin())return json({error:'not_authorized'},403);
+  if(!await canManageInventory())return json({error:'not_authorized'},403);
   if(!env.DB)return json({error:'storage_unavailable'},503);
   try{
     const params=new URL(request.url).searchParams;
@@ -47,7 +47,7 @@ async function readAction(request:Request):Promise<Record<string,unknown>>{
 }
 export async function POST(request:Request){
   const origin=request.headers.get('origin');
-  if(!await isStudioAdmin() || (origin && origin!==new URL(request.url).origin))return json({error:'not_authorized'},403);
+  if(!await canManageInventory() || (origin && origin!==new URL(request.url).origin))return json({error:'not_authorized'},403);
   if(!env.DB)return json({error:'storage_unavailable'},503);
   try{return json(await inventoryAction(env.DB,await readAction(request)));}
   catch(error){return failure(error);}
