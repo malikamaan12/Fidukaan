@@ -6,44 +6,53 @@ function workspaceNavigation(items) {
 }
 
 // The API authorizes each operation. Limit the menu to the signed-in workspace.
+function staffPage(key){
+  return '/dashboard'+(key==='dashboard'?'':'/'+key)+(lang==='ar'?'?lang=ar':'');
+}
 let dashboardRole;
 async function syncTeamNavigation(){
-  if(!location.hash.startsWith('#/admin'))return;
-  const route=location.hash,locale=document.documentElement.lang==='ar'?'ar':'en';
-  const dashboard='/dashboard?lang='+locale;
+  const route=window.studioRoute?.()||location.hash;
+  if(!route.startsWith('#/admin'))return;
+  const page=route.split('/')[2]||'enquiries';
+  if(location.hostname==='fidukaan.fidukaan.workers.dev'){
+    const target=new URL('/dashboard', 'https://fidukaan.com');
+    if(lang==='ar')target.searchParams.set('lang','ar');
+    if(['enquiries','catalogue','offers','marketing','inventory','partners','activity'].includes(page))target.pathname+='/'+page;
+    else target.hash=route;
+    location.replace(target.href);
+    return;
+  }
   try{
     const response=await fetch('/api/team',{cache:'no-store'});
-    if(!response.ok||route!==location.hash)return;
+    if(!response.ok)return;
     const {user}=await response.json();
-    if(route!==location.hash)return;
+    if(route!==(window.studioRoute?.()||location.hash))return;
     dashboardRole=user?.role;
-    if((!dashboardRole&&/^#\/admin\/?$/.test(route))||dashboardRole==='orders'||
-       (dashboardRole==='inventory'&&!route.startsWith('#/admin/inventory'))){
-      location.replace(dashboard);
-      return;
+    if(!dashboardRole||dashboardRole==='orders'||(dashboardRole==='inventory'&&page!=='inventory')){
+      location.replace(staffPage('dashboard'));return;
     }
     if(dashboardRole==='inventory'){
       for(const a of document.querySelectorAll('.team-sections a')){
-        if(!a.hash.startsWith('#/admin/inventory')&&a.pathname!=='/dashboard')a.remove();
+        if(!['/dashboard/inventory','/dashboard'].includes(a.pathname))a.remove();
       }
-      for(const a of document.querySelectorAll('a[href="#/admin"]'))a.href=dashboard;
     }
-  }catch{/* The existing workspace renders its own connection and login errors. */}
+    for(const a of document.querySelectorAll('a[href="#/admin"]'))a.href=staffPage('dashboard');
+  }catch{/* The workspace renders its own connection errors. */}
 }
 window.addEventListener('pageshow',syncTeamNavigation);
 window.addEventListener('hashchange',()=>queueMicrotask(syncTeamNavigation));
 
 function teamNavigation(active) {
   const sections=[
-    ['dashboard','/dashboard?lang='+lang,'Team dashboard','لوحة الفريق'],
-    ['enquiries','#/admin','Enquiries','الاستفسارات'],
-    ['approvals','/site/approvals?admin=1&lang='+lang,'Order approvals','اعتماد الطلبات'],
-    ['catalogue','#/admin/catalogue','Product catalogue','كتالوج المنتجات'],
-    ['offers','#/admin/offers','Offers & discounts','العروض والخصومات'],
-    ['marketing','#/admin/marketing','Email marketing','التسويق بالبريد'],
-    ['inventory','#/admin/inventory','Chain inventory','مخزون السلاسل'],
-    ['partners','#/admin/partners','Partner accounts','حسابات الشركاء'],
-    ['activity','#/admin/activity','Shop activity','نشاط المتجر']
+    ['dashboard',staffPage('dashboard'),'Team dashboard','لوحة الفريق'],
+    ['enquiries',staffPage('enquiries'),'Enquiries','الاستفسارات'],
+    ['approvals',staffPage('orders'),'Order approvals','اعتماد الطلبات'],
+    ['catalogue',staffPage('catalogue'),'Product catalogue','كتالوج المنتجات'],
+    ['offers',staffPage('offers'),'Offers & discounts','العروض والخصومات'],
+    ['marketing',staffPage('marketing'),'Email marketing','التسويق بالبريد'],
+    ['inventory',staffPage('inventory'),'Chain inventory','مخزون السلاسل'],
+    ['partners',staffPage('partners'),'Partner accounts','حسابات الشركاء'],
+    ['activity',staffPage('activity'),'Shop activity','نشاط المتجر']
   ];
   return `<nav class="team-sections" aria-label="${studioText('Team workspace','مساحة الفريق')}">
     ${sections.filter(([id])=>dashboardRole!=='inventory'||['dashboard','inventory'].includes(id)).map(([id,path,en,ar])=>`<a href="${path}"${id===active?' aria-current="page"':''}>${studioText(en,ar)}${id==='inventory'?'<span data-inventory-badge hidden></span>':''}</a>`).join('')}

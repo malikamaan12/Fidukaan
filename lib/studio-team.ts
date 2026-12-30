@@ -1,6 +1,6 @@
 const roles = ['admin', 'orders', 'inventory'] as const;
 type Role = typeof roles[number] | 'owner';
-type Identity = {email:string, userId:string} | null;
+type Identity = {email:string, userId:string,username?:string} | null;
 type Member = {name:string, role:typeof roles[number]};
 type Session = {email:string, role:Role|null, name:string};
 type Store = D1Database | undefined;
@@ -12,7 +12,7 @@ function emailOf(value:unknown) {
     !email.includes('..') ? email : '';
 }
 
-// Only the verified gateway identity is used. Re-read access on each request
+// Only a verified staff session is used. Re-read access on each request
 // so changing or disabling an account takes effect during an active session.
 export async function teamSession(db:Store, owner:string|undefined, identity:Identity):Promise<Session|null> {
   const email = emailOf(identity?.email);
@@ -40,12 +40,12 @@ export async function teamRequest(request:Request, db:Store, owner:string|undefi
   const unavailable = () => json({error:'unavailable'},503);
   try {
     const user = await teamSession(db, owner, identity);
-    if (request.method === 'GET' && !url.searchParams.has('members')) return json({user});
+    if (request.method === 'GET' && !url.searchParams.has('members')) return json({user:user?.role?{...user,username:identity?.username}:null});
     if (user?.role !== 'owner') return denied();
     if (!db) return unavailable();
     if (request.method === 'GET') {
       const {results} = await db.prepare(
-        'SELECT email,name,role,enabled,revision,changed_at FROM studio_team WHERE email<>? ORDER BY enabled DESC, name COLLATE NOCASE, email'
+        'SELECT t.email,t.name,t.role,t.enabled,t.revision,t.changed_at,l.username FROM studio_team t LEFT JOIN studio_logins l ON l.email=t.email WHERE t.email<>? ORDER BY t.enabled DESC, t.name COLLATE NOCASE, t.email'
       ).bind(user.email).all();
       return json({members:results});
     }

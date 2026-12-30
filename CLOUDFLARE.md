@@ -10,17 +10,17 @@ Repository: https://github.com/malikamaan12/Fidukaan
 
 The production site is [fidukaan.com](https://fidukaan.com). The Cloudflare
 zone routes `fidukaan.com/*` and `www.fidukaan.com/*` to the existing Worker.
-Open the [team dashboard](https://fidukaan.com/dashboard) and choose
-**Continue with email**. The Access application runs on the Workers hostname.
-The shop owner signs in with **fidukaan@gmail.com** using the emailed code.
-This email is configured in both runtime and build variables. Keep it configured
-to retain owner access across deployments.
+Open the [team dashboard](https://fidukaan.com/dashboard). The dashboard,
+[order approvals](https://fidukaan.com/dashboard/orders) and other team sections
+use the main domain and a dedicated username and password. For initial setup
+or recovery, click **First time or forgot your password?** and enter the
+registered email. Use the emailed private link within 30 minutes. The owner is
+the address configured as `ADMIN_EMAIL`. Do not change it to onboard staff.
 
-In **Team access**, the owner adds a name, email address and role, then shares
-the login link. No email goes out when the account is added. Each person uses
-their own approved address to request a sign-in code. The Access policy must
-permit that address to sign in. The verified identity alone grants no staff
-permissions.
+The owner can add, disable and edit roles under **Team access**. Share the
+dashboard login page with the new member. Saving an account does not send mail.
+Only registered, active addresses can receive setup links. Each member chooses
+a unique username and a password of at least 15 characters.
 
 | Role | Permissions |
 | --- | --- |
@@ -29,15 +29,13 @@ permissions.
 | Orders | Approval customers, orders, designs, payments, quotations, links and customer PINs |
 | Inventory | Chain stock, restocking and inventory reports |
 
-Use **Edit** to change a role or turn off **Allow dashboard access**. The next
-server request checks current permissions. To replace an email address, disable
+Use **Edit** to change a role or turn off **Allow dashboard access**. Role changes and disabling access revoke existing sessions. Password resets revoke all sessions for that account. Sessions expire after 12 hours. To replace an email address, disable
 the old account before adding its replacement. Customer approval PINs remain
 separate from staff login codes.
 
 The [Cloudflare backend](https://dash.cloudflare.com/43d5654b45206f34ada4d59918f300f2/workers/services/view/fidukaan/production)
 contains the `fidukaan` Worker, the `fidukaan-db` D1 database, and the private
-`fidukaan-uploads` R2 bucket. The storefront is public; the application verifies
-signed Access identities before granting administrator permissions.
+`fidukaan-uploads` R2 bucket. The storefront is public. Staff access uses a server-side session and current role checks. Cloudflare Access is separate and continues to serve partner sign-in.
 
 ## Studio email
 
@@ -62,11 +60,10 @@ Customer quote and payout mail retain their separate enablement controls.
    `wrangler.cloudflare.json`. Do not enable authentication for the entire shop.
 3. In Cloudflare Zero Trust, create a **self-hosted Access application** for the
    exact `<shop-hostname>/signin-with-chatgpt` path. This compatibility URL is
-   retained so existing admin and partner links continue to work.
+   retained for partner accounts.
 4. Enable the **One-time PIN** login method. Set an **Allow** policy including
    that login method so customers can verify their email to apply as partners.
-   This only permits sign-in; the application separately restricts admin
-   privileges to the configured owner and active team accounts in D1. Do not create a Bypass policy for the login path.
+   This does not grant dashboard privileges. Do not create a Bypass policy for the login path.
 5. Set Access cookies to **HttpOnly**, **SameSite Lax**, with **Cookie Path
    Attribute disabled**, so the verified session also reaches `/api/*`.
    The production application uses a six-hour session duration.

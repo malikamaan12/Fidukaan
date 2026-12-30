@@ -1,5 +1,5 @@
 import {env} from 'cloudflare:workers';
-import {getChatGPTUser} from '../../../chatgpt-auth';
+import {getStaffIdentity} from '../../../../lib/admin-access';
 import {isStudioAdmin} from '../../../../lib/admin-access';
 import {artworkReview,eraseEnquiryArtwork} from '../../../../lib/enquiry-artwork';
 import {uuid} from '../../../../lib/partner-data';
@@ -15,7 +15,7 @@ export async function GET(request:Request){
 }
 export async function POST(request:Request){
   try{
-    const user=await getChatGPTUser();
+    const user=await getStaffIdentity();
     if(!user||!await isStudioAdmin()){await finishRejectedBody(request);return partnerJson({error:'not_authorized'},403);}
     const body=await partnerInput(request),id=uuid(body.id,'id');
     if(!env.BUCKET||!env.DB)return partnerJson({error:'storage_unavailable'},503);

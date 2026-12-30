@@ -10,12 +10,13 @@ const entry=fileURLToPath(new URL('../lib/studio-team.ts',import.meta.url));
 const bundle=await build({entryPoints:[entry],write:false,format:'esm',platform:'node'});
 const {teamRequest,teamSession,permitted}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'));
 const migration=await readFile(new URL('../drizzle/0054_studio_team.sql',import.meta.url),'utf8');
+const logins=await readFile(new URL('../drizzle/0055_studio_logins.sql',import.meta.url),'utf8');
 const root='owner@example.com', origin='https://shop.example';
 const member='team@example.com', invite={action:'add',email:member,name:'Team member',role:'orders'};
 const id=email=>email?{userId:'verified',email}:null;
 function fixture(){
  const sqlite=new DatabaseSync(':memory:');
- sqlite.exec(migration);
+ sqlite.exec(migration);sqlite.exec(logins);
  const db={prepare(sql){const stmt=sqlite.prepare(sql);return {bind(...args){
   return {first:()=>stmt.get(...args),all:()=>({results:stmt.all(...args)}),run:()=>({meta:stmt.run(...args)})};
  }}}};
@@ -60,7 +61,7 @@ test('only owner maintains accounts, with explicit server permissions for each r
  }
  const {members}=await (await request(root,null,'?members=1')).json();
  assert.equal(members.length,3);
- assert.deepEqual(Object.keys(members[0]).sort(),['changed_at','email','enabled','name','revision','role']);
+ assert.deepEqual(Object.keys(members[0]).sort(),['changed_at','email','enabled','name','revision','role','username']);
 });
 test('case-insensitive membership, concurrent edits, changes and disabling affect the next request',async()=>{
  const {session,request}=fixture();
@@ -88,15 +89,15 @@ test('rejects invalid account data and any attempt to edit the configured owner'
  }
  assert.deepEqual(await (await request(root,null,'?members=1')).json(),{members:[]});
 });
-test('staff logins on the shop use the configured Access host and preserve approved deep links',async()=>{
+test('legacy staff sign-ins stay on the shop dashboard without changing partner access',async()=>{
  const login=path=>cloudflareRequest(new Request('https://fidukaan.com/signin-with-chatgpt?return_to='+encodeURIComponent(path)),{});
  for(const target of ['/dashboard?lang=ar','/site/?lang=en#/admin','/site/approvals?admin=1&lang=ar','/site/#/admin/inventory']){
   const result=await login(target);
   assert.equal(result.status,302);
   const url=new URL(result.headers.get('location'));
-  assert.equal(url.origin,'https://fidukaan.fidukaan.workers.dev');
-  assert.equal(url.pathname,'/signin-with-chatgpt');
-  assert.equal(url.searchParams.get('return_to'),target);
+  assert.equal(url.origin,'https://fidukaan.com');
+  assert.equal(url.pathname,'/dashboard');
+  assert.equal(url.searchParams.get('lang'),target.includes('lang=ar')?'ar':null);
  }
  for(const path of ['//invalid.example/','/site/#/partners','/site/approvals?lang=en#private']){
   assert.equal((await login(path)).status,503);

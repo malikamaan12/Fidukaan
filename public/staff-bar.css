@@ -1,0 +1,32 @@
+@font-face{font-family:Dashboard;src:url(/site/fonts/site/dm-sans-latin-100-900.woff2)}
+@font-face{font-family:DashboardArabic;src:url(/site/fonts/site/plex-arabic-arabic-500.woff2)}
+#staff-bar{display:flex;align-items:center;gap:8px;padding:14px 4%;width:100%;background:#faf9f5;color:#131631;position:relative;z-index:20;border-bottom:1px solid #d9d7cf;font:550 15px/1.4 Dashboard,DashboardArabic,sans-serif}
+#staff-bar *{box-sizing:border-box;font:inherit;color:inherit;letter-spacing:0}
+#staff-bar .staff-wide{display:flex;align-items:center;gap:4px}
+#staff-bar :is(a,button,summary){display:flex;align-items:center;border:0;background:none;min-height:44px;padding:10px 13px;cursor:pointer;text-decoration:none;border-radius:12px;white-space:nowrap;gap:5px}
+#staff-bar .studio-home{margin-inline-end:18px;padding:0}
+#staff-bar img{width:78px;display:block}
+#staff-bar :is(a,button,summary):hover{background:#eae9e3}
+#staff-bar :focus-visible{outline:3px solid #b74c18;outline-offset:2px}
+#staff-bar [aria-current=page]{background:#1518be;color:white}
+#staff-bar details{position:relative}
+#staff-bar .narrow-title,#staff-bar summary::-webkit-details-marker{display:none}
+#staff-bar details>div{position:absolute;inset-inline-end:0;top:100%;background:white;border:1px solid #e2dfd7;box-shadow:0 12px 36px #12152020;border-radius:16px;min-width:205px;padding:8px;max-height:76dvh;overflow:auto}
+#staff-bar #staff-language{margin-inline-start:auto}
+#staff-bar #staff-exit{border:1px solid #d9d7cf;border-radius:24px}
+body:has(#staff-bar) :is(.studio-nav,.team-sections,.maker-footer),body:has(#staff-bar)>header,#staff-bar~#app main>footer{display:none!important}
+body:has(#staff-bar){--wine:#1518be}
+body:has(#staff-bar) .team-heading{padding-block:28px}
+@media(min-width:1001px){#staff-bar .staff-wide:has(a:nth-child(5))~details a:nth-child(-n+5){display:none}}
+@media(max-width:1000px){#staff-bar .staff-wide,#staff-bar .wide-title{display:none}#staff-bar .narrow-title{display:inline}
+ #staff-bar details>div{inset-inline-start:0;inset-inline-end:auto}
+ #staff-bar .studio-home{margin-inline-end:5px}}
+@media(max-width:500px){
+ #staff-bar{gap:2px;font-size:14px;padding:12px 3%}
+ #staff-bar img{width:59px}
+ #staff-bar :is(a,button,summary){padding:9px 7px}
+ #staff-bar details>div{min-width:195px}
+}
+
+.orderSearch #search{flex:2 1 225px;margin:0}
+.orderSearch #orderState{flex:1 1 170px;margin:0;width:auto}

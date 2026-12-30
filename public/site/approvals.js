@@ -1,10 +1,10 @@
 import {whatsappDraft,whatsappNumber} from './approval-messages.js';
 const $=s=>document.querySelector(s),main=$('main'),dialog=$('dialog'),modal=$('#modal');
-const params=new URLSearchParams(location.search),admin=params.has('admin'),ar=params.get('lang')==='ar',t=(e,a)=>ar?a:e;
+const params=new URLSearchParams(location.search),admin=location.pathname==='/dashboard/orders'||params.has('admin'),ar=params.get('lang')==='ar',t=(e,a)=>ar?a:e;
 const key=location.hash.slice(1);
 let session='',lockTimer;
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const teamUrl='/dashboard?lang='+(ar?'ar':'en');
+const teamUrl='/dashboard'+(ar?'?lang=ar':'');
 const itemsOnly=t('Items only','القطع فقط'),withQuote=t('Items with optional quotation','القطع مع عرض سعر اختياري');
 const money=n=>n==null?'—':new Intl.NumberFormat(ar?'ar-QA':'en-QA',{style:'currency',currency:'QAR'}).format(n/100);
 const date=n=>new Intl.DateTimeFormat(ar?'ar-QA':'en-GB',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Qatar'}).format(n);
@@ -64,14 +64,15 @@ async function load(id){
 function dashboard(){
  reset();
  main.innerHTML=`<p class="toolbar"><a class="muted" href="${teamUrl}">${t('Team dashboard','لوحة الفريق')}</a> / ${t('Orders','الطلبات')}</p><div class="head"><h1>${$('#label').textContent}</h1><div class="row">${button('newCustomer',t('New customer','عميل جديد'))}${button('newOrder',t('New order','طلب جديد'),true)}</div></div>
- <input type="search" id="search" aria-label="${t('Search','بحث')}" placeholder="${t('Customer name or order number','اسم العميل أو رقم الطلب')}">
+ <div class="row orderSearch"><input type="search" id="search" aria-label="${t('Search','بحث')}" placeholder="${t('Customer name or order number','اسم العميل أو رقم الطلب')}">
+ <select id="orderState" aria-label="${t('Approval status','حالة الاعتماد')}"><option value="">${t('All statuses','كل الحالات')}</option>${Object.keys(status).map(k=>'<option value="'+k+'">'+status[k]+'</option>').join('')}</select></div>
  <div class="list" id="orders"></div><h2>${t('Customers','العملاء')}</h2><div id="customers"></div>`;
  function filter(){
  const q=$('#search').value.trim().toLowerCase();
- $('#orders').innerHTML=data.orders.filter(o=>(o.name+' '+o.number).toLowerCase().includes(q)).map(o=>`<button class="entry" data-order="${o.id}"><strong>#${esc(o.number)}</strong><span>${esc(o.name)}</span>${pill(o)}<span>${o.total==null?t('Not priced','بدون سعر'):money(o.paid)+' / '+money(o.total)}<br><small>${o.quotation?withQuote:itemsOnly}</small></span><small>${date(o.updated)}</small></button>`).join('')||t('No orders found.','لا توجد طلبات.');
+ $('#orders').innerHTML=data.orders.filter(o=>(!$('#orderState').value||o.state===$('#orderState').value)&&(o.name+' #'+o.number).toLowerCase().includes(q)).map(o=>`<button class="entry" data-order="${o.id}"><strong>#${esc(o.number)}</strong><span>${esc(o.name)}</span>${pill(o)}<span>${o.total==null?t('Not priced','بدون سعر'):money(o.paid)+' / '+money(o.total)}<br><small>${o.quotation?withQuote:itemsOnly}</small></span><small>${date(o.updated)}</small></button>`).join('')||t('No orders found.','لا توجد طلبات.');
  $('#customers').innerHTML=data.customers.filter(c=>c.name.toLowerCase().includes(q)).map(c=>`<div class="line"><div><strong>${esc(c.name)}</strong><p>${esc(c.contact)}</p></div><button data-customer="${c.id}">${t('New order','طلب جديد')}</button></div>`).join('');
  }
- $('#search').oninput=filter;filter();
+ $('#search').oninput=filter;$('#orderState').onchange=filter;filter();
  $('#orders').onclick=e=>{const id=e.target.closest('[data-order]')?.dataset.order;if(id)load(id).catch(e=>message(e.message))};
  $('#customers').onclick=e=>{if(e.target.dataset.customer)edit(null,e.target.dataset.customer)};
  $('#newCustomer').onclick=()=>newCustomer();
@@ -354,7 +355,10 @@ function review(){
  $('#refresh').onclick=()=>load(id).catch(e=>message(e.message));
  const update=async(action,body={})=>{const result=await api(action,{id,revision:o.revision,version:o.version,...body});await load(id);if(result.pin)share(result.link,result.pin)};
  if(admin){
- $('#back').onclick=dashboard;$('#revise').onclick=()=>edit(o);
+ $('#back').onclick=()=>{
+  params.delete('order');history.replaceState(null,'',location.pathname+(params.size?'?'+params:''));
+  dashboard();
+ };$('#revise').onclick=()=>edit(o);
  if($('#visibility'))$('#visibility').onclick=()=>ask($('#visibility').textContent,
  '<p>'+t('This changes the current customer link immediately. Design approval stays unchanged.','يتغيّر ما يظهر في رابط العميل فورًا دون تغيير حالة اعتماد التصميم.')+'</p>',save,()=>update('visibility',{quotation:!o.quotation}));
  if($('#payment'))$('#payment').onclick=()=>ask(t('Update payment','تحديث الدفع'),field(t('Total received so far · QAR','إجمالي المبلغ المستلم · ر.ق'),'paid',o.paid/100,'type="number" min="0" max="'+o.total/100+'" step=".01" required')+'<p>'+t('Records a payment update only. No money is collected.','تسجيل حالة الدفع فقط دون تحصيل أي مبلغ.')+'</p>',save,f=>update('payment',{paid:Math.round(+f.get('paid')*100)}));
@@ -413,6 +417,17 @@ function review(){
 async function start(){
  if(!admin&&!key)throw Error(errors.missing);
  await load();
+ if(admin&&params.get('order')){
+  const id=params.get('order');
+  if(data.orders.some(o=>o.id===id))await load(id);
+ }
+ if(admin&&params.has('new')){
+  const kind=params.get('new');
+  params.delete('new');
+  history.replaceState(null,'',location.pathname+(params.size?'?'+params:''));
+  if(kind==='customer')$('#newCustomer')?.click();
+  else if(kind==='order')$('#newOrder')?.click();
+ }
  if(admin&&params.get('enquiry')){
   const id=params.get('enquiry');
   params.delete('enquiry');
@@ -423,6 +438,6 @@ async function start(){
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 start().catch(e=>{
  if(e.locked)return;
- const login='/signin-with-chatgpt?return_to='+encodeURIComponent(location.pathname+location.search);
+ const login=teamUrl+(ar?'&':'?')+'next=orders';
  main.innerHTML='<h2>'+esc(e.message)+'</h2>'+(admin?'<div class="actions"><a class="btn primary" href="'+login+'">'+t('Sign in','تسجيل الدخول')+'</a><a class="btn" href="'+teamUrl+'">'+t('Team dashboard','لوحة الفريق')+'</a></div>':'');
 });

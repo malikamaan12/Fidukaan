@@ -1,7 +1,7 @@
 import { sendViaResend } from './quote-mail';
 
 const inbox = 'info@fidukaan.com';
-const admin = 'https://fidukaan.fidukaan.workers.dev/site/#/admin';
+const admin = 'https://fidukaan.com/dashboard/enquiries';
 const reference = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
 
 // Both the shop and the contact form return 201 for a new D1 record and 200

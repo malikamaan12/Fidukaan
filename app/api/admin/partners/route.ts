@@ -3,7 +3,7 @@ import {isStudioAdmin} from '../../../../lib/admin-access';
 import {accountById,createPartner,editTerms,listPartners,partnerDirectory,uuid} from '../../../../lib/partner-data';
 import {editOffer} from '../../../../lib/partner-pricing';
 import {adjustEarning,confirmSale,partnerDashboard} from '../../../../lib/partner-ledger';
-import {getChatGPTUser} from '../../../chatgpt-auth';
+import {getStaffIdentity} from '../../../../lib/admin-access';
 import {payRequest,payoutQueue,recordPayout,reviewPayout} from '../../../../lib/partner-payouts';
 import {listPayoutNotices,readPayoutNotice} from '../../../../lib/payout-notices';
 import {notifyAfterPayout} from '../../../../lib/payout-notice-delivery';
@@ -38,7 +38,7 @@ export async function POST(request:Request){
     }
     const id=uuid(body.id,'id');
     if(body.action==='adjustEarning'){
-      const user=await getChatGPTUser();
+      const user=await getStaffIdentity();
       if(!user)return denied();
       const result=await adjustEarning(env.DB,id,body,user.userId);
       return partnerJson({id:result.id},result.created?201:200);
