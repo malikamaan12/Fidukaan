@@ -1,3 +1,4 @@
+import {glbHeader,modelUpload} from './approval-model';
 import {approvalKey,linkFor,pinFor,validSession,unlock,type Gate} from './approval-pin';
 type Item={name:string,qty:number,price:number|null,width:number,height:number,depth:number,notes:string,model:string,photo:string};
 type Proof={items:Item[],quotation?:boolean,revision:number,state:string,history:{event:string,date:number,revision:number,note:string}[],paid:number};
@@ -48,12 +49,21 @@ export async function approvalRequest(req:Request,env:{DB:D1Database,BUCKET:R2Bu
  const type=req.headers.get('content-type')||'';
  if(type!=='application/json'){
   if(!staff)return fail('denied',403);
+  const upload=req.headers.get('X-Model-Upload');
+  if(upload){
+   if(upload.length>4096)return fail('file');
+   const {ticket,part}=JSON.parse(upload)||{};
+   return send(await modelUpload(req,db,bucket,{action:'modelPart',ticket,part},fail));
+  }
   const ext=({'model/gltf-binary':'glb','image/jpeg':'jpg','image/png':'png','image/webp':'webp'} as Record<string,string>)[type];
   const length=Number(req.headers.get('content-length'));
-  if(!ext||!length||length>20*1024*1024)return fail('file');
+  // Retain single-request support for photos and older order forms.
+  // Larger designs use bounded multipart requests, never a full model buffer.
+  if(!ext||!Number.isSafeInteger(length)||length<1)return fail('file');
+  if(length>(ext==='glb'?32:20)*1024*1024)return fail(ext==='glb'?'modelParts':'photoSize',413);
   const bytes=new Uint8Array(await req.arrayBuffer());
   const tag=String.fromCharCode(...bytes.slice(0,12));
-  if(bytes.length!==length||!(ext==='glb'?tag.startsWith('glTF')&&bytes[4]===2:ext==='jpg'?bytes[0]===255&&bytes[1]===216:ext==='png'?tag.startsWith('\x89PNG'):tag.slice(8)==='WEBP'))return fail('file');
+  if(bytes.length!==length||!(ext==='glb'?glbHeader(bytes,length):ext==='jpg'?bytes[0]===255&&bytes[1]===216:ext==='png'?tag.startsWith('\x89PNG'):tag.slice(8)==='WEBP'))return fail('file');
   const file=uuid()+'.'+ext;
   await bucket.put('proofs/'+file,bytes,{httpMetadata:{contentType:type}});
   return send({file});
@@ -63,6 +73,9 @@ export async function approvalRequest(req:Request,env:{DB:D1Database,BUCKET:R2Bu
  const action=d?.action;
  if(!d||typeof action!=='string')return fail('invalid');
  if(!staff&&!['read','unlock','quotation','file','approve','changes'].includes(action))return fail('denied',403);
+ if(['beginModel','finishModel','abortModel'].includes(action)){
+  return send(await modelUpload(req,db,bucket,d,fail));
+ }
  if(action==='list'){
   const customers=(await db.prepare('SELECT * FROM approval_customers ORDER BY created DESC').all()).results;
   const orders=(await db.prepare(query+' ORDER BY o.updated DESC').all<Row>()).results.map(r=>{

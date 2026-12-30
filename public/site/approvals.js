@@ -12,6 +12,7 @@ const status={pending:t('Awaiting approval','بانتظار الاعتماد'),a
 const eventNames={reassign:t('Customer changed','تم تغيير العميل'),create:t('Order created','تم إنشاء الطلب'),revise:t('New design','تصميم جديد'),payment:t('Payment updated','تم تحديث الدفع'),approve:status.approved,changes:status.changes};
 const dimensions={width:t('Width','العرض'),height:t('Height','الارتفاع'),depth:t('Depth','العمق')};
 const mm=t('mm','مم'),cancel=t('Cancel','إلغاء'),back=t('All orders','كل الطلبات'),save=t('Save','حفظ');
+let releaseDraft;
 let seen=new Set(),data,order,viewer,photoUrl,selected=0,epoch=0,timer;
 document.documentElement.dir=ar?'rtl':'ltr';document.documentElement.lang=ar?'ar':'en';
 $('#label').textContent=admin?t('Order approvals','اعتماد الطلبات'):t('Design review','مراجعة التصميم');
@@ -23,22 +24,62 @@ const errors={
  incorrect:t('Incorrect PIN. Check the six digits.','رمز الدخول غير صحيح. تحقق من الأرقام الستة.'),
  locked:t('Too many attempts. Try again in 15 minutes or contact DUKAAN.','محاولات كثيرة. حاول بعد ١٥ دقيقة أو تواصل مع دكان.'),
  mismatch:t('This link does not match the current order.','هذا الرابط لا يطابق الطلب الحالي.'),
- unavailable:t('Service unavailable. Please try again.','الخدمة غير متاحة. حاول مرة أخرى.'),invalid:t('Check the details and try again.','تحقق من البيانات وحاول مجددًا.'),denied:t('Sign in with a team account that has order access.','سجّل الدخول بحساب فريق لديه صلاحية إدارة الطلبات.'),missing:t('This link is unavailable. Ask DUKAAN for a fresh link.','الرابط غير متاح. اطلب رابطًا جديدًا من دكان.'),stale:t('This order changed. Reload before continuing.','تغيّر الطلب. حدّث الصفحة قبل المتابعة.'),amount:t('Check the paid amount against the total.','تحقق من المبلغ المدفوع والإجمالي.'),duplicate:t('That order number already exists.','رقم الطلب موجود بالفعل.'),file:t('Use a GLB or photo under 20 MB.','اختر ملف GLB أو صورة أصغر من ٢٠ ميغابايت.')};
-async function api(action,body={},file){
- const headers={'X-Dukaan':'proof','Content-Type':file?(file.name.toLowerCase().endsWith('.glb')?'model/gltf-binary':file.type):'application/json'};
+ unavailable:t('Service unavailable. Please try again.','الخدمة غير متاحة. حاول مرة أخرى.'),invalid:t('Check the details and try again.','تحقق من البيانات وحاول مجددًا.'),denied:t('Sign in with a team account that has order access.','سجّل الدخول بحساب فريق لديه صلاحية إدارة الطلبات.'),missing:t('This link is unavailable. Ask DUKAAN for a fresh link.','الرابط غير متاح. اطلب رابطًا جديدًا من دكان.'),stale:t('This order changed. Reload before continuing.','تغيّر الطلب. حدّث الصفحة قبل المتابعة.'),amount:t('Check the paid amount against the total.','تحقق من المبلغ المدفوع والإجمالي.'),duplicate:t('That order number already exists.','رقم الطلب موجود بالفعل.'),
+ file:t('Choose a self-contained GLB or a JPG, PNG or WebP photo.','اختر ملف GLB مضمّنًا أو صورة JPG أو PNG أو WebP.'),
+ modelSize:t('Choose a GLB up to 256 MB.','اختر ملف GLB بحجم يصل إلى ٢٥٦ ميغابايت.'),
+ modelParts:t('Open the latest order form to upload a large design.','افتح أحدث نموذج للطلب لرفع تصميم كبير.'),
+ photoSize:t('Choose a photo up to 20 MB.','اختر صورة بحجم يصل إلى ٢٠ ميغابايت.')
+};
+const MiB=1024*1024;
+const viewLabels={front:t('Front','الأمام'),back:t('Back','الخلف'),left:t('Left','اليسار'),right:t('Right','اليمين'),top:t('Top','الأعلى'),bottom:t('Bottom','الأسفل'),reset:t('Reset','إعادة')};
+const viewButtons=()=>Object.entries(viewLabels).map(([key,label])=>`<button type="button" data-view="${key}">${label}</button>`).join('');
+const fileSize=file=>new Intl.NumberFormat(ar?'ar-QA':'en',{maximumFractionDigits:1}).format(file.size/MiB)+t(' MB',' م.ب');
+const fileIssue=(file,model)=>!file?'':file.size>(model?256:20)*MiB?(model?errors.modelSize:errors.photoSize):
+ !file.size||(model?!/\.glb$/i.test(file.name):!['image/png','image/jpeg','image/webp'].includes(file.type))?errors.file:'';
+
+async function uploadDesign(file,progress,signal){
+ if(file.size<=8*MiB)return (await api('upload',{},file,{signal})).file;
+ const {ticket,partSize}=await api('beginModel',{size:file.size});
+ const tags=[];
+ try{
+  for(let start=0;start<file.size;start+=partSize){
+   const part=tags.length+1,end=Math.min(file.size,start+partSize);
+   const chunk=file.slice(start,end,'model/gltf-binary');
+   for(let attempt=0;;attempt++){
+    signal.throwIfAborted();
+    try{
+     const {etag}=await api('modelPart',{},chunk,{signal,upload:{ticket,part}});
+     tags.push(etag);break;
+    }catch(error){
+     if(signal.aborted||attempt===2||error.status<500&&error.status!==429)throw error;
+     await new Promise(resolve=>setTimeout(resolve,500*(attempt+1)));
+    }
+   }
+   progress(end/file.size);
+  }
+  signal.throwIfAborted();
+  return (await api('finishModel',{ticket,tags})).file;
+ }catch(error){
+  await api('abortModel',{ticket}).catch(()=>{});
+  throw error;
+ }
+}
+async function api(action,body={},file,{signal,upload}={}){
+ const headers={'X-Dukaan':'proof','Content-Type':file?(upload||file.name.toLowerCase().endsWith('.glb')?'model/gltf-binary':file.type):'application/json'};
+ if(upload)headers['X-Model-Upload']=JSON.stringify(upload);
  if(session)headers['X-Review-Session']=session;
  if(!admin)headers['X-Order-Key']=key||'invalid';
- const r=await fetch('/api/approvals',{method:'POST',headers,body:file||JSON.stringify({...body,action})});
+ const r=await fetch('/api/approvals',{method:'POST',headers,signal,body:file||JSON.stringify({...body,action})});
  if(r.ok&&action==='file')return r.arrayBuffer();
  const result=await r.json().catch(()=>({error:'unavailable'}));
  if(!admin&&result.error==='pinRequired'){
   lockReview();throw Object.assign(Error(errors.pinRequired),{locked:true});
  }
- if(!r.ok)throw Error(errors[result.error]||errors.invalid);
+ if(!r.ok)throw Object.assign(Error(errors[result.error]||errors.invalid),{status:r.status});
  return result;
 }
 function message(text){clearTimeout(timer);$('#message').textContent=text;timer=setTimeout(()=>$('#message').textContent='',6000)}
-function reset(){epoch++;viewer?.dispose();viewer=null;if(photoUrl)URL.revokeObjectURL(photoUrl);photoUrl=null;window.scrollTo(0,0)}
+function reset(){releaseDraft?.();releaseDraft=null;epoch++;viewer?.dispose();viewer=null;if(photoUrl)URL.revokeObjectURL(photoUrl);photoUrl=null;window.scrollTo(0,0)}
 function button(id,text,primary=false){return '<button type="button" id="'+id+'" class="'+(primary?'primary':'')+'">'+text+'</button>'}
 const pill=o=>'<span class="status '+o.state+'">'+status[o.state]+'</span>';
 const field=(label,name,value='',attr='required maxlength="100"')=>`<label>${label}<input name="${name}" value="${esc(value)}" ${attr}></label>`;
@@ -197,11 +238,17 @@ function dashboard(){
 function newCustomer(){
  ask(t('New customer','عميل جديد'),
   field(customerName,'name','','required maxlength="100" dir="auto"')+
-  field(customerContact,'contact','','maxlength="150" dir="auto"'),
+  field(customerContact,'contact','','maxlength="150" dir="auto"')+
+  button('startOrder',t('Add items & preview in 3D','إضافة قطع ومعاينتها بالأبعاد الثلاثة')),
   save,async f=>{
    await api('customer',Object.fromEntries(f));
    await load();message(t('Customer added.','تمت إضافة العميل.'));
   });
+ $('#startOrder').onclick=()=>{
+  const details=Object.fromEntries(new FormData(modal));
+  dialog.close();edit(null,'',details);
+  $('#edit [name="'+(details.name.trim()?'number':'clientName')+'"]').focus();
+ };
 }
 async function fromEnquiry(id){
  const res=await fetch('/api/admin?id='+encodeURIComponent(id),{cache:'no-store'});
@@ -220,7 +267,9 @@ function edit(o,customer,prefill){
  <label><input type="radio" name="mode" value="quotation" ${o?.quotation?'checked':''}> ${withQuote}</label>
  <p>${t('Prices and payment updates appear only when the customer chooses View quotation.','لا تظهر الأسعار وتحديثات الدفع إلا عندما يختار العميل عرض السعر.')}</p>
  </fieldset>
- <div id="items"></div><div class="bar">${button('add',t('+ Add item','+ إضافة قطعة'))}<button class="primary">${o?t('Save revision','حفظ التعديل'):t('Create order','إنشاء الطلب')}</button></div></form></div>`;
+ <div id="items"></div><div class="bar">${button('add',t('+ Add item','+ إضافة قطعة'))}<button class="primary">${o?t('Save revision','حفظ التعديل'):t('Create order','إنشاء الطلب')}</button></div></form>
+ <div id="transfer" hidden><div class="bar"><span id="transferText" role="status"></span>
+ ${button('cancelTransfer',t('Cancel upload','إلغاء الرفع'))}</div><progress max="1" value="0" aria-labelledby="transferText"></progress></div></div>`;
  $('#back').onclick=()=>o?review():dashboard();
  const recipient=o?null:bindCustomerPicker({selectedId:customer,prefill});
  const includeQuote=()=>$('#edit').elements.mode.value==='quotation';
@@ -228,6 +277,78 @@ function edit(o,customer,prefill){
   for(const input of document.querySelectorAll('[name="price"]'))input.required=includeQuote()||o?.paid>0;
  }
  $('.visibility').onchange=syncPrices;
+ const form=$('#edit'),ready=new WeakSet(),uploads=new WeakMap();
+ const transfer=$('#transfer'),tip=$('#transferText'),meter=transfer.querySelector('progress');
+ let active=null;
+ function closePreview(){
+  if(!active)return;
+  active.instance?.dispose();
+  active.panel.hidden=true;
+  active.panel.replaceChildren();
+  active.open.hidden=false;
+  active=null;
+ }
+ releaseDraft=closePreview;
+ function bindPreview(el,original){
+  const model=el.elements.namedItem('model'),photo=el.elements.namedItem('photo');
+  const panel=el.querySelector('.draftPreview'),open=el.querySelector('[data-preview]');
+  const help=el.querySelector('.fileIssue');
+  function check(){
+   for(const input of [model,photo]){
+    input.setCustomValidity(fileIssue(input.files[0],input===model));
+   }
+   help.textContent=model.validationMessage&&model.files.length?model.validationMessage:photo.validationMessage;
+   return !help.textContent;
+  }
+  function show(){
+   closePreview();
+   const file=model.files[0];
+   if(!file&&!original.model||fileIssue(file,true))return;
+   open.hidden=true;
+   panel.hidden=false;
+   const current=active={open,panel};
+   panel.innerHTML=`<div class="bar"><strong>${t('3D preview','معاينة ثلاثية الأبعاد')}</strong>
+    ${file?`<small>${fileSize(file)}</small>`:''}
+    <button type="button" data-close-preview>${t('Close preview','إغلاق المعاينة')}</button></div>
+    <div class="stage"><div class="viewport" role="status">${t('Preparing preview…','جارٍ تجهيز المعاينة…')}</div>
+    <div class="views" hidden>${viewButtons()}</div></div>
+    <small class="draftHint">${t('Drag to rotate. Pinch or scroll to zoom.','اسحب للتدوير. باعد بين إصبعين أو مرّر للتكبير.')}</small>`;
+   panel.querySelector('[data-close-preview]').onclick=()=>{closePreview();open.focus()};
+   const host=panel.querySelector('.viewport'),views=panel.querySelector('.views');
+   current.loading=(async()=>{
+    try{
+     const v=await import('./interactive/approval-viewer.js');
+     if(current!==active)return;
+     const bytes=file?await file.arrayBuffer():await api('file',{id:o.id,file:original.model});
+     if(current!==active)return;
+     const instance=await v.mount(host,bytes,ar);
+     if(file)ready.add(file);
+     if(current!==active)return instance.dispose();
+     current.instance=instance;
+     views.hidden=false;
+     views.onclick=e=>{if(e.target.dataset.view)instance.view(e.target.dataset.view)};
+    }catch{
+     if(current!==active)return;
+     host.textContent=t('Preview unavailable. Check the GLB and WebGL support.','تعذّرت المعاينة. تحقق من ملف GLB ودعم WebGL.');
+     panel.querySelector('.draftHint').hidden=true;
+    }
+   })();
+  }
+  open.hidden=!original.model;
+  open.onclick=show;
+  model.onchange=()=>{
+   if(active?.panel===panel)closePreview();
+   check();
+   open.hidden=(!model.files[0]&&!original.model)||!!fileIssue(model.files[0],true);
+   if(model.files[0]&&!open.hidden)show();
+  };
+  photo.onchange=check;
+  el.querySelector('[data-remove]').onclick=()=>{
+   if($('#items').children.length<2)return;
+   if(active?.panel===panel)closePreview();
+   el.remove();
+  };
+ }
  function add(i={}){
  const el=document.createElement('fieldset');
  const num='type="number" required min="1" max="100000"';
@@ -238,35 +359,73 @@ function edit(o,customer,prefill){
  <label class="wide">${t('Material, finish and personalisation','الخامة والتشطيب والتخصيص')}<textarea name="notes" maxlength="1000">${esc(i.notes)}</textarea></label>
  ${field(t('3D design · GLB','التصميم · GLB'),'model','','type="file" accept=".glb" '+(i.model?'':'required'))}
  ${field(t('Reference photo','صورة مرجعية'),'photo','','type="file" accept="image/png,image/jpeg,image/webp"')}
- <small class="wide">${t('Self-contained GLB and optional JPG, PNG or WebP. 20 MB each. Leave uploads blank to retain existing files.','ملف GLB مضمّن وصورة اختيارية. الحد ٢٠ ميغابايت لكل ملف. اترك الحقل فارغًا للاحتفاظ بالملف الحالي.')}</small></div><div class="actions"><button type="button">${t('Remove item','حذف القطعة')}</button></div>`;
- el.querySelector('button').onclick=()=>{if($('#items').children.length>1)el.remove()};
+ <small class="wide">${t('Self-contained GLB up to 256 MB. Optional JPG, PNG or WebP up to 20 MB.','ملف GLB مضمّن حتى ٢٥٦ ميغابايت. صورة JPG أو PNG أو WebP اختيارية حتى ٢٠ ميغابايت.')}
+ ${o?t('Leave uploads blank to keep existing files.','اترك الحقول فارغة للاحتفاظ بالملفات الحالية.'):t('Select a GLB to preview it before saving.','اختر ملف GLB لمعاينته قبل الحفظ.')}</small></div>
+ <p class="fileIssue error" role="alert"></p>
+ <div class="draftPreview" hidden></div>
+ <div class="bar draftActions"><button type="button" data-preview hidden>${t('Preview in 3D','معاينة ثلاثية الأبعاد')}</button>
+ <button type="button" data-remove>${t('Remove item','حذف القطعة')}</button></div>`;
+ bindPreview(el,i);
  el.item=i;$('#items').append(el);syncPrices();
  }
  (o?.items||[{}]).forEach(add);$('#add').onclick=()=>add();
  $('#edit').onsubmit=async e=>{
- e.preventDefault();const form=e.currentTarget,btn=form.querySelector('.primary');btn.disabled=true;
- try{
- const target=recipient?recipient():{};
- const items=[];
- for(const el of [...$('#items').children]){
- const val=k=>el.elements.namedItem(k).value;
- const item={name:val('name'),notes:val('notes'),qty:+val('qty'),price:val('price')===''?null:Math.round(+val('price')*100)};
- for(const k of Object.keys(dimensions))item[k]=+val(k);
- for(const k of ['model','photo']){
- const file=el.elements.namedItem(k).files[0];
- if(file&&file.size>20971520)throw Error(errors.file);
- if(file&&k==='model'){
- const bytes=await file.arrayBuffer();
- const {validate}=await import('./interactive/approval-viewer.js');
- try{await validate(bytes)}catch{throw Error(t('Upload a self-contained GLB with visible geometry.','ارفع ملف GLB مضمّنًا يحتوي على مجسم.'))}
- }
- item[k]=file?(await api('upload',{},file)).file:el.item[k]||'';
- }
- items.push(item);
- }
- const result=await api(o?'revise':'create',{items,quotation:includeQuote(),id:o?.id,version:o?.version,...target,number:form.elements.number?.value});
- await load(result.id);if(result.pin)share(result.link,result.pin);
- }catch(err){message(err.message)}finally{btn.disabled=false}
+  e.preventDefault();
+  if(form.inert)return;
+  const stop=new AbortController(),cancelUpload=$('#cancelTransfer');
+  const progress=(text,value=0)=>{tip.textContent=text;meter.value=value};
+  const backButton=$('#back');
+  try{
+   const target=recipient?recipient():{};
+   const number=form.elements.number?.value;
+   const rows=Array.from($('#items').children),items=[];
+   form.inert=backButton.disabled=true;
+   transfer.hidden=false;
+   cancelUpload.hidden=false;
+   cancelUpload.onclick=()=>stop.abort();
+   transfer.scrollIntoView({block:'nearest'});
+   for(const [index,el] of rows.entries()){
+    const val=k=>el.elements.namedItem(k).value;
+    const item={name:val('name'),notes:val('notes'),qty:+val('qty'),price:val('price')===''?null:Math.round(+val('price')*100)};
+    for(const k of Object.keys(dimensions))item[k]=+val(k);
+    for(const k of ['model','photo']){
+     const file=el.elements.namedItem(k).files[0];
+     if(!file){item[k]=el.item[k]||'';continue}
+     if(uploads.has(file)){item[k]=uploads.get(file);continue}
+     const model=k==='model',issue=fileIssue(file,model);
+     if(issue)throw Error(issue);
+     stop.signal.throwIfAborted();
+     if(model){
+      progress(t('Checking the 3D design…','جارٍ فحص التصميم…'));
+      if(active?.panel===el.querySelector('.draftPreview'))await active.loading;
+      if(!ready.has(file)){
+       const {validate}=await import('./interactive/approval-viewer.js');
+       try{await validate(await file.arrayBuffer());ready.add(file)}
+       catch{throw Error(t('Choose a self-contained GLB with visible geometry.','اختر ملف GLB مضمّنًا يحتوي على مجسم.'))}
+      }
+     }
+     const report=value=>progress(
+      t('Uploading ','جارٍ رفع ')+(model?t('design','التصميم'):t('photo','الصورة'))+
+      ' '+(index+1)+' / '+rows.length+' · '+fileSize(file)+' · '+Math.floor(value*100)+'%',value);
+     stop.signal.throwIfAborted();
+     report(0);
+     item[k]=model?await uploadDesign(file,report,stop.signal):(await api('upload',{},file,{signal:stop.signal})).file;
+     uploads.set(file,item[k]);
+    }
+    items.push(item);
+   }
+   stop.signal.throwIfAborted();
+   cancelUpload.hidden=true;
+   progress(t('Saving order…','جارٍ حفظ الطلب…'),1);
+   const result=await api(o?'revise':'create',{items,quotation:includeQuote(),id:o?.id,version:o?.version,...target,number});
+   await load(result.id);if(result.pin)share(result.link,result.pin);
+  }catch(err){
+   message(stop.signal.aborted?t('Upload cancelled. Your draft is still here.','تم إلغاء الرفع. بقيت مسودة الطلب محفوظة هنا.'):
+    err instanceof TypeError?t('Upload interrupted. Try again.','انقطع الرفع. حاول مرة أخرى.'):err.message);
+  }finally{
+   form.inert=backButton.disabled=false;
+   transfer.hidden=true;
+  }
  };
 }
 let qrStyle='blue';
@@ -452,7 +611,6 @@ function summary(o,q){
 function review(){
  reset();const o=order,i=o.items[selected],id=o.id;
  const line=(l,v)=>'<div class="line"><span>'+l+'</span><strong>'+v+'</strong></div>';
- const views={front:t('Front','الأمام'),back:t('Back','الخلف'),left:t('Left','اليسار'),right:t('Right','اليمين'),top:t('Top','الأعلى'),bottom:t('Bottom','الأسفل'),reset:t('Reset','إعادة')};
  const canApprove=!admin&&o.state==='pending';
  main.innerHTML=`${admin?'<div class="toolbar">'+button('back',back)+'</div>':''}
  <div class="head"><div><div class="eyebrow">${t('Order','الطلب')} #${esc(o.number)} · ${t('Revision','النسخة')} ${o.revision}</div><h1>${esc(o.name)}</h1></div>${pill(o)}</div>
@@ -462,7 +620,7 @@ function review(){
  <div class="split"><div>
  <div class="tabs">${o.items.map((x,j)=>`<button data-index="${j}" aria-pressed="${j===selected}">${j+1} · ${esc(x.name)}</button>`).join('')}</div>
  <div class="stage"><div class="viewport" role="status">${t('Loading design…','جارٍ تحميل التصميم…')}</div>
- <div class="views">${Object.entries(views).map(([k,v])=>`<button data-view="${k}">${v}</button>`).join('')}${i.photo?button('photo',t('Photo','الصورة')):''}</div></div>
+ <div class="views">${viewButtons()}${i.photo?button('photo',t('Photo','الصورة')):''}</div></div>
  <p class="note">${t('Drag to rotate. Pinch to zoom. Colours may vary on screen.','اسحب للتدوير وباعد بين إصبعين للتكبير. قد تختلف الألوان على الشاشة.')}</p>
  </div><aside><h2>${esc(i.name)}</h2><p class="note">${esc(i.notes)}</p>
  <div class="dims">${Object.entries(dimensions).map(([k,v])=>`<div><small>${v}</small><strong>${i[k]} ${mm}</strong></div>`).join('')}</div>

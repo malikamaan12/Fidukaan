@@ -88,3 +88,20 @@ dialog:has(#zoomQr[aria-pressed=true]){width:min(740px,96vw);padding:12px}
  .customerTools{gap:7px}
  .customerTools bdi{width:100%}
 }
+
+#startOrder{margin-top:18px;color:var(--wine);width:100%}
+#items .fileIssue:not(:empty){margin-top:12px}
+#items:has(>fieldset:only-child) [data-remove],.draftPreview [hidden],.draftActions [hidden]{display:none}
+.draftActions:has(button:not([hidden])){margin-top:16px}
+#items:has(>fieldset:only-child) .draftActions:has([data-preview][hidden]){margin:0}
+.draftPreview{border-top:var(--rule);margin-top:16px;padding-top:12px}
+.draftPreview .bar{margin-bottom:12px;gap:10px}
+.draftPreview .bar button{margin-inline-start:auto;font-size:14px}
+.draftPreview .viewport{height:clamp(240px,48vw,420px);text-align:center;padding:16px}
+.draftPreview .views{padding:8px 8px 12px}
+.draftPreview .views button{min-height:42px}
+.draftPreview .draftHint{display:block;margin-top:8px}
+.draftPreview .draftHint[hidden]{display:none}
+#transfer{border:var(--rule);border-radius:12px;padding:14px 18px;margin-top:16px}
+#transfer progress{display:block;width:100%;height:10px;margin-top:12px;accent-color:var(--wine)}
+#edit[inert] .bar button{opacity:.6}

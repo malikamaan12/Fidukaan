@@ -28,7 +28,33 @@ async function setup(autoLogin=true){
   }},all(){return {results:stmt.all()}}};
  }};
  const files=new Map();
+ const multipart=new Map();
  const BUCKET={
+  createMultipartUpload(key,options){
+   const uploadId=crypto.randomUUID();
+   multipart.set(uploadId,{key,options,parts:new Map()});
+   return {uploadId};
+  },
+  resumeMultipartUpload(key,id){
+   const state=multipart.get(id);
+   if(!state||state.key!==key)throw Error('Upload missing');
+   return {
+    uploadPart(n,bytes){
+     const etag=crypto.randomUUID();
+     state.parts.set(n,{etag,bytes});
+     return {etag};
+    },
+    complete(parts){
+     const body=Buffer.concat(parts.map(({partNumber,etag})=>{
+      const part=state.parts.get(partNumber);
+      assert.equal(part.etag,etag);
+      return part.bytes;
+     }));
+     files.set(key,{body,...state.options});multipart.delete(id);
+    },
+    abort(){multipart.delete(id)}
+   };
+  },
   put(name,body,metadata){files.set(name,{body,...metadata})},
   head(name){return files.has(name)},get(name){return files.get(name)}
  };
@@ -59,7 +85,7 @@ async function setup(autoLogin=true){
  const {file:model}=await admin('upload',new Uint8Array([103,108,84,70,2,0,0,0,12,0,0,0]));
  const item={model,photo:'',qty:2,width:85,depth:90,height:99,name:'Test',notes:'Finish',price:12550};
  const create=(settings={})=>admin('create',{number:'QA-1',customer,items:[item],...settings});
- return {request,ok,admin,create,customer,item,sqlite};
+ return {request,ok,admin,create,customer,item,sqlite,multipart};
 }
 
 test('Only staff can manage customers and orders. Guessed IDs and expired keys fail closed',async()=>{
@@ -310,4 +336,73 @@ test('an order with payments or customer decisions cannot silently be moved to a
   assert.equal((await ok('read',{},link)).name,'Demo');
  }
  assert.equal((await admin('list')).customers.length,1);
+});
+
+const MiB=1024*1024;
+function testModel(size){
+ const bytes=new Uint8Array(size);
+ bytes.set([103,108,84,70,2]);
+ new DataView(bytes.buffer).setUint32(8,size,true);
+ return bytes;
+}
+const partHeader=(ticket,part)=>({'X-Model-Upload':JSON.stringify({ticket,part})});
+
+test('large GLBs assemble in order and keep the same PIN and file protections',async()=>{
+ const {admin,request,ok,create,item,multipart}=await setup();
+ const model=testModel(23*MiB+12);
+ const {ticket,partSize}=await admin('beginModel',{size:model.length});
+ const tags=[];
+ for(let start=0;start<model.length;start+=partSize){
+  const part=tags.length+1;
+  model[start+14]=part;
+  const {etag}=await ok('upload',model.subarray(start,start+partSize),'',true,partHeader(ticket,part));
+  tags.push(etag);
+ }
+ assert.equal((await request('finishModel',{ticket,tags:tags.slice(1)},'',true)).status,400);
+ const {file}=await admin('finishModel',{ticket,tags});
+ assert.equal(multipart.size,0);
+ const {link}=await create({items:[{...item,model:file}]});
+ const result=await request('file',{file},link);
+ assert.equal(result.headers.get('content-type'),'model/gltf-binary');
+ assert.equal(Buffer.compare(new Uint8Array(await result.arrayBuffer()),model),0);
+ assert.equal((await request('file',{file})).status,403);
+ for(const action of ['beginModel','finishModel','abortModel']){
+  assert.equal((await request(action,{size:32*MiB,ticket,tags},link,true)).status,403);
+ }
+});
+
+test('model parts require staff, an intact ticket, matching lengths and a valid header',async()=>{
+ const {admin,request,multipart}=await setup();
+ const size=256*MiB;
+ const {ticket,partSize}=await admin('beginModel',{size});
+ assert.equal(partSize,8*MiB);
+ const part=testModel(partSize);
+ const send=(t,n,body=part,staff=true)=>request('upload',body,'',staff,partHeader(t,n));
+ assert.equal((await send(ticket,1,part,false)).status,403);
+ assert.equal((await send({...ticket,size:size-4},1)).status,403);
+ assert.equal((await send({...ticket,file:crypto.randomUUID()+'.glb'},1)).status,403);
+ assert.equal((await send({...ticket,expires:0},1)).status,400);
+ assert.equal((await send(ticket,1)).status,400);
+ assert.equal((await send(ticket,0)).status,400);
+ assert.equal((await send(ticket,33)).status,400);
+ assert.equal((await send(ticket,2,part.subarray(0,24))).status,400);
+ new DataView(part.buffer).setUint32(8,size,true);
+ assert.equal((await send(ticket,1)).status,200);
+ assert.equal((await send(ticket,32)).status,200);
+ await admin('abortModel',{ticket});
+ assert.equal(multipart.size,0);
+ for(const invalid of [size+4,0,-1,'123',12.5]){
+  assert.equal((await request('beginModel',{size:invalid},'',true)).status,400);
+ }
+});
+
+test('photos retain their 20 MB limit and oversized single requests are rejected',async()=>{
+ const {request}=await setup();
+ const pic=new Uint8Array(20*MiB+1);
+ pic.set([255,216]);
+ const send=bytes=>request('upload',bytes,'',true,{'Content-Type':'image/jpeg'});
+ assert.equal((await send(pic)).status,413);
+ assert.equal((await send(pic.subarray(0,20*MiB))).status,200);
+ assert.equal((await request('upload',testModel(33*MiB),'',true)).status,413);
+ assert.equal((await request('upload',testModel(21*MiB),'',true)).status,200);
 });
