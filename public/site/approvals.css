@@ -61,3 +61,30 @@ dialog:has(#zoomQr[aria-pressed=true]){width:min(740px,96vw);padding:12px}
 #zoomQr[aria-pressed=true] #qr{width:min(100%,68dvh,670px)}
 #modal:has(.qrInfo) .error:empty{margin:0}
 @media(max-width:380px){.designs button{font-size:12px}.designs button:before{margin-inline-end:4px;width:9px;height:9px}}
+
+/* Customer selection stays independent of the order items and file inputs. */
+.clientPicker [hidden]{display:none!important}
+.customerModes{display:flex;gap:6px;padding:4px;border-radius:32px;background:#efeee9;margin-bottom:16px}
+.customerModes button{flex:1;min-height:44px;padding:9px;border:0;font-size:15px}
+.customerModes button:disabled{cursor:default}
+.pickRow{align-items:flex-end;margin-top:10px}
+.pickRow label{flex:1 1 220px;min-width:0}
+.pickRow select{width:100%;text-overflow:ellipsis}
+#suggestions{display:grid;gap:8px;min-width:0}
+#suggestions button{text-align:start;background:white;border-radius:10px}
+.separate{display:flex;align-items:center;gap:10px;min-height:44px}
+.separate input{margin:0;width:19px;height:19px;flex:none;accent-color:var(--wine)}
+.customerNote{font-size:14px;color:#504a48}
+.customerTools{margin:-6px 0 22px}
+.customerTools bdi:empty{display:none}
+.customerTools bdi,#customers bdi{overflow-wrap:anywhere}
+#customers .line{gap:10px}
+#customers button,.customerTools button{font-size:14px}
+@media(max-width:580px){
+ .clientPicker .fields{grid-template-columns:1fr}
+ .customerModes button{font-size:14px;padding-inline:6px}
+ .clientPicker input,.clientPicker select{font-size:16px}
+ #customers .row{gap:7px}
+ .customerTools{gap:7px}
+ .customerTools bdi{width:100%}
+}

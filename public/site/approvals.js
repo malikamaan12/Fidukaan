@@ -9,7 +9,7 @@ const itemsOnly=t('Items only','القطع فقط'),withQuote=t('Items with opti
 const money=n=>n==null?'—':new Intl.NumberFormat(ar?'ar-QA':'en-QA',{style:'currency',currency:'QAR'}).format(n/100);
 const date=n=>new Intl.DateTimeFormat(ar?'ar-QA':'en-GB',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Qatar'}).format(n);
 const status={pending:t('Awaiting approval','بانتظار الاعتماد'),approved:t('Approved','معتمد'),changes:t('Changes requested','تعديلات مطلوبة')};
-const eventNames={create:t('Order created','تم إنشاء الطلب'),revise:t('New design','تصميم جديد'),payment:t('Payment updated','تم تحديث الدفع'),approve:status.approved,changes:status.changes};
+const eventNames={reassign:t('Customer changed','تم تغيير العميل'),create:t('Order created','تم إنشاء الطلب'),revise:t('New design','تصميم جديد'),payment:t('Payment updated','تم تحديث الدفع'),approve:status.approved,changes:status.changes};
 const dimensions={width:t('Width','العرض'),height:t('Height','الارتفاع'),depth:t('Depth','العمق')};
 const mm=t('mm','مم'),cancel=t('Cancel','إلغاء'),back=t('All orders','كل الطلبات'),save=t('Save','حفظ');
 let seen=new Set(),data,order,viewer,photoUrl,selected=0,epoch=0,timer;
@@ -61,44 +61,159 @@ async function load(id){
  else order=await api('read');
  seen.clear();selected=0;review();
 }
+const editCustomerText=t('Edit customer','تعديل العميل');
+const customerName=t('Customer name','اسم العميل'),customerContact=t('Phone or email · optional','الهاتف أو البريد الإلكتروني · اختياري');
+const newCustomerText=t('New customer','عميل جديد');
+const customerById=id=>data.customers.find(c=>c.id===id);
+const profile=c=>({name:c.name,contact:c.contact});
+const searchText=value=>String(value||'').trim().toLowerCase().replace(/[٠-٩۰-۹]/g,c=>String(c.charCodeAt(0)&15));
+const digits=value=>searchText(value).replace(/[^0-9]/g,'');
+function matchesCustomer(c,term){
+ const phone=digits(term);
+ return searchText(c.name+' '+c.contact).includes(term)||
+  (phone.length>=3&&!/[a-z@]/i.test(term)&&(whatsappNumber(c.contact)||digits(c.contact)).includes(phone));
+}
+function customerLabel(c){
+ return c.name+(c.contact?' · '+c.contact:'');
+}
+function editCustomer(c,after){
+ const count=data.orders.filter(o=>o.customer===c.id).length;
+ ask(editCustomerText,
+  field(customerName,'name',c.name,'required maxlength="100" dir="auto"')+
+  field(customerContact,'contact',c.contact,'maxlength="150" dir="auto"')+
+  (count?`<p class="customerNote">${t('This corrects the same customer on all linked orders','سيتم تصحيح بيانات العميل نفسه في كل طلباته')} (${count}). ${t('Existing links and PINs stay active. To use a different person, choose Change customer on that order.','تبقى الروابط والرموز الحالية فعّالة. لاختيار شخص آخر استخدم تغيير العميل في الطلب.')}</p>`:''),
+  save,async f=>{
+   const details={name:String(f.get('name')).trim(),contact:String(f.get('contact')).trim()};
+   if(!details.name)throw Error(t('Enter the customer’s name.','أدخل اسم العميل.'));
+   if(c.name===details.name&&c.contact===details.contact)return;
+   await api('updateCustomer',{id:c.id,previous:profile(c),...details});
+   Object.assign(c,details);
+   data.orders.filter(o=>o.customer===c.id).forEach(o=>o.name=c.name);
+   await after(c);
+   message(t('Customer updated.','تم تحديث بيانات العميل.'));
+  });
+}
+
+function customerPicker(){
+ return `<fieldset class="clientPicker">
+ <legend>${t('Customer','العميل')}</legend>
+ <div class="customerModes" role="group" aria-label="${t('Customer type','نوع العميل')}">
+ ${button('clientNew',newCustomerText)}${button('clientSaved',t('Existing customer','عميل مسجّل'))}</div>
+ <div id="newFields" class="fields">
+ ${field(customerName,'clientName','','required maxlength="100" dir="auto" autocomplete="off"')}
+ ${field(customerContact,'clientContact','','maxlength="150" dir="auto" autocomplete="off"')}
+ <div class="wide" id="suggestions" aria-live="polite" hidden></div></div>
+ <div id="savedFields" hidden>
+ <label>${t('Find a customer','البحث عن عميل')}<input type="search" id="findCustomer" placeholder="${t('Name, phone or email','الاسم أو الهاتف أو البريد')}" autocomplete="off"></label>
+ <div class="row pickRow"><label>${t('Select customer','اختر العميل')}<select required name="customer" id="customerSelect"></select></label>
+ ${button('editSelected',editCustomerText)}</div></div></fieldset>`;
+}
+
+// Switch recipients without rebuilding the item fields or losing selected uploads.
+function bindCustomerPicker({selectedId='',exclude='',prefill={}}={}){
+ const newFields=$('#newFields'),savedFields=$('#savedFields'),select=$('#customerSelect');
+ const name=newFields.querySelector('[name=clientName]'),contact=newFields.querySelector('[name=clientContact]');
+ const search=$('#findCustomer'),suggestions=$('#suggestions'),editButton=$('#editSelected');
+ const customers=data.customers.filter(c=>c.id!==exclude);
+ const find=id=>customers.find(c=>c.id===id);
+ name.value=prefill.name||'';contact.value=prefill.contact||prefill.email||'';
+ function showOptions(id=''){
+  const options=customers.filter(c=>matchesCustomer(c,searchText(search.value)));
+  select.replaceChildren(new Option(options.length?t('Choose a customer','اختر عميلًا'):t('No matching customers','لا توجد نتائج'),''));
+  for(const c of options)select.add(new Option(customerLabel(c),c.id));
+  select.value=id;
+  editButton.hidden=!!exclude||!find(select.value);
+ }
+ function choose(saved,id=''){
+  newFields.hidden=saved;savedFields.hidden=!saved;
+  for(const group of [newFields,savedFields]){
+   for(const input of group.querySelectorAll('input,select'))input.disabled=group.hidden;
+  }
+  $('#clientNew').setAttribute('aria-pressed',String(!saved));
+  $('#clientSaved').setAttribute('aria-pressed',String(saved));
+  if(saved){search.value='';showOptions(id)}
+ }
+ function suggest(){
+  const q=searchText(name.value),address=searchText(contact.value),phone=whatsappNumber(address);
+  const same=c=>address&&(searchText(c.contact)===address||phone&&phone===whatsappNumber(c.contact));
+  const exact=customers.filter(same);
+  const hits=exact.length?exact:customers.filter(c=>q.length>=2&&searchText(c.name).includes(q));
+  suggestions.hidden=!hits.length;
+  suggestions.innerHTML=hits.length?`<small>${exact.length?t('This contact is already saved. Select the right customer below.','بيانات التواصل مسجلة مسبقًا. اختر العميل الصحيح أدناه.'):t('Similar names on file','أسماء مشابهة مسجلة')}</small>
+   ${hits.slice(0,4).map(c=>`<button type="button" data-pick="${esc(c.id)}"><bdi>${esc(customerLabel(c))}</bdi></button>`).join('')}
+   ${exact.length?`<label class="separate"><input type="checkbox" required> ${t('Create a separate customer with this contact','إنشاء عميل مستقل ببيانات التواصل نفسها')}</label>`:''}`:'';
+ }
+ suggestions.onclick=e=>{
+  const pick=e.target.closest('[data-pick]');
+  if(pick){choose(true,pick.dataset.pick);select.focus()}
+ };
+ name.oninput=()=>{name.setCustomValidity('');suggest()};
+ contact.oninput=suggest;
+ $('#clientNew').onclick=()=>{choose(false);name.focus()};
+ $('#clientSaved').disabled=!customers.length;
+ $('#clientSaved').onclick=()=>{choose(true,select.value);search.focus()};
+ search.oninput=()=>showOptions();
+ select.onchange=()=>{editButton.hidden=!!exclude||!find(select.value)};
+ editButton.onclick=()=>editCustomer(find(select.value),c=>choose(true,c.id));
+ suggest();choose(!!find(selectedId),selectedId);
+ return ()=>{
+  if(!newFields.hidden){
+   if(!name.value.trim()){
+    name.setCustomValidity(t('Enter the customer’s name.','أدخل اسم العميل.'));name.reportValidity();throw Error(errors.invalid);
+   }
+   return {newCustomer:{name:name.value.trim(),contact:contact.value.trim()}};
+  }
+  const selected=find(select.value);
+  if(!selected)throw Error(errors.invalid);
+  return {customer:selected.id,customerSnapshot:profile(selected)};
+ };
+}
+
 function dashboard(){
  reset();
  main.innerHTML=`<p class="toolbar"><a class="muted" href="${teamUrl}">${t('Team dashboard','لوحة الفريق')}</a> / ${t('Orders','الطلبات')}</p><div class="head"><h1>${$('#label').textContent}</h1><div class="row">${button('newCustomer',t('New customer','عميل جديد'))}${button('newOrder',t('New order','طلب جديد'),true)}</div></div>
- <div class="row orderSearch"><input type="search" id="search" aria-label="${t('Search','بحث')}" placeholder="${t('Customer name or order number','اسم العميل أو رقم الطلب')}">
+ <div class="row orderSearch"><input type="search" id="search" aria-label="${t('Search','بحث')}" placeholder="${t('Name, phone, email or order number','الاسم أو الهاتف أو البريد أو رقم الطلب')}">
  <select id="orderState" aria-label="${t('Approval status','حالة الاعتماد')}"><option value="">${t('All statuses','كل الحالات')}</option>${Object.keys(status).map(k=>'<option value="'+k+'">'+status[k]+'</option>').join('')}</select></div>
  <div class="list" id="orders"></div><h2>${t('Customers','العملاء')}</h2><div id="customers"></div>`;
  function filter(){
- const q=$('#search').value.trim().toLowerCase();
- $('#orders').innerHTML=data.orders.filter(o=>(!$('#orderState').value||o.state===$('#orderState').value)&&(o.name+' #'+o.number).toLowerCase().includes(q)).map(o=>`<button class="entry" data-order="${o.id}"><strong>#${esc(o.number)}</strong><span>${esc(o.name)}</span>${pill(o)}<span>${o.total==null?t('Not priced','بدون سعر'):money(o.paid)+' / '+money(o.total)}<br><small>${o.quotation?withQuote:itemsOnly}</small></span><small>${date(o.updated)}</small></button>`).join('')||t('No orders found.','لا توجد طلبات.');
- $('#customers').innerHTML=data.customers.filter(c=>c.name.toLowerCase().includes(q)).map(c=>`<div class="line"><div><strong>${esc(c.name)}</strong><p>${esc(c.contact)}</p></div><button data-customer="${c.id}">${t('New order','طلب جديد')}</button></div>`).join('');
+ const q=searchText($('#search').value);
+ const matched=data.customers.filter(c=>matchesCustomer(c,q));
+ const ids=new Set(matched.map(c=>c.id));
+ $('#orders').innerHTML=data.orders.filter(o=>(!$('#orderState').value||o.state===$('#orderState').value)&&(ids.has(o.customer)||searchText(o.name+' #'+o.number).includes(q))).map(o=>`<button class="entry" data-order="${o.id}"><strong>#${esc(o.number)}</strong><span>${esc(o.name)}</span>${pill(o)}<span>${o.total==null?t('Not priced','بدون سعر'):money(o.paid)+' / '+money(o.total)}<br><small>${o.quotation?withQuote:itemsOnly}</small></span><small>${date(o.updated)}</small></button>`).join('')||t('No orders found.','لا توجد طلبات.');
+ $('#customers').innerHTML=matched.map(c=>`<div class="line"><div><strong><bdi>${esc(c.name)}</bdi></strong><p><bdi>${esc(c.contact)}</bdi></p></div>
+ <div class="row"><button type="button" data-edit-customer="${c.id}">${editCustomerText}</button>
+ <button type="button" data-customer="${c.id}">${t('New order','طلب جديد')}</button></div></div>`).join('')||t('No customers found.','لم يتم العثور على عملاء.');
  }
  $('#search').oninput=filter;$('#orderState').onchange=filter;filter();
  $('#orders').onclick=e=>{const id=e.target.closest('[data-order]')?.dataset.order;if(id)load(id).catch(e=>message(e.message))};
- $('#customers').onclick=e=>{if(e.target.dataset.customer)edit(null,e.target.dataset.customer)};
+ $('#customers').onclick=e=>{
+  const {customer,editCustomer:id}=e.target.dataset;
+  if(id)editCustomer(customerById(id),filter);
+  else if(customer)edit(null,customer);
+ };
  $('#newCustomer').onclick=()=>newCustomer();
- $('#newOrder').onclick=()=>data.customers.length?edit():newCustomer({},true);
+ $('#newOrder').onclick=()=>edit();
 }
-function newCustomer(prefill={},startOrder=false){
+function newCustomer(){
  ask(t('New customer','عميل جديد'),
-  field(t('Customer name','اسم العميل'),'name',prefill.name)+
-  field(t('Phone or email · optional','الهاتف أو البريد الإلكتروني · اختياري'),'contact',prefill.email,'maxlength="150"'),
-  startOrder?t('Save and start order','حفظ وإنشاء طلب'):save,async f=>{
-   const {id}=await api('customer',Object.fromEntries(f));
-   await load();if(startOrder)edit(null,id);
+  field(customerName,'name','','required maxlength="100" dir="auto"')+
+  field(customerContact,'contact','','maxlength="150" dir="auto"'),
+  save,async f=>{
+   await api('customer',Object.fromEntries(f));
+   await load();message(t('Customer added.','تمت إضافة العميل.'));
   });
 }
 async function fromEnquiry(id){
  const res=await fetch('/api/admin?id='+encodeURIComponent(id),{cache:'no-store'});
  if(!res.ok)return message(t('Unable to load the enquiry.','تعذر تحميل الاستفسار.'));
  const {enquiry}=await res.json();
- const match=data.customers.find(c=>c.contact&&c.contact.toLowerCase()===enquiry.email?.trim().toLowerCase());
- if(match)edit(null,match.id);
- else newCustomer(enquiry,true);
+ const matches=data.customers.filter(c=>c.contact&&searchText(c.contact)===searchText(enquiry.email));
+ edit(null,matches.length===1?matches[0].id:'',enquiry);
 }
-function edit(o,customer){
+function edit(o,customer,prefill){
  reset();
  main.innerHTML=`<div class="editor"><div class="head"><h2>${o?t('Revise order','تعديل الطلب')+' #'+esc(o.number):t('New order','طلب جديد')}</h2>${button('back',cancel)}</div><form id="edit">
- ${o?'<p>'+t('Saving a revision requires new approval.','يتطلب التعديل اعتمادًا جديدًا.')+'</p>':`<div class="fields"><label>${t('Customer','العميل')}<select name="customer">${data.customers.map(c=>`<option value="${c.id}" ${c.id===customer?'selected':''}>${esc(c.name)} · ${esc(c.contact)}</option>`).join('')}</select></label>${field(t('Order number','رقم الطلب'),'number','','required maxlength="50"')}</div>`}
+ ${o?'<p>'+t('Saving a revision requires new approval.','يتطلب التعديل اعتمادًا جديدًا.')+'</p>':`${customerPicker()}${field(t('Order number','رقم الطلب'),'number','','required maxlength="50" dir="auto"')}`}
  <fieldset class="visibility"><legend>${t('What can this customer see?','ماذا يظهر للعميل؟')}</legend>
  <label><input type="radio" name="mode" value="items" ${!o?.quotation?'checked':''}> ${itemsOnly}</label>
  <p>${t('Prices are optional and stay private. Customers see the designs, quantities and dimensions.','إدخال الأسعار اختياري وتبقى خاصة. يرى العميل التصاميم والكميات والأبعاد.')}</p>
@@ -107,6 +222,7 @@ function edit(o,customer){
  </fieldset>
  <div id="items"></div><div class="bar">${button('add',t('+ Add item','+ إضافة قطعة'))}<button class="primary">${o?t('Save revision','حفظ التعديل'):t('Create order','إنشاء الطلب')}</button></div></form></div>`;
  $('#back').onclick=()=>o?review():dashboard();
+ const recipient=o?null:bindCustomerPicker({selectedId:customer,prefill});
  const includeQuote=()=>$('#edit').elements.mode.value==='quotation';
  function syncPrices(){
   for(const input of document.querySelectorAll('[name="price"]'))input.required=includeQuote()||o?.paid>0;
@@ -130,6 +246,7 @@ function edit(o,customer){
  $('#edit').onsubmit=async e=>{
  e.preventDefault();const form=e.currentTarget,btn=form.querySelector('.primary');btn.disabled=true;
  try{
+ const target=recipient?recipient():{};
  const items=[];
  for(const el of [...$('#items').children]){
  const val=k=>el.elements.namedItem(k).value;
@@ -147,7 +264,7 @@ function edit(o,customer){
  }
  items.push(item);
  }
- const result=await api(o?'revise':'create',{items,quotation:includeQuote(),id:o?.id,version:o?.version,customer:form.elements.customer?.value,number:form.elements.number?.value});
+ const result=await api(o?'revise':'create',{items,quotation:includeQuote(),id:o?.id,version:o?.version,...target,number:form.elements.number?.value});
  await load(result.id);if(result.pin)share(result.link,result.pin);
  }catch(err){message(err.message)}finally{btn.disabled=false}
  };
@@ -339,6 +456,9 @@ function review(){
  const canApprove=!admin&&o.state==='pending';
  main.innerHTML=`${admin?'<div class="toolbar">'+button('back',back)+'</div>':''}
  <div class="head"><div><div class="eyebrow">${t('Order','الطلب')} #${esc(o.number)} · ${t('Revision','النسخة')} ${o.revision}</div><h1>${esc(o.name)}</h1></div>${pill(o)}</div>
+ ${admin?`<div class="row customerTools"><bdi>${esc(customerById(o.customer)?.contact)}</bdi>
+ ${button('editCustomer',editCustomerText)}
+ ${o.canReassign?button('changeCustomer',t('Change customer','تغيير العميل')):''}</div>`:''}
  <div class="split"><div>
  <div class="tabs">${o.items.map((x,j)=>`<button data-index="${j}" aria-pressed="${j===selected}">${j+1} · ${esc(x.name)}</button>`).join('')}</div>
  <div class="stage"><div class="viewport" role="status">${t('Loading design…','جارٍ تحميل التصميم…')}</div>
@@ -355,6 +475,16 @@ function review(){
  $('#refresh').onclick=()=>load(id).catch(e=>message(e.message));
  const update=async(action,body={})=>{const result=await api(action,{id,revision:o.revision,version:o.version,...body});await load(id);if(result.pin)share(result.link,result.pin)};
  if(admin){
+ $('#editCustomer').onclick=()=>editCustomer(customerById(o.customer),()=>load(id));
+ if($('#changeCustomer'))$('#changeCustomer').onclick=()=>{
+  let recipient;
+  ask(t('Change customer','تغيير العميل'),`<p><bdi>#${esc(o.number)}</bdi> · <bdi>${esc(o.name)}</bdi></p>
+   ${customerPicker()}
+   <label class="separate"><input type="checkbox" required>
+   ${t('Move only this order. The current link, QR code and PIN will stop working.','نقل هذا الطلب وحده. سيتوقف الرابط ورمز QR ورمز الدخول الحالي عن العمل.')}</label>`,
+   t('Change and issue new link','تغيير وإصدار رابط جديد'),()=>update('reassign',{confirm:true,...recipient()}));
+  recipient=bindCustomerPicker({exclude:o.customer});
+ };
  $('#back').onclick=()=>{
   params.delete('order');history.replaceState(null,'',location.pathname+(params.size?'?'+params:''));
   dashboard();

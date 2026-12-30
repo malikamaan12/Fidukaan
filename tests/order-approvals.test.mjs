@@ -16,7 +16,11 @@ async function setup(autoLogin=true){
  const sqlite=new DatabaseSync(':memory:');
  sqlite.exec(migration);sqlite.exec(pinMigration);
  const sessions=new Map();
- const DB={prepare(sql){
+ const DB={batch(queries){
+  sqlite.exec('BEGIN');
+  try{const result=queries.map(q=>q.run());sqlite.exec('COMMIT');return result}
+  catch(e){sqlite.exec('ROLLBACK');throw e}
+ },prepare(sql){
   const stmt=sqlite.prepare(sql);
   return {bind(...args){return {
    first(){return stmt.get(...args)},
@@ -224,4 +228,86 @@ test('WhatsApp drafts preserve the private fragment and keep PIN and link separa
   assert.throws(()=>whatsappDraft('55551234','link','012345',ar));
   assert.throws(()=>whatsappDraft('55551234','pin',url,ar));
  }
+});
+
+test('inline customer creation is atomic and never defaults to an existing customer',async()=>{
+ const {item,request,admin,ok}=await setup();
+ const base={number:'SAMPLE',items:[item]};
+ for(const input of [{},{newCustomer:{name:'   ',contact:''}},{newCustomer:{name:'Example',contact:''},customer:'other'}]){
+  assert.equal((await request('create',{...base,...input},'',true)).status,400);
+ }
+ const fresh={name:'  نور  ',contact:'  +974 5555 1234  '};
+ const {id,link}=await admin('create',{...base,newCustomer:fresh});
+ const list=await admin('list');
+ assert.equal(list.customers.length,2);
+ const saved=list.customers.find(c=>c.name==='نور');
+ assert.equal(saved.contact,'+974 5555 1234');
+ assert.equal(list.orders[0].customer,saved.id);
+ assert.equal((await admin('read',{id})).customer,saved.id);
+ const publicView=await ok('read',{},link);
+ assert.equal(publicView.name,'نور');
+ assert.doesNotMatch(JSON.stringify(publicView),/5555|contact|canReassign/);
+ assert.equal((await request('create',{...base,number:'sample',newCustomer:fresh},'',true)).status,409);
+ assert.equal((await admin('list')).customers.length,2);
+});
+test('customer corrections update linked names, preserve approvals and reject stale drafts and non-staff edits',async()=>{
+ const {admin,ok,request,create,customer,item}=await setup();
+ const a=await create({quotation:true}),b=await create({number:'QA-2'});
+ const saved={name:'Demo',contact:'private@example.com'};
+ await ok('approve',{version:1,revision:1,confirm:true},a.link);
+ await admin('payment',{id:a.id,version:2,paid:100});
+ const edit={id:customer,previous:saved,name:'Updated name',contact:'55551234'};
+ for(const action of ['updateCustomer','reassign']){
+  assert.equal((await request(action,edit,a.link,true)).status,403);
+  assert.equal((await request(action,edit)).status,403);
+ }
+ assert.equal((await request('updateCustomer',{...edit,name:''},'',true)).status,400);
+ await admin('updateCustomer',edit);
+ assert.equal((await request('updateCustomer',edit,'',true)).status,409);
+ const list=await admin('list');
+ assert.equal(list.customers.length,1);
+ assert.ok(list.orders.every(order=>order.name===edit.name));
+ for(const {link,pin,id} of [a,b]){
+  const view=await ok('read',{},link);
+  assert.equal(view.name,edit.name);
+  assert.doesNotMatch(JSON.stringify(view),/55551234|contact|example.com/);
+  const issued=await admin('access',{id,version:view.version});
+  assert.equal(issued.link,link);assert.equal(issued.pin,pin);
+  assert.equal(view.revision,1);
+ }
+ const row=await admin('read',{id:a.id});
+ assert.equal(row.state,'approved');assert.equal(row.paid,100);assert.equal(row.quotation,true);
+ assert.equal((await request('access',{id:b.id,version:1},'',true)).status,409);
+ assert.equal((await request('create',{number:'STALE',items:[item],customer,customerSnapshot:saved},'',true)).status,409);
+});
+test('a confirmed reassignment changes one order and retires the old private access',async()=>{
+ const {admin,request,ok,create,customer}=await setup();
+ const a=await create(),b=await create({number:'B'});
+ const update={id:a.id,version:1,newCustomer:{name:'New recipient',contact:'private phone'}};
+ assert.equal((await request('reassign',update,'',true)).status,400);
+ const next=await admin('reassign',{...update,confirm:true});
+ assert.notEqual(next.link,a.link);
+ assert.equal((await request('read',{},a.link)).status,404);
+ const read=await ok('read',{},next.link);
+ assert.equal(read.name,'New recipient');assert.equal(read.state,'pending');
+ assert.doesNotMatch(JSON.stringify(read),/Demo|private phone|reassign/);
+ assert.equal((await ok('read',{},b.link)).name,'Demo');
+ assert.equal((await request('reassign',{...update,confirm:true},'',true)).status,409);
+ assert.equal((await admin('list')).customers.length,2);
+ const back=await admin('reassign',{id:a.id,version:2,customer,confirm:true});
+ assert.equal((await ok('read',{},back.link)).name,'Demo');
+ assert.equal((await request('read',{},next.link)).status,404);
+});
+test('an order with payments or customer decisions cannot silently be moved to another person',async()=>{
+ const {admin,request,ok,create}=await setup();
+ for(const action of ['approve','changes','payment']){
+  const {link,id}=await create({number:action});
+  if(action==='payment')await admin(action,{id,version:1,paid:10});
+  else await ok(action,{version:1,revision:1,confirm:true,note:'Please revise.'},link);
+  const row=await admin('read',{id});
+  assert.equal(row.canReassign,false);
+  assert.equal((await request('reassign',{id,version:row.version,confirm:true,newCustomer:{name:'Other',contact:''}},'',true)).status,400);
+  assert.equal((await ok('read',{},link)).name,'Demo');
+ }
+ assert.equal((await admin('list')).customers.length,1);
 });

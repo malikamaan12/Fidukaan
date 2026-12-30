@@ -25,13 +25,16 @@ function customerView(row:Row,p:Proof){
   quotation:p.quotation===true&&priced(p),
   items:p.items.map(({name,notes,qty,width,height,depth,model,photo})=>
     ({name,notes,qty,width,height,depth,model,photo})),
-  history:p.history.filter(h=>h.event!=='payment')
+  history:p.history.filter(h=>h.event!=='payment'&&h.event!=='reassign')
  };
 }
 
+function canReassign(p:Proof){
+ return p.state==='pending'&&p.paid===0&&!p.history.some(h=>['payment','approve','changes'].includes(h.event));
+}
 function view(r:Row){
  const p:Proof=JSON.parse(r.body);
- return {id:r.id,number:r.number,customer:r.customer,name:r.name,version:r.version,expires:r.expires,updated:r.updated,...p,total:priced(p)?total(p):null};
+ return {id:r.id,number:r.number,canReassign:canReassign(p),customer:r.customer,name:r.name,version:r.version,expires:r.expires,updated:r.updated,...p,total:priced(p)?total(p):null};
 }
 const query='SELECT o.id,o.token,o.link_nonce,o.pin_nonce,o.number,o.customer,o.version,o.expires,o.body,o.updated,c.name FROM approval_orders o JOIN approval_customers c ON c.id=o.customer';
 export async function approvalRequest(req:Request,env:{DB:D1Database,BUCKET:R2Bucket},admin:()=>Promise<boolean>){
@@ -63,8 +66,8 @@ export async function approvalRequest(req:Request,env:{DB:D1Database,BUCKET:R2Bu
  if(action==='list'){
   const customers=(await db.prepare('SELECT * FROM approval_customers ORDER BY created DESC').all()).results;
   const orders=(await db.prepare(query+' ORDER BY o.updated DESC').all<Row>()).results.map(r=>{
-   const {id,number,name,paid,total,state,updated,quotation}=view(r);
-   return {id,number,name,paid,total,state,updated,quotation};
+   const {id,customer,number,name,paid,total,state,updated,quotation}=view(r);
+   return {id,customer,number,name,paid,total,state,updated,quotation};
   });
   return send({customers,orders});
  }
@@ -72,6 +75,17 @@ export async function approvalRequest(req:Request,env:{DB:D1Database,BUCKET:R2Bu
   const id=uuid();
   await db.prepare('INSERT INTO approval_customers VALUES (?,?,?,?)').bind(id,field(d.name),field(d.contact,150,true),now).run();
   return send({id});
+ }
+ if(action==='updateCustomer'){
+  const id=field(d.id),name=field(d.name),contact=field(d.contact,150,true);
+  const before=[id,field(d.previous?.name),field(d.previous?.contact,150,true)];
+  // Do not let a stale tab overwrite another editor or share with a stale contact.
+  const [,saved]=await db.batch([
+   db.prepare('UPDATE approval_orders SET version=version+1 WHERE customer=? AND EXISTS (SELECT 1 FROM approval_customers WHERE id=? AND name=? AND contact=?)').bind(id,...before),
+   db.prepare('UPDATE approval_customers SET name=?,contact=? WHERE id=? AND name=? AND contact=?').bind(name,contact,...before)
+  ]);
+  if(!saved.meta.changes)return fail('stale',409);
+  return send({id,name,contact});
  }
  const digest=key?await hash(key):'';
  const row=action==='create'?null:await db.prepare(query+(staff?' WHERE o.id=?':' WHERE o.token=? AND o.expires>?')).bind(...(staff?[field(d.id)]:[digest,now])).first<Row>();
@@ -139,6 +153,8 @@ export async function approvalRequest(req:Request,env:{DB:D1Database,BUCKET:R2Bu
   if(action==='approve'&&d.confirm!==true)return fail('invalid');
   if(action==='changes')note=field(d.note,1000);
   p.state=action==='approve'?'approved':'changes';
+ }else if(action==='reassign'){
+  if(!row||d.confirm!==true||!canReassign(p))return fail('invalid');
  }else if(action==='visibility'){
   if(typeof d.quotation!=='boolean'||(d.quotation&&!priced(p)))return fail('amount');
   p.quotation=d.quotation;
@@ -148,7 +164,7 @@ export async function approvalRequest(req:Request,env:{DB:D1Database,BUCKET:R2Bu
   if(amount===p.paid)return fail('amount');
   p.paid=amount;note=(amount/100).toFixed(2)+' QAR';
  }else if(!['share','revoke'].includes(action))return fail('invalid');
- const issue=action==='share'||action==='create';
+ const issue=action==='share'||action==='create'||action==='reassign';
  const nonce=issue?uuid():null;
  const secret=nonce?await approvalKey(db):null;
  if(nonce&&secret)link=await linkFor(secret,nonce);
@@ -156,11 +172,34 @@ export async function approvalRequest(req:Request,env:{DB:D1Database,BUCKET:R2Bu
  const pinNonce=issue?uuid():null;
  if(!['share','revoke','visibility'].includes(action))p.history.push({event:action,date:now,revision:p.revision,note});
  const expires=link?now+30*86400000:action==='revoke'?0:row?.expires||0;
- if(!row){
-  const number=field(d.number,50);
-  if(!await db.prepare('SELECT id FROM approval_customers WHERE id=?').bind(field(d.customer)).first())return fail('missing',404);
-  const result=await db.prepare('INSERT OR IGNORE INTO approval_orders(id,number,customer,token,expires,version,body,updated,link_nonce,pin_nonce) VALUES (?,?,?,?,?,1,?,?,?,?)').bind(id,number,d.customer,token,expires,JSON.stringify(p),now,nonce,pinNonce).run();
-  if(!result.meta.changes)return fail('duplicate',409);
+ if(!row||action==='reassign'){
+  if(d.newCustomer&&d.customer!=null)return fail('invalid');
+  const customer=d.newCustomer?uuid():field(d.customer);
+  if(customer===row?.customer)return fail('invalid');
+  const statements:D1PreparedStatement[]=[];
+  if(d.newCustomer){
+   const name=field(d.newCustomer.name),contact=field(d.newCustomer.contact,150,true);
+   // Only create an inline customer when the associated order can also be saved.
+   const guard=row?'EXISTS (SELECT 1 FROM approval_orders WHERE id=? AND version=?)':
+    'NOT EXISTS (SELECT 1 FROM approval_orders WHERE number=?)';
+   statements.push(db.prepare('INSERT INTO approval_customers(id,name,contact,created) SELECT ?,?,?,? WHERE '+guard)
+    .bind(customer,name,contact,now,...(row?[id,row.version]:[field(d.number,50)])));
+  }
+  const match=d.customerSnapshot&&!d.newCustomer;
+  const condition='SELECT id FROM approval_customers WHERE id=?'+(match?' AND name=? AND contact=?':'');
+  const values=match?[customer,field(d.customerSnapshot.name),field(d.customerSnapshot.contact,150,true)]:[customer];
+  if(!row){
+   statements.push(db.prepare('INSERT OR IGNORE INTO approval_orders(id,number,customer,token,expires,version,body,updated,link_nonce,pin_nonce) SELECT ?,?,?,?,?,1,?,?,?,? WHERE EXISTS ('+condition+')')
+    .bind(id,field(d.number,50),customer,token,expires,JSON.stringify(p),now,nonce,pinNonce,...values));
+  }else{
+   statements.push(db.prepare('UPDATE approval_orders SET customer=?,body=?,updated=?,version=version+1,expires=?,token=?,link_nonce=?,pin_nonce=?,attempts=0,reset_at=0 WHERE id=? AND version=? AND EXISTS ('+condition+')')
+    .bind(customer,JSON.stringify(p),now,expires,token,nonce,pinNonce,id,row.version,...values));
+  }
+  const results=await db.batch(statements);
+  if(!results[results.length-1].meta.changes){
+   if(!row&&await db.prepare('SELECT 1 FROM approval_orders WHERE number=?').bind(field(d.number,50)).first())return fail('duplicate',409);
+   return fail('stale',409);
+  }
  }else{
   const result=await db.prepare('UPDATE approval_orders SET body=?,updated=?,version=version+1,expires=?'+(link||!expires?',token=?,link_nonce=?,pin_nonce=?,attempts=0,reset_at=0':'')+' WHERE id=? AND version=?').bind(JSON.stringify(p),now,expires,...(link||!expires?[token,nonce,pinNonce]:[]),id,row.version).run();
   if(!result.meta.changes)return fail('stale',409);
