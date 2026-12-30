@@ -35,7 +35,12 @@ function json(data:unknown, status = 200) {
 
 export async function teamRequest(request:Request, db:Store, owner:string|undefined, identity:Identity) {
   const url = new URL(request.url);
-  const denied = () => json({error:'denied'},403);
+  const denied = async () => {
+    // Discard rejected writes without parsing or keeping their contents.
+    // Leaving an unread request body can disrupt the next keep-alive request.
+    try { await request.body?.pipeTo(new WritableStream<Uint8Array>()); } catch {}
+    return json({error:'denied'},403);
+  };
   const invalid = () => json({error:'invalid'},400);
   const unavailable = () => json({error:'unavailable'},503);
   try {

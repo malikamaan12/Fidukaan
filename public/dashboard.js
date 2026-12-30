@@ -29,7 +29,7 @@ const errors={
  incorrect:t('Check your username and password.','تحقق من اسم المستخدم وكلمة المرور.'),
  weak:t('Use at least 15 characters and avoid using your username.','استخدم ١٥ حرفًا على الأقل وتجنب استخدام اسم المستخدم.'),
  match:t('The passwords don’t match.','كلمتا المرور غير متطابقتين.'),
- expired:t('This link expired or was used. Request another from the sign-in page.','انتهت صلاحية الرابط أو تم استخدامه. اطلب رابطًا جديدًا من صفحة الدخول.'),
+ expired:t('Link expired or already used. For first sign-in, ask the owner for another invitation.','انتهت صلاحية الرابط أو تم استخدامه. للدخول لأول مرة، اطلب دعوة جديدة من المالك.'),
  taken:t('That username is taken. Choose another.','اسم المستخدم مستخدم. اختر اسمًا آخر.'),
  mailOffline:t('Setup email is unavailable. Contact the studio.','بريد الإعداد غير متوفر. تواصل مع الاستوديو.'),
  slow:t('Too many attempts. Try again in 15 minutes.','محاولات كثيرة. حاول مجددًا بعد ١٥ دقيقة.'),
@@ -71,13 +71,14 @@ async function auth(body){
 }
 function gate(mode='login',username=''){
  const request=mode==='request',creating=mode==='setup',sent=mode==='sent';
- const heading=creating?t('Set your login','إعداد حسابك'):request?t('Account setup','إعداد الحساب'):sent?t('Check your email','تحقق من بريدك'):t('Team sign in','دخول الفريق');
+ const heading=creating?t('Set your login','إعداد حسابك'):request?t('Reset password','إعادة تعيين كلمة المرور'):sent?t('Check your email','تحقق من بريدك'):t('Team sign in','دخول الفريق');
  const submit=creating?t('Save and continue','حفظ ومتابعة'):request?t('Email me a link','إرسال الرابط إلى بريدي'):t('Sign in','تسجيل الدخول');
  main.innerHTML=`<section class="gate"><div>
  <span class="kicker">${t('DUKAAN Studio','استوديو دكان')}</span><h1>${heading}</h1>
- ${sent?`<p>${t('If this email belongs to an active team member, a private link will arrive shortly. It expires in 30 minutes.','إذا كان البريد مسجلاً لعضو نشط في الفريق، فسيصله رابط خاص صالح لمدة ٣٠ دقيقة.')}</p>`:
+ ${mode==='login'?'<small>'+t('Staff only. Access is by invitation.','للفريق فقط. يتطلب الدخول دعوة من المالك.')+'</small>':''}
+ ${sent?`<p>${t('If you have an active login, a reset link will arrive shortly. It expires in 30 minutes.','إذا كان حسابك نشطًا، سيصلك رابط إعادة التعيين قريبًا. الرابط صالح لمدة ٣٠ دقيقة.')}</p>`:
  `<form id="login" method="post">
- ${request?`<p>${t('Use your registered team email to set up or reset your username and password.','أدخل بريدك المسجل لدى الفريق لإعداد اسم المستخدم وكلمة المرور أو تغييرهما.')}</p>
+ ${request?`<p>${t('Enter your work email. For first sign-in, ask the owner for an invitation.','أدخل بريد العمل. للدخول لأول مرة، اطلب دعوة من المالك.')}</p>
  <label>${t('Work email','بريد العمل')}<input name="email" type="email" dir="ltr" autocomplete="email" required maxlength="254"></label>`:
  `<label>${t('Username','اسم المستخدم')}<input name="username" dir="ltr" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32" required value="${esc(username)}"></label>
  ${creating?'<small>'+t('3–32 characters. Use English letters, numbers, dots, underscores or hyphens.','من ٣ إلى ٣٢ حرفًا إنجليزيًا أو رقمًا، ويمكنك استخدام النقطة والشرطة والشرطة السفلية.')+'</small>':''}
@@ -87,7 +88,7 @@ function gate(mode='login',username=''){
  ${creating?`<small>${t('Use at least 15 characters. A long passphrase works well.','استخدم ١٥ حرفًا على الأقل. يمكنك اختيار عبارة طويلة.')}</small><label>${t('Confirm password','تأكيد كلمة المرور')}<input dir="ltr" name="confirm" type="password" maxlength="256" required autocomplete="new-password"></label>`:''}`}
  <div class="error" role="alert"></div>
  <button class="primary" type="submit">${submit} ${arrow}</button></form>`}
- <button type="button" class="plain" id="switch">${mode==='login'?t('First time or forgot your password?','أول دخول أو نسيت كلمة المرور؟'):t('Back to sign in','العودة لتسجيل الدخول')}</button>
+ <button type="button" class="plain" id="switch">${mode==='login'?t('Forgot your password?','نسيت كلمة المرور؟'):t('Back to sign in','العودة لتسجيل الدخول')}</button>
  </div><img src="/site/shop-media/in-use/spiral-vase.webp" alt=""></section>`;
  $('#switch').onclick=()=>{setup='';gate(mode==='login'?'request':'login');$('#login input')?.focus()};
  if(sent)return;
@@ -134,7 +135,7 @@ function edit(member){
  <label>${t('Role','الدور')}<select name="role" aria-describedby="abilities">${Object.keys(descriptions).map(key=>`<option value="${key}" ${role===key?'selected':''}>${roles[key]}</option>`).join('')}</select></label>
  <p class="muted" id="abilities" aria-live="polite">${descriptions[role]}</p>
  ${editing?`<label class="toggle"><input type="checkbox" name="enabled" ${member.enabled?'checked':''}>${t('Allow dashboard access','السماح بدخول لوحة التحكم')}</label>`:
- `<p class="muted">${t('Share the login page with the member after saving. No invitation is sent automatically.','شارك صفحة الدخول مع العضو بعد الحفظ. لن تُرسل دعوة تلقائيًا.')}</p>`}
+ `<p class="muted">${t('After saving, select Send invitation to email a private setup link.','بعد الحفظ، اختر إرسال دعوة لإرسال رابط إعداد خاص إلى البريد المسجل.')}</p>`}
  <p class="error" role="alert"></p>
  <div class="bar"><button type="button" id="cancel">${t('Cancel','إلغاء')}</button>
  <button class="primary" id="save">${editing?t('Save','حفظ'):t('Add member','إضافة عضو')}</button></div>`;
@@ -164,9 +165,20 @@ async function listMembers(){
    <div><h3><bdi>${esc(m.name)}</bdi></h3><small><bdi>${esc(m.email)}</bdi> · ${m.username?'<bdi>@'+esc(m.username)+'</bdi>':t('Setup pending','بانتظار الإعداد')}</small></div>
    <span class="role">${roles[m.role]}</span>
    ${m.enabled?'':'<span class="role off">'+t('Disabled','معطّل')+'</span>'}
+   ${m.enabled&&!m.username?`<button type="button" data-invite="${i}">${t('Send invitation','إرسال دعوة')}</button>`:''}
    <button type="button" data-edit="${i}" aria-label="${t('Edit','تعديل')} ${esc(m.name)}">${t('Edit','تعديل')}</button>
   </article>`).join('')||`<p class="muted">${t('Only you have access. Add a member to share a workspace.','أنت الوحيد المخوّل بالدخول. أضف عضوًا لمشاركة مساحة العمل.')}</p>`;
   $('#findMember')?.oninput();
+  for(const button of roster.querySelectorAll('[data-invite]'))button.onclick=async()=>{
+   const {email}=members[Number(button.dataset.invite)];
+   if(!window.confirm(t('Send a private sign-in invitation to ','هل تريد إرسال دعوة دخول خاصة إلى ')+email+t('?','؟')))return;
+   button.disabled=true;
+   try{
+    await auth({action:'invite',email});
+    button.textContent=t('Invitation sent','تم إرسال الدعوة');
+    notify(t('The link expires in 30 minutes.','الرابط صالح لمدة ٣٠ دقيقة.'));
+   }catch(e){button.disabled=false;notify(errors[e.message]||errors.unavailable)}
+  };
   for(const button of roster.querySelectorAll('[data-edit]'))button.onclick=()=>edit(members[Number(button.dataset.edit)]);
  }catch(e){roster.innerHTML='<p class="error" role="alert">'+(errors[e.message]||errors.unavailable)+'</p>'}
 }
@@ -211,9 +223,12 @@ function overview(allowed){
 }
 
 async function show(){
- if(setup)return gate('setup');
+ if(setup){
+  try{await auth({action:'checkSetup',token:setup});return gate('setup')}
+  catch(e){setup='';notify(errors[e.message]||errors.unavailable)}
+ }
  const {user}=await api();
- if(!user?.role)return gate(params.has('setup')?'request':'login');
+ if(!user?.role)return gate();
  const owner=user.role==='owner',all=owner||user.role==='admin';
  const allowed=all?Object.keys(workspaces):[user.role];
  const next=params.get('next');
@@ -244,7 +259,7 @@ async function show(){
  $('#menu').onclick=()=>$('#menu').setAttribute('aria-expanded',String($('#menu').getAttribute('aria-expanded')!=='true'));
  if(!team)return overview(allowed);
  $('#actions').innerHTML=`<button id="copy" type="button">${t('Copy login link','نسخ رابط الدخول')}</button><button id="add" type="button" class="primary">+ ${t('Add member','إضافة عضو')}</button>`;
- $('#content').innerHTML=`<p class="muted">${t('Add a member, then share the login link. They choose their own username and password using their registered email.','أضف عضوًا ثم شارك رابط الدخول. يختار العضو اسم المستخدم وكلمة المرور عبر بريده المسجل.')}</p>
+ $('#content').innerHTML=`<p class="muted">${t('Add a member, then send their private invitation. Only the owner can grant access.','أضف عضوًا ثم أرسل دعوته الخاصة. المالك وحده يمنح صلاحية الدخول.')}</p>
  <input type="search" id="findMember" aria-label="${t('Find a member','ابحث عن عضو')}" placeholder="${t('Find by name, username or email','ابحث بالاسم أو اسم المستخدم أو البريد')}">
  <div id="roster" aria-live="polite"></div>`;
  $('#findMember').oninput=()=>{

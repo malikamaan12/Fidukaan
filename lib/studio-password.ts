@@ -46,9 +46,13 @@ async function reserve(db:D1Database,bucket:string,max:number,window:number){
   return result.meta.changes===1;
 }
 
-async function sendSetup(db:D1Database,owner:string|undefined,key:string,email:string,ar:boolean) {
-  if(!await allowed(db,owner,email))return;
-  if(!await reserve(db,'mail:'+await tokenHash(email),3,30*60000))return;
+async function sendSetup(db:D1Database,owner:string,key:string,email:string,ar:boolean,invite=false) {
+  if(!await allowed(db,owner,email))return 'denied';
+  // Public recovery cannot provision staff. The configured owner can bootstrap
+  // their own account and invite enabled members who have no login yet.
+  const existing=await db.prepare('SELECT 1 FROM studio_logins WHERE email=?').bind(email).first();
+  if(invite ? existing||email===normalize(owner) : !existing&&email!==normalize(owner))return 'denied';
+  if(!await reserve(db,'mail:'+await tokenHash(email),3,30*60000))return 'slow';
   const secret=newQuoteToken();
   await db.prepare('INSERT INTO studio_password_links VALUES (?,?,?)')
     .bind(await tokenHash(secret),email,Date.now()+recoveryMinutes*60000).run();
@@ -59,6 +63,14 @@ async function sendSetup(db:D1Database,owner:string|undefined,key:string,email:s
     text:[ar?'افتح الرابط لتعيين اسم المستخدم وكلمة المرور. الرابط صالح لمرة واحدة لمدة ٣٠ دقيقة.':'Use this private link to set your username and password. It works once and expires in 30 minutes.',
       '',link,'',ar?'إذا لم تطلب ذلك، تجاهل هذه الرسالة ولا تشارك الرابط.':'If you did not request this, ignore this email. Do not share the link.'].join('\n')
   });
+  return 'sent';
+}
+
+async function setupEmail(db:D1Database,owner:string,secret:unknown) {
+  if(typeof secret!=='string'||!validToken(secret))return null;
+  const link=await db.prepare('SELECT email FROM studio_password_links WHERE token=? AND expires>?')
+    .bind(await tokenHash(secret),Date.now()).first<{email:string}>();
+  return link&&await allowed(db,owner,link.email)?link.email:null;
 }
 
 export async function passwordRequest(request:Request,env:Store,wait:Wait){
@@ -89,9 +101,21 @@ export async function passwordRequest(request:Request,env:Store,wait:Wait){
       if(current)await db.prepare('DELETE FROM studio_sessions WHERE token=?').bind(await tokenHash(current)).run();
       return reply({ok:true},200,'');
     }
-    if(!['login','request','setup'].includes(action))return fail('invalid');
+    if(!['login','request','setup','invite','checkSetup'].includes(action))return fail('invalid');
     const ip=await tokenHash(request.headers.get('CF-Connecting-IP')||'local');
     if(!await reserve(db,action+':ip:'+ip,action==='request'?6:30,15*60000))return limited();
+    if(action==='checkSetup'){
+      return await setupEmail(db,owner,input.token)?reply({ok:true}):fail('expired');
+    }
+    if(action==='invite'){
+      const identity=await staffIdentity(db,request.headers.get('cookie'));
+      if((await teamSession(db,owner,identity))?.role!=='owner')return fail('denied',403);
+      const email=normalize(input.email);
+      if(!email||email.length>254||!email.includes('@'))return fail('invalid');
+      if(!env.RESEND_API_KEY)return fail('mailOffline',503);
+      const result=await sendSetup(db,owner,env.RESEND_API_KEY,email,input.lang==='ar',true);
+      return result==='sent'?reply({ok:true}):result==='slow'?limited():fail('stale',409);
+    }
     if(action==='request'){
       const email=normalize(input.email);
       if(!env.RESEND_API_KEY)return fail('mailOffline',503);
@@ -106,11 +130,9 @@ export async function passwordRequest(request:Request,env:Store,wait:Wait){
     if(!usernamePattern.test(username)||!password||password.length>256)return fail(action==='login'?'incorrect':'invalid');
     if(action==='setup'){
       if([...password].length<15||!password.trim()||password.toLowerCase().trim()===username)return fail('weak');
-      if(typeof input.token!=='string'||!validToken(input.token))return fail('expired');
+      const email=await setupEmail(db,owner,input.token);
+      if(!email)return fail('expired');
       const token=await tokenHash(input.token);
-      const link=await db.prepare('SELECT email FROM studio_password_links WHERE token=? AND expires>?')
-        .bind(token,Date.now()).first<{email:string}>();
-      if(!link||!await allowed(db,owner,link.email))return fail('expired');
       const salt=newQuoteToken(),digest=hashPassword(password,salt).toString('hex');
       try{
         const result=await db.prepare(`INSERT INTO studio_logins(email,username,salt,digest,generation,updated)
@@ -124,7 +146,7 @@ export async function passwordRequest(request:Request,env:Store,wait:Wait){
         throw error;
       }
       await db.prepare('DELETE FROM studio_login_limits WHERE bucket IN (?,?)')
-        .bind('user:'+await tokenHash(username),'mail:'+await tokenHash(link.email)).run();
+        .bind('user:'+await tokenHash(username),'mail:'+await tokenHash(email)).run();
       return reply({ok:true},200,'');
     }
     const bucket='user:'+await tokenHash(username);

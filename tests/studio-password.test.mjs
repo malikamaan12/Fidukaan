@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url';
 import {build} from 'esbuild';
 
 const bundle=await build({entryPoints:[fileURLToPath(new URL('../lib/dashboard-page.ts',import.meta.url)),fileURLToPath(new URL('../lib/studio-password.ts',import.meta.url))],outdir:'test-build',bundle:true,write:false,format:'esm',platform:'node'});
-const [{staffRedirect},{passwordRequest,staffIdentity}]=await Promise.all(bundle.outputFiles.map(file=>import('data:text/javascript;base64,'+Buffer.from(file.contents).toString('base64'))));
+const [{staffRedirect,dashboardPage},{passwordRequest,staffIdentity}]=await Promise.all(bundle.outputFiles.map(file=>import('data:text/javascript;base64,'+Buffer.from(file.contents).toString('base64'))));
 const sql=await Promise.all(['0054_studio_team','0055_studio_logins'].map(name=>readFile(new URL('../drizzle/'+name+'.sql',import.meta.url),'utf8')));
 const origin='https://fidukaan.com',owner='owner@example.com',staff='member@example.com';
 const setup={action:'setup',username:'Studio.User',password:'unique test passphrase 32849'};
@@ -27,9 +27,9 @@ function harness(t){
  const call=(data,cookie='',headers={})=>passwordRequest(new Request(origin+'/api/team/auth',{
   method:'POST',headers:{'Content-Type':'application/json','X-Dukaan':'team',origin,cookie,...headers},body:JSON.stringify(data)
  }),{DB:db,ADMIN_EMAIL:owner,RESEND_API_KEY:'fixture'},job=>jobs.push(job));
- async function issue(email=owner){
+ async function issue(email=owner,inviter=''){
   const before=messages.length;
-  const response=await call({action:'request',email});
+  const response=await call({action:inviter?'invite':'request',email},inviter);
   assert.equal(response.status,200);
   assert.deepEqual(await response.json(),{ok:true});
   await Promise.all(jobs);
@@ -39,7 +39,14 @@ function harness(t){
   return msg.text.match(/https:\/\/fidukaan\.com\/dashboard#setup=([a-f0-9]{64})/)[1];
  }
  const identity=c=>staffIdentity(db,c);
- return {call,issue,identity,sqlite};
+  const page=(path,cookie='')=>dashboardPage(new Request(origin+'/dashboard'+path,{headers:{cookie}}),{
+  DB:db,ADMIN_EMAIL:owner,ASSETS:{fetch:async()=>new Response('<html lang="en"><head></head></html>')}
+ });
+ async function ownerLogin(){
+  await call({...setup,token:await issue(),username:'shop.owner'});
+  return (await call({...login,username:'shop.owner'})).headers.get('set-cookie').split(';')[0];
+ }
+ return {call,issue,identity,sqlite,page,ownerLogin,messages};
 }
 
 test('only registered active emails can set a username, links are private, single-use and expire',async t=>{
@@ -51,7 +58,8 @@ test('only registered active emails can set a username, links are private, singl
  assert.equal((await call({...setup,token,password:'short'})).status,400);
  assert.equal((await call({...setup,token})).status,200);
  assert.equal((await call({...setup,token})).status,400);
- const other=await issue(staff);
+ const adminCookie=(await call(login)).headers.get('set-cookie').split(';')[0];
+ const other=await issue(staff,adminCookie);
  assert.equal((await call({...setup,token:other})).status,409);
  sqlite.exec('UPDATE studio_password_links SET expires=0');
  assert.equal((await call({...setup,token:other,username:'member'})).status,400);
@@ -83,8 +91,8 @@ test('password sign-in, session rotation, reset and sign-out invalidate previous
  assert.equal(await identity(three),null);
 });
 test('changing a role or disabling access revokes sessions and setup tokens',async t=>{
- const {call,issue,sqlite,identity}=harness(t);
- await call({...setup,token:await issue(staff)});
+ const {call,issue,sqlite,identity,ownerLogin}=harness(t);
+ await call({...setup,token:await issue(staff,await ownerLogin())});
  const cookie=(await call(login)).headers.get('set-cookie').split(';')[0];
  assert.equal((await identity(cookie)).email,staff);
  const replacement=await issue(staff);
@@ -118,4 +126,52 @@ test('legacy order admin links move to the main domain while private customer UR
  assert.equal(redirect('https://fidukaan.fidukaan.workers.dev/dashboard?lang=en'),origin+'/dashboard');
  assert.equal(redirect(origin+'/site/approvals?lang=en#review'),undefined);
  assert.equal(redirect(origin+'/dashboard/orders'),undefined);
+});
+
+test('only an owner can initiate a pending login and only an active invite can open setup',async t=>{
+ const {call,issue,ownerLogin,sqlite,messages}=harness(t);
+ const invite={action:'invite',email:staff};
+ assert.equal(await issue(staff),null);
+ assert.equal((await call(invite)).status,403);
+ assert.equal((await call({action:'register',email:staff})).status,400);
+ assert.equal((await call({action:'checkSetup',token:'0'.repeat(64)})).status,400);
+ assert.equal((await call({...setup,token:'0'.repeat(64)})).status,400);
+ assert.equal(sqlite.prepare('SELECT count(*) AS n FROM studio_logins').get().n,0);
+ assert.equal(messages.length,0);
+ const cookie=await ownerLogin();
+ assert.equal((await call({...invite,email:'outside@example.com'},cookie)).status,409);
+ assert.equal((await call(invite,cookie,{origin:'https://outside.example'})).status,403);
+ assert.equal(messages.length,1);
+ const token=await issue(staff,cookie);
+ assert.equal((await call({action:'checkSetup',token})).status,200);
+ assert.equal((await call({...setup,token})).status,200);
+ assert.equal((await call({action:'checkSetup',token})).status,400);
+ assert.equal((await call(invite,cookie)).status,409);
+ assert.ok(await issue(staff));
+ sqlite.exec("UPDATE studio_team SET role='admin'");
+ const admin=(await call(login)).headers.get('set-cookie').split(';')[0];
+ assert.equal((await call(invite,admin)).status,403);
+ assert.equal(messages.length,3);
+});
+
+test('dashboard sections require a current role and keep sensitive responses private',async t=>{
+ const {page,ownerLogin,call,issue,sqlite}=harness(t);
+ for(const section of ['orders','enquiries','catalogue','inventory','offers','marketing','partners','activity']){
+  const gate=await page('/'+section+'?lang=ar','shop=guest');
+  assert.equal(gate.status,302);
+  assert.equal(gate.headers.get('Location'),origin+'/dashboard?lang=ar&next='+section);
+ }
+ const ownerSession=await ownerLogin();
+ const landing=await page('');
+ assert.equal(landing.headers.get('x-frame-options'),'DENY');
+ assert.match(landing.headers.get('cache-control'),/no-store/);
+ const catalogue=await page('/catalogue',ownerSession);
+ assert.equal(catalogue.status,200);
+ assert.match(catalogue.headers.get('cache-control'),/no-store/);
+ await call({...setup,token:await issue(staff,ownerSession)});
+ const limited=(await call(login)).headers.get('set-cookie').split(';')[0];
+ assert.equal((await page('/orders',limited)).status,200);
+ assert.equal((await page('/catalogue',limited)).status,302);
+ sqlite.exec('UPDATE studio_team SET enabled=0');
+ assert.equal((await page('/orders',limited)).status,302);
 });

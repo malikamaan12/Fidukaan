@@ -27,7 +27,16 @@ export async function dashboardPage(request:Request,env:Cloudflare.Env){
   const url=new URL(request.url);
   const redirect=staffRedirect(url);
   if (redirect)return redirect;
-  if(env.ASSETS && ['/dashboard','/site/approvals','/site/approvals.html'].includes(url.pathname)){
+  if(env.ASSETS && url.pathname==='/dashboard'){
+    const source=await env.ASSETS.fetch(request);
+    const headers=new Headers(source.headers);
+    headers.set('Cache-Control','private, no-store');
+    headers.set('Referrer-Policy','no-referrer');
+    headers.set('X-Frame-Options','DENY');
+    headers.set('Content-Security-Policy',"default-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'");
+    return new Response(source.body,{status:source.status,headers});
+  }
+  if(env.ASSETS && ['/site/approvals','/site/approvals.html'].includes(url.pathname)){
     return env.ASSETS.fetch(request);
   }
   if(!url.pathname.startsWith('/dashboard/'))return null;
