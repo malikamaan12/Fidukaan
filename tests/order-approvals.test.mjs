@@ -11,9 +11,11 @@ const {approvalRequest}=await import('data:text/javascript;base64,'+Buffer.from(
 const migration=await readFile(new URL('../drizzle/0052_order_approvals.sql',import.meta.url),'utf8');
 const origin='https://fidukaan.com';
 
-async function setup(){
+const pinMigration=await readFile(new URL('../drizzle/0053_approval_pin.sql',import.meta.url),'utf8');
+async function setup(autoLogin=true){
  const sqlite=new DatabaseSync(':memory:');
- sqlite.exec(migration);
+ sqlite.exec(migration);sqlite.exec(pinMigration);
+ const sessions=new Map();
  const DB={prepare(sql){
   const stmt=sqlite.prepare(sql);
   return {bind(...args){return {
@@ -30,6 +32,7 @@ async function setup(){
   const file=data instanceof Uint8Array;
   const headers={'Content-Type':file?'model/gltf-binary':'application/json','X-Dukaan':'proof',Origin:origin,...otherHeaders};
   if(key)headers['X-Order-Key']=key;
+  if(sessions.has(key))headers['X-Review-Session']=sessions.get(key);
   if(file)headers['Content-Length']=String(data.length);
   return approvalRequest(new Request(origin+'/api/approvals',{headers,method:'POST',
    body:file?data:JSON.stringify({action,...data})}),{DB,BUCKET},async()=>staff);
@@ -40,7 +43,14 @@ async function setup(){
   assert.match(res.headers.get('cache-control'),/no-store/);
   return res.json();
  }
- const admin=(action,data)=>ok(action,data,'',true);
+ const admin=async(action,data)=>{
+  const result=await ok(action,data,'',true);
+  if(autoLogin&&result.link){
+   const {session}=await ok('unlock',{pin:result.pin},result.link);
+   sessions.set(result.link,session);
+  }
+  return result;
+ };
  const {id:customer}=await admin('customer',{name:'Demo',contact:'private@example.com'});
  const {file:model}=await admin('upload',new Uint8Array([103,108,84,70,2,0,0,0,12,0,0,0]));
  const item={model,photo:'',qty:2,width:85,depth:90,height:99,name:'Test',notes:'Finish',price:12550};
@@ -134,4 +144,52 @@ test('Model reads are restricted to the specific order and the current revision'
  await admin('revise',{id,version:1,items:[{...item,model:file}]});
  assert.equal((await request('file',{file:item.model},link)).status,404);
  assert.equal((await request('file',{file},link)).status,200);
+});
+test('A QR or customer link alone cannot read, quote, download or make a decision',async()=>{
+ const {request,ok,create,item,admin}=await setup(false);
+ const {id,link,pin}=await create({quotation:true});
+ assert.match(pin,/^[0-9]{6}$/);
+ const access=await admin('access',{id,version:1});
+ assert.equal(access.pin,pin);assert.equal(access.link,link);
+ for(const action of ['read','quotation','file','approve','changes']){
+  const res=await request(action,{file:item.model,revision:1,version:1,confirm:true},link);
+  assert.equal(res.status,401);
+  assert.deepEqual(await res.json(),{error:'pinRequired'});
+ }
+ for(const action of ['resetPin','access'])assert.equal((await request(action,{id,version:1},link)).status,403);
+ const {session}=await ok('unlock',{pin},link);
+ const h={'X-Review-Session':session};
+ const view=await ok('read',{},link,false,h);
+ assert(!('pin' in view||'token' in view||'pin_nonce' in view||'link_nonce' in view));
+ const other=await create({number:'QA-2'});
+ assert.equal((await request('read',{},other.link,false,h)).status,401);
+ assert.equal((await request('read',{},link,false,{'X-Review-Session':'1000000000000.'+session.split('.')[1]})).status,401);
+ const reset=await admin('resetPin',{id,version:1});
+ assert.equal(reset.link,link);
+ assert.equal((await request('read',{},link,false,h)).status,401);
+ assert.equal((await request('unlock',{pin},link)).status,401);
+ assert.ok((await ok('unlock',{pin:reset.pin},link)).session);
+ assert.equal((await admin('read',{id})).revision,1);
+});
+test('Wrong guesses are limited per order and expire after the cooldown',async()=>{
+ const {request,create,sqlite}=await setup(false);
+ const {id,link,pin}=await create();
+ const wrong=pin==='000000'?'999999':'000000';
+ const attempts=await Promise.all(Array.from({length:7},()=>request('unlock',{pin:wrong},link)));
+ assert.deepEqual(attempts.map(x=>x.status).sort(),[401,401,401,401,401,429,429]);
+ assert.equal((await request('unlock',{pin},link)).status,429);
+ sqlite.prepare('UPDATE approval_orders SET reset_at=0 WHERE id=?').run(id);
+ assert.equal((await request('unlock',{pin},link)).status,200);
+});
+test('Existing link is protected with no replacement, including a previously printed QR',async()=>{
+ const {ok,request,admin,create,sqlite}=await setup(false);
+ const {id,link}=await create();
+ sqlite.prepare('UPDATE approval_orders SET link_nonce=NULL,pin_nonce=NULL WHERE id=?').run(id);
+ const legacy=await admin('access',{id,version:1});
+ assert.equal(legacy.link,'');
+ assert.equal((await request('read',{},link)).status,401);
+ assert.equal((await request('access',{id,original:'wrong',version:1},'',true)).status,400);
+ assert.equal((await admin('access',{id,version:1,original:link})).link,link);
+ const {session}=await ok('unlock',{pin:legacy.pin},link);
+ assert.equal((await ok('read',{},link,false,{'X-Review-Session':session})).number,'QA-1');
 });

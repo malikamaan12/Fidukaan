@@ -1,6 +1,7 @@
+import {approvalKey,linkFor,pinFor,validSession,unlock,type Gate} from './approval-pin';
 type Item={name:string,qty:number,price:number|null,width:number,height:number,depth:number,notes:string,model:string,photo:string};
 type Proof={items:Item[],quotation?:boolean,revision:number,state:string,history:{event:string,date:number,revision:number,note:string}[],paid:number};
-type Row={id:string,number:string,customer:string,name:string,body:string,version:number,expires:number,updated:number};
+type Row=Gate&{number:string,customer:string,name:string,body:string,version:number,expires:number,updated:number};
 const uuid=()=>crypto.randomUUID();
 const hash=async (s:string)=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),x=>x.toString(16).padStart(2,'0')).join('');
 const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'};
@@ -32,7 +33,7 @@ function view(r:Row){
  const p:Proof=JSON.parse(r.body);
  return {id:r.id,number:r.number,customer:r.customer,name:r.name,version:r.version,expires:r.expires,updated:r.updated,...p,total:priced(p)?total(p):null};
 }
-const query='SELECT o.id,o.number,o.customer,o.version,o.expires,o.body,o.updated,c.name FROM approval_orders o JOIN approval_customers c ON c.id=o.customer';
+const query='SELECT o.id,o.token,o.link_nonce,o.pin_nonce,o.number,o.customer,o.version,o.expires,o.body,o.updated,c.name FROM approval_orders o JOIN approval_customers c ON c.id=o.customer';
 export async function approvalRequest(req:Request,env:{DB:D1Database,BUCKET:R2Bucket},admin:()=>Promise<boolean>){
  try{
  const db=env.DB,bucket=env.BUCKET;
@@ -58,7 +59,7 @@ export async function approvalRequest(req:Request,env:{DB:D1Database,BUCKET:R2Bu
  const d=await req.json<Record<string,any>>();
  const action=d?.action;
  if(!d||typeof action!=='string')return fail('invalid');
- if(!staff&&!['read','quotation','file','approve','changes'].includes(action))return fail('denied',403);
+ if(!staff&&!['read','unlock','quotation','file','approve','changes'].includes(action))return fail('denied',403);
  if(action==='list'){
   const customers=(await db.prepare('SELECT * FROM approval_customers ORDER BY created DESC').all()).results;
   const orders=(await db.prepare(query+' ORDER BY o.updated DESC').all<Row>()).results.map(r=>{
@@ -75,6 +76,34 @@ export async function approvalRequest(req:Request,env:{DB:D1Database,BUCKET:R2Bu
  const digest=key?await hash(key):'';
  const row=action==='create'?null:await db.prepare(query+(staff?' WHERE o.id=?':' WHERE o.token=? AND o.expires>?')).bind(...(staff?[field(d.id)]:[digest,now])).first<Row>();
  if(!row&&action!=='create')return fail('missing',404);
+ if(row&&!staff){
+  const secret=await approvalKey(db);
+  if(action==='unlock'){
+   const result=await unlock(db,secret,row,d.pin,now);
+   return send(result,result.error==='locked'?429:result.error?401:200);
+  }
+  if(!await validSession(secret,row,req.headers.get('X-Review-Session')||'',now))return fail('pinRequired',401);
+ }
+ if(row&&staff&&(action==='access'||action==='resetPin')){
+  if(!row.token||row.expires<=now)return fail('missing',404);
+  if(d.version!==row.version)return fail('stale',409);
+  const secret=await approvalKey(db);
+  // Pre-PIN links only stored their digest. An admin can restore the QR
+  // from the original link without changing the link already sent.
+  let link=row.link_nonce?await linkFor(secret,row.link_nonce):'';
+  if(!link&&d.original){
+   const token=field(d.original,120);
+   if(await hash(token)!==row.token)return fail('mismatch');
+   link=token;
+  }
+  if(action==='resetPin'){
+   row.pin_nonce=uuid();
+   const result=await db.prepare('UPDATE approval_orders SET pin_nonce=?, attempts=0, reset_at=0, version=version+1, updated=? WHERE id=? AND version=?')
+    .bind(row.pin_nonce,now,row.id,row.version).run();
+   if(!result.meta.changes)return fail('stale',409);
+  }
+  return send({link,pin:await pinFor(secret,row)});
+ }
  const p:Proof=row?JSON.parse(row.body):{items:[],revision:0,state:'pending',paid:0,history:[]};
  if(row&&action==='read')return send(staff?view(row):customerView(row,p));
  if(row&&action==='quotation'){
@@ -119,18 +148,23 @@ export async function approvalRequest(req:Request,env:{DB:D1Database,BUCKET:R2Bu
   if(amount===p.paid)return fail('amount');
   p.paid=amount;note=(amount/100).toFixed(2)+' QAR';
  }else if(!['share','revoke'].includes(action))return fail('invalid');
- if(action==='share'||action==='create')link=uuid()+uuid();
+ const issue=action==='share'||action==='create';
+ const nonce=issue?uuid():null;
+ const secret=nonce?await approvalKey(db):null;
+ if(nonce&&secret)link=await linkFor(secret,nonce);
+ const token=link?await hash(link):null;
+ const pinNonce=issue?uuid():null;
  if(!['share','revoke','visibility'].includes(action))p.history.push({event:action,date:now,revision:p.revision,note});
  const expires=link?now+30*86400000:action==='revoke'?0:row?.expires||0;
  if(!row){
   const number=field(d.number,50);
   if(!await db.prepare('SELECT id FROM approval_customers WHERE id=?').bind(field(d.customer)).first())return fail('missing',404);
-  const result=await db.prepare('INSERT OR IGNORE INTO approval_orders VALUES (?,?,?,?,?,1,?,?)').bind(id,number,d.customer,await hash(link),expires,JSON.stringify(p),now).run();
+  const result=await db.prepare('INSERT OR IGNORE INTO approval_orders(id,number,customer,token,expires,version,body,updated,link_nonce,pin_nonce) VALUES (?,?,?,?,?,1,?,?,?,?)').bind(id,number,d.customer,token,expires,JSON.stringify(p),now,nonce,pinNonce).run();
   if(!result.meta.changes)return fail('duplicate',409);
  }else{
-  const result=await db.prepare('UPDATE approval_orders SET body=?,updated=?,version=version+1,expires=?'+(link||!expires?',token=?':'')+' WHERE id=? AND version=?').bind(JSON.stringify(p),now,expires,...(link||!expires?[link?await hash(link):null]:[]),id,row.version).run();
+  const result=await db.prepare('UPDATE approval_orders SET body=?,updated=?,version=version+1,expires=?'+(link||!expires?',token=?,link_nonce=?,pin_nonce=?,attempts=0,reset_at=0':'')+' WHERE id=? AND version=?').bind(JSON.stringify(p),now,expires,...(link||!expires?[token,nonce,pinNonce]:[]),id,row.version).run();
   if(!result.meta.changes)return fail('stale',409);
  }
- return send({id,link});
+ return send({id,link,...(secret?{pin:await pinFor(secret,{id,token,pin_nonce:pinNonce,link_nonce:nonce})}:{})});
  }catch(e){if(e instanceof Response)return e;if(e instanceof SyntaxError)return send({error:'invalid'},400);return send({error:'unavailable'},503)}
 }

@@ -1,6 +1,7 @@
 const $=s=>document.querySelector(s),main=$('main'),dialog=$('dialog'),modal=$('#modal');
 const params=new URLSearchParams(location.search),admin=params.has('admin'),ar=params.get('lang')==='ar',t=(e,a)=>ar?a:e;
 const key=location.hash.slice(1);
+let session='',lockTimer;
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const teamUrl='/site/?lang='+(ar?'ar':'en')+'#/admin';
 const itemsOnly=t('Items only','القطع فقط'),withQuote=t('Items with optional quotation','القطع مع عرض سعر اختياري');
@@ -16,13 +17,22 @@ $('#label').textContent=admin?t('Order approvals','اعتماد الطلبات')
 $('#lang').textContent=t('العربية','English');
 $('#lang').onclick=()=>{params.set('lang',ar?'en':'ar');location.search=params.toString()};
 window.onhashchange=()=>location.reload();
-const errors={unavailable:t('Service unavailable. Please try again.','الخدمة غير متاحة. حاول مرة أخرى.'),invalid:t('Check the details and try again.','تحقق من البيانات وحاول مجددًا.'),denied:t('Sign in with the studio administrator account.','سجّل الدخول بحساب مسؤول الاستوديو.'),missing:t('This link is unavailable. Ask DUKAAN for a fresh link.','الرابط غير متاح. اطلب رابطًا جديدًا من دكان.'),stale:t('This order changed. Reload before continuing.','تغيّر الطلب. حدّث الصفحة قبل المتابعة.'),amount:t('Check the paid amount against the total.','تحقق من المبلغ المدفوع والإجمالي.'),duplicate:t('That order number already exists.','رقم الطلب موجود بالفعل.'),file:t('Use a GLB or photo under 20 MB.','اختر ملف GLB أو صورة أصغر من ٢٠ ميغابايت.')};
+const errors={
+ pinRequired:t('Enter your order PIN.','أدخل رمز الطلب.'),
+ incorrect:t('Incorrect PIN. Check the six digits.','رمز الدخول غير صحيح. تحقق من الأرقام الستة.'),
+ locked:t('Too many attempts. Try again in 15 minutes or contact DUKAAN.','محاولات كثيرة. حاول بعد ١٥ دقيقة أو تواصل مع دكان.'),
+ mismatch:t('This link does not match the current order.','هذا الرابط لا يطابق الطلب الحالي.'),
+ unavailable:t('Service unavailable. Please try again.','الخدمة غير متاحة. حاول مرة أخرى.'),invalid:t('Check the details and try again.','تحقق من البيانات وحاول مجددًا.'),denied:t('Sign in with the studio administrator account.','سجّل الدخول بحساب مسؤول الاستوديو.'),missing:t('This link is unavailable. Ask DUKAAN for a fresh link.','الرابط غير متاح. اطلب رابطًا جديدًا من دكان.'),stale:t('This order changed. Reload before continuing.','تغيّر الطلب. حدّث الصفحة قبل المتابعة.'),amount:t('Check the paid amount against the total.','تحقق من المبلغ المدفوع والإجمالي.'),duplicate:t('That order number already exists.','رقم الطلب موجود بالفعل.'),file:t('Use a GLB or photo under 20 MB.','اختر ملف GLB أو صورة أصغر من ٢٠ ميغابايت.')};
 async function api(action,body={},file){
  const headers={'X-Dukaan':'proof','Content-Type':file?(file.name.toLowerCase().endsWith('.glb')?'model/gltf-binary':file.type):'application/json'};
+ if(session)headers['X-Review-Session']=session;
  if(!admin)headers['X-Order-Key']=key||'invalid';
  const r=await fetch('/api/approvals',{method:'POST',headers,body:file||JSON.stringify({...body,action})});
  if(r.ok&&action==='file')return r.arrayBuffer();
  const result=await r.json().catch(()=>({error:'unavailable'}));
+ if(!admin&&result.error==='pinRequired'){
+  lockReview();throw Object.assign(Error(errors.pinRequired),{locked:true});
+ }
  if(!r.ok)throw Error(errors[result.error]||errors.invalid);
  return result;
 }
@@ -133,19 +143,82 @@ function edit(o,customer){
  items.push(item);
  }
  const result=await api(o?'revise':'create',{items,quotation:includeQuote(),id:o?.id,version:o?.version,customer:form.elements.customer?.value,number:form.elements.number?.value});
- await load(result.id);if(result.link)share(result.link);
+ await load(result.id);if(result.pin)share(result.link,result.pin);
  }catch(err){message(err.message)}finally{btn.disabled=false}
  };
 }
-function share(token){
+function share(token,pin){
  const origin=location.hostname==='fidukaan.fidukaan.workers.dev'?'https://fidukaan.com':location.origin;
- const url=origin+'/site/approvals'+'?lang='+(ar?'ar':'en')+'#'+token;
- ask(t('Private review link','رابط مراجعة خاص'),`<p>${t('Anyone with this link can review and approve this order for 30 days. Send it only to the customer.','يمكن لمن يحمل الرابط مراجعة الطلب واعتماده لمدة ٣٠ يومًا. أرسله للعميل فقط.')}</p><p><strong>${order.quotation?withQuote:itemsOnly}</strong> · #${esc(order.number)}</p><input id="share" aria-label="URL" readonly value="${esc(url)}"><div class="actions">${button('copy',t('Copy link','نسخ الرابط'),true)}${navigator.share?button('nativeShare',t('Share','مشاركة')):''}</div>`);
+ const url=origin+'/site/approvals?lang='+(ar?'ar':'en')+'#'+token;
+ const expires=new Intl.DateTimeFormat(ar?'ar-QA':'en-GB',{dateStyle:'medium',timeZone:'Asia/Qatar'}).format(order.expires);
+ const heading=t('QR code & PIN','رمز QR ورمز الدخول');
+ ask(heading,`<p><strong>#${esc(order.number)}</strong> · ${order.quotation?withQuote:itemsOnly}</p>
+ <small>${t('Link expires','تنتهي صلاحية الرابط في')} ${expires}</small>
+ ${token?`<canvas id="qr" role="img" aria-label="${t('Customer link QR code','رمز QR لرابط العميل')}"></canvas>
+ <input id="share" aria-label="URL" readonly value="${esc(url)}">
+ <div class="actions">${button('copy',t('Copy link','نسخ الرابط'),true)}
+ <a class="btn" id="download" hidden download="DUKAAN-approval.png">${t('Save QR','حفظ الرمز')}</a>
+ ${navigator.share?button('nativeShare',t('Share','مشاركة')):''}</div>`:
+ `<label>${t('Paste the original customer link to show its QR code','ألصق رابط العميل الأصلي لإظهار رمز QR')}<input id="original" dir="ltr" type="url" autocomplete="off"></label>
+ <div class="actions">${button('restore',t('Show QR','عرض الرمز'))}</div>`}
+ <div class="pinblock">
+ <div class="bar"><strong>${t('Customer PIN','رمز دخول العميل')}</strong>${button('reveal',t('Show PIN','إظهار الرمز'))}</div>
+ <output id="digits" dir="ltr"></output>
+ <small>${t('Send the PIN separately. The QR code and link do not include it.','أرسل رمز الدخول بشكل منفصل، فهو غير مضمن في الرابط أو رمز QR.')}</small></div>`);
+ const reveal=$('#reveal'),digits=$('#digits');
+ reveal.onclick=()=>{
+  const visible=!!digits.textContent;
+  digits.textContent=visible?'':pin;
+  reveal.textContent=visible?t('Show PIN','إظهار الرمز'):t('Hide PIN','إخفاء الرمز');
+ };
+ if(!token){
+  $('#restore').onclick=async()=>{
+   try{
+    const original=$('#original').value.trim().split('#')[1];
+    if(!original)throw Error(errors.mismatch);
+    const result=await api('access',{id:order.id,version:order.version,original});
+    share(result.link,result.pin);
+   }catch(err){modal.querySelector('.error').textContent=err.message}
+  };
+  return;
+ }
+ const canvas=$('#qr'),download=$('#download');
+ import('./interactive/approval-qr.js').then(async({drawQR})=>{
+  if(!canvas.isConnected)return;
+  download.href=await drawQR(canvas,url);download.hidden=false;
+ }).catch(()=>{canvas.hidden=true;modal.querySelector('.error').textContent=t('QR unavailable. Copy the private link instead.','تعذّر إنشاء رمز QR. انسخ الرابط الخاص.');});
  if($('#nativeShare'))$('#nativeShare').onclick=async()=>{
   try{await navigator.share({title:t('DUKAAN design review','مراجعة تصميم دكان'),url})}
   catch(e){if(e.name!=='AbortError')$('#share').select()}
  };
  $('#copy').onclick=async()=>{$('#share').select();try{await navigator.clipboard.writeText(url);$('#copy').textContent=t('Copied','تم النسخ')}catch{document.execCommand('copy')}};
+}
+function lockReview(){
+ reset();order=null;seen.clear();session='';clearTimeout(lockTimer);
+ if(dialog.open)dialog.close();
+ modal.replaceChildren();
+ main.innerHTML=`<form id="unlock">
+ <p class="eyebrow">${t('Private order','طلب خاص')}</p>
+ <h1>${t('Enter your PIN','أدخل رمز الدخول')}</h1>
+ <p class="note">${t('Use the six digits DUKAAN sent separately with your order.','أدخل الرمز المكوّن من ستة أرقام الذي أرسلته دكان بشكل منفصل.')}</p>
+ <label>${t('Customer PIN','رمز دخول العميل')}<input dir="ltr" type="password" id="pin" inputmode="numeric" autocomplete="one-time-code" maxlength="6" minlength="6" required></label>
+ <p class="error" role="alert"></p>
+ <button class="primary">${t('View order','عرض الطلب')}</button></form>`;
+ $('#unlock').onsubmit=async e=>{
+  e.preventDefault();
+  const form=e.currentTarget,submit=form.querySelector('button');
+  const pin=$('#pin').value.replace(/[٠-٩۰-۹]/g,d=>String(d.charCodeAt(0)&15));
+  submit.disabled=true;
+  try{
+   const response=await api('unlock',{pin});
+   session=response.session;
+   lockTimer=setTimeout(lockReview,30*60*1000);
+   await load();
+  }catch(err){
+   form.querySelector('.error').textContent=err.message;
+   form.querySelector('input').select();
+  }finally{submit.disabled=false}
+ };
 }
 function summary(o,q){
  const row=(label,amount)=>'<div class="line"><span>'+label+'</span><strong>'+money(amount)+'</strong></div>';
@@ -173,16 +246,23 @@ function review(){
  ${line(t('Quantity','الكمية'),i.qty)}
  ${admin?`<div class="line"><span>${t('Customer view','عرض العميل')}</span><strong>${o.quotation?withQuote:itemsOnly}</strong>${o.total!==null?button('visibility',o.quotation?t('Hide quotation','إخفاء عرض السعر'):t('Enable quotation','إتاحة عرض السعر')):''}</div>`+summary(o,{...o,prices:o.items.map(x=>x.price)}):o.quotation?`<div class="actions">${button('quote',t('View quotation','عرض السعر'))}</div>`:''}
  ${canApprove?`<div class="actions">${button('approve',t('Approve design','اعتماد التصميم'),true)}${button('changes',t('Request changes','طلب تعديل'))}</div>`:''}
- ${admin?`<div class="actions">${button('revise',t('Revise design','تعديل التصميم'))}${o.total!==null?button('payment',t('Update payment','تحديث الدفع')):''}${button('link',t('New private link','رابط خاص جديد'),true)}${o.expires>Date.now()?button('revoke',t('Revoke link','إلغاء الرابط')):''}</div>`:''}
+ ${admin?`<div class="actions">${button('revise',t('Revise design','تعديل التصميم'))}${o.total!==null?button('payment',t('Update payment','تحديث الدفع')):''}${o.expires>Date.now()?button('access',t('QR code & PIN','رمز QR ورمز الدخول'),true)+button('resetPin',t('Reset PIN','تغيير رمز الدخول')):''}${button('link',t('New private link','رابط خاص جديد'))}${o.expires>Date.now()?button('revoke',t('Revoke link','إلغاء الرابط')):''}</div>`:''}
  <div class="block"><div class="bar"><h3>${t('Order updates','تحديثات الطلب')}</h3>${button('refresh',t('Refresh','تحديث'))}</div><div class="history">${o.history.slice().reverse().map(h=>`<div class="line"><strong>${eventNames[h.event]} · ${h.revision}</strong><small>${date(h.date)}</small>${h.note?'<p>'+esc(h.note)+'</p>':''}</div>`).join('')}</div></div></aside></div>`;
  $('.tabs').onclick=e=>{if(e.target.dataset.index!=null){selected=+e.target.dataset.index;review();$('.tabs [aria-pressed=true]').focus({preventScroll:true})}};
  $('#refresh').onclick=()=>load(id).catch(e=>message(e.message));
- const update=async(action,body={})=>{const result=await api(action,{id,revision:o.revision,version:o.version,...body});await load(id);if(result.link)share(result.link)};
+ const update=async(action,body={})=>{const result=await api(action,{id,revision:o.revision,version:o.version,...body});await load(id);if(result.pin)share(result.link,result.pin)};
  if(admin){
  $('#back').onclick=dashboard;$('#revise').onclick=()=>edit(o);
  if($('#visibility'))$('#visibility').onclick=()=>ask($('#visibility').textContent,
  '<p>'+t('This changes the current customer link immediately. Design approval stays unchanged.','يتغيّر ما يظهر في رابط العميل فورًا دون تغيير حالة اعتماد التصميم.')+'</p>',save,()=>update('visibility',{quotation:!o.quotation}));
  if($('#payment'))$('#payment').onclick=()=>ask(t('Update payment','تحديث الدفع'),field(t('Total received so far · QAR','إجمالي المبلغ المستلم · ر.ق'),'paid',o.paid/100,'type="number" min="0" max="'+o.total/100+'" step=".01" required')+'<p>'+t('Records a payment update only. No money is collected.','تسجيل حالة الدفع فقط دون تحصيل أي مبلغ.')+'</p>',save,f=>update('payment',{paid:Math.round(+f.get('paid')*100)}));
+ if($('#access'))$('#access').onclick=async()=>{
+  try{const result=await api('access',{id,version:o.version});share(result.link,result.pin)}
+  catch(err){message(err.message)}
+ };
+ if($('#resetPin'))$('#resetPin').onclick=()=>ask(t('Reset PIN?','تغيير رمز الدخول؟'),
+  '<p>'+t('The link stays the same. The old PIN and current sessions will stop working.','يبقى الرابط كما هو ويتوقف الرمز السابق والجلسات الحالية عن العمل.')+'</p>',
+  t('Reset PIN','تغيير رمز الدخول'),()=>update('resetPin'));
  for(const action of ['share','revoke']){
  const b=action==='share'?$('#link'):$('#revoke');
  if(b)b.onclick=()=>ask(b.textContent,'<p>'+t('Any previous link will stop working.','سيتوقف أي رابط سابق عن العمل.')+'</p>',b.textContent,()=>update(action));
@@ -192,6 +272,10 @@ function review(){
  if(o.items.length>1)$('#approve').parentNode.insertAdjacentHTML('beforebegin','<p id="progress" class="note" role="status"></p>');
  $('#approve').onclick=()=>ask(t('Approve this revision?','اعتماد هذه النسخة؟'),'<p>'+t('I confirm the designs, quantities and dimensions for all items below. This approves the design only.','أؤكد التصاميم والكميات والأبعاد لكل القطع أدناه. هذا اعتماد للتصميم فقط.')+'</p>'+o.items.map(x=>'<p>'+x.qty+' × '+esc(x.name)+' · '+[x.width,x.height,x.depth].join(' × ')+' '+mm+'</p>').join(''),t('Confirm approval','تأكيد الاعتماد'),()=>update('approve',{confirm:true}));
  $('#changes').onclick=()=>ask(t('Request changes','طلب تعديل'),'<label>'+t('What should we change?','ما الذي تود تعديله؟')+'<textarea name="note" required maxlength="1000"></textarea></label>',t('Submit request','إرسال الطلب'),f=>update('changes',{note:f.get('note')}));
+ }
+ if(!admin){
+  $('.head').insertAdjacentHTML('beforeend',button('lock',t('Lock order','قفل الطلب')));
+  $('#lock').onclick=lockReview;
  }
  const current=epoch,host=$('.viewport');
  const quote=$('#quote');
@@ -231,7 +315,11 @@ async function start(){
   await fromEnquiry(id);
  }
 }
+if(!admin){
+ window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
+}
 start().catch(e=>{
+ if(e.locked)return;
  const login='/signin-with-chatgpt?return_to='+encodeURIComponent(location.pathname+location.search);
  main.innerHTML='<h2>'+esc(e.message)+'</h2>'+(admin?'<div class="actions"><a class="btn primary" href="'+login+'">'+t('Sign in','تسجيل الدخول')+'</a><a class="btn" href="'+teamUrl+'">'+t('Team workspace','مساحة الفريق')+'</a></div>':'');
 });
