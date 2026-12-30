@@ -1,3 +1,4 @@
+import {whatsappDraft,whatsappNumber} from './approval-messages.js';
 const $=s=>document.querySelector(s),main=$('main'),dialog=$('dialog'),modal=$('#modal');
 const params=new URLSearchParams(location.search),admin=params.has('admin'),ar=params.get('lang')==='ar',t=(e,a)=>ar?a:e;
 const key=location.hash.slice(1);
@@ -41,6 +42,9 @@ function reset(){epoch++;viewer?.dispose();viewer=null;if(photoUrl)URL.revokeObj
 function button(id,text,primary=false){return '<button type="button" id="'+id+'" class="'+(primary?'primary':'')+'">'+text+'</button>'}
 const pill=o=>'<span class="status '+o.state+'">'+status[o.state]+'</span>';
 const field=(label,name,value='',attr='required maxlength="100"')=>`<label>${label}<input name="${name}" value="${esc(value)}" ${attr}></label>`;
+dialog.addEventListener('close',()=>{
+ if(!dialog.open&&modal.querySelector('.qrInfo,#waLink'))modal.replaceChildren();
+});
 function ask(title,html,submit,fn){
  modal.innerHTML=`<h2>${title}</h2>${html}<p class="error" role="alert"></p><div class="actions">${button('cancel',submit?cancel:t('Close','إغلاق'))}${submit?'<button class="primary">'+submit+'</button>':''}</div>`;
  $('#cancel').onclick=()=>dialog.close();
@@ -147,24 +151,77 @@ function edit(o,customer){
  }catch(err){message(err.message)}finally{btn.disabled=false}
  };
 }
-function share(token,pin){
+let qrStyle='blue';
+const restoredLinks=new WeakMap();
+const whatsapp=t('WhatsApp','واتساب'),qrHeading=t('QR code & PIN','رمز QR ورمز الدخول');
+function shareWhatsApp(url,pin,backToCode){
+ const customer=data.customers.find(c=>c.id===order.customer);
+ const saved=whatsappNumber(customer?.contact);
+ ask(whatsapp,`<p><strong><bdi>#${esc(order.number)}</bdi></strong> · <bdi>${esc(order.name)}</bdi></p>
+ <label>${t('Customer’s WhatsApp number','رقم واتساب العميل')}
+ <input type="tel" dir="ltr" id="phone" inputmode="tel" maxlength="32" autocomplete="off" placeholder="+974" value="${saved?'+'+saved:''}" aria-describedby="recipient"></label>
+ <div class="bar recipient"><small id="recipient" aria-live="polite"></small>
+ <button id="changePhone" type="button" hidden>${t('Change','تغيير')}</button></div>
+ <p>${t('Send the link in WhatsApp, then return here to send the PIN separately. Review each message before sending.','أرسل الرابط في واتساب ثم عُد إلى هنا لإرسال رمز الدخول بشكل منفصل. راجع كل رسالة قبل إرسالها.')}</p>
+ <div class="drafts">${button('waLink',t('1 · Approval link','١ · رابط الاعتماد'))}
+ ${button('waPin',t('2 · Login PIN','٢ · رمز الدخول'))}</div>
+ <div class="actions">${button('showCode',qrHeading)}</div>`);
+ dialog.scrollTop=0;
+ const phone=$('#phone'),change=$('#changePhone'),recipient=$('#recipient'),error=modal.querySelector('.error');
+ function checkPhone(){
+  const number=whatsappNumber(phone.value);
+  error.textContent='';
+  phone.removeAttribute('aria-invalid');
+  recipient.textContent=number?t('To ','إلى ')+'\u2066+'+number+'\u2069':t('8 digits for Qatar, or include the country code.','٨ أرقام لقطر أو أضف رمز الدولة.');
+ }
+ phone.oninput=checkPhone;checkPhone();
+ change.onclick=()=>{phone.readOnly=false;change.hidden=true;phone.select();phone.focus()};
+ for(const [id,kind] of [['waLink','link'],['waPin','pin']]){
+  $('#'+id).onclick=()=>{
+   const number=whatsappNumber(phone.value);
+   if(!number){
+    error.textContent=t('Enter a valid WhatsApp number.','أدخل رقم واتساب صحيحًا.');
+    phone.setAttribute('aria-invalid','true');phone.focus();return;
+   }
+   // Keep the second draft addressed to the same number unless deliberately edited.
+   phone.value='+'+number;phone.readOnly=true;change.hidden=false;
+   window.open(whatsappDraft(phone.value,kind,kind==='link'?url:pin,ar),'_blank','noopener,noreferrer');
+  };
+ }
+ $('#showCode').onclick=backToCode;
+ (saved?$('#waLink'):phone).focus({preventScroll:true});
+}
+function share(token,pin,viaWhatsApp=false){
  const origin=location.hostname==='fidukaan.fidukaan.workers.dev'?'https://fidukaan.com':location.origin;
  const url=origin+'/site/approvals?lang='+(ar?'ar':'en')+'#'+token;
- const expires=new Intl.DateTimeFormat(ar?'ar-QA':'en-GB',{dateStyle:'medium',timeZone:'Asia/Qatar'}).format(order.expires);
- const heading=t('QR code & PIN','رمز QR ورمز الدخول');
- ask(heading,`<p><strong>#${esc(order.number)}</strong> · ${order.quotation?withQuote:itemsOnly}</p>
- <small>${t('Link expires','تنتهي صلاحية الرابط في')} ${expires}</small>
- ${token?`<canvas id="qr" role="img" aria-label="${t('Customer link QR code','رمز QR لرابط العميل')}"></canvas>
- <input id="share" aria-label="URL" readonly value="${esc(url)}">
- <div class="actions">${button('copy',t('Copy link','نسخ الرابط'),true)}
+ const number=order.number,expiry=order.expires;
+ const expires=new Intl.DateTimeFormat(ar?'ar-QA':'en-GB',{dateStyle:'medium',timeZone:'Asia/Qatar'}).format(expiry);
+ const openDrafts=()=>shareWhatsApp(url,pin,()=>share(token,pin));
+ if(token&&viaWhatsApp)return openDrafts();
+ const designs=[['blue',t('Cobalt','أزرق')],['maroon',t('Maroon','عنابي')],['ink',t('Ink','أسود')]];
+ const zoomIn=t('Enlarge','تكبير'),zoomOut=t('Back to options','العودة للخيارات');
+ const preview=t('Preview card','معاينة البطاقة'),rawCode=t('Show QR','عرض الرمز');
+ ask(viaWhatsApp?whatsapp:qrHeading,`<div class="qrInfo"><strong><bdi>#${esc(number)}</bdi></strong> · ${order.quotation?withQuote:itemsOnly}
+ <small>${t('Link expires','تنتهي صلاحية الرابط في')} ${expires}</small></div>
+ ${token?`<div class="designs" role="group" aria-label="${t('QR design','تصميم الرمز')}">${designs.map(([id,name])=>`<button type="button" data-design="${id}" aria-pressed="${qrStyle===id}">${name}</button>`).join('')}</div>
+ <button type="button" id="zoomQr" aria-pressed="false" aria-label="${zoomIn}">
+ <canvas id="qr" role="img" aria-label="${t('Customer link QR code','رمز QR لرابط العميل')}"></canvas>
+ <img id="cardImage" alt="${t('Design review card with QR code','بطاقة مراجعة التصميم مع رمز QR')}" hidden></button>
+ <div class="previewActions">${button('enlarge',zoomIn)}<button type="button" id="previewCard" hidden>${preview}</button></div>
+ <div class="actions qrFiles">
  <a class="btn" id="download" hidden download="DUKAAN-approval.png">${t('Save QR','حفظ الرمز')}</a>
- ${navigator.share?button('nativeShare',t('Share','مشاركة')):''}</div>`:
- `<label>${t('Paste the original customer link to show its QR code','ألصق رابط العميل الأصلي لإظهار رمز QR')}<input id="original" dir="ltr" type="url" autocomplete="off"></label>
- <div class="actions">${button('restore',t('Show QR','عرض الرمز'))}</div>`}
+ <a class="btn" id="downloadCard" hidden download="DUKAAN-card.png">${t('Save card','حفظ البطاقة')}</a>
+ ${navigator.share?button('nativeShare',t('Share','مشاركة')):''}</div>
+ <div class="copyRow"><input id="share" aria-label="URL" dir="ltr" readonly value="${esc(url)}">
+ ${button('copy',t('Copy link','نسخ الرابط'),true)}</div>
+ <button type="button" id="waShare">${t('Share via WhatsApp','مشاركة عبر واتساب')}</button>`:
+ `<label>${t('Paste the original customer link to restore sharing','ألصق رابط العميل الأصلي لاستعادة المشاركة')}<input id="original" dir="ltr" type="url" autocomplete="off"></label>
+ <div class="actions">${button('restore',viaWhatsApp?whatsapp:t('Show QR','عرض الرمز'))}</div>`}
  <div class="pinblock">
  <div class="bar"><strong>${t('Customer PIN','رمز دخول العميل')}</strong>${button('reveal',t('Show PIN','إظهار الرمز'))}</div>
  <output id="digits" dir="ltr"></output>
  <small>${t('Send the PIN separately. The QR code and link do not include it.','أرسل رمز الدخول بشكل منفصل، فهو غير مضمن في الرابط أو رمز QR.')}</small></div>`);
+ dialog.scrollTop=0;
  const reveal=$('#reveal'),digits=$('#digits');
  reveal.onclick=()=>{
   const visible=!!digits.textContent;
@@ -174,22 +231,67 @@ function share(token,pin){
  if(!token){
   $('#restore').onclick=async()=>{
    try{
-    const original=$('#original').value.trim().split('#')[1];
+    const original=$('#original').value.trim().split('#')[1],source=order,restore=$('#restore');
     if(!original)throw Error(errors.mismatch);
     const result=await api('access',{id:order.id,version:order.version,original});
-    share(result.link,result.pin);
+    if(!restore.isConnected||source!==order)return;
+    restoredLinks.set(source,result.link);
+    share(result.link,result.pin,viaWhatsApp);
    }catch(err){modal.querySelector('.error').textContent=err.message}
   };
   return;
  }
- const canvas=$('#qr'),download=$('#download');
- import('./interactive/approval-qr.js').then(async({drawQR})=>{
-  if(!canvas.isConnected)return;
-  download.href=await drawQR(canvas,url);download.hidden=false;
- }).catch(()=>{canvas.hidden=true;modal.querySelector('.error').textContent=t('QR unavailable. Copy the private link instead.','تعذّر إنشاء رمز QR. انسخ الرابط الخاص.');});
+ $('#waShare').onclick=openDrafts;
+ const zoom=$('#zoomQr'),download=$('#download'),card=$('#downloadCard'),error=modal.querySelector('.error');
+ const image=$('#cardImage'),previewBtn=$('#previewCard'),enlarge=$('#enlarge');
+ previewBtn.onclick=()=>{
+  image.hidden=!image.hidden;
+  $('#qr').hidden=!image.hidden;
+  previewBtn.textContent=image.hidden?preview:rawCode;
+ };
+ enlarge.onclick=()=>{zoom.click();zoom.focus({preventScroll:true})};
+ zoom.onclick=()=>{
+  const expanded=zoom.getAttribute('aria-pressed')==='false';
+  zoom.setAttribute('aria-pressed',String(expanded));
+  zoom.setAttribute('aria-label',expanded?zoomOut:zoomIn);
+  enlarge.textContent=expanded?zoomOut:zoomIn;
+  dialog.scrollTop=0;
+ };
+ let render=0;
+ async function showDesign(style){
+  qrStyle=style;
+  const current=++render;
+  for(const btn of modal.querySelectorAll('[data-design]'))btn.setAttribute('aria-pressed',String(style===btn.dataset.design));
+  download.hidden=card.hidden=previewBtn.hidden=true;error.textContent='';zoom.disabled=enlarge.disabled=true;
+  const showCard=!image.hidden;
+  image.hidden=true;zoom.querySelector('canvas').hidden=false;
+  previewBtn.textContent=preview;
+  const canvas=document.createElement('canvas');
+  try{
+   const {drawQR,reviewCard}=await import('./interactive/approval-qr.js');
+   const png=await drawQR(canvas,url,style);
+   if(!zoom.isConnected||current!==render)return;
+   const prev=zoom.querySelector('canvas');
+   canvas.id='qr';canvas.setAttribute('role','img');canvas.setAttribute('aria-label',prev.getAttribute('aria-label'));
+   prev.replaceWith(canvas);
+   zoom.hidden=false;zoom.disabled=enlarge.disabled=false;
+   download.href=png;download.hidden=false;
+   const date=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Qatar'}).format(expiry);
+   const print=await reviewCard(canvas,number,date,style);
+   if(!zoom.isConnected||current!==render)return;
+   card.href=image.src=print;card.hidden=previewBtn.hidden=false;
+   if(showCard)previewBtn.click();
+  }catch{
+   if(!zoom.isConnected||current!==render)return;
+   zoom.hidden=download.hidden;
+   error.textContent=download.hidden?t('QR unavailable. Copy the private link instead.','تعذّر إنشاء رمز QR. انسخ الرابط الخاص.'):t('Card unavailable. You can still save the QR.','تعذّر إنشاء البطاقة. يمكنك حفظ الرمز.');
+  }
+ }
+ for(const btn of modal.querySelectorAll('[data-design]'))btn.onclick=()=>showDesign(btn.dataset.design);
+ showDesign(qrStyle);
  if($('#nativeShare'))$('#nativeShare').onclick=async()=>{
   try{await navigator.share({title:t('DUKAAN design review','مراجعة تصميم دكان'),url})}
-  catch(e){if(e.name!=='AbortError')$('#share').select()}
+  catch(e){if(e.name!=='AbortError')$('#share')?.select()}
  };
  $('#copy').onclick=async()=>{$('#share').select();try{await navigator.clipboard.writeText(url);$('#copy').textContent=t('Copied','تم النسخ')}catch{document.execCommand('copy')}};
 }
@@ -246,7 +348,7 @@ function review(){
  ${line(t('Quantity','الكمية'),i.qty)}
  ${admin?`<div class="line"><span>${t('Customer view','عرض العميل')}</span><strong>${o.quotation?withQuote:itemsOnly}</strong>${o.total!==null?button('visibility',o.quotation?t('Hide quotation','إخفاء عرض السعر'):t('Enable quotation','إتاحة عرض السعر')):''}</div>`+summary(o,{...o,prices:o.items.map(x=>x.price)}):o.quotation?`<div class="actions">${button('quote',t('View quotation','عرض السعر'))}</div>`:''}
  ${canApprove?`<div class="actions">${button('approve',t('Approve design','اعتماد التصميم'),true)}${button('changes',t('Request changes','طلب تعديل'))}</div>`:''}
- ${admin?`<div class="actions">${button('revise',t('Revise design','تعديل التصميم'))}${o.total!==null?button('payment',t('Update payment','تحديث الدفع')):''}${o.expires>Date.now()?button('access',t('QR code & PIN','رمز QR ورمز الدخول'),true)+button('resetPin',t('Reset PIN','تغيير رمز الدخول')):''}${button('link',t('New private link','رابط خاص جديد'))}${o.expires>Date.now()?button('revoke',t('Revoke link','إلغاء الرابط')):''}</div>`:''}
+ ${admin?`<div class="actions">${button('revise',t('Revise design','تعديل التصميم'))}${o.total!==null?button('payment',t('Update payment','تحديث الدفع')):''}${o.expires>Date.now()?button('access',qrHeading,true)+button('whatsapp',whatsapp)+button('resetPin',t('Reset PIN','تغيير رمز الدخول')):''}${button('link',t('New private link','رابط خاص جديد'))}${o.expires>Date.now()?button('revoke',t('Revoke link','إلغاء الرابط')):''}</div>`:''}
  <div class="block"><div class="bar"><h3>${t('Order updates','تحديثات الطلب')}</h3>${button('refresh',t('Refresh','تحديث'))}</div><div class="history">${o.history.slice().reverse().map(h=>`<div class="line"><strong>${eventNames[h.event]} · ${h.revision}</strong><small>${date(h.date)}</small>${h.note?'<p>'+esc(h.note)+'</p>':''}</div>`).join('')}</div></div></aside></div>`;
  $('.tabs').onclick=e=>{if(e.target.dataset.index!=null){selected=+e.target.dataset.index;review();$('.tabs [aria-pressed=true]').focus({preventScroll:true})}};
  $('#refresh').onclick=()=>load(id).catch(e=>message(e.message));
@@ -256,8 +358,11 @@ function review(){
  if($('#visibility'))$('#visibility').onclick=()=>ask($('#visibility').textContent,
  '<p>'+t('This changes the current customer link immediately. Design approval stays unchanged.','يتغيّر ما يظهر في رابط العميل فورًا دون تغيير حالة اعتماد التصميم.')+'</p>',save,()=>update('visibility',{quotation:!o.quotation}));
  if($('#payment'))$('#payment').onclick=()=>ask(t('Update payment','تحديث الدفع'),field(t('Total received so far · QAR','إجمالي المبلغ المستلم · ر.ق'),'paid',o.paid/100,'type="number" min="0" max="'+o.total/100+'" step=".01" required')+'<p>'+t('Records a payment update only. No money is collected.','تسجيل حالة الدفع فقط دون تحصيل أي مبلغ.')+'</p>',save,f=>update('payment',{paid:Math.round(+f.get('paid')*100)}));
- if($('#access'))$('#access').onclick=async()=>{
-  try{const result=await api('access',{id,version:o.version});share(result.link,result.pin)}
+ for(const selector of ['#access','#whatsapp'])if($(selector))$(selector).onclick=async()=>{
+  try{
+   const result=await api('access',{id,version:o.version,original:restoredLinks.get(o)});
+   if(order===o&&$(selector))share(result.link,result.pin,selector==='#whatsapp');
+  }
   catch(err){message(err.message)}
  };
  if($('#resetPin'))$('#resetPin').onclick=()=>ask(t('Reset PIN?','تغيير رمز الدخول؟'),

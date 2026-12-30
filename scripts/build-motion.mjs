@@ -66,7 +66,7 @@ for (const page of ['index.html','quote.html','print-status.html','approvals.htm
   const versioned = html.replace(/((?:src|href)=")([\w./-]+\.(?:js|css))(?:\?v=[a-f0-9]+)?"/g,
     (_,prefix,file) => prefix+withRevision(file)+'"')
     .replace(/(<script type="importmap" id="studio-entries">)[\s\S]*?(<\/script>)/,
-      (_,start,end) => start+JSON.stringify({imports})+end);
+      (_,start,end) => start+JSON.stringify({imports:page==='approvals.html'?{'./approval-messages.js':withRevision('./approval-messages.js'),...imports}:imports})+end);
   if (versioned !== html) writeFileSync(entry,versioned);
 }
 await import('./build-guides.mjs');

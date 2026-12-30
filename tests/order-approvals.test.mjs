@@ -193,3 +193,35 @@ test('Existing link is protected with no replacement, including a previously pri
  const {session}=await ok('unlock',{pin:legacy.pin},link);
  assert.equal((await ok('read',{},link,false,{'X-Review-Session':session})).number,'QA-1');
 });
+
+const {whatsappDraft,whatsappNumber}=await import('../public/site/approval-messages.js');
+test('WhatsApp recipients accept Qatar and international contacts, including Arabic digits',()=>{
+ for(const contact of ['5555 1234','+974 (5555) 1234','00974 5555-1234','٥٥٥٥١٢٣٤','۵۵۵۵۱۲۳۴']){
+  assert.equal(whatsappNumber(contact),'97455551234');
+ }
+ assert.equal(whatsappNumber('+44 7700 900123'),'447700900123');
+ for(const invalid of [null,'','123456','test@example.com','+97412345678','+9745555123','55551234 ext 5','55551234?text=123','001234567890123456']){
+  assert.equal(whatsappNumber(invalid),'');
+  assert.throws(()=>whatsappDraft(invalid,'pin','012345',false));
+ }
+});
+test('WhatsApp drafts preserve the private fragment and keep PIN and link separate in both languages',()=>{
+ for(const ar of [false,true]){
+  const url=origin+'/site/approvals?lang='+(ar?'ar':'en')+'#test-token_123';
+  const link=new URL(whatsappDraft('55551234','link',url,ar));
+  const pin=new URL(whatsappDraft('55551234','pin','012345',ar));
+  for(const draft of [link,pin]){
+   assert.equal(draft.origin,'https://wa.me');
+   assert.equal(draft.pathname,'/97455551234');
+   assert.equal(draft.hash,'');
+   assert.deepEqual([...draft.searchParams.keys()],['text']);
+   assert.equal(/[\u0600-\u06ff]/u.test(draft.searchParams.get('text')),ar);
+  }
+  assert.ok(link.searchParams.get('text').endsWith(url));
+  assert.ok(!link.searchParams.get('text').includes('012345'));
+  assert.match(pin.searchParams.get('text'),/012345/);
+  assert.doesNotMatch(pin.searchParams.get('text'),/https?:|test-token|fidukaan\.com/);
+  assert.throws(()=>whatsappDraft('55551234','link','012345',ar));
+  assert.throws(()=>whatsappDraft('55551234','pin',url,ar));
+ }
+});

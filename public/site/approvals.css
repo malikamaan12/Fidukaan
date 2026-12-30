@@ -12,7 +12,7 @@ dialog .line span,.entry strong{min-width:0;overflow-wrap:anywhere}
 dialog{max-height:90dvh;overflow:auto}
 @media(max-width:600px){.entry{grid-template-columns:repeat(2,minmax(0,1fr))}.head h1{font-size:40px}dialog{padding:20px}}
 
-#qr{position:static;display:block;width:min(268px,100%);height:auto;margin:12px auto;image-rendering:pixelated}
+#qr{position:static;display:block;width:min(335px,100%);height:auto;margin:auto;aspect-ratio:1;image-rendering:pixelated}
 #qr[hidden]{display:none}
 #share{font-size:14px}
 .pinblock{margin:20px 0 0;padding-top:16px;border-top:var(--rule)}
@@ -23,3 +23,41 @@ dialog{max-height:90dvh;overflow:auto}
 #unlock label{display:block;margin:28px 0 12px}
 #unlock .primary{width:100%;margin-top:15px;padding:16px}
 #unlock .error{min-height:22px}
+
+/* Approval sharing */
+#whatsapp,#waShare,.drafts button{background:#08634b;border-color:#08634b;color:#fff}
+#whatsapp:hover,#waShare:hover,.drafts button:hover{background:#034533}
+#waShare{width:100%;margin-top:10px}
+.drafts{display:grid;gap:10px;margin-top:22px}
+.drafts button{padding-block:15px}
+.recipient{min-height:36px}
+#phone[readonly]{background:#f6f5f1}
+#changePhone{padding-block:6px}
+.qrInfo{margin-top:6px;font-size:14px}
+.qrInfo small{display:block}
+.designs{display:flex;gap:6px;margin-top:15px}
+.designs button{flex:1;padding:6px 3px;font-size:14px}
+.designs button:before{content:"";display:inline-block;width:11px;height:11px;border-radius:50%;margin-inline-end:6px;background:var(--swatch)}
+[data-design=blue]{--swatch:#1015b8}
+[data-design=maroon]{--swatch:#821639}
+[data-design=ink]{--swatch:#141414}
+.designs button[aria-pressed=true]{background:var(--swatch);border-color:var(--swatch)}
+.designs button[aria-pressed=true]:before{background:white}
+#zoomQr:not([hidden]){display:block}
+#zoomQr{width:100%;padding:0;border:0;background:white;color:#45415d;margin:4px auto 0;cursor:zoom-in}
+#cardImage{width:min(248px,100%);height:auto;vertical-align:middle;margin-top:10px}
+#zoomQr[aria-pressed=true] #cardImage{width:min(100%,49dvh,500px)}
+.previewActions{display:flex;justify-content:center}
+.previewActions button{font-size:13px;text-decoration:underline;text-underline-offset:3px;border:none;color:#45415d}
+#modal:has(#zoomQr[aria-pressed=true]) #previewCard{display:none}
+.qrFiles{gap:8px;margin-top:2px}
+.qrFiles button,.qrFiles .btn{padding:11px 8px;font-size:14px}
+.copyRow{display:flex;gap:8px;margin-top:12px}
+.copyRow button{flex:none}
+.copyRow input{margin:0;text-overflow:ellipsis;font-size:14px}
+dialog:has(#zoomQr[aria-pressed=true]){width:min(740px,96vw);padding:12px}
+#modal:has(#zoomQr[aria-pressed=true])>:not(#zoomQr,.previewActions,:last-child){display:none}
+#zoomQr[aria-pressed=true]{cursor:zoom-out}
+#zoomQr[aria-pressed=true] #qr{width:min(100%,68dvh,670px)}
+#modal:has(.qrInfo) .error:empty{margin:0}
+@media(max-width:380px){.designs button{font-size:12px}.designs button:before{margin-inline-end:4px;width:9px;height:9px}}
