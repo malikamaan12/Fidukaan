@@ -1,5 +1,6 @@
 import {env} from 'cloudflare:workers';
 import {chatGPTSignInPath,getChatGPTUser} from '../../chatgpt-auth';
+import {partnerUser,setPartnerPassword,loginDetails} from '../../../lib/partner-password';
 import {claimPartner,createPartner,editProfile,invitation,ownAccount} from '../../../lib/partner-data';
 import {partnerDashboard} from '../../../lib/partner-ledger';
 import {requestPayout} from '../../../lib/partner-payouts';
@@ -10,9 +11,9 @@ import {finishRejectedBody,partnerFailure,partnerInput,partnerJson} from '../../
 const signIn=()=>partnerJson({error:'sign_in',signInUrl:chatGPTSignInPath('/site/#/partners')},401);
 export async function GET(request:Request){
   try{
-    const user=await getChatGPTUser();
-    if(!user)return signIn();
     if(!env.DB)return partnerJson({error:'storage_unavailable'},503);
+    const user=await partnerUser(env.DB,request,getChatGPTUser);
+    if(!user)return signIn();
     const a=await ownAccount(env.DB,user),identity={name:user.displayName,email:user.email};
     const url=new URL(request.url);
     if(url.searchParams.get('view')==='notices')return a?partnerJson(await listPayoutNotices(env.DB,url,{partnerId:a.id})):partnerJson({error:'not_found'},404);
@@ -20,15 +21,22 @@ export async function GET(request:Request){
       const invite=await invitation(env.DB,user);
       return partnerJson({identity,account:null,invitation:invite?{name:invite.name,role:invite.role}:null});
     }
-    return partnerJson({identity,...await partnerDashboard(env.DB,a,url,false)});
+    return partnerJson({identity,login:await loginDetails(env.DB,a.id),...await partnerDashboard(env.DB,a,url,false)});
   }catch(error){return partnerFailure(error);}
 }
 export async function POST(request:Request){
   try{
-    const user=await getChatGPTUser();
+    if(!env.DB)return partnerJson({error:'storage_unavailable'},503);
+    const user=await partnerUser(env.DB,request,getChatGPTUser);
     if(!user){await finishRejectedBody(request);return signIn();}
     const body=await partnerInput(request);
-    if(!env.DB)return partnerJson({error:'storage_unavailable'},503);
+    if(body.action==='credentials'){
+      if(body.id!==undefined||body.partnerId!==undefined)return partnerJson({error:'invalid_field'},400);
+      const a=await ownAccount(env.DB,user);
+      if(!a)return partnerJson({error:'not_authorized'},403);
+      if(!user.username&&body.version!==0)return partnerJson({error:'login_changed'},409);
+      return await setPartnerPassword(env.DB,request,a.id,body,false);
+    }
     if(body.action==='requestPayout'||body.action==='readPayoutNotice'){
       if(body.id!==undefined || body.partnerId!==undefined)return partnerJson({error:'invalid_field',field:'id'},400);
       const account=await ownAccount(env.DB,user);

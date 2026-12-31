@@ -1,4 +1,5 @@
 import {env} from 'cloudflare:workers';
+import {loginDetails,setPartnerPassword} from '../../../../lib/partner-password';
 import {isStudioAdmin} from '../../../../lib/admin-access';
 import {accountById,createPartner,editTerms,listPartners,partnerDirectory,uuid} from '../../../../lib/partner-data';
 import {editOffer} from '../../../../lib/partner-pricing';
@@ -22,7 +23,7 @@ export async function GET(request:Request){
     if(url.searchParams.get('view')==='payouts')return partnerJson(await payoutQueue(env.DB,url));
     if(id===null)return partnerJson(await listPartners(env.DB,url));
     const account=await accountById(env.DB,uuid(id,'id'));
-    return partnerJson(await partnerDashboard(env.DB,account,url,true));
+    return partnerJson({login:await loginDetails(env.DB,account.id),...await partnerDashboard(env.DB,account,url,true)});
   }catch(error){return partnerFailure(error);}
 }
 export async function POST(request:Request){
@@ -37,6 +38,7 @@ export async function POST(request:Request){
       return partnerJson({id:result.id},201);
     }
     const id=uuid(body.id,'id');
+    if(body.action==='credentials')return await setPartnerPassword(env.DB,request,id,body,true);
     if(body.action==='adjustEarning'){
       const user=await getStaffIdentity();
       if(!user)return denied();

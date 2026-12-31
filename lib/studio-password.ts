@@ -1,4 +1,5 @@
-import {scryptSync,timingSafeEqual} from 'node:crypto';
+import {timingSafeEqual} from 'node:crypto';
+import {validToken,usernamePattern,normalize,hashPassword,reserve} from './password-core';
 import {Buffer} from 'node:buffer';
 import {newQuoteToken,tokenHash,sendViaResend} from './quote-mail';
 import {teamSession} from './studio-team';
@@ -6,12 +7,6 @@ import {teamSession} from './studio-team';
 const cookie='__Host-dukaan-staff';
 const lifetime=12*3600;
 const recoveryMinutes=30;
-const validToken=(value:string)=>/^[a-f0-9]{64}$/.test(value);
-const usernamePattern=/^[a-z0-9][a-z0-9._-]{2,31}$/;
-const normalize=(value:unknown)=>typeof value==='string'?value.trim().toLowerCase():'';
-const hashPassword=(password:string,salt:string)=>scryptSync(password,Buffer.from(salt,'hex'),32,{
-  N:32768,r:8,p:3,maxmem:48*1024*1024
-});
 type Store={DB?:D1Database,ADMIN_EMAIL?:string,RESEND_API_KEY?:string};
 type Wait=(job:Promise<unknown>)=>void;
 type Login={email:string,username:string,digest:string,salt:string,generation:string};
@@ -35,17 +30,6 @@ export async function staffIdentity(db:D1Database|undefined,header:string|null){
 async function allowed(db:D1Database,owner:string|undefined,email:string){
   return Boolean((await teamSession(db,owner,{email,userId:'lookup'}))?.role);
 }
-// A conditional write reserves each attempt, including simultaneous requests.
-async function reserve(db:D1Database,bucket:string,max:number,window:number){
-  const now=Date.now();
-  const result=await db.prepare(`INSERT INTO studio_login_limits VALUES (?,1,?)
-    ON CONFLICT(bucket) DO UPDATE SET
-      attempts=CASE WHEN expires<=? THEN 1 ELSE attempts+1 END,
-      expires=CASE WHEN expires<=? THEN excluded.expires ELSE expires END
-    WHERE expires<=? OR attempts<?`).bind(bucket,now+window,now,now,now,max).run();
-  return result.meta.changes===1;
-}
-
 async function sendSetup(db:D1Database,owner:string,key:string,email:string,ar:boolean,invite=false) {
   if(!await allowed(db,owner,email))return 'denied';
   // Public recovery cannot provision staff. The configured owner can bootstrap

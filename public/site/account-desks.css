@@ -51,6 +51,29 @@
 }
 
 /* Partner workspace */
+.partner-login{display:grid;gap:16px;max-width:420px;min-width:0;grid-template-columns:minmax(0,1fr);margin:22px 0 10px}
+.partner-login label,#app .partner-welcome>div{min-width:0}
+#app .partner-login input{height:48px;border-radius:9px}
+#app .partner-welcome .partner-login input{border:0}
+#app .partner-welcome .partner-login .partner-accent{background:#fff127;color:#111484;font-weight:700}
+.partner-pass{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;background:white;border-radius:9px}
+.partner-pass button{height:46px;padding:0 14px;background:none;color:#171bb6;border:0;font:inherit;cursor:pointer}
+.partner-first,.partner-help summary,.partner-security summary,.pa-security summary{display:flex;align-items:center;min-height:44px;font-weight:600;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+#app .partner-first,.partner-help{color:white;font-size:.92rem}
+.partner-help summary{font-weight:500}
+.partner-help{line-height:1.5}
+.partner-security,.pa-security{margin:4px 0 18px;border-bottom:1px solid #deddd6;padding-block-end:10px}
+.partner-security summary,.pa-security summary{color:#171bb6}
+.partner-security .partner-login{margin:10px 0}
+button.partner-exit{cursor:pointer;background:none;border:0;font:inherit;padding:0}
+#app .partner-login .partner-feedback{font-size:.94rem;line-height:1.4}
+#app .partner-welcome .partner-feedback{color:#fff}
+.partner-login .partner-feedback:empty{display:none}
+@media(max-width:760px){
+ #app .partner-welcome.partner-access>div{padding:24px 20px}
+ #app .partner-welcome .partner-login{max-width:none}
+}
+
 #app .partner-shell{--partner-blue:#181bc0;--partner-ink:#141932;--partner-muted:#555c70;--partner-line:#deddd6;background:#faf9f5}
 #app .partner-wrap{max-width:1200px;padding:clamp(20px,3vw,40px) clamp(14px,3.5vw,40px) 64px}
 #app .partner-heading{margin:0;padding:0 0 14px;border:0;align-items:center;gap:10px}

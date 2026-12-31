@@ -29,7 +29,9 @@ const dukaanPartners = (() => {
 
   const shopOrigin=()=>location.hostname==='fidukaan.fidukaan.workers.dev'?'https://fidukaan.com':location.origin;
   const portalPath=()=>'/partners'+(lang==='ar'?'?lang=ar':'');
-  const signOut=()=>`<a class="partner-exit" href="/signout-with-chatgpt?return_to=${encodeURIComponent(portalPath())}">${t('Sign out','تسجيل الخروج')}</a>`;
+  const signOut=login=>login?.username?
+    `<button class="partner-exit" type="button" data-partner-logout>${t('Sign out','تسجيل الخروج')}</button>`:
+    `<a class="partner-exit" href="/signout-with-chatgpt?return_to=${encodeURIComponent(portalPath())}">${t('Sign out','تسجيل الخروج')}</a>`;
 
   function referralLink(code, sku) {
     const link = new URL(sku?ServiceQuotes.productPath(lang,sku):'/'+lang+'/shop',shopOrigin());
@@ -76,9 +78,33 @@ const dukaanPartners = (() => {
   }
 
   function access() {
-    return `<section class="partner-access partner-welcome"><div><h1>${t('DUKAAN partners','شركاء دكان')}</h1>
-      <p>${t('Share products, track your referrals and manage earnings. Sign in with your invitation email or apply to join.','شارك المنتجات وتابع الإحالات وأدِر أرباحك. سجّل الدخول ببريد الدعوة أو قدّم طلب شراكة.')}</p>
-      <a class="partner-button partner-accent" data-partner-signin href="${esc(signInURL())}" target="_top">${t('Continue with email','المتابعة بالبريد الإلكتروني')} <span aria-hidden="true">↗</span></a></div><img src="shop-media/marketplace/gift-box-studio-900.webp" alt="" width="660" height="440"></section>`;
+    return `<section class="partner-access partner-welcome"><div>
+      <h1>${t('Partner sign in','دخول الشركاء')}</h1>
+      <form method="post" data-partner-login class="partner-login">
+        <label>${t('Username','اسم المستخدم')}<input name="username" autocomplete="username" autocapitalize="none" dir="ltr" spellcheck="false" maxlength="32" required></label>
+        <label>${t('Password','كلمة المرور')}<span class="partner-pass"><input type="password" name="password" dir="ltr" autocomplete="current-password" maxlength="256" required>
+          <button type="button" data-partner-reveal aria-pressed="false">${t('Show','إظهار')}</button></span></label>
+        <div class="partner-feedback" data-password-message role="alert"></div>
+        <button class="partner-button partner-accent" type="submit">${t('Sign in','تسجيل الدخول')}</button>
+      </form>
+      <a class="partner-first" data-partner-signin href="${esc(signInURL())}" target="_top">${t('Apply or set up with email','طلب شراكة أو إعداد الحساب بالبريد')} ↗</a>
+      <details class="partner-help"><summary>${t('Forgot your password?','نسيت كلمة المرور؟')}</summary>
+        ${t('Ask your DUKAAN contact to reset your partner login.','تواصل مع فريق دكان لإعادة تعيين كلمة مرور الشريك.')}</details>
+      </div><img src="shop-media/marketplace/gift-box-studio-900.webp" alt="" width="660" height="440"></section>`;
+  }
+
+  function loginSettings({login,account}){
+    if(!login||!(account.status==='active'||(account.status==='paused'&&login.username)))return '';
+    return `<details class="partner-security" ${login.username?'':'open'}>
+      <summary>${login.username?t('Change password','تغيير كلمة المرور'):t('Set up username and password','إعداد اسم المستخدم وكلمة المرور')}</summary>
+      <form method="post" class="partner-login" data-partner-password>
+        <label>${t('Username','اسم المستخدم')}<input name="username" dir="ltr" value="${esc(login.username)}" autocomplete="username" autocapitalize="none" spellcheck="false" minlength="3" maxlength="32" required ${login.username?'readonly':''}></label>
+        ${login.username?`<label>${t('Current password','كلمة المرور الحالية')}<input type="password" name="currentPassword" dir="ltr" autocomplete="current-password" maxlength="256" required></label>`:''}
+        <label>${t('New password · 15 characters minimum','كلمة المرور الجديدة · ١٥ حرفاً على الأقل')}<input type="password" name="password" dir="ltr" autocomplete="new-password" minlength="15" maxlength="256" required></label>
+        <label>${t('Confirm new password','تأكيد كلمة المرور الجديدة')}<input type="password" name="confirm" dir="ltr" autocomplete="new-password" minlength="15" maxlength="256" required></label>
+        <div class="partner-feedback" data-password-message role="alert"></div>
+        <button class="partner-button" type="submit">${t('Save and sign in again','حفظ وتسجيل الدخول مجدداً')}</button>
+      </form></details>`;
   }
 
   function option(value, label, current) {
@@ -96,7 +122,7 @@ const dukaanPartners = (() => {
       <fieldset><legend>${t('Contact details','بيانات التواصل')}</legend><div class="partner-fields">
       ${input('name',t('Full name','الاسم الكامل'),'text',120,'autocomplete="name" dir="auto" required')}
       ${role}
-      <label>${t('Verified email','البريد الإلكتروني الموثّق')}<input type="email" dir="ltr" value="${esc(identity.email)}" readonly></label>
+      <label>${t('Account email','البريد الإلكتروني للحساب')}<input type="email" dir="ltr" value="${esc(identity.email)}" readonly></label>
       ${input('company',t('Company or brand (optional)','الشركة أو العلامة التجارية (اختياري)'),'text',160,'autocomplete="organization" dir="auto"')}
       ${input('phone',t('Phone (optional)','الهاتف (اختياري)'),'tel',40,'autocomplete="tel" dir="ltr"')}
       ${input('website',t('Website (optional)','الموقع الإلكتروني (اختياري)'),'url',500,'autocomplete="url" dir="ltr" placeholder="https://"')}
@@ -130,7 +156,7 @@ const dukaanPartners = (() => {
         <button class="partner-code" type="button" data-partner-copy="code" aria-label="${esc(t('Copy referral code ','نسخ رمز الإحالة ')+account.code)}"><span>${t('Copy code','نسخ الرمز')}</span> <bdi dir="ltr" data-partner-code>${esc(account.code)}</bdi></button></div></section>`;
   }
 
-  function header(account) {
+  function header(account,login) {
     const notes = {
       pending: t('The team is reviewing your application. You can update your contact and payout details below.','يراجع الفريق طلب الشراكة. يمكنك تحديث بيانات التواصل والمستحقات أدناه.'),
       paused: t('New referrals are paused. You can still review your history and request a payout from your available balance.','تم إيقاف الإحالات الجديدة مؤقتاً. يمكنك مراجعة سجلّك وطلب صرف رصيدك المتاح.'),
@@ -140,7 +166,7 @@ const dukaanPartners = (() => {
     return `<header class="partner-heading"><div>
       <p class="partner-identity">${esc(textFor(roleNames,account.role))}${account.company?' · '+bdi(account.company):''} ${accountBadge(account.status)}</p>
       <h1>${bdi(account.name)}</h1></div>
-      <div class="partner-session">${signOut()}${store?`<a class="vs-entry" href="#/partners/store">${t('My store','متجري')}</a>`:''}</div></header>
+      <div class="partner-session">${signOut(login)}${store?`<a class="vs-entry" href="#/partners/store">${t('My store','متجري')}</a>`:''}</div></header>
       ${account.status !== 'active' ? `<p class="partner-account-note">${esc(notes[account.status] || '')}</p>` : ''}`;
   }
 
@@ -438,7 +464,7 @@ const dukaanPartners = (() => {
       const content=currentTab==='overview'?referralOverview(data):currentTab==='rates'?rateTools(data.account,query):
         currentTab==='payouts'?payoutsPanel(data,payoutIntent,payoutAmount,payoutMessage,payoutStorageError):
         currentTab==='profile'?`<div class="partner-section-heading"><div><h2>${t('Your profile','ملفك الشخصي')}</h2>
-          <p>${t('Partner since','تاريخ الانضمام')} ${date(data.account.createdAt)}</p></div></div>${profileForm(data.identity,data.account,draft)}`:
+          <p>${t('Partner since','تاريخ الانضمام')} ${date(data.account.createdAt)}</p></div></div>${loginSettings(data)}${profileForm(data.identity,data.account,draft)}`:
         historyPanel(currentTab,data);
       if(noticeAccount!==data.account.id||!notices){
         clearNotices();
@@ -447,7 +473,7 @@ const dukaanPartners = (() => {
         const saved=previous?.id===noticeAccount&&previous.email===data.identity.email?previous.notices:null;
         notices=dukaanPayoutNotices.mount(body.querySelector('[data-partner-notices]'),'partner',noticeAccount,saved);
       }
-      body.querySelector('[data-partner-heading]').innerHTML=header(data.account);
+      body.querySelector('[data-partner-heading]').innerHTML=header(data.account,data.login);
       const panel=`<section id="partner-content" class="partner-panel" role="tabpanel" aria-labelledby="partner-tab-${currentTab}" tabindex="-1">${content}</section>`;
       const tabsBar=nav(choices,currentTab);
       const workspace=body.querySelector('[data-partner-workspace]');
@@ -628,8 +654,69 @@ const dukaanPartners = (() => {
       button.closest('.partner-rate-action,.partner-share-actions').append(own);
       own.querySelector('input').focus();own.querySelector('input').select();own.querySelector('button').onclick=()=>{own.remove();button.focus();};
     }
+    async function passwordAction(action,form){
+      if(writing)return;
+      const payload={action},fields=form?.elements;
+      const feedback=form?.querySelector('[data-password-message]');
+      if(fields){
+        payload.username=fields.username.value.trim();
+        payload.password=fields.password.value;
+        if(action==='credentials'){
+          if(payload.password!==fields.confirm.value){
+            feedback.textContent=t('Passwords do not match.','كلمتا المرور غير متطابقتين.');fields.confirm.focus();return;
+          }
+          payload.version=data.login.version;
+          payload.currentPassword=fields.currentPassword?.value;
+        }
+        feedback.textContent='';
+      }
+      writing=true;
+      const button=form?.querySelector('[type=submit]')||body.querySelector('[data-partner-logout]');
+      button.disabled=true;
+      try{
+        const response=await fetch(action==='credentials'?endpoint:endpoint+'/auth',{
+          method:'POST',credentials:'same-origin',cache:'no-store',
+          headers:{'Content-Type':'application/json','X-Dukaan':'partner'},body:JSON.stringify(payload)
+        });
+        const result=await response.json();
+        if(!response.ok||!result.ok)throw Error(result.error);
+        if(!alive)return;
+        form?.reset();
+        if(action==='login'){
+          currentTab=initialTab;query='';pageNumbers={referrals:0,entries:0,payouts:0};
+          await load(true);
+        }else{
+          if(action==='credentials'&&location.hostname==='fidukaan.fidukaan.workers.dev'){
+            location.replace(shopOrigin()+portalPath());return;
+          }
+          ++requestNumber;controller?.abort();signIn();body.setAttribute('aria-busy','false');
+          const field=body.querySelector('[name=username]');
+          field.value=payload.username||'';field.focus();
+          if(action==='credentials')notify(t('Password saved. Sign in again.','تم حفظ كلمة المرور. سجّل الدخول مجدداً.'));
+        }
+      }catch(error){
+        if(!alive)return;
+        const messages={
+          incorrect:t('Check your username and password.','تحقق من اسم المستخدم وكلمة المرور.'),
+          wrong_password:t('Check your current password.','تحقق من كلمة المرور الحالية.'),
+          bad_username:t('Use 3–32 letters (a–z), numbers, dots, underscores or hyphens. Start with a letter or number.','استخدم ٣ إلى ٣٢ حرفاً إنجليزياً أو رقماً أو نقطة أو شرطة أو شرطة سفلية. ابدأ بحرف أو رقم.'),
+          weak:t('Choose a different password of at least 15 characters.','اختر كلمة مرور مختلفة من ١٥ حرفاً على الأقل.'),
+          taken:t('Choose another username.','اختر اسم مستخدم آخر.'),
+          slow:t('Too many attempts. Try again in 15 minutes.','محاولات كثيرة. حاول بعد ١٥ دقيقة.'),
+          login_changed:t('Login changed. Refresh to sign in again.','تغيّرت بيانات الدخول. حدّث الصفحة لتسجيل الدخول مجدداً.')
+        };
+        const message=messages[error.message]||t('Could not complete your request. Try again.','تعذّر إكمال الطلب. حاول مجدداً.');
+        if(feedback)feedback.textContent=message;else notify(message);
+      }finally{writing=false;button.disabled=false;}
+    }
     function click(event) {
       const button=event.target.closest('button');if(!button||!host.contains(button)||button.disabled)return;
+      if(button.hasAttribute('data-partner-logout')){passwordAction('logout');return;}
+      if(button.hasAttribute('data-partner-reveal')){
+        const field=button.form.elements.password,show=field.type==='password';
+        field.type=show?'text':'password';button.setAttribute('aria-pressed',String(show));
+        button.textContent=show?t('Hide','إخفاء'):t('Show','إظهار');return;
+      }
       if(button.hasAttribute('data-partner-retry')||button.hasAttribute('data-partner-reload')){
         dirty=false;draft=null;draftRevision=null;load();return;
       }
@@ -665,6 +752,9 @@ const dukaanPartners = (() => {
     }
     function submit(event) {
       const form=event.target;
+      if(form.matches('[data-partner-login],[data-partner-password]')){
+        event.preventDefault();passwordAction(form.hasAttribute('data-partner-login')?'login':'credentials',form);return;
+      }
       if(form.matches('[data-partner-payout-form]')){event.preventDefault();requestPayout(form);return;}
       if(!form.matches('[data-partner-profile],[data-partner-apply]'))return;
       event.preventDefault();mutate(form.hasAttribute('data-partner-apply')?'apply':'profile',form);

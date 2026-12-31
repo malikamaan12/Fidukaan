@@ -1,5 +1,6 @@
 import worker from "./index";
 import {dashboardPage} from "../lib/dashboard-page";
+import {partnerPasswordRequest} from "../lib/partner-password";
 import {passwordRequest} from "../lib/studio-password";
 import { cloudflareRequest } from "../lib/cloudflare-auth.mjs";
 import { storeRedirect } from "../lib/public-origin.mjs";
@@ -17,6 +18,7 @@ export default {
     if(new Date(event.scheduledTime).getUTCMinutes()===0){
       await env.DB.batch([
         env.DB.prepare("DELETE FROM visit_events WHERE id IN (SELECT id FROM visit_events WHERE at<? LIMIT 10000)").bind(Date.now()-90*86400000),
+        env.DB.prepare("DELETE FROM partner_sessions WHERE expires<=?").bind(Date.now()),
         env.DB.prepare("DELETE FROM studio_sessions WHERE expires<=?").bind(Date.now()),
         env.DB.prepare("DELETE FROM studio_password_links WHERE expires<=?").bind(Date.now()),
         env.DB.prepare("DELETE FROM studio_login_limits WHERE expires<=?").bind(Date.now()),
@@ -38,6 +40,7 @@ export default {
         'X-Robots-Tag':'noindex, nofollow','Content-Security-Policy':"frame-ancestors 'none'; base-uri 'self'; object-src 'none'"
       }});
     }
+    if(pathname==='/api/partners/auth')return partnerPasswordRequest(request,env.DB);
     if(pathname==='/api/team/auth'){
       return passwordRequest(request,env,job=>ctx.waitUntil(job));
     }

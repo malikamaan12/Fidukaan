@@ -56,6 +56,10 @@ const dukaanStaffPartners = (() => {
 
   function errorMessage(error) {
     const messages = {
+      bad_username:['Use 3–32 letters (a–z), numbers, dots, underscores or hyphens. Start with a letter or number.','استخدم ٣ إلى ٣٢ حرفاً إنجليزياً أو رقماً أو نقطة أو شرطة أو شرطة سفلية. ابدأ بحرف أو رقم.'],
+      weak:['Choose a different password of at least 15 characters.','اختر كلمة مرور مختلفة من ١٥ حرفاً على الأقل.'],
+      taken:['That username is in use. Choose another.','اسم المستخدم مستخدم. اختر اسماً آخر.'],
+      login_changed:['Login changed. Refresh the account before trying again.','تغيّرت بيانات الدخول. حدّث الحساب قبل المحاولة.'],
       sign_in:['Sign in to open the team workspace.','سجّل الدخول لفتح مساحة الفريق.'],not_authorized:['This workspace is available to the site administrator.','مساحة العمل هذه متاحة لمسؤول الموقع.'],
       not_found:['The selected record could not be found.','تعذّر العثور على السجل المحدد.'],duplicate_email:['A partner account already uses that email. Search for the email to open it.','هذا البريد مرتبط بحساب شريك. ابحث عنه لفتح الحساب.'],
       revision_conflict:['The saved terms have changed. Reload the saved version and review your edits.','تغيّرت الشروط المحفوظة. حمّل أحدث إصدار وراجع تعديلاتك.'],
@@ -86,6 +90,7 @@ const dukaanStaffPartners = (() => {
     const query = params ? '?' + new URLSearchParams(params) : '';
     const init = {cache:'no-store',credentials:'same-origin',signal};
     if (payload) Object.assign(init,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    if(payload?.action==='credentials')init.headers['X-Dukaan']='partner';
     const response = await fetch(endpoint + query,init);
     const body = await response.json().catch(()=>({}));
     if (!response.ok) throw Object.assign(new Error(body.error || ''),{status:response.status,field:body.field});
@@ -128,7 +133,7 @@ const dukaanStaffPartners = (() => {
         </nav><button type="button" class="cat-button cat-primary" data-pa-invite-open aria-controls="pa-invitation" aria-expanded="false">${t('Invite a partner','دعوة شريك')}</button></div>
       <div data-pa-csv hidden></div>
       <section class="cat-panel pa-invitation" id="pa-invitation" hidden><h2>${t('Partner invitation','دعوة الشريك')}</h2>
-        <p class="cat-help">${t('Use their sign-in email. After saving, copy the portal link and share it with them.', 'احفظ البريد الذي يستخدمه الشريك للدخول. شارك رابط بوابة الشركاء معه ليتمكّن من قبول الدعوة.')}</p>
+        <p class="cat-help">${t('After saving, create a partner login or let them claim the invitation by email.', 'بعد الحفظ، أنشئ بيانات الدخول للشريك أو دعه يقبل الدعوة عبر البريد الإلكتروني.')}</p>
         <a class="cat-text-link" href="${portal()}" target="_blank" rel="noopener">${t('Partner portal','بوابة الشركاء')} ↗</a>
         <form data-pa-invite novalidate><div class="pa-fields">
           <label class="cat-field">${t('Sign-in email','بريد تسجيل الدخول')}<input name="email" type="email" dir="ltr" maxlength="254" autocomplete="off" required></label>
@@ -183,9 +188,21 @@ const dukaanStaffPartners = (() => {
     return `<div class="cat-panel"><header class="pa-section-head"><div><h2 tabindex="-1" data-pa-name dir="auto">${escape(a.name || a.email)}</h2>
       <p class="cat-revision"><bdi>${escape(a.email)}</bdi> · ${escape(local(statuses[a.status]))}</p></div>
       <button class="cat-text-link" data-pa-refresh type="button">${t('Refresh account','تحديث الحساب')}</button></header>
-      ${!a.claimed?`<div class="pa-claim"><span>${t('Waiting for the partner to sign in with this email.','بانتظار دخول الشريك بهذا البريد.')}</span>
+      <div class="pa-claim"><span>${data.login?.username?`${t('Username','اسم المستخدم')} · <bdi>${escape(data.login.username)}</bdi>`:a.claimed?t('Email sign-in','الدخول بالبريد الإلكتروني'):t('Awaiting first sign-in','بانتظار الدخول الأول')}</span>
         <button type="button" class="cat-button" data-pa-copy>${t('Copy portal link','نسخ رابط البوابة')}</button>
-        <span data-pa-copied role="status"></span></div>`:''}
+        <span data-pa-copied role="status"></span></div>
+      ${a.status==='active'||(a.status==='paused'&&data.login?.username)?`<details class="pa-security">
+        <summary>${data.login?.username?t('Reset partner password','إعادة تعيين كلمة مرور الشريك'):t('Create partner login','إنشاء بيانات دخول الشريك')}</summary>
+        <form data-pa-credentials method="post">
+          <div class="pa-fields">
+            <label class="cat-field">${t('Username','اسم المستخدم')}<input name="username" autocomplete="off" spellcheck="false" dir="ltr" autocapitalize="none" required minlength="3" maxlength="32" value="${escape(data.login?.username||'')}"></label>
+            <label class="cat-field">${t('Password · 15+ characters','كلمة المرور · ١٥ حرفاً أو أكثر')}<input name="password" type="password" autocomplete="new-password" dir="ltr" minlength="15" maxlength="256" required></label>
+            <label class="cat-field">${t('Confirm password','تأكيد كلمة المرور')}<input name="confirm" type="password" autocomplete="new-password" dir="ltr" minlength="15" maxlength="256" required></label>
+          </div>
+          <p class="cat-help">${t('Share the password privately. Saving signs the partner out on all devices.','شارك كلمة المرور بشكل خاص. سيؤدي الحفظ إلى تسجيل خروج الشريك من جميع الأجهزة.')}</p>
+          <button type="submit" class="cat-button cat-primary">${t('Save login','حفظ بيانات الدخول')}</button>
+          <p class="cat-message" data-pa-form-message role="status"></p>
+        </form></details>`:''}
       <nav class="pa-shortcuts" aria-label="${t('Account sections','أقسام الحساب')}">
         <button class="cat-text-link" type="button" data-pa-jump="prices">${t('Product prices','أسعار المنتجات')}</button>
         <button class="cat-text-link" type="button" data-pa-jump="ref">${t('Referrals','الإحالات')}</button>
@@ -657,6 +674,10 @@ const dukaanStaffPartners = (() => {
       }
       const id=detail?.account.id;
       if(!id || id!==state.id)return null;
+      if(form.hasAttribute('data-pa-credentials')){
+        if(f.password.value!==f.confirm.value)return fail(form,'confirm',t('Passwords do not match.','كلمتا المرور غير متطابقتين.'));
+        return {action:'credentials',id,version:detail.login?.version||0,username:f.username.value.trim(),password:f.password.value};
+      }
       if(form.hasAttribute('data-pa-terms')){
         const defaultBps=validRate(form);
         return defaultBps===null ? null : {action:'terms',id,status:f.status.value,role:f.role.value,defaultBps,expectedRevision:Number(form.dataset.revision)};
@@ -718,11 +739,12 @@ const dukaanStaffPartners = (() => {
           search.value=state.search='';state.page=0;
           find('[data-pa-status-filter]').value=state.status='';
           find('[data-pa-role-filter]').value=state.role=vendorRoute()&&payload.role==='vendor'?'vendor':'';
-        } else if(payload.action==='terms')delete state.forms.terms;
+        } else if(payload.action==='credentials')form.reset();
+        else if(payload.action==='terms')delete state.forms.terms;
         else if(payload.action==='offer')delete state.forms.offer;
         else if(payload.action==='payout')delete state.forms.payout;
         else if(payload.action==='confirm')state.forms.refs[payload.enquiryId]={open:true};
-        const messages={adjustEarning:['Commission adjustment recorded.','سُجّل تعديل العمولة.'],invite:['Invitation saved.','تم حفظ الدعوة.'],terms:['Account terms saved.','تم حفظ شروط الحساب.'],
+        const messages={credentials:['Partner login saved.','تم حفظ بيانات دخول الشريك.'],adjustEarning:['Commission adjustment recorded.','سُجّل تعديل العمولة.'],invite:['Invitation saved.','تم حفظ الدعوة.'],terms:['Account terms saved.','تم حفظ شروط الحساب.'],
           offer:['Product terms saved.','تم حفظ شروط المنتج.'],confirm:['Referral earnings recorded.','تم تسجيل أرباح الإحالة.'],payout:['Completed payout recorded.','تم تسجيل الدفعة المكتملة.']};
         notice(message,local(messages[payload.action]));
         if(id && id!==state.id) {

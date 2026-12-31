@@ -129,7 +129,7 @@ export default {async fetch(req,env,ctx){if(req.headers.get('init')==='${key}'){
    const photo=path==='/api/sales'&&req.headers.get('content-type')?.startsWith('multipart/form-data');
    const settings=path==='/api/admin/payment-settings'&&req.headers.get('content-type')?.startsWith('multipart/form-data');
    const body=settings?{action:'save'}:photo?{action:'product'}:await req.clone().json().catch(()=>null);
-   const actions={'/api/admin/payment-settings':['save'],'/api/quote-access':['view','checkout'],'/api/admin':['customers','workflow','print-job'],'/api/partners':['profile','apply','claim','requestPayout','readPayoutNotice'],'/api/admin/partners':['terms','offer','invite','approvePayout','declinePayout','readPayoutNotice','payPayout'],
+   const actions={'/api/partners/auth':['login','logout'],'/api/admin/payment-settings':['save'],'/api/quote-access':['view','checkout'],'/api/admin':['customers','workflow','print-job'],'/api/partners':['credentials','profile','apply','claim','requestPayout','readPayoutNotice'],'/api/admin/partners':['credentials','terms','offer','invite','approvePayout','declinePayout','readPayoutNotice','payPayout'],
      '/api/sales':['product','stock','archive','terms','review','order','contact','transition','refund','checkout','reviewTransfer']};
    if(req.method!=='POST'||!actions[path]?.includes(body?.action))return new Response('Blocked in QA',{status:405});
  }

@@ -265,6 +265,21 @@ export const partnerAccounts = sqliteTable('partner_accounts', {
   updatedAt: integer('updated_at').notNull()
 }, t=>[index('partner_account_status').on(t.status,t.createdAt)]);
 
+export const partnerLogins = sqliteTable('partner_logins', {
+  partnerId:text('partner_id').primaryKey().references(()=>partnerAccounts.id,{onDelete:'cascade'}),
+  username:text('username').notNull().unique(),
+  salt:text('salt').notNull(),
+  digest:text('digest').notNull(),
+  version:integer('version').notNull(),
+  updated:integer('updated').notNull()
+});
+export const partnerSessions = sqliteTable('partner_sessions', {
+  token:text('token').primaryKey(),
+  partnerId:text('partner_id').notNull().references(()=>partnerLogins.partnerId,{onDelete:'cascade'}),
+  version:integer('version').notNull(),
+  expires:integer('expires').notNull()
+},t=>[index('partner_sessions_account').on(t.partnerId),index('partner_sessions_expiry').on(t.expires)]);
+
 export const partnerRates = sqliteTable('partner_rates', {
   partnerId: text('partner_id').notNull(),
   skuKey: text('sku_key').notNull(),

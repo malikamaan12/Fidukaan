@@ -1,6 +1,7 @@
 import {env} from 'cloudflare:workers';
 import {getChatGPTUser} from '../../chatgpt-auth';
 import {getStaffIdentity,isStudioAdmin} from '../../../lib/admin-access';
+import {partnerUser} from '../../../lib/partner-password';
 import {ownAccount,reject} from '../../../lib/partner-data';
 import {partnerInput,partnerJson,partnerFailure} from '../../../lib/partner-http';
 import {servePhoto,submitPhotos} from '../../../lib/vendor-photos';
@@ -15,7 +16,7 @@ async function access(request:Request,db:D1Database):Promise<SalesAccess>{
     if(!staff||!await isStudioAdmin())return reject('not_authorized',403);
     return {kind:'admin',actor:staff.userId};
   }
-  const user=await getChatGPTUser();
+  const user=await partnerUser(db,request,getChatGPTUser);
   if(!user)return reject('sign_in',401);
   if(scope==='vendor'){
     const a=await ownAccount(db,user);

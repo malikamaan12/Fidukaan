@@ -35,7 +35,7 @@ separate from staff login codes.
 
 The [Cloudflare backend](https://dash.cloudflare.com/43d5654b45206f34ada4d59918f300f2/workers/services/view/fidukaan/production)
 contains the `fidukaan` Worker, the `fidukaan-db` D1 database, and the private
-`fidukaan-uploads` R2 bucket. The storefront is public. Staff access uses a server-side session and current role checks. Cloudflare Access is separate and continues to serve partner sign-in.
+`fidukaan-uploads` R2 bucket. The storefront is public. Staff access uses a server-side session and current role checks. Partners sign in at `/partners` with separate username and password credentials. Staff can create or reset these in `/dashboard/partners`. Cloudflare Access remains available for applications and first-time email onboarding.
 
 ## Studio email
 
@@ -65,7 +65,7 @@ The local mail check uses synthetic recipients and intercepts all outgoing reque
    exact `<shop-hostname>/signin-with-chatgpt` path. This compatibility URL is
    retained for partner accounts. The public entry point is `/partners`.
    Keep the original Workers hostname's Access application active while it
-   handles partner sign-in for fidukaan.com. Staff sessions remain separate.
+   handles partner email onboarding for fidukaan.com. Staff sessions remain separate.
 4. Enable the **One-time PIN** login method. Set an **Allow** policy including
    that login method so customers can verify their email to apply as partners.
    This does not grant dashboard privileges. Do not create a Bypass policy for the login path.
