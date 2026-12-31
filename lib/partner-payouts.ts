@@ -50,8 +50,10 @@ export async function payoutQueue(db:D1Database,url:URL) {
   const status=url.searchParams.get('status')??'open';
   if(!['open','all','requested','approved','paid','declined'].includes(status))return reject('invalid_field',400,'status');
   const page=pageNumber(url,'page');
-  const [count,rows]=await db.batch([...payoutStatements(db,page,undefined,status as Filter)]);
-  return payoutPage(page,count,rows);
+  const statements=[...payoutStatements(db,page,undefined,status as Filter)];
+  if(status!=='open')statements.push(payoutStatements(db,0,undefined,'open')[0]);
+  const [count,rows,open]=await db.batch(statements);
+  return {...payoutPage(page,count,rows),openTotal:((open??count).results[0] as {count:number}).count};
 }
 function positiveAmount(v:unknown) {
   const amount=integer(v,'amountMinor',Number.MAX_SAFE_INTEGER);

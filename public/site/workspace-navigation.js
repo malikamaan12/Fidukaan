@@ -1,4 +1,12 @@
 /* Local moves within a working design leave its hash, uploads and current draft intact. */
+// Register before the main router. The staff scripts are loaded on first use.
+window.addEventListener('hashchange',event=>{
+  if(event.oldURL&&typeof enquiryDrafts!=='undefined'&&!enquiryDrafts.allow()){
+    history.replaceState(history.state,'',event.oldURL);
+    event.stopImmediatePropagation();
+  }
+});
+
 function workspaceNavigation(items) {
   return `<nav class="work-links" aria-label="${studioText('On this page','في هذه الصفحة')}">
     ${items.map(([id,en,ar])=>`<button type="button" data-work-jump="${id}" aria-controls="${id}">${studioText(en,ar)}</button>`).join('')}
@@ -46,7 +54,9 @@ function teamNavigation(active) {
   const sections=[
     ['dashboard',staffPage('dashboard'),'Team dashboard','لوحة الفريق'],
     ['enquiries',staffPage('enquiries'),'Enquiries','الاستفسارات'],
+    ['customers','#/admin/customers','Customers','العملاء'],
     ['approvals',staffPage('orders'),'Order approvals','اعتماد الطلبات'],
+    ['market','#/admin/market','Marketplace','سوق البائعين'],
     ['catalogue',staffPage('catalogue'),'Product catalogue','كتالوج المنتجات'],
     ['offers',staffPage('offers'),'Offers & discounts','العروض والخصومات'],
     ['marketing',staffPage('marketing'),'Email marketing','التسويق بالبريد'],

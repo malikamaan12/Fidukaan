@@ -1,0 +1,10 @@
+.dukaan-pay {margin-block:1rem;padding:1rem;border:1px solid #ccd8ed;border-radius:16px;background:#f4f7ff;color:#1c3059;overflow-wrap:anywhere}
+.dukaan-pay details,.dukaan-pay form {margin-block:12px}
+.dukaan-pay label,.dukaan-pay form {display:grid;gap:10px;min-width:0}
+.dukaan-pay h3 {margin:0;font-size:1.18rem}
+.dukaan-pay summary,.dukaan-pay button,.dukaan-pay input {display:block;cursor:pointer;box-sizing:border-box;background:white;min-width:0;width:100%;border:1px solid #71819f;border-radius:12px;color:#163995;font:inherit;white-space:normal;padding:12px;min-height:48px;text-align:start}
+.dukaan-pay summary {display:list-item}
+.dukaan-pay button {background:#163eb6;color:white;text-align:center}
+.dukaan-pay form p:empty {display:none}
+.dukaan-pay :focus-visible {outline:3px solid #235ad6;outline-offset:3px}
+#app .vs article img.dukaan-qr,.dukaan-pay img.dukaan-qr {display:block;background:white;width:min(100%,240px);height:auto;aspect-ratio:1;object-fit:contain;margin:10px auto;border-radius:0}

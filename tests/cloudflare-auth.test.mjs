@@ -172,3 +172,19 @@ test("deployment rejects placeholder storage IDs and incomplete authentication",
     CF_ACCESS_TEAM_DOMAIN: settings.issuer, CF_ACCESS_AUD: settings.audience, ADMIN_EMAIL: "owner@example.com",
   } }));
 });
+
+test('partner sign-in preserves only approved routes and language on the Access host', async () => {
+  const env={CF_ACCESS_TEAM_DOMAIN:'https://fixture.cloudflareaccess.com',CF_ACCESS_AUD:'a'.repeat(64)};
+  const login=(path,host='fidukaan.com')=>cloudflareRequest(
+    new Request('https://'+host+'/signin-with-chatgpt?return_to='+encodeURIComponent(path)),env);
+  for(const [target,expected] of [['/site/#/partners','/partners'],['/partners?lang=ar&extra=private#/partners/payouts','/partners?lang=ar#/partners/payouts'],['/partners#/admin','/partners']]){
+    const response=await login(target);
+    assert.equal(response.status,302);
+    const redirect=new URL(response.headers.get('location'));
+    assert.equal(redirect.origin,'https://fidukaan.fidukaan.workers.dev');
+    assert.equal(redirect.pathname,'/signin-with-chatgpt');
+    assert.equal(redirect.searchParams.get('return_to'),expected);
+    assert.equal((await login(expected,redirect.hostname)).status,401);
+  }
+  assert.equal((await login('//other.example/partners')).status,401);
+});

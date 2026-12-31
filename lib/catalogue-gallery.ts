@@ -5,7 +5,7 @@ import {artworkPixels} from './uv-file';
 import {bundledCatalogueImage} from './catalogue-print.js';
 
 export const photoLimit=5*1024*1024;
-async function photoType(file:File) {
+export async function photoType(file:File) {
   if(file.size>photoLimit)throw new CatalogueError('photo_too_large',413,'photo');
   const bytes=await file.arrayBuffer(), pixels=artworkPixels(bytes,file.name);
   if(!pixels || pixels[0]*pixels[1]>20000000)throw new CatalogueError('invalid_photo',400,'photo');

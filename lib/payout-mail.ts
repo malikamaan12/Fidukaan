@@ -31,7 +31,8 @@ function mailKey(row:Notice) {
 function message(row:Notice,config:QuoteMailSettings):Envelope {
   const staff = row.event === 'requested';
   const arFirst = !staff && row.locale === 'ar';
-  const route = config.base + (staff ? '/site/#/admin/partners' : '/site/#/partners/payouts');
+  const route = config.base + (staff ? '/dashboard/partners?view=payouts' :
+    '/partners'+(arFirst?'?lang=ar':'')+'#/partners/payouts');
   const business = config.name.replace(/[\r\n]/g,' ').trim();
   function block(ar:boolean) {
     const language = ar ? 'ar-QA-u-nu-arab' : 'en-GB';

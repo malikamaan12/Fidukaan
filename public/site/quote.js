@@ -103,9 +103,21 @@ function draw(){
     <div class="total"><span>${a.total}</span><bdi>${money(subtotal+delivery)}</bdi></div></div>
     ${quote.terms?`<h2>${a.terms}</h2><p class="terms muted" dir="auto">${esc(quote.terms)}</p>`:''}<p class="muted">${a.business}</p>
     ${note?`<section class="quote-change-note"><h2>${a.requestHeading}</h2><p dir="auto">${esc(note)}</p></section>`:''}
+    ${quote.status==='accepted'&&(quote.payment||quote.methods?.tap||quote.methods?.beneficiary)?dukaanPaymentPanel(quote.methods,quote.payment?.method,quote.payment?.captured_at,language,esc):''}
     ${quote.production?`<section class="pj-card"><h2>${quote.production.order?(language==='ar'?'إنتاج طلب المتجر':'Order production'):(language==='ar'?'إنتاج طلب الطباعة':'Print production')}</h2>${printProgress(quote.production,language)}<a id="print-tracking-link" href="print-status.html?lang=${language}#${esc(quote.reference)}/${esc(quote.production.key)}">${language==='ar'?'فتح رابط تتبّع الإنتاج':'Open production tracking'}</a><p>${language==='ar'?'احتفظ برابط التتبّع لمراجعة الحالة بعد انتهاء صلاحية رابط عرض السعر.':'Save the tracking link to check progress after the quote link expires.'}</p></section>`:''}
     <div class="notice" role="status" ${issue?'data-quote-stock-issue':''}>${esc(decision||quoteStockNotice(issue,number)||a.review)}</div>${decision?'':`<div class="actions"><button class="primary" id="approve" ${issue?'disabled':''}>${a.approve}</button>
     <button class="secondary" id="request-changes">${a.requestChanges}</button><button class="secondary" id="decline">${a.decline}</button>${issue?`<button class="secondary" type="button" id="refresh-stock">${ar?'تحقّق من التوافر':'Check availability'}</button>`:''}</div><div id="confirm"></div>`}</article>`;
+  for(const form of content.querySelectorAll('[data-write=checkout]'))form.onsubmit=async event=>{
+    event.preventDefault();
+    const button=form.querySelector('button'),message=form.querySelector('[role=status]');
+    button.disabled=true;
+    try{
+      const result=await (await quoteRequest('checkout',{...Object.fromEntries(new FormData(form)),settingsRevision:Number(form.elements.settingsRevision.value)})).json();
+      if(result.url){location.assign(result.url);return;}
+      useQuote(await quoteAction('view'));draw();
+    }catch{message.textContent=ar?'تعذر التحقق. راجع المرجع وحالة الدفع قبل المحاولة مجدداً.':'Check the transfer reference and payment status before retrying.';}
+    finally{button.disabled=false;}
+  };
   const preview=content.querySelector('.customer-design');
   if (preview) {
     let showing=false;

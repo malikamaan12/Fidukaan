@@ -29,6 +29,15 @@ export default {
     const redirect = storeRedirect(request);
     if (redirect) return redirect;
     const { pathname } = new URL(request.url);
+    if((pathname==='/partners'||pathname==='/partners/') && env.ASSETS && ['GET','HEAD'].includes(request.method)){
+      const source=await env.ASSETS.fetch(new URL('/site/',request.url));
+      if(!source.ok)return new Response('Portal unavailable',{status:503});
+      const html=(await source.text()).replace('<head>','<head><base href="/site/"><meta name="dukaan-route" content="#/partners">');
+      return new Response(request.method==='HEAD'?null:html,{headers:{
+        'Content-Type':'text/html; charset=utf-8','Cache-Control':'private, no-store','Referrer-Policy':'no-referrer',
+        'X-Robots-Tag':'noindex, nofollow','Content-Security-Policy':"frame-ancestors 'none'; base-uri 'self'; object-src 'none'"
+      }});
+    }
     if(pathname==='/api/team/auth'){
       return passwordRequest(request,env,job=>ctx.waitUntil(job));
     }

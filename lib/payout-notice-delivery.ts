@@ -2,8 +2,20 @@ import {env} from 'cloudflare:workers';
 import {studioMailSettings,type QuoteMailEnvironment} from './quote-mail';
 import {dispatchPayoutNotifications} from './payout-mail';
 
-const environment=env as QuoteMailEnvironment & {ADMIN_EMAIL?:string};
-export const payoutMailSettings=(request:Request)=>studioMailSettings(request,environment);
+const environment=env as QuoteMailEnvironment & {ADMIN_EMAIL?:string;PAYOUT_DELIVERY_ENABLED?:string};
+export function payoutMailSettings(request:Request){
+  if(environment.PAYOUT_DELIVERY_ENABLED==='false')return null;
+  if(environment.PAYOUT_DELIVERY_ENABLED!=='true')return studioMailSettings(request,environment);
+  // The studio and its Access-protected partner portal share the same mail queue.
+  // Use the existing verified sender. No quote delivery settings are changed.
+  const origin=new URL(request.url).origin;
+  if(!['https://fidukaan.com','https://fidukaan.fidukaan.workers.dev'].includes(origin))return studioMailSettings(request,environment);
+  return studioMailSettings(new Request('https://fidukaan.com/'),{
+    RESEND_API_KEY:environment.RESEND_API_KEY,
+    QUOTE_FROM_EMAIL:'info@fidukaan.com',QUOTE_CUSTOMER_BASE_URL:'https://fidukaan.com',
+    QUOTE_DELIVERY_ENABLED:'true',QUOTE_BUSINESS_NAME:'DUKAAN'
+  });
+}
 export function payoutAdminEmail() {
   const email=environment.ADMIN_EMAIL?.trim()??'';
   return email.length<=254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(email)?email:'';

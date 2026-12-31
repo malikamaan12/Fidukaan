@@ -201,6 +201,7 @@ function shopCatalogue(group){
   ].filter(([key])=>collectionOpen(key));
   const title=group?t('Products in this collection','منتجات المجموعة'):t('All products','كل المنتجات');
   return `<nav class="shop-filter market-categories" aria-label="${t('Product collections','مجموعات المنتجات')}">${marketCategoryLinks(group)}</nav>
+    ${!group?`<a class="vs-entry" href="#/shop/dukaan/collection">${t('DUKAAN collection · My orders','تشكيلة دكان · طلباتي')}</a>`:''}
     ${collectionOpening(group)}
     <section id="shop-collections" class="shop-collection market-catalogue" tabindex="-1" aria-labelledby="market-results-title">
       <div class="market-toolbar">
@@ -246,6 +247,7 @@ function shopPage(parts){
   const listing=shopListing(slug);
   if(listing&&!listing.printDetails?.quoteOnly&&parts[1]==='customise'&&listing.group!=='uv')return `<div data-shop data-shop-designer>${studioNavigation('#/shop/bag',t('Quote bag','سلّة عرض السعر'))}<p class="shop-wrap" role="status">${t('Opening your design…','جارٍ فتح تصميمك…')}</p></div>`;
   if(slug==='bag')main=`${shopBreadcrumbs([['#/shop',t('Continue shopping','متابعة التسوّق')]])}<header class="shop-collection-head bag-heading"><h1>${t('Your quote bag','سلّة عرض السعر')}</h1></header><div data-bag-body aria-live="polite"></div>`;
+  else if((slug==='dukaan'&&['collection','orders'].includes(group)||slug==='market'&&group==='sellers'))main=VendorSales.page('shop');
   else if(browse)main=shopCatalogue(group);
   else if(listing)main=shopProduct(slug);
   else main=`<h1>${t('Product unavailable','المنتج غير متاح')}</h1><a class="shop-btn" href="#/shop">${t('Browse the shop','تصفّح المتجر')}</a>`;
@@ -253,6 +255,7 @@ function shopPage(parts){
 }
 function mountShop(host,parts){
   const Q=ServiceQuotes,t=studioText,[slug,group]=parts;
+  if((slug==='dukaan'&&['collection','orders'].includes(group)||slug==='market'&&group==='sellers'))return VendorSales.mount(host.querySelector('[data-sales]'));
   if(host.hasAttribute('data-box-designer'))return mountShopDesigner(host,parts[2],parts[3],'box');
   if(slug==='build-a-box'&&parts[1]!=='design')return mountGiftBox(host);
   if(host.hasAttribute('data-shop-designer'))return mountShopDesigner(host,slug,parts[2]);

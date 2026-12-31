@@ -48,6 +48,7 @@ export async function dashboardPage(request:Request,env:Cloudflare.Env){
   if(url.searchParams.get('lang')==='ar')gate.searchParams.set('lang','ar');
   if(!user?.role){
     gate.searchParams.set('next',section);
+    if(section==='partners'&&url.searchParams.get('view')==='payouts')gate.searchParams.set('view','payouts');
     for(const name of ['new','enquiry','order']){
       const value=url.searchParams.get(name);
       if(value&&/^[a-z0-9-]{1,70}$/i.test(value))gate.searchParams.set(name,value);

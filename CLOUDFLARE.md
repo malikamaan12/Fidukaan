@@ -50,7 +50,10 @@ and an admin link. Replaying a receipt skips the email. The Worker limits
 alerts to five a minute per client at each edge location. If an alert fails
 or hits that limit, the enquiry remains available in the admin workspace.
 Check Resend's Emails log for delivery and Worker logs for failures.
-Customer quote and payout mail retain their separate enablement controls.
+Customer quote mail retains its own enablement controls. Partner payout events use
+the existing Resend sender on both production hosts when `PAYOUT_DELIVERY_ENABLED`
+is `true`. Setting it to `false` keeps in-app notices and disables payout email.
+The local mail check uses synthetic recipients and intercepts all outgoing requests.
 
 ## Account setup
 
@@ -60,7 +63,9 @@ Customer quote and payout mail retain their separate enablement controls.
    `wrangler.cloudflare.json`. Do not enable authentication for the entire shop.
 3. In Cloudflare Zero Trust, create a **self-hosted Access application** for the
    exact `<shop-hostname>/signin-with-chatgpt` path. This compatibility URL is
-   retained for partner accounts.
+   retained for partner accounts. The public entry point is `/partners`.
+   Keep the original Workers hostname's Access application active while it
+   handles partner sign-in for fidukaan.com. Staff sessions remain separate.
 4. Enable the **One-time PIN** login method. Set an **Allow** policy including
    that login method so customers can verify their email to apply as partners.
    This does not grant dashboard privileges. Do not create a Bypass policy for the login path.

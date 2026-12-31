@@ -61,6 +61,9 @@ const dukaanStaffPartners = (() => {
       revision_conflict:['The saved terms have changed. Reload the saved version and review your edits.','تغيّرت الشروط المحفوظة. حمّل أحدث إصدار وراجع تعديلاتك.'],
       unavailable_sku:['This SKU is unavailable. Refresh the product prices.','رمز المنتج غير متاح. حدّث أسعار المنتجات.'],
       not_approved:['The referral needs a customer-approved quote.','تحتاج الإحالة إلى عرض سعر وافق عليه العميل.'],
+      payment_pending:['Payment has not been verified by DUKAAN.','لم يتحقق دكان من استلام الدفعة بعد.'],
+      gateway_unavailable:['The payment service is unavailable.','خدمة الدفع غير متاحة.'],
+      payment_mismatch:['The payment details do not match this order.','بيانات الدفع لا تطابق هذا الطلب.'],
       already_confirmed:['Earnings have already been recorded for this referral. Refresh the account to view them.','سُجّلت أرباح هذه الإحالة بالفعل. حدّث الحساب لعرضها.'],
       invalid_settlement:['Check each eligible quantity and paid unit price.','تحقّق من الكمية المؤهلة وسعر القطعة المدفوع لكل بند.'],
       exceeds_quote:['The eligible goods total exceeds the approved quote subtotal.','إجمالي المنتجات المؤهلة يتجاوز المجموع الفرعي لعرض السعر المعتمد.'],
@@ -101,19 +104,32 @@ const dukaanStaffPartners = (() => {
     return key;
   }
 
+  const vendorRoute=()=>studioRoute()==='#/admin/partners/vendors';
   function page() {
-    resume = current?.root.isConnected ? current.snapshot() : null;
+    resume = current?.root.isConnected && current.root.hasAttribute('data-vendor-route')===vendorRoute() ? current.snapshot() : null;
     current = null;
     return `<main class="cat-page pa-page">${studioNavigation('#/admin',t('Team workspace','مساحة الفريق'))}
-      <div class="cat-wrap">${teamNavigation('partners')}<header class="cat-heading"><h1>${t('Partner accounts','حسابات الشركاء')}</h1></header>
-      <div id="admin-partners"><p class="cat-message" role="status">${t('Loading accounts…','جارٍ تحميل الحسابات…')}</p></div></div>${footer()}</main>`;
+      <div class="cat-wrap">${teamNavigation('partners')}<header class="cat-heading">
+        <h1>${t('Partners','الشركاء')}</h1>
+        <a class="pa-portal" href="${portal()}" target="_blank" rel="noopener">${t('Partner portal','بوابة الشركاء')} ↗</a>
+      </header>
+      <div id="admin-partners" ${vendorRoute()?'data-vendor-route':''}><p class="cat-message" role="status">${t('Loading accounts…','جارٍ تحميل الحسابات…')}</p></div></div>${footer()}</main>`;
   }
 
+  const portal=()=>'/partners'+(lang==='ar'?'?lang=ar':'');
   function workspace() {
-    return `<div data-pa-csv></div><div class="cat-actions"><button type="button" class="cat-button cat-primary" data-pa-invite-open aria-controls="pa-invitation" aria-expanded="false">${t('Invite a partner','دعوة شريك')}</button></div>
+    return `<div class="pa-top">
+        <nav aria-label="${t('Partner management','إدارة الشركاء')}">
+          <button type="button" data-pa-view="accounts" aria-pressed="true">${t('Accounts','الحسابات')}</button>
+          <button type="button" data-pa-view="queue" aria-pressed="false">${t('Payouts','المستحقات')} <span data-pa-open-count></span></button>
+          <a href="#/admin/market">${t('Marketplace','السوق')}</a>
+          <a href="#/admin/customers">${t('Customers','العملاء')}</a>
+          <button type="button" data-pa-view="csv" aria-pressed="false">${t('Import','استيراد')}</button>
+        </nav><button type="button" class="cat-button cat-primary" data-pa-invite-open aria-controls="pa-invitation" aria-expanded="false">${t('Invite a partner','دعوة شريك')}</button></div>
+      <div data-pa-csv hidden></div>
       <section class="cat-panel pa-invitation" id="pa-invitation" hidden><h2>${t('Partner invitation','دعوة الشريك')}</h2>
-        <p class="cat-help">${t('Save the email the partner uses to sign in. Share the partner portal link with them so they can claim the invitation.', 'احفظ البريد الذي يستخدمه الشريك للدخول. شارك رابط بوابة الشركاء معه ليتمكّن من قبول الدعوة.')}</p>
-        <a class="cat-text-link" href="#/partners" target="_blank" rel="noopener">${t('Partner portal','بوابة الشركاء')} ↗</a>
+        <p class="cat-help">${t('Use their sign-in email. After saving, copy the portal link and share it with them.', 'احفظ البريد الذي يستخدمه الشريك للدخول. شارك رابط بوابة الشركاء معه ليتمكّن من قبول الدعوة.')}</p>
+        <a class="cat-text-link" href="${portal()}" target="_blank" rel="noopener">${t('Partner portal','بوابة الشركاء')} ↗</a>
         <form data-pa-invite novalidate><div class="pa-fields">
           <label class="cat-field">${t('Sign-in email','بريد تسجيل الدخول')}<input name="email" type="email" dir="ltr" maxlength="254" autocomplete="off" required></label>
           <label class="cat-field">${t('Partner name','اسم الشريك')}<input name="name" dir="auto" maxlength="120" autocomplete="off" required></label>
@@ -122,19 +138,20 @@ const dukaanStaffPartners = (() => {
         </div><div class="pa-form-actions"><button class="cat-button cat-primary" type="submit">${t('Save invitation','حفظ الدعوة')}</button>
           <button class="cat-button" type="button" data-pa-invite-close>${t('Close','إغلاق')}</button></div><p class="cat-message" data-pa-form-message role="status"></p></form>
       </section><p class="cat-message" data-pa-message role="status"></p>
-      <section class="cat-panel pa-queue" data-pa-payout-queue aria-labelledby="pa-queue-title">
-        <div class="pa-section-head"><h2 id="pa-queue-title">${t('Payout requests across all partners','طلبات الدفع لجميع الشركاء')}</h2>
+      <section class="cat-panel pa-queue" data-pa-payout-queue hidden aria-labelledby="pa-queue-title">
+        <div class="pa-section-head"><h2 id="pa-queue-title">${t('Payout requests','طلبات الدفع لجميع الشركاء')}</h2>
         <button type="button" class="cat-text-link" data-pa-queue-refresh>${t('Refresh requests','تحديث الطلبات')}</button></div>
         <section class="payout-notices" data-pa-notices hidden></section>
         <section data-pa-email-delivery hidden></section>
         <div class="pa-queue-tools"><label class="cat-field">${t('Request status','حالة الطلب')}<select data-pa-queue-status>${options(queueFilters,'open')}</select></label>
           <span class="cat-count" data-pa-queue-count aria-live="polite"></span></div><p class="cat-message" data-pa-queue-message role="status"></p>
         <div data-pa-queue-list><p class="cat-help" role="status">${t('Loading requests…','جارٍ تحميل الطلبات…')}</p></div></section>
-      <div class="pa-columns"><section class="cat-panel pa-index" aria-labelledby="pa-list-heading"><h2 id="pa-list-heading">${t('Accounts','الحسابات')}</h2>
-        <div class="cat-filters"><label class="cat-field cat-search">${t('Find a partner','ابحث عن شريك')}<input type="search" data-pa-search dir="auto" maxlength="200" placeholder="${t('Name, email or referral code','الاسم أو البريد أو رمز الإحالة')}"></label>
+      <div data-pa-summary></div><div class="pa-columns"><section class="cat-panel pa-index" aria-labelledby="pa-list-heading"><div class="pa-section-head"><h2 id="pa-list-heading">${t('Accounts','الحسابات')}</h2>
+        <button type="button" class="cat-text-link" data-pa-directory>${t('Export CSV','تصدير CSV')}</button></div>
+        <div class="cat-filters"><label class="cat-field cat-search">${t('Find a partner','ابحث عن شريك')}<input type="search" data-pa-search dir="auto" maxlength="200" placeholder="${t('Name, email or code','الاسم أو البريد أو رمز الإحالة')}"></label>
           <label class="cat-field">${t('Status','الحالة')}<select data-pa-status-filter>${options(statuses,'',['All statuses','كل الحالات'])}</select></label>
           <label class="cat-field">${t('Partner type','نوع الشريك')}<select data-pa-role-filter>${options(roles,'',['All types','كل الأنواع'])}</select></label></div>
-        <div class="ops-actions"><button type="button" class="cat-button" data-pa-directory>${t("Export filtered contacts (CSV)","تصدير جهات الاتصال المطابقة (CSV)")}</button></div><p data-pa-directory-message role="status" class="ops-note"></p><div data-pa-list></div></section><div data-pa-detail class="pa-detail"></div></div>`;
+        <p data-pa-directory-message role="status" class="ops-note"></p><div data-pa-list></div></section><div data-pa-detail class="pa-detail"></div></div>`;
   }
 
   function pager(data, group) {
@@ -146,12 +163,11 @@ const dukaanStaffPartners = (() => {
   }
 
   function listContent(data, selectedId) {
-    const summary=`<p class="ops-note">${t('All partner accounts','كل حسابات الشركاء')}</p><div class="ops-summary">${Object.entries(statuses).map(([key,label])=>`<div>${escape(local(label))}<strong>${number(data.summary?.[key]||0)}</strong></div>`).join('')}</div>`;
-    if (!data.accounts.length) return summary+`<p class="cat-help">${t('No matching partner accounts.','لا توجد حسابات شركاء مطابقة.')}</p>`;
-    return summary+`<p class="cat-count">${t('Matching accounts','الحسابات المطابقة')} · ${number(data.total)}</p><div class="cat-list">
+    if (!data.accounts.length) return `<p class="cat-help">${t('No matching partner accounts.','لا توجد حسابات شركاء مطابقة.')}</p>`;
+    return `<p class="cat-count">${t('Matching accounts','الحسابات المطابقة')} · ${number(data.total)}</p><div class="cat-list">
       ${data.accounts.map(a=>`<button type="button" class="pa-account" data-pa-account="${escape(a.id)}" ${a.id===selectedId?'aria-current="true"':''}>
         <span><strong dir="auto">${escape(a.name || a.email)}</strong><bdi>${escape(a.email)}</bdi></span>
-        <small>${escape(local(statuses[a.status]))}</small></button>`).join('')}</div>${pager(data,'accounts')}`;
+        <small data-state="${escape(a.status)}">${a.claimed?escape(local(statuses[a.status])):t('Invited','مدعو')}</small></button>`).join('')}</div>${pager(data,'accounts')}`;
   }
 
   function facts(items) {
@@ -167,12 +183,15 @@ const dukaanStaffPartners = (() => {
     return `<div class="cat-panel"><header class="pa-section-head"><div><h2 tabindex="-1" data-pa-name dir="auto">${escape(a.name || a.email)}</h2>
       <p class="cat-revision"><bdi>${escape(a.email)}</bdi> · ${escape(local(statuses[a.status]))}</p></div>
       <button class="cat-text-link" data-pa-refresh type="button">${t('Refresh account','تحديث الحساب')}</button></header>
+      ${!a.claimed?`<div class="pa-claim"><span>${t('Waiting for the partner to sign in with this email.','بانتظار دخول الشريك بهذا البريد.')}</span>
+        <button type="button" class="cat-button" data-pa-copy>${t('Copy portal link','نسخ رابط البوابة')}</button>
+        <span data-pa-copied role="status"></span></div>`:''}
       <nav class="pa-shortcuts" aria-label="${t('Account sections','أقسام الحساب')}">
         <button class="cat-text-link" type="button" data-pa-jump="prices">${t('Product prices','أسعار المنتجات')}</button>
         <button class="cat-text-link" type="button" data-pa-jump="ref">${t('Referrals','الإحالات')}</button>
         <button class="cat-text-link" type="button" data-pa-jump="payout">${t('Payouts','الدفعات')}</button>
         <button class="cat-text-link pa-back-list" type="button" data-pa-jump="accounts">${t('Accounts','الحسابات')}</button></nav>
-      <div class="pa-metrics">${[[t('Approved quotes awaiting payment confirmation','عروض معتمدة بانتظار تأكيد الدفع'),summary.pendingMinor],[t('Recorded earnings','الأرباح المسجّلة'),summary.earnedMinor],
+      <div class="pa-metrics">${[[t('Awaiting payment','بانتظار الدفع'),summary.pendingMinor],[t('Recorded earnings','الأرباح المسجّلة'),summary.earnedMinor],
         [t('Payouts recorded','الدفعات المسجّلة'),summary.paidMinor],[t('Net balance','صافي الرصيد'),summary.balanceMinor],
         ...(summary.recoverableMinor?[[t('Overpayment carried forward','دفعة زائدة تُخصم من الأرباح القادمة'),summary.recoverableMinor,'data-pa-recoverable']]:[]),
         [t('Held for payout requests','المبلغ المحجوز للطلبات'),summary.reservedMinor,'data-pa-reserved'],[t('Available to withdraw','المبلغ المتاح للسحب'),summary.availableMinor,'data-pa-available']].map(([label,v,attr])=>
@@ -253,6 +272,7 @@ const dukaanStaffPartners = (() => {
       const draft = drafts[ref.id];
       return `<details class="pa-ref" data-pa-referral="${escape(ref.id)}" ${draft?.open?'open':''}><summary>
         <span><bdi>${escape(ref.id)}</bdi> · ${escape(date(ref.createdAt))}</span><strong>${escape(local(stages[ref.status]))}</strong></summary>
+        <a class="cat-text-link" href="#/admin/enquiry/${encodeURIComponent(ref.id)}">${t('Manage enquiry','إدارة الاستفسار')}</a>
         ${facts([[t('Estimate','التقدير'),money(ref.estimatedMinor)],[t('Recorded earnings','الأرباح المسجّلة'),ref.earnedMinor==null?'':money(ref.earnedMinor)],
           [t('Quote','عرض السعر'),ref.quoteId],[t('Approved quote subtotal','المجموع الفرعي لعرض السعر المعتمد'),ref.approvedSubtotalMinor==null?'':money(ref.approvedSubtotalMinor)]])}
         ${settlement(ref,draft)}</details>`;
@@ -302,16 +322,17 @@ const dukaanStaffPartners = (() => {
       const caption = entry.kind==='payout' ? t('External payout','دفعة خارجية') : entry.kind==='adjustment'?t('Commission adjustment','تعديل العمولة'):t('Confirmed earnings','أرباح مؤكدة');
       const summary = `<span>${caption} · ${escape(requestDate(entry.createdAt))}</span><strong>${cash(entry.amountMinor)}</strong>`;
       const adjustment=entry.kind==='adjustment'?facts([[t('Reason shared with the partner','السبب المبيّن للشريك'),entry.reason],
-        [t('Recorded by','سجّله'),entry.actor],[t('Revised referral earnings','أرباح الإحالة بعد التعديل'),money(entry.afterMinor)]]):'';
-      const correct=entry.kind==='earning'&&entry.amountMinor>0?`<form data-pa-adjust="${escape(entry.id)}" class="pa-transfer">
-        <h4>${t('Adjust this referral’s commission','تعديل عمولة هذه الإحالة')}</h4>
-        <p class="cat-help">${t('Current commission','العمولة الحالية')} ${cash(entry.correctedMinor)} · ${t('Original confirmed maximum','الحد الأقصى المؤكّد أصلاً')} ${cash(entry.amountMinor)}</p>
-        <label class="cat-field">${t('Revised total commission (QAR)','إجمالي العمولة بعد التعديل (ر.ق.)')}<input name="target" dir="ltr" inputmode="decimal" required></label>
+        [t('Recorded by','سجّله'),entry.actor],[t('Revised earnings','الأرباح بعد التعديل'),money(entry.afterMinor)]]):'';
+      const correct=entry.kind==='earning'&&entry.enquiryId&&entry.amountMinor>0?`<form data-pa-adjust="${escape(entry.id)}" class="pa-transfer">
+        <h4>${t('Adjust these earnings','تعديل هذه المستحقات')}</h4>
+        <p class="cat-help">${t('Current earnings','المستحقات الحالية')} ${cash(entry.correctedMinor)} · ${t('Original confirmed maximum','الحد الأقصى المؤكّد أصلاً')} ${cash(entry.amountMinor)}</p>
+        <label class="cat-field">${t('Revised total earnings (QAR)','إجمالي المستحقات بعد التعديل (ر.ق.)')}<input name="target" dir="ltr" inputmode="decimal" required></label>
         <label class="cat-field">${t('Reason shared with the partner','السبب المبيّن للشريك')}<input name="reason" dir="auto" maxlength="280" required></label>
-        <p class="cat-help">${t('A zero total reverses the commission. Any amount already paid above the revised balance is offset against future earnings.','المجموع صفر يعكس العمولة بالكامل. يُخصم أي مبلغ زائد سبق دفعه من الأرباح القادمة.')}</p>
+        <p class="cat-help">${t('A zero total reverses the earnings. Any amount already paid above the revised balance is offset against future earnings.','المجموع صفر يلغي المستحقات بالكامل. يُخصم أي مبلغ زائد سبق دفعه من الأرباح القادمة.')}</p>
         <button type="submit" class="cat-button">${t('Record adjustment','تسجيل التعديل')}</button><p class="cat-message" data-pa-form-message role="status"></p></form>`:'';
       return `<details class="pa-entry"><summary>${summary}</summary>
         ${facts([[t('Reference','المرجع'),entry.reference],[t('Enquiry','الاستفسار'),entry.enquiryId],[t('Quote','عرض السعر'),entry.quoteId]])}
+        ${entry.kind==='earning'&&!entry.enquiryId&&entry.reference?`<a href="#/admin/market/orders/${escape(entry.reference)}">${t('View order','عرض الطلب')}</a>`:''}
         ${lines.map(line=>`<div class="pa-ledger-line"><strong dir="auto">${escape(local(line.name) || line.sku)}</strong> · <bdi>${escape(line.sku)}</bdi>
           ${Number.isSafeInteger(line.quantity)&&Number.isSafeInteger(line.unitMinor)?` · ${number(line.quantity)} × ${cash(line.unitMinor)}`:''}
           ${Number.isSafeInteger(line.amountMinor)?` · ${t('Earnings','الأرباح')} ${cash(line.amountMinor)}`:''}</div>`).join('')}${adjustment}${correct}</details>`;
@@ -357,7 +378,7 @@ const dukaanStaffPartners = (() => {
     const root = document.getElementById('admin-partners');
     if (!root) return;
     const active=()=>root.isConnected && !signal.aborted;
-    const state = resume || {search:'',status:'',role:'',page:0,id:'',refPage:0,entryPage:0,payoutPage:0,
+    const state = resume || {search:'',status:'',role:vendorRoute()?'vendor':'',page:0,id:'',refPage:0,entryPage:0,payoutPage:0,
       queueStatus:'open',queuePage:0,queueDrafts:{},forms:{refs:{},requests:{}}};
     resume = null;
     const params = () => ({search:state.search,status:state.status,role:state.role,page:state.page});
@@ -366,6 +387,7 @@ const dukaanStaffPartners = (() => {
     catch (error) {
       if (!active()) return;
       root.innerHTML = `<div class="cat-panel"><p role="alert">${escape(errorMessage(error))}</p>${[401,403].includes(error.status)?'':`<button class="cat-button" type="button">${t('Try again','حاول مجدداً')}</button>`}</div>`;
+      if([401,403].includes(error.status))root.querySelector('.cat-panel').append(adminSignIn(studioRoute()));
       root.querySelector('button')?.addEventListener('click',()=>{resume=state;initialize(signal);},{once:true});
       return;
     }
@@ -383,6 +405,30 @@ const dukaanStaffPartners = (() => {
     const queueRoot=find('[data-pa-queue-list]'), queueMessage=find('[data-pa-queue-message]');
     find('[data-pa-queue-status]').value=state.queueStatus;
     search.value = state.search;
+    if(vendorRoute()){
+      invite.elements.role.querySelector('[value=vendor]').defaultSelected=true;
+
+    }
+    function showView(view) {
+      state.view=view;
+      for(const el of root.querySelectorAll('[data-pa-view]'))el.setAttribute('aria-pressed',String(el.dataset.paView===view));
+      find('[data-pa-csv]').hidden=view!=='csv';
+      find('[data-pa-payout-queue]').hidden=view!=='queue';
+      find('.pa-columns').hidden=find('[data-pa-summary]').hidden=view!=='accounts';
+      if(view!=='accounts')inviteOpen(false);
+    }
+    function renderList() {
+      const totals=list.summaryRole?list.roleSummary:list.summary;
+      find('[data-pa-summary]').innerHTML=Object.entries(statuses).map(([key,label])=>
+        `<button type="button" data-pa-state="${key}" aria-pressed="${state.status===key}">${escape(local(label))}<strong>${number(totals?.[key]||0)}</strong></button>`).join('');
+      listRoot.innerHTML=listContent(list,state.id);
+    }
+    function emptyPanel() {
+      pane.innerHTML=`<div class="cat-panel pa-empty"><h2>${t('Add your first partner','أضف شريكك الأول')}</h2>
+        <p>${t('Enter an influencer, vendor or supplier’s email. You set their rates and review their activity here.','ادعُ مؤثراً أو بائعاً أو مورّداً عبر بريده. حدّد نسبته وراجع نشاطه هنا.')}</p>
+        <button type="button" class="cat-button" data-pa-start>${t('Create invitation','إنشاء دعوة')}</button></div>`;
+    }
+    showView(state.view||(!location.hash&&new URLSearchParams(location.search).get('view')==='payouts'?'queue':'accounts'));
     find('[data-pa-directory]').onclick=async event=>{
       const button=event.currentTarget,notice=find('[data-pa-directory-message]');button.disabled=true;notice.textContent=t('Preparing contacts…','جارٍ إعداد جهات الاتصال…');
       try{
@@ -483,9 +529,12 @@ const dukaanStaffPartners = (() => {
       } finally { if (active() && n===detailSeq) pane.removeAttribute('aria-busy'); }
     }
 
+    const draftsById=new Map();
     function select(id,focus = true) {
       if (id!==state.id) {
-        state.refPage=0; state.entryPage=0; state.payoutPage=0; state.forms={refs:{},requests:{}};
+        capture();
+        if(state.id)draftsById.set(state.id,state.forms);
+        state.refPage=0; state.entryPage=0; state.payoutPage=0; state.forms=draftsById.get(id)||{refs:{},requests:{}};
         detail = null;
         pane.dataset.account='';
         pane.innerHTML = `<div class="cat-panel" role="status">${t('Loading account…','جارٍ تحميل الحساب…')}</div>`;
@@ -495,7 +544,7 @@ const dukaanStaffPartners = (() => {
       return loadDetail(id,focus);
     }
 
-    async function loadList() {
+    async function loadList(filterChanged=false) {
       const n=++listSeq;
       listRoot.setAttribute('aria-busy','true');
       try {
@@ -503,9 +552,21 @@ const dukaanStaffPartners = (() => {
         if (!active() || n!==listSeq) return;
         list=data; state.page=data.page;
         if (!data.accounts.length && data.total && state.page>0) {
-          state.page=Math.max(0,Math.ceil(data.total/data.pageSize)-1); return loadList();
+          state.page=Math.max(0,Math.ceil(data.total/data.pageSize)-1); return loadList(filterChanged);
         }
-        listRoot.innerHTML=listContent(list,state.id);
+        const focused=document.activeElement?.dataset?.paState;
+        renderList();
+        if(focused)find('[data-pa-state="'+focused+'"]')?.focus({preventScroll:true});
+        // Never leave an editable account beside a different set of search results.
+        if(filterChanged&&!list.accounts.some(a=>a.id===state.id)){
+          if(list.accounts[0])return select(list.accounts[0].id,false);
+          capture();
+          if(state.id)draftsById.set(state.id,state.forms);
+          ++detailSeq;
+          detail=null;state.id='';pane.dataset.account='';
+          pane.removeAttribute('aria-busy');
+          pane.innerHTML=`<div class="cat-panel"><p class="cat-help">${t('Clear filters to see more accounts.','أزل عوامل التصفية لعرض المزيد من الحسابات.')}</p></div>`;
+        }else if(!state.id&&list.accounts[0])return select(list.accounts[0].id,false);
       } catch (error) {
         if (active() && n===listSeq) listRoot.innerHTML=`<p role="alert">${escape(errorMessage(error))}</p><button type="button" class="cat-button" data-pa-retry-list>${t('Reload accounts','إعادة تحميل الحسابات')}</button>`;
       } finally { if (active() && n===listSeq) listRoot.removeAttribute('aria-busy'); }
@@ -525,6 +586,7 @@ const dukaanStaffPartners = (() => {
         }
         state.queuePage=data.total?data.page:0;
         queue=data;
+        find('[data-pa-open-count]').textContent=data.openTotal?number(data.openTotal):'';
         queueRoot.innerHTML=requestRows(data,'queue',state.queueDrafts);
         find('[data-pa-queue-count]').textContent=t('Matching requests','الطلبات المطابقة')+' · '+number(data.total);
       } catch(error) {
@@ -540,7 +602,11 @@ const dukaanStaffPartners = (() => {
     function inviteOpen(open) {
       invitePanel.hidden=!open;
       find('[data-pa-invite-open]').setAttribute('aria-expanded',String(open));
-      if (open) invite.elements.email.focus();
+      if (open) {
+        showView('accounts');
+        if(!invite.elements.email.value&&!invite.elements.name.value&&state.role)invite.elements.role.value=state.role;
+        invite.elements.email.focus();
+      }
     }
 
     function filterList(delay) {
@@ -549,8 +615,8 @@ const dukaanStaffPartners = (() => {
       state.role=find('[data-pa-role-filter]').value;
       state.page=0; listSeq++;
       clearTimeout(timer);
-      if (delay) timer=setTimeout(()=>{if(active())loadList();},160);
-      else loadList();
+      if (delay) timer=setTimeout(()=>{if(active())loadList(true);},160);
+      else loadList(true);
     }
 
     function markBusy(value) {
@@ -649,6 +715,9 @@ const dukaanStaffPartners = (() => {
         const id=payload.id || result.id;
         if(payload.action==='invite'){
           invite.reset(); inviteOpen(false);state.invitation=null;
+          search.value=state.search='';state.page=0;
+          find('[data-pa-status-filter]').value=state.status='';
+          find('[data-pa-role-filter]').value=state.role=vendorRoute()&&payload.role==='vendor'?'vendor':'';
         } else if(payload.action==='terms')delete state.forms.terms;
         else if(payload.action==='offer')delete state.forms.offer;
         else if(payload.action==='payout')delete state.forms.payout;
@@ -662,7 +731,7 @@ const dukaanStaffPartners = (() => {
         await Promise.all([loadList(),id?loadDetail(id,payload.action==='invite'):Promise.resolve()]);
         if (!active()) return;
         if (payload.action==='invite') {
-          const link=document.createElement('a');link.href='#/partners';link.target='_blank';link.rel='noopener';
+          const link=document.createElement('a');link.href=portal();link.target='_blank';link.rel='noopener';
           link.className='cat-text-link';link.textContent=t('Partner portal','بوابة الشركاء');message.append(' ',link);
         } else if (payload.action!=='confirm') {
           const savedForm=find('[data-pa-'+payload.action+']');
@@ -743,12 +812,39 @@ const dukaanStaffPartners = (() => {
     root.addEventListener('click',event=>{
       const button=event.target.closest('button');
       if(!button || pending)return;
-      if(button.hasAttribute('data-pa-invite-open'))inviteOpen(invitePanel.hidden);
+      if(button.hasAttribute('data-pa-view')){
+        showView(button.dataset.paView);
+        if(state.view==='queue'){captureRequests(queueRoot,state.queueDrafts);notices.refresh();emailDelivery.refresh();loadQueue();}
+      }
+      else if(button.hasAttribute('data-pa-start'))inviteOpen(true);
+      else if(button.hasAttribute('data-pa-state')){
+        find('[data-pa-status-filter]').value=state.status===button.dataset.paState?'':button.dataset.paState;
+        filterList(false);
+      }
+      else if(button.hasAttribute('data-pa-copy')){
+        const out=find('[data-pa-copied]'),value=new URL(portal(),location.origin).href;
+        Promise.resolve().then(()=>navigator.clipboard.writeText(value)).then(()=>{
+          out.textContent=t('Copied','تم النسخ');
+        },()=>{
+          const input=document.createElement('input');
+          input.readOnly=true;input.dir='ltr';input.value=value;
+          input.setAttribute('aria-label',t('Portal link','رابط البوابة'));
+          out.replaceChildren(input);input.select();
+        });
+      }
+      else if(button.hasAttribute('data-pa-invite-open'))inviteOpen(invitePanel.hidden);
       else if(button.hasAttribute('data-pa-invite-close')){inviteOpen(false);find('[data-pa-invite-open]').focus();}
       else if(button.hasAttribute('data-pa-queue-refresh')){
         captureRequests(queueRoot,state.queueDrafts);notices.refresh();emailDelivery.refresh();loadQueue();
       } else if(button.hasAttribute('data-pa-queue-partner')){
+        showView('accounts');
         const id=button.dataset.paQueuePartner;
+        if(!list.accounts.some(a=>a.id===id)){
+          search.value=state.search='';state.page=0;
+          find('[data-pa-status-filter]').value=state.status='';
+          find('[data-pa-role-filter]').value=state.role='';
+          clearTimeout(timer);loadList();
+        }
         if(id===state.id && detail)find('[data-pa-name]').focus();
         else select(id);
       }
@@ -763,7 +859,7 @@ const dukaanStaffPartners = (() => {
         else select(id);
       } else if(button.hasAttribute('data-pa-page')){
         const n=Number(button.dataset.value);
-        if(button.dataset.paPage==='accounts'){state.page=n;loadList();}
+        if(button.dataset.paPage==='accounts'){state.page=n;loadList(true);}
         else if(button.dataset.paPage==='payoutQueue'){captureRequests(queueRoot,state.queueDrafts);state.queuePage=n;loadQueue();}
         else {
           capture();
@@ -828,13 +924,14 @@ const dukaanStaffPartners = (() => {
     });
 
     state.page=list.page;
-    listRoot.innerHTML=listContent(list,state.id);
+    renderList();
     if(state.invitation)for(const [k,v] of Object.entries(state.invitation))invite.elements[k].value=v;
     if(state.inviteOpen)inviteOpen(true);
     const queueReady=loadQueue();
     if(state.id || list.accounts[0])await Promise.all([queueReady,select(state.id || list.accounts[0].id,false)]);
     else {
-      pane.innerHTML=`<div class="cat-panel"><p class="cat-help">${t('Select a partner to view their terms, referrals and payouts.','اختر شريكاً لعرض شروطه وإحالاته ودفعاته.')}</p></div>`;
+      if(!Object.keys(list.summary||{}).length)emptyPanel();
+      else pane.innerHTML=`<div class="cat-panel"><p class="cat-help">${t('Clear filters to see more accounts.','أزل عوامل التصفية لعرض المزيد من الحسابات.')}</p></div>`;
       await queueReady;
     }
   }

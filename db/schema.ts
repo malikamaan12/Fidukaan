@@ -1,5 +1,117 @@
 import {sql} from 'drizzle-orm';
-import { sqliteTable, text, integer, index, primaryKey, uniqueIndex, check } from 'drizzle-orm/sqlite-core';
+import { sqliteTable, blob, text, integer, index, primaryKey, uniqueIndex, check } from 'drizzle-orm/sqlite-core';
+export const vendorTerms=sqliteTable('vendor_terms',{
+  partnerId:text('partner_id').primaryKey().notNull(),
+  feeBps:integer('fee_bps').notNull(),
+  revision:integer('revision').notNull()
+},t=>[
+  check('vendor_terms_fee_bps',sql`${t.feeBps} BETWEEN 0 AND 10000`)
+]);
+export const paymentSettings=sqliteTable('payment_settings',{
+  id:integer('id').primaryKey(),beneficiary:text('beneficiary').notNull(),
+  fawran:text('fawran').notNull(),iban:text('iban').notNull(),
+  tapEnabled:integer('tap_enabled').notNull(),fawranEnabled:integer('fawran_enabled').notNull(),
+  ibanEnabled:integer('iban_enabled').notNull(),qrEnabled:integer('qr_enabled').notNull(),
+  qrKey:text('qr_key'),qrType:text('qr_type'),qrImage:blob('qr_image'),
+  revision:integer('revision').notNull(),updatedAt:integer('updated_at').notNull(),updatedBy:text('updated_by').notNull()
+},t=>[check('payment_settings_singleton',sql`${t.id}=1`)]);
+export const paymentSettingsHistory=sqliteTable('payment_settings_history',{
+  revision:integer('revision').primaryKey(),changedFields:text('changed_fields').notNull(),
+  changedAt:integer('changed_at').notNull(),changedBy:text('changed_by').notNull()
+});
+export const dukaanCheckout=sqliteTable('dukaan_checkout',{
+  purchase:text('purchase').primaryKey().notNull(),attempt:text('attempt').notNull().unique(),
+  total:integer('total').notNull(),merchant:text('merchant').notNull(),charge:text('charge').unique(),
+  method:text('method').notNull().default('tap'),submittedRef:text('submitted_ref'),checkedBy:text('checked_by'),
+  startedAt:integer('started_at').notNull(),capturedAt:integer('captured_at')
+});
+export const vendorProducts=sqliteTable('vendor_products',{
+  brandReviewed:integer('brand_reviewed').notNull().default(0),
+  photos:text('photos').notNull().default('[]'),
+  id:text('id').primaryKey().notNull(),
+  partnerId:text('partner_id').notNull(),
+  sku:text('sku').notNull(),
+  nameEn:text('name_en').notNull(),
+  nameAr:text('name_ar').notNull(),
+  descriptionEn:text('description_en').notNull(),
+  descriptionAr:text('description_ar').notNull(),
+  price:integer('price').notNull(),
+  stock:integer('stock').notNull(),
+  state:text('state').notNull(),
+  review:text('review').notNull(),
+  feeBps:integer('fee_bps'),
+  revision:integer('revision').notNull(),
+  updatedAt:integer('updated_at').notNull()
+},t=>[
+  uniqueIndex('vendor_code').on(t.partnerId,t.sku),
+  index('vendor_review').on(t.state,t.updatedAt),
+  check('vendor_products_price',sql`${t.price}>0`),
+  check('vendor_products_stock',sql`${t.stock}>=0`),
+  check('vendor_products_fee_bps',sql`${t.feeBps} BETWEEN 0 AND 10000`)
+]);
+export const vendorContacts=sqliteTable('vendor_contacts',{
+  id:text('id').primaryKey().notNull(),
+  partnerId:text('partner_id').notNull(),
+  name:text('name').notNull(),
+  email:text('email').notNull(),
+  emailKey:text('email_key').notNull(),
+  createdAt:integer('created_at').notNull()
+},t=>[
+  uniqueIndex('vendor_contact_key').on(t.partnerId,t.emailKey)
+]);
+export const vendorOrders=sqliteTable('vendor_orders',{
+  id:text('id').primaryKey().notNull(),
+  requestKey:text('request_key').notNull(),
+  source:text('source').notNull(),
+  partnerId:text('partner_id').notNull(),
+  productId:text('product_id'),
+  sku:text('sku').notNull(),
+  title:text('title').notNull(),
+  quantity:integer('quantity').notNull(),
+  unit:integer('unit').notNull(),
+  setup:integer('setup').notNull(),
+  rule:text('rule').notNull(),
+  earning:integer('earning').notNull(),
+  customer:text('customer').notNull(),
+  email:text('email').notNull(),
+  emailKey:text('email_key').notNull(),
+  instructions:text('instructions').notNull(),
+  state:text('state').notNull(),
+  paymentRef:text('payment_ref'),
+  lines:text('lines'),
+  shipping:integer('shipping').notNull().default(0),
+  shippingRefunded:integer('shipping_refunded').notNull().default(0),
+  revision:integer('revision').notNull(),
+  createdAt:integer('created_at').notNull(),
+  updatedAt:integer('updated_at').notNull()
+},t=>[
+  uniqueIndex('vendor_retry').on(t.requestKey),
+  uniqueIndex('vendor_payment').on(t.paymentRef),
+  index('vendor_owner').on(t.partnerId,t.createdAt),
+  index('vendor_buyer').on(t.emailKey,t.createdAt),
+  check('vendor_orders_quantity',sql`${t.quantity}>0`)
+]);
+export const vendorRefunds=sqliteTable('vendor_refunds',{
+  reference:text('reference').primaryKey().notNull(),
+  orderId:text('order_id').notNull(),
+  amount:integer('amount').notNull(),
+  reversed:integer('reversed').notNull(),
+  shipping:integer('shipping').notNull(),
+  lines:text('lines').notNull(),
+  reason:text('reason').notNull(),
+  actor:text('actor').notNull(),
+  createdAt:integer('created_at').notNull()
+},t=>[index('vendor_refund_order').on(t.orderId,t.createdAt)]);
+export const vendorEvents=sqliteTable('vendor_events',{
+  id:text('id').primaryKey().notNull(),
+  subject:text('subject').notNull(),
+  actor:text('actor').notNull(),
+  action:text('action').notNull(),
+  detail:text('detail').notNull(),
+  createdAt:integer('created_at').notNull()
+},t=>[
+  index('vendor_timeline').on(t.subject,t.createdAt)
+]);
 export const guideSchedule=sqliteTable('guide_schedule',{
   id:integer('id').primaryKey(),enabled:integer('enabled').notNull().default(1),launchDay:text('launch_day').notNull()
 });

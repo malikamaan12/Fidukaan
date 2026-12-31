@@ -1,0 +1,50 @@
+#app .pay-settings .ps-grid {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:24px 0 16px
+}
+#app .pay-settings .ps-heading,#app .pay-settings .ps-actions {
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px
+}
+#app .pay-settings [data-enabled-count] {
+  color:#163890;background:#eaf0ff;border-radius:24px;padding:6px 12px;font-weight:650
+}
+#app .pay-settings .ps-option {
+  grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:14px;cursor:pointer;
+  padding-block:15px;border-block-end:1px solid #dce2ee
+}
+#app .pay-settings .ps-option svg {color:#1e4bc7}
+#app .pay-settings .ps-option small {display:block;color:#4a5a73;font-size:.94rem;font-weight:450}
+#app .pay-settings .ps-option input {
+  appearance:none;width:50px;height:30px;min-height:0;margin:0;padding:3px;cursor:pointer;
+  background:#65738a;border:1px solid transparent;border-radius:20px;display:flex;align-items:center
+}
+#app .pay-settings .ps-option input::before {
+  content:'';width:22px;height:22px;border-radius:50%;background:white;box-shadow:0 1px 4px #0f214f33
+}
+#app .pay-settings .ps-option input:checked {background:#163eb6;justify-content:flex-end}
+#app .pay-settings .ps-option input:disabled {cursor:not-allowed;background:#939cb1}
+#app .pay-settings .ps-details label {margin-block-start:16px}
+#app .pay-settings .ps-code {display:grid;grid-template-columns:minmax(0,1fr) minmax(160px,230px);align-items:center;gap:18px;grid-column:1/-1}
+#app .pay-settings .ps-code>div {min-width:0}
+#app .pay-settings .ps-preview {
+  border:1px dashed #8297bd;background:#f6f8fd;border-radius:14px;display:grid;place-items:center;min-height:148px;padding:10px
+}
+#app .pay-settings .ps-preview img {width:100%;max-width:240px;height:auto;object-fit:contain;background:white;border-radius:0}
+#app .pay-settings [data-clear-qr] {color:#8a2817}
+#app .pay-settings .ps-actions {
+  padding:18px;background:white;border:1px solid #d1d9e7;border-radius:16px
+}
+#app .pay-settings .ps-actions>div {flex:1 1 240px;min-width:0}
+#app .pay-settings .ps-actions button:disabled {cursor:not-allowed}
+#app .pay-settings .ps-actions p {margin:0;font-weight:650;color:#086143}
+#app .pay-settings .ps-error {color:#922515}
+#app .pay-settings #ps-inline-error {display:block;margin-top:6px;font-weight:600}
+#app .pay-settings input[aria-invalid=true] {border:2px solid #ad321e}
+@media(max-width:820px){
+  #app .pay-settings .ps-grid,#app .pay-settings .ps-code {grid-template-columns:minmax(0,1fr)}
+  #app .pay-settings .ps-actions button {flex:auto}
+  #app .pay-settings .ps-option {gap:9px}
+}
+@media(forced-colors:active){
+  #app .pay-settings .ps-option input {appearance:auto}
+  #app .pay-settings .ps-option input::before {display:none}
+}

@@ -5,13 +5,14 @@
   "compatibility_date": "2026-05-15",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
+  "vars": { "PAYOUT_DELIVERY_ENABLED": "true" },
   "preview_urls": false,
   "triggers": { "crons": ["* * * * *"] },
   "ai": { "binding": "AI" },
   "assets": {
     "binding": "ASSETS",
     "run_worker_first": [
-      "/dashboard", "/dashboard/*", "/dashboard.html", "/site/approvals", "/site/approvals.html",
+      "/partners", "/partners/", "/dashboard", "/dashboard/*", "/dashboard.html", "/site/approvals", "/site/approvals.html",
       "/site/first-print.mp4",
       "/site/shop-media/turn/*.mp4",
       "/site/shop-media/in-use/*.mp4"

@@ -31,6 +31,7 @@ function mountPrintJobEditor(box,enquiry,quote,service){
       <label>${t('Expected ready date','الموعد المتوقع للجاهزية')}<input type="date" name="readyDate" value="${esc(job.readyDate)}"></label>
       <button class="secondary" type="submit">${t('Save production update','حفظ تحديث الإنتاج')}</button><p role="status">${esc(message)}</p></form></section>`;
     const form=box.querySelector('form'),status=form.querySelector('[role=status]'),save=form.querySelector('button');
+    enquiryDrafts.remember(form);
     form.onsubmit=async event=>{
       event.preventDefault();if(save.disabled)return;
       save.disabled=true;status.textContent=t('Saving…','جارٍ الحفظ…');
@@ -43,6 +44,7 @@ function mountPrintJobEditor(box,enquiry,quote,service){
           await new Promise(resolve=>setTimeout(resolve,350));
           r=await submit();
         }
+        if(r.status===402){save.disabled=false;status.textContent=t('Confirm payment to DUKAAN before completing delivery.','يجب تأكيد استلام دكان للمبلغ قبل إتمام التسليم.');return;}
         if(r.status===409){const fresh=await fetch('/api/admin?id='+encodeURIComponent(enquiry),{cache:'no-store'});
           if(!fresh.ok)throw Error();const latest=(await fresh.json()).quotes.find(q=>q.id===quote.id);
           if(!latest)throw Error();

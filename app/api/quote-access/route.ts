@@ -1,3 +1,6 @@
+import {paymentOptions} from '../../../lib/payment-settings';
+import {quotePayment} from '../../../lib/dukaan-checkout';
+import {partnerFailure} from '../../../lib/partner-http';
 import {decideQuote,legacyWithdrawal,quoteInventory,quoteStockIssue} from '../../../lib/quote-decisions';
 import {shopAttachment,shopBagLimit} from '../../../lib/shop-bag';
 import { publicJob, trackingKey } from '../../../lib/print-production';
@@ -9,7 +12,7 @@ import { suggestedQuote, isProduction, tracksProduction } from '../../../lib/ser
 
 const json=(data:unknown,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'}});
 const decisions={approve:'accepted',decline:'declined','request-changes':'changes_requested'} as const;
-type Action=keyof typeof decisions|'view'|'design-file';
+type Action=keyof typeof decisions|'view'|'design-file'|'checkout';
 type QuoteRow={
   print_stage:string; print_ready_date:string; print_updated_at:number; print_revision:number; token_hash:string;
   delivery_id:string; delivery_status:string; expires_at:number; responded_at:number|null; change_request:string|null;
@@ -28,7 +31,7 @@ export async function POST(request:Request) {
     const body=await request.json() as {token?:string,action?:Action,note?:unknown,line?:number};
     if (!/^[a-f0-9]{64}$/.test(body.token||'')) return json({error:'This link is invalid or unavailable.'},404);
     const action=body.action;
-    if (action!=='view' && action!=='design-file' && !(action && Object.hasOwn(decisions,action))) return json({error:'Invalid action'},400);
+    if (action!=='view' && action!=='checkout' && action!=='design-file' && !(action && Object.hasOwn(decisions,action))) return json({error:'Invalid action'},400);
     const hash=await tokenHash(body.token!);
     const row=await env.DB.prepare(`SELECT d.id AS delivery_id,CASE WHEN ${legacyWithdrawal} THEN 'withdrawn' ELSE d.status END AS delivery_status,d.expires_at,d.responded_at,d.change_request,d.response_source,
       q.id,q.enquiry_id,q.revision_of,q.chain_requirements,q.print_stage,q.print_ready_date,q.print_updated_at,q.print_revision,d.token_hash,prior.change_request AS previous_request,
@@ -64,6 +67,11 @@ export async function POST(request:Request) {
     }
     let items=inventory.items;
     const units=inventory.units;
+    if(action==='checkout'){
+      if(!body.note||typeof body.note!=='object'||Array.isArray(body.note))return json({error:'Invalid payment method'},400);
+      try{return json(await quotePayment(env.DB,env,row.id,true,row.language,body.note as Record<string,unknown>));}
+      catch(e){return partnerFailure(e);}
+    }
     if (action!=='view') {
       if(row.delivery_status!=='sent')return json({code:'quote_closed'},409);
       const note=action==='request-changes' && typeof body.note==='string'?body.note.trim():null;
@@ -83,7 +91,9 @@ export async function POST(request:Request) {
     const production=tracksProduction(row.service)&&row.delivery_status==='accepted'
       ? {...publicJob(row),key:await trackingKey(row.id,row.token_hash)} : null;
     const serverNow=Date.now();
-    return json({quote:{reference:row.id,revisionOf:row.revision_of,fresh:isFreshOffer(row.parent_status,row.parent_delivery,row.parent_expiry,serverNow),serverNow,changeRequest:row.change_request,previousChangeRequest:row.previous_request,
+    const payment=row.delivery_status==='accepted'?await env.DB.prepare('SELECT method,captured_at FROM dukaan_checkout WHERE purchase=?')
+      .bind('quote-'+row.id).first():null;
+    return json({quote:{...(row.delivery_status==='accepted'?{payment,methods:await paymentOptions(env.DB,env)}:{}),reference:row.id,revisionOf:row.revision_of,fresh:isFreshOffer(row.parent_status,row.parent_delivery,row.parent_expiry,serverNow),serverNow,changeRequest:row.change_request,previousChangeRequest:row.previous_request,
       ...(units?.length?{necklaceUnits:units}:{}),...(row.delivery_status==='sent' && row.decision_pending?{decisionPending:true}:{}),
       ...(row.delivery_status==='sent' && inventory.demand?{stockIssue:await quoteStockIssue(env.DB,inventory)}:{}),
       ...(production?{production}:{}),name:row.name,items,catalogue,serviceBrief,hasDesignFile,terms:row.terms,currency:row.currency,language:row.language,

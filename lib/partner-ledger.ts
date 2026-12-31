@@ -1,11 +1,13 @@
+import {env} from 'cloudflare:workers';
+import {quotePayment} from './dukaan-checkout';
 import { accountById, accountDto, integer, object, pageNumber, pageSize, reject, stringField, uuid, type AccountRow, type Input } from './partner-data';
 import { accountPayoutStatements, ledgerBalance, payoutPage, reservedTotal } from './partner-payouts';
 import { partnerAmounts, partnerOffers, type ReferralLine } from './partner-pricing';
 
 type Entry={id:string;kind:'earning'|'payout'|'adjustment';amount_minor:number;enquiry_id:string|null;quote_id:string|null;reference:string;reference_key:string|null;request_key:string|null;payout_request_id:string|null;lines:string|null;created_at:number;
   corrected_minor:number|null;adjusts_entry_id:string|null;adjustment_after_minor:number|null;adjustment_reason:string|null;actor_id:string|null};
-type Referral={id:string;created_at:number;status:string;partner_estimate_minor:number;partner_terms:string;
-  quote_id:string|null;quote_items:string|null;earned_minor:number|null;delivery_status:string|null;expires_at:number|null};
+type Referral={stage:string;id:string;created_at:number;partner_estimate_minor:number;partner_terms:string;
+  quote_id:string|null;quote_items:string|null;earned_minor:number|null};
 const acceptedQuery=`SELECT q.id FROM quotes q JOIN quote_deliveries d ON d.quote_id=q.id
   WHERE q.enquiry_id=e.id AND q.status='accepted' AND d.status='accepted' ORDER BY q.created_at DESC,q.id LIMIT 1`;
 function subtotal(items:string){
@@ -22,14 +24,7 @@ function subtotal(items:string){
   return result;
 }
 function referralDto(row:Referral,staff:boolean) {
-  let status='open';
-  if(row.earned_minor!==null)status='credited';
-  else if(row.quote_id)status='approved';
-  else if(row.delivery_status==='expired'||(row.delivery_status==='sent'&&Number(row.expires_at)<=Date.now()))status='expired';
-  else if(row.delivery_status==='sent')status='quoted';
-  else if(['declined','changes_requested'].includes(row.delivery_status||''))status=row.delivery_status!;
-  else if(['expired','quoted','declined','changes_requested'].includes(row.status))status=row.status;
-  return {id:row.id,createdAt:row.created_at,status,estimatedMinor:row.partner_estimate_minor,earnedMinor:row.earned_minor,
+  return {id:row.id,createdAt:row.created_at,status:row.stage,estimatedMinor:row.partner_estimate_minor,earnedMinor:row.earned_minor,
     lines:JSON.parse(row.partner_terms) as ReferralLine[],...(staff?{quoteId:row.quote_id,approvedSubtotalMinor:row.quote_items?subtotal(row.quote_items):null}:{})};
 }
 const correctedEarning='l.amount_minor+COALESCE((SELECT SUM(c.amount_minor) FROM partner_entries c WHERE c.adjusts_entry_id=l.id),0)';
@@ -42,30 +37,46 @@ function entryDto(row:Entry,staff:boolean) {
 }
 async function history(db:D1Database,id:string,url:URL,staff:boolean) {
   const refPage=pageNumber(url,'refPage'),entryPage=pageNumber(url,'entryPage'),requestPage=pageNumber(url,'payoutPage');
+  const filter=url.searchParams.get('refState')||'';
+  if(filter&&!['open','quoted','changes_requested','approved','credited','declined','expired'].includes(filter))
+    return reject('invalid_field',400,'refState');
+  // Both the overview and each filtered page use the same stage and timestamp.
+  const now=Date.now();
+  const source=`WITH pipeline AS (
+    SELECT e.id,e.created_at,e.partner_estimate_minor,a.id AS quote_id,
+      CASE WHEN l.id IS NOT NULL THEN 'credited' WHEN a.id IS NOT NULL THEN 'approved'
+      WHEN last.status='expired' OR (last.status='sent' AND last.expires_at<=?) THEN 'expired'
+      WHEN last.status='sent' THEN 'quoted'
+      WHEN last.status IN ('declined','changes_requested') THEN last.status
+      WHEN e.status IN ('expired','quoted','declined','changes_requested') THEN e.status ELSE 'open' END AS stage
+      FROM enquiries e LEFT JOIN quotes a ON a.id=(${acceptedQuery}) LEFT JOIN partner_entries l ON l.enquiry_id=e.id
+      LEFT JOIN quote_deliveries last ON last.id=(SELECT d.id FROM quotes q JOIN quote_deliveries d ON d.quote_id=q.id
+        WHERE q.enquiry_id=e.id AND d.status IN ('sent','accepted','declined','changes_requested','expired') ORDER BY q.created_at DESC,q.id LIMIT 1)
+      WHERE e.partner_id=?)`;
   const [money,pipeline,referrals,entries,requestsTotal,requests]=await db.batch([
     db.prepare(`SELECT COUNT(*) AS count,COALESCE(SUM(CASE WHEN kind IN ('earning','adjustment') THEN amount_minor ELSE 0 END),0) AS earned,
       COALESCE(SUM(CASE WHEN kind='payout' THEN amount_minor ELSE 0 END),0) AS paid, ${reservedTotal} AS reserved
       FROM partner_entries WHERE partner_id=?`).bind(id,id),
-    db.prepare(`SELECT COUNT(*) AS count,COALESCE(SUM(CASE WHEN l.id IS NULL AND EXISTS (${acceptedQuery}) THEN e.partner_estimate_minor ELSE 0 END),0) AS pending
-      FROM enquiries e LEFT JOIN partner_entries l ON l.enquiry_id=e.id WHERE e.partner_id=?`).bind(id),
-    db.prepare(`SELECT e.id,e.created_at,e.status,e.partner_estimate_minor,e.partner_terms,
-        a.id AS quote_id,a.items AS quote_items,${correctedEarning} AS earned_minor,last.status AS delivery_status,last.expires_at
-      FROM enquiries e LEFT JOIN quotes a ON a.id=(${acceptedQuery}) LEFT JOIN partner_entries l ON l.enquiry_id=e.id
-      LEFT JOIN quote_deliveries last ON last.id=(SELECT d.id FROM quotes q JOIN quote_deliveries d ON d.quote_id=q.id
-        WHERE q.enquiry_id=e.id AND d.status IN ('sent','accepted','declined','changes_requested','expired') ORDER BY q.created_at DESC,q.id LIMIT 1)
-      WHERE e.partner_id=? ORDER BY e.created_at DESC,e.id LIMIT ? OFFSET ?`).bind(id,pageSize,refPage*pageSize),
+    db.prepare(source+` SELECT stage,count(*) AS count,sum(partner_estimate_minor) AS estimates
+      FROM pipeline GROUP BY stage`).bind(now,id),
+    db.prepare(source+` SELECT p.*,e.partner_terms,a.items AS quote_items,${correctedEarning} AS earned_minor
+      FROM pipeline p JOIN enquiries e ON e.id=p.id LEFT JOIN quotes a ON a.id=p.quote_id
+      LEFT JOIN partner_entries l ON l.enquiry_id=p.id WHERE (?='' OR p.stage=?)
+      ORDER BY p.created_at DESC,p.id LIMIT ? OFFSET ?`).bind(now,id,filter,filter,pageSize,refPage*pageSize),
     db.prepare(`SELECT l.*,CASE WHEN l.kind='earning' THEN ${correctedEarning} END AS corrected_minor
       FROM partner_entries l WHERE l.partner_id=? ORDER BY l.created_at DESC,l.rowid DESC LIMIT ? OFFSET ?`).bind(id,pageSize,entryPage*pageSize),
     ...accountPayoutStatements(db,id,requestPage)
   ]);
   const totals=money.results[0] as {count:number;earned:number;paid:number;reserved:number};
-  const flow=pipeline.results[0] as {count:number;pending:number};
+  const stages=pipeline.results as {stage:string;count:number;estimates:number}[];
+  const byStage=Object.fromEntries(stages.map(r=>[r.stage,r.count]));
+  const referralCount=stages.reduce((sum,r)=>sum+r.count,0);
   const earned=Number(totals.earned),paid=Number(totals.paid);
   const reserved=Number(totals.reserved),balance=earned-paid;
   return {summary:{earnedMinor:earned,paidMinor:paid,balanceMinor:balance,reservedMinor:reserved,availableMinor:Math.max(0,balance-reserved),recoverableMinor:Math.max(0,-balance),
-      pendingMinor:Number(flow.pending),referralCount:Number(flow.count)},
+      pendingMinor:stages.find(r=>r.stage==="approved")?.estimates??0,referralCount,byStage},
     payoutRequests:payoutPage(requestPage,requestsTotal,requests),
-    referrals:{page:refPage,pageSize,total:Number(flow.count),items:(referrals.results as Referral[]).map(r=>referralDto(r,staff))},
+    referrals:{page:refPage,pageSize,filter,total:filter?(byStage[filter]??0):referralCount,items:(referrals.results as Referral[]).map(r=>referralDto(r,staff))},
     entries:{page:entryPage,pageSize,total:Number(totals.count),items:(entries.results as Entry[]).map(row=>entryDto(row,staff))}};
 }
 export async function partnerDashboard(db:D1Database,account:AccountRow,url:URL,staff:boolean) {
@@ -101,6 +112,7 @@ export async function confirmSale(db:D1Database,id:string,input:Input) {
     return {sku:l.sku,name:l.name,quantity:qty,unitMinor,profitMinor,amountMinor};
   });
   if(eligible>subtotal(accepted.items))return reject('exceeds_quote',400,'lines');
+  if(!(await quotePayment(db,env,quoteId)).captured)return reject('payment_pending',409);
   const detail=JSON.stringify(lines),entryId=crypto.randomUUID(),now=Date.now();
   const result=await db.prepare(`INSERT OR IGNORE INTO partner_entries (id,partner_id,kind,amount_minor,enquiry_id,quote_id,reference,lines,created_at)
     SELECT ?,?,'earning',?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM enquiries e JOIN quotes q ON q.enquiry_id=e.id JOIN quote_deliveries d ON d.quote_id=q.id
@@ -123,7 +135,7 @@ export async function adjustEarning(db:D1Database,partner:string,input:Input,act
   // The expected total, payout holds, and ledger are all read inside the same write statement.
   const result=await db.prepare(`WITH source AS (
     SELECT l.id,l.quote_id,l.amount_minor,${correctedEarning} AS current FROM partner_entries l
-    WHERE l.partner_id=? AND l.id=? AND l.kind='earning'), account AS (
+    WHERE l.partner_id=? AND l.id=? AND l.kind='earning' AND coalesce(l.request_key,'') NOT LIKE 'order:%'), account AS (
     SELECT ${ledgerBalance} AS balance,${reservedTotal} AS held FROM partner_entries WHERE partner_id=?)
     INSERT OR IGNORE INTO partner_entries(id,partner_id,kind,amount_minor,quote_id,reference,request_key,created_at,
       adjusts_entry_id,adjustment_after_minor,adjustment_reason,actor_id)

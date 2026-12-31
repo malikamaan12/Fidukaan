@@ -149,7 +149,12 @@ const originalRender=render;render=function(){releaseProductStudio();releaseProd
     document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';
     const section=studioRoute().split('/')[2];
     const inventory=studioRoute()==='#/admin/inventory/report'?window.DukInventoryReport:staffChainInventory;
-    if(page==='partners')app.innerHTML=partnersPage();
+    const sales=page==='partners'?section==='store':section==='market';
+    const paymentSettings=studioRoute()==='#/admin/market/settings';
+    if(paymentSettings)app.innerHTML=PaymentSettings.page();
+    else if(sales)app.innerHTML=VendorSales.page(page==='partners'?'vendor':'admin');
+    else if(page==='partners')app.innerHTML=partnersPage();
+    else if(section==='customers')app.innerHTML=CustomerDesk.page();
     else if(section==='activity')app.innerHTML=shopActivityPage();
     else if(section==='marketing')app.innerHTML=MailDesk.page();
     else if(section==='partners')app.innerHTML=adminPartnersPage();
@@ -158,10 +163,13 @@ const originalRender=render;render=function(){releaseProductStudio();releaseProd
     else if(section==='inventory')app.innerHTML=inventory.page();
     else app.innerHTML=adminPage();
     document.getElementById('language').onclick=toggleStudioLanguage;
-    if(page==='partners'||section==='partners'){
+    if(paymentSettings)releaseProductStudio=PaymentSettings.mount();
+    else if(sales)releaseProductStudio=VendorSales.mount();
+    else if(page==='partners'||section==='partners'){
       const cleanup=page==='partners'?mountPartners():mountAdminPartners();
       if(typeof cleanup==='function')releaseProductStudio=cleanup;
     }
+    else if(section==='customers')releaseProductStudio=CustomerDesk.mount();
     else if(section==='activity')mountShopActivity();
     else if(section==='marketing')releaseProductStudio=MailDesk.mount();
     else if(section==='catalogue')mountAdminCatalogue();

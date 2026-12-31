@@ -1,0 +1,91 @@
+/* Seller, reseller and order desks */
+#app .vs-entry {
+  display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:50px;
+  padding:13px 20px;border-radius:14px;margin:12px 0 20px;background:#163eb6;color:white;
+  text-decoration:none;font:650 1rem/1.4 var(--store-type);overflow-wrap:anywhere
+}
+#app .vs-entry::after {content:'→';font-size:1.42rem}
+[dir=rtl] #app .vs-entry::after {content:'←'}
+#app .vs-entry:hover {background:#112d83}
+#app .vs-page {background:#f6f7fb;min-height:100vh}
+#app .vs {color:#182641;max-width:1240px;margin:auto;padding:32px 2vw 90px;overflow-wrap:anywhere;
+  text-align:start;font:500 1rem/1.5 var(--store-type)}
+#app .vs header,#app .vs nav:not(.team-sections),#app .vs-tools,#app .vs-meta {
+  display:flex;gap:10px;align-items:center;flex-wrap:wrap
+}
+#app .vs header,#app .vs-meta {justify-content:space-between}
+#app .vs header {position:static;padding:16px 0 4px;height:auto;background:transparent}
+#app .vs h1,#app .vs h2 {font:730 clamp(2rem,4.6vw,3.8rem)/1.2 var(--store-type);letter-spacing:-.04em;color:inherit;margin:0}
+#app .vs h2 {font-size:1.38rem;line-height:1.4;margin-block:6px}
+#app .vs :is(h1,h2):lang(ar) {letter-spacing:normal;line-height:1.5}
+#app .vs p {font:inherit;color:#41516f;max-width:75ch;margin:8px 0 14px}
+#app .vs-meta b {background:#edf2ff;color:#193fab;padding:5px 10px;border-radius:10px}
+#app .vs .vs-amount {color:#123689;font-weight:700;font-size:1.18rem}
+#app .vs header a {text-decoration:underline;text-underline-offset:4px;color:#173ca6}
+#app .vs nav:not(.team-sections) {margin:22px 0;gap:6px;border-block-end:1px solid #ced6e4;padding-bottom:14px}
+#app .vs-tools {align-items:end;margin-block:14px}
+#app .vs label {display:grid;gap:6px;font-weight:600;min-width:0}
+#app .vs-tools label {flex:1 1 200px}
+#app .vs-tools label:first-child {flex:3 1 280px}
+#app .vs :is(input,select,textarea,button:not(.team-toggle),summary) {
+  box-sizing:border-box;white-space:normal;overflow-wrap:anywhere;max-width:100%;min-width:0;min-height:46px;
+  font:inherit;color:inherit;border:1px solid #8999b6;border-radius:12px;background:white;padding:10px 14px
+}
+#app .vs :is(input,select,textarea) {width:100%;color:#19223e;font-weight:450}
+#app .vs :is(button:not(.team-toggle),summary) {cursor:pointer;color:#123583;font-weight:650}
+#app .vs button[aria-pressed=true],#app .vs button.vs-primary {background:#163eb6;border-color:#163eb6;color:white}
+#app .vs :is(button,summary):hover {box-shadow:0 0 0 2px #a3bcfc}
+#app .vs button:disabled {opacity:.6;cursor:wait}
+#app :is(.vs :focus-visible,.vs-entry:focus-visible) {outline:3px solid #2563d7;outline-offset:3px}
+#app .vs-list {display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));align-items:start}
+#app .vs article,#app .vs [data-vs-results]>details {
+  display:block;min-width:0;background:#fff;border:1px solid #d1d9e7;padding:clamp(14px,2vw,24px);border-radius:20px
+}
+#app .vs article:has(details[open]) {grid-column:1/-1}
+#app .vs article :is(details,button) {margin-top:10px}
+#app .vs details[open]>summary {background:#edf2ff}
+#app .vs-form {display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));padding:16px 0}
+#app .vs-form+.vs-form {border-top:1px solid #ced6e4}
+#app .vs .vs-check {display:flex;align-items:start;font-weight:500;cursor:pointer}
+#app .shop-shell:has([data-sales=shop]) [data-offer-bar] {display:none}
+#app .vs .vs-photos:not(:empty) {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,128px),1fr));gap:10px;margin:14px 0}
+#app .vs .vs-photos img {width:100%;height:auto;max-height:320px;aspect-ratio:4/3;object-fit:contain;border-radius:14px;background:#f5f7fc}
+#app .vs .vs-photos input {width:22px;height:22px;min-height:22px;vertical-align:middle}
+#app .vs .vs-line {border-bottom:1px solid #d3dce9;padding-bottom:12px}
+#app .vs .vs-form>*,#app .vs fieldset {min-width:0}
+#app .vs fieldset {border-radius:12px;background:#f6f8ff;padding:14px;border:1px solid #ccd7ec;margin:10px 0}
+#app .vs fieldset legend {max-width:100%;font-weight:700}
+#app .vs fieldset label,#app .vs [data-picker]:not(:empty) {margin-top:14px}
+#app .vs [data-extras]:empty {display:none}
+#app .vs [data-vs=more]+small {display:block;margin-block:6px}
+#app .vs [data-write=refund]>div:last-child button {background:#892b21;border-color:#892b21}
+#app .vs .vs-check input {flex:none;width:22px;height:22px;min-height:22px;accent-color:#163eb6}
+#app .vs-wide {grid-column:1/-1}
+#app .vs output {padding:12px;color:#15338a;background:#eef3ff;border-radius:12px;font-weight:700}
+#app .vs [role=status]:empty {margin:0}
+#app .vs form [role=status]:not(:empty) {color:#8a2719}
+#app .vs :is(article,a,summary,button) {scroll-margin-block:88px}
+#app .vs > a,#app .vs article a {color:#163eb6;text-decoration:underline;text-underline-offset:4px}
+#app .vs article img {border-radius:14px;object-fit:contain;background:#f4f6fa}
+#app .vs article [data-referral] {display:inline-block;padding-block:12px;margin-inline-end:12px}
+#app .vs article [dir=auto]:is(p) {white-space:pre-line}
+#app .vs [data-vs-queues]:not(:empty) {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+#app .vs [data-filter] {text-align:start;display:flex;align-items:center;gap:12px;background:#edf2ff;
+  border:1px solid #d6e1f7;line-height:1.35}
+#app .vs [data-filter] strong {color:#142444;font-size:1.5rem}
+@media(max-width:860px){
+  #app .vs [data-vs-queues]:not(:empty) {grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  #app .vs [data-filter] {padding:8px;gap:8px}
+}
+@media(max-width:760px){
+  #app .vs-page .studio-nav {display:flex;flex-wrap:wrap;gap:8px;height:auto}
+  #app .vs-page .studio-nav-actions {margin-inline-start:auto;max-width:100%;flex-wrap:wrap}
+  #app .vs {padding:16px 4vw 64px}
+  #app .shop-shell .vs {padding-inline:0}
+  #app .vs nav:not(.team-sections) {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  #app .vs nav:not(.team-sections) button {padding:10px 6px}
+  #app .vs-tools button {flex:auto}
+}
+
+#app .vs [data-pay-setup]:not([hidden]){background:#fff0d7;border-radius:10px;padding:12px 15px;color:#633c0d}
+#app .vs [data-pay-setup] a{color:#141ab0;text-decoration:underline;font-weight:650}

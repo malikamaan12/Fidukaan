@@ -1,8 +1,11 @@
 import {approvedEnquiry,closeLegacyOffers,decideQuote,decisionQuoteSQL,legacyWithdrawal,quoteInventory,withdrawEnquiry,withdrawOffer,type QuoteForDecision} from '../../../lib/quote-decisions';
 import {enquirySearch} from '../../../lib/enquiry-search';
+import {customerDirectory} from '../../../lib/customer-directory';
 import {readEnquiryWorkflow,saveEnquiryWorkflow} from '../../../lib/enquiry-workflow';
 import {bagArtworkFiles,downloadEnquiryArtwork} from '../../../lib/enquiry-artwork';
 import { productionQueue, updatePrintJob } from '../../../lib/print-production';
+import {paymentsEnabled} from '../../../lib/payment-settings';
+import {quotePayment} from '../../../lib/dukaan-checkout';
 import { printStages } from '../../../lib/print-jobs';
 import { env } from 'cloudflare:workers';
 import { quoteMailSettings, type QuoteMailEnvironment } from '../../../lib/quote-mail';
@@ -78,9 +81,23 @@ export async function POST(request:Request){
  if(!await allowed())return err('Not authorized',403);if(!env.DB)return err('Storage unavailable',503);
  const origin=request.headers.get('origin');if(origin&&origin!==new URL(request.url).origin)return err('Invalid origin',403);
  try{const d=await request.json() as {action:string,id:string,status?:string,notes?:string,items?:{description:string,quantity:number,price:number,necklaceRef?:string}[],necklaceQuantities?:unknown,terms?:string,language?:string,validUntil?:string,deliveryMinor?:number,deliveryDistanceM?:number,revisionOf?:string,quoteId?:string,attempt?:number,stage?:string,readyDate?:string,revision?:number};
+ if(d.action==='customers'){
+   const result=await customerDirectory(env.DB,d as unknown as Record<string,unknown>);
+   return result?json(result):err('Invalid directory filter');
+ }
  if (d.action==='print-job') {
    if(typeof d.id!=='string'||typeof d.quoteId!=='string'||typeof d.stage!=='string'||!Object.hasOwn(printStages,d.stage)||
       typeof d.readyDate!=='string'||!validDate(d.readyDate)||!Number.isSafeInteger(d.revision)||(d.revision??-1)<0) return err('Invalid print update');
+   if(d.stage==='complete'){
+     // Preserve the pre-checkout studio workflow until a payment method is set up.
+     // An initiated checkout always needs a receipt, even if the method is later disabled.
+     try{
+       const started=await env.DB.prepare('SELECT 1 AS found FROM dukaan_checkout WHERE purchase=?').bind('quote-'+d.quoteId).first();
+       if((started||await paymentsEnabled(env.DB,env))&&!(await quotePayment(env.DB,env,d.quoteId)).captured)
+         return err('payment_pending',402);
+     }
+     catch{return err('payment_pending',402);}
+   }
    const result=await updatePrintJob(env.DB,d.id,d.quoteId,d.stage,d.readyDate,d.revision!);
    return json(result.job?{job:result.job}:{error:'Refresh the production record'},result.status);
  }

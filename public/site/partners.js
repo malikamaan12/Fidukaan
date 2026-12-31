@@ -6,7 +6,7 @@ const dukaanPartners = (() => {
   const methods = {contact:['Arrange with the team','التنسيق مع الفريق'], bank_transfer:['Bank transfer','تحويل مصرفي'], wallet:['Digital wallet','محفظة رقمية']};
   const accountStates = {pending:['Under review','قيد المراجعة'], active:['Active','نشط'], paused:['Paused','موقوف مؤقتاً'], declined:['Declined','مرفوض']};
   const referralStates = {open:['Enquiry received','تم استلام الطلب'], quoted:['Quote sent','أُرسل عرض السعر'], changes_requested:['Changes requested','طُلب تعديل العرض'], declined:['Declined','رُفض العرض'], expired:['Expired','انتهت صلاحية العرض'], approved:['Approved','تمت الموافقة'], credited:['Earning recorded','سُجّل الربح']};
-  const tabNames = {rates:['Product rates','أسعار المنتجات'], referrals:['Referrals','الإحالات'], entries:['Transactions','المعاملات'], payouts:['Payouts','طلبات الصرف'], profile:['Profile','الملف الشخصي']};
+  const tabNames = {overview:['Overview','نظرة عامة'],rates:['Product rates','أسعار المنتجات'], referrals:['Referrals','الإحالات'], entries:['Transactions','المعاملات'], payouts:['Payouts','طلبات الصرف'], profile:['Profile','الملف الشخصي']};
   const earningsLabels = {recoverable:['Overpayment offset against future earnings','دفعة زائدة تُخصم من الأرباح القادمة'], available:['Available to request','المتاح للصرف'], reserved:['Held for payout','محجوز لطلبات الصرف'], balance:['Net balance','صافي الرصيد'], pending:['Pending estimates','الأرباح التقديرية المعلّقة'], earned:['Total earned','إجمالي الأرباح'], paid:['Total paid','إجمالي المدفوعات']};
   const payoutStates = {requested:['Requested','طُلب الصرف'],approved:['Approved','معتمد'],paid:['Paid','مدفوع'],declined:['Declined','مرفوض']};
   const profileFields = ['name','company','phone','website','locale','payoutMethod','payoutContact'];
@@ -27,8 +27,12 @@ const dukaanPartners = (() => {
     return `<time datetime="${d.toISOString()}">${esc(new Intl.DateTimeFormat(locale(),options).format(d))}</time>`;
   }
 
+  const shopOrigin=()=>location.hostname==='fidukaan.fidukaan.workers.dev'?'https://fidukaan.com':location.origin;
+  const portalPath=()=>'/partners'+(lang==='ar'?'?lang=ar':'');
+  const signOut=()=>`<a class="partner-exit" href="/signout-with-chatgpt?return_to=${encodeURIComponent(portalPath())}">${t('Sign out','تسجيل الخروج')}</a>`;
+
   function referralLink(code, sku) {
-    const link = new URL(sku?ServiceQuotes.productPath(lang,sku):'/'+lang+'/shop',location.origin);
+    const link = new URL(sku?ServiceQuotes.productPath(lang,sku):'/'+lang+'/shop',shopOrigin());
     link.searchParams.set('ref', code);
     return link.href;
   }
@@ -38,27 +42,23 @@ const dukaanPartners = (() => {
       /^(?:products|shop-media)\/[a-zA-Z0-9_-]+\.(?:webp|png|jpe?g)$/i.test(src)) ? src : '';
   }
 
-  function signInURL(path) {
-    const destination=location.hash.replace(/\/$/,'')==='#/partners/payouts'?'/site/#/partners/payouts':'/site/#/partners';
-    try {
-      const url = new URL(path, location.origin);
-      if (url.origin === location.origin && url.pathname === '/signin-with-chatgpt') {
-        if(destination.endsWith('/payouts'))url.searchParams.set('return_to',destination);
-        return url.href;
-      }
-    } catch {}
-    return '/signin-with-chatgpt?return_to=' + encodeURIComponent(destination);
+  function signInURL() {
+    const section=studioRoute().replace(/\/$/,'');
+    const destination=portalPath()+(['#/partners/payouts','#/partners/store'].includes(section)?section:'');
+    const url=new URL('/signin-with-chatgpt',location.origin);
+    url.searchParams.set('return_to',destination);
+    return url.href;
   }
 
   async function api(body, pages, signal) {
-    const url = body ? endpoint : endpoint + '?' + new URLSearchParams({refPage:pages.referrals, entryPage:pages.entries, payoutPage:pages.payouts??0});
+    const url = body ? endpoint : endpoint + '?' + new URLSearchParams({refPage:pages.referrals,refState:pages.refState||"", entryPage:pages.entries, payoutPage:pages.payouts??0});
     const options = {method:body ? 'POST' : 'GET', credentials:'same-origin', cache:'no-store', signal};
     if (body) { options.headers = {'Content-Type':'application/json'}; options.body = JSON.stringify(body); }
     const response = await fetch(url, options);
     const data = await response.json().catch(() => null);
     if (!response.ok || !data) {
       const error = Error(data?.error || 'request');
-      Object.assign(error, {status:response.status, field:data?.field, signInUrl:data?.signInUrl});
+      Object.assign(error, {status:response.status, field:data?.field});
       throw error;
     }
     return data;
@@ -75,10 +75,10 @@ const dukaanPartners = (() => {
       <div class="partner-toast" data-partner-toast role="status" aria-live="polite" hidden></div></div></main>`;
   }
 
-  function access(signInUrl) {
-    return `<section class="partner-access partner-welcome"><div><h1>${t('Dukaan partners','شركاء دكان')}</h1>
-      <p>${t('Sign in to apply for a partner account, claim an invitation or view your rates and earnings.','سجّل الدخول لتقديم طلب شراكة أو قبول دعوة أو الاطّلاع على أسعارك وأرباحك.')}</p>
-      <a class="partner-button partner-accent" data-partner-signin href="${esc(signInURL(signInUrl))}" target="_top">${t('Sign in securely','تسجيل الدخول بأمان')} <span aria-hidden="true">↗</span></a></div><img src="shop-media/metal-card.webp" alt="" width="660" height="440"></section>`;
+  function access() {
+    return `<section class="partner-access partner-welcome"><div><h1>${t('DUKAAN partners','شركاء دكان')}</h1>
+      <p>${t('Share products, track your referrals and manage earnings. Sign in with your invitation email or apply to join.','شارك المنتجات وتابع الإحالات وأدِر أرباحك. سجّل الدخول ببريد الدعوة أو قدّم طلب شراكة.')}</p>
+      <a class="partner-button partner-accent" data-partner-signin href="${esc(signInURL())}" target="_top">${t('Continue with email','المتابعة بالبريد الإلكتروني')} <span aria-hidden="true">↗</span></a></div><img src="shop-media/marketplace/gift-box-studio-900.webp" alt="" width="660" height="440"></section>`;
   }
 
   function option(value, label, current) {
@@ -136,8 +136,11 @@ const dukaanPartners = (() => {
       paused: t('New referrals are paused. You can still review your history and request a payout from your available balance.','تم إيقاف الإحالات الجديدة مؤقتاً. يمكنك مراجعة سجلّك وطلب صرف رصيدك المتاح.'),
       declined: t('Your application was declined. Your submitted details and account history are available below.','رُفض طلب الشراكة. يمكنك الاطّلاع على بياناتك وسجل حسابك أدناه.')
     };
-    return `<header class="partner-heading"><div><h1>${t('Partner dashboard','لوحة الشريك')}</h1>
-      <p class="partner-identity">${bdi(account.name)} <span>·</span> ${esc(textFor(roleNames,account.role))}${account.company?' <span>·</span> '+bdi(account.company):''}</p></div>${accountBadge(account.status)}</header>
+    const store=account.status==='active'&&['vendor','supplier'].includes(account.role);
+    return `<header class="partner-heading"><div>
+      <p class="partner-identity">${esc(textFor(roleNames,account.role))}${account.company?' · '+bdi(account.company):''} ${accountBadge(account.status)}</p>
+      <h1>${bdi(account.name)}</h1></div>
+      <div class="partner-session">${signOut()}${store?`<a class="vs-entry" href="#/partners/store">${t('My store','متجري')}</a>`:''}</div></header>
       ${account.status !== 'active' ? `<p class="partner-account-note">${esc(notes[account.status] || '')}</p>` : ''}`;
   }
 
@@ -198,11 +201,11 @@ const dukaanPartners = (() => {
       <div class="partner-history-detail"><p>${t('Enquiry','طلب عرض السعر')} ${bdi(row.id)}</p>${lineDetails(row.lines)}</div></details>`;
     const earning=row.kind==='earning',adjustment=row.kind==='adjustment';
     return `<details class="partner-history-item" data-partner-entry="${esc(row.id)}"><summary>
-      <div><strong>${earning?t('Referral earning','ربح الإحالة'):adjustment?t('Commission adjustment','تعديل العمولة'):t('Payout','دفعة مستحقات')}</strong><small>${date(row.createdAt)}</small></div>
+      <div><strong>${earning?(row.enquiryId?t('Referral earning','ربح الإحالة'):t('Order earning','مستحقات الطلب')):adjustment?t('Commission adjustment','تعديل العمولة'):t('Payout','دفعة مستحقات')}</strong><small>${date(row.createdAt)}</small></div>
       <div class="partner-history-value"><strong>${bdi(cash(row.amountMinor))}</strong></div></summary><div class="partner-history-detail">
       <p>${t('Transaction','المعاملة')} ${bdi(row.id)}</p>
-      ${adjustment?`<p>${t('Reason from Dukaan','السبب من دكان')} · ${bdi(row.reason)}</p><p>${t('Revised referral earnings','أرباح الإحالة بعد التعديل')} · ${bdi(cash(row.afterMinor))}</p>`:''}
-      ${earning&&row.correctedMinor!==row.amountMinor?`<p>${t('Current referral earnings','أرباح الإحالة الحالية')} · ${bdi(cash(row.correctedMinor))}</p>`:''}
+      ${adjustment?`<p>${t('Reason from Dukaan','السبب من دكان')} · ${bdi(row.reason)}</p><p>${t('Revised earnings','الأرباح بعد التعديل')} · ${bdi(cash(row.afterMinor))}</p>`:''}
+      ${earning&&row.correctedMinor!==row.amountMinor?`<p>${t('Current earnings','الأرباح الحالية')} · ${bdi(cash(row.correctedMinor))}</p>`:''}
       ${row.reference?`<p>${t('Reference','المرجع')} ${bdi(row.reference)}</p>`:''}${row.enquiryId?`<p>${t('Enquiry','طلب عرض السعر')} ${bdi(row.enquiryId)}</p>`:''}
       ${row.quoteId?`<p>${t('Quote','عرض السعر')} ${bdi(row.quoteId)}</p>`:''}${lineDetails(row.lines)}</div></details>`;
   }
@@ -214,10 +217,27 @@ const dukaanPartners = (() => {
       <span>${t('Page ','الصفحة ')}${num(result.page+1)} ${t('of','من')} ${num(pages)}</span><button type="button" data-partner-page="${kind}" data-partner-direction="next" ${result.page+1>=pages?'disabled':''}>${t('Next','التالي')}</button></nav>`;
   }
 
+  function stages(data,overview=false){
+    const {summary,referrals}=data;
+    const counts=summary.byStage||{};
+    return `<div class="vendor-stages" role="group" aria-label="${t('Filter referrals','تصفية الإحالات')}">
+      ${['',...Object.keys(referralStates)].map(key=>`<button type="button" data-ref-stage="${key}" ${overview?'':'aria-pressed="'+((referrals.filter||'')===key)+'"'}>
+        ${key?esc(textFor(referralStates,key)):t('All referrals','كل الإحالات')} <b>${num(key?(counts[key]||0):summary.referralCount)}</b></button>`).join('')}</div>`;
+  }
+
+  function referralOverview(data){
+    return `<div class="partner-section-heading"><div><h2>${t('Referral overview','ملخّص الإحالات')}</h2>
+      <p>${t('Select a stage to see referrals. Earnings are recorded after payment is confirmed.','اختر مرحلة لعرض الإحالات. تُسجّل الأرباح بعد تأكيد الدفع.')}</p></div>
+      <button type="button" class="partner-link-btn" data-vendor-refresh>${t('Refresh','تحديث')}</button></div>
+      ${stages(data,true)}
+      `;
+  }
+
   function historyPanel(kind, data) {
     const result=data[kind]||{items:[],total:0,page:0,pageSize:25}, items=result.items||[];
     return `<div class="partner-section-heading"><div><h2>${esc(textFor(tabNames,kind))}</h2>
       <p>${kind==='referrals'?t('Customer approval creates a pending estimate. Earnings are added to your balance when Dukaan confirms payment.','تظهر الأرباح كتقدير عند موافقة العميل على العرض وتُضاف إلى رصيدك عندما يؤكّد دكان استلام الدفعة.'):t('Review recorded earnings and payments from Dukaan.','راجع الأرباح المسجّلة والمدفوعات من دكان.')}</p></div><span class="partner-total">${t('Total','الإجمالي')} ${bdi(num(result.total))}</span></div>
+      ${kind==='referrals'?stages(data):''}
       ${items.length?items.map(row=>historyRow(kind,row)).join(''):`<p class="partner-empty">${kind==='referrals'?t('No referrals yet.','لا توجد إحالات بعد.'):t('No transactions yet.','لا توجد معاملات بعد.')}</p>`}
       ${historyPages(kind,result)}`;
   }
@@ -365,7 +385,7 @@ const dukaanPartners = (() => {
     const body=host.querySelector('[data-partner-body]'),toast=host.querySelector('[data-partner-toast]');
     const route=location.hash,previous=resume;
     resume=null;
-    const initialTab=route.replace(/\/$/,'')==='#/partners/payouts'?'payouts':'rates';
+    const initialTab=route.replace(/\/$/,'')==='#/partners/payouts'?'payouts':'overview';
     let alive=true,data=null,currentTab=initialTab,query='',draft=null,draftRevision=null,dirty=false,writing=false,timer=0;
     let payoutAmount='',payoutMessage='',payoutIntent=null,payoutStorageError=false;
     let notices=null,noticeAccount=null;
@@ -378,7 +398,11 @@ const dukaanPartners = (() => {
       if(message)timer=setTimeout(()=>{toast.hidden=true;},4500);
     }
     function tabs() {
-      return data.account.status==='active'?['rates','referrals','entries','payouts','profile']:['referrals','entries','payouts','profile'];
+      const choices=['referrals','entries','payouts','profile'];
+      if(data.account.status==='active')choices.unshift('rates');
+      if(data.account.status==='pending')return ['profile'];
+      choices.unshift('overview');
+      return choices;
     }
     function rememberForm() {
       const form=body.querySelector('[data-partner-apply],[data-partner-profile]');
@@ -406,12 +430,12 @@ const dukaanPartners = (() => {
     function draw() {
       if(!data.account){
         clearNotices();
-        body.innerHTML=application(data,draft);
+        body.innerHTML=`<div class="partner-session">${bdi(data.identity.email)} ${signOut()}</div>`+application(data,draft);
         return;
       }
       const choices=tabs();
       if(!choices.includes(currentTab))currentTab='profile';
-      const content=currentTab==='rates'?rateTools(data.account,query):
+      const content=currentTab==='overview'?referralOverview(data):currentTab==='rates'?rateTools(data.account,query):
         currentTab==='payouts'?payoutsPanel(data,payoutIntent,payoutAmount,payoutMessage,payoutStorageError):
         currentTab==='profile'?`<div class="partner-section-heading"><div><h2>${t('Your profile','ملفك الشخصي')}</h2>
           <p>${t('Partner since','تاريخ الانضمام')} ${date(data.account.createdAt)}</p></div></div>${profileForm(data.identity,data.account,draft)}`:
@@ -424,14 +448,21 @@ const dukaanPartners = (() => {
         notices=dukaanPayoutNotices.mount(body.querySelector('[data-partner-notices]'),'partner',noticeAccount,saved);
       }
       body.querySelector('[data-partner-heading]').innerHTML=header(data.account);
-      body.querySelector('[data-partner-workspace]').innerHTML=earnings(data)+nav(choices,currentTab)+`<section id="partner-content" class="partner-panel" role="tabpanel" aria-labelledby="partner-tab-${currentTab}" tabindex="-1">${content}</section>`;
+      const panel=`<section id="partner-content" class="partner-panel" role="tabpanel" aria-labelledby="partner-tab-${currentTab}" tabindex="-1">${content}</section>`;
+      const tabsBar=nav(choices,currentTab);
+      const workspace=body.querySelector('[data-partner-workspace]');
+      // Keep the notification instance mounted while switching tabs.
+      workspace.innerHTML=tabsBar+(currentTab==='overview'?earnings(data)+panel:panel);
+      const inbox=body.querySelector('[data-partner-notices]');
+      if(currentTab==='payouts')workspace.before(inbox);
+      else workspace.after(inbox);
       if(currentTab==='rates')drawRates();
     }
-    function signIn(error) {
+    function signIn() {
       clearNotices();
       data=null;draft=null;draftRevision=null;dirty=false;resume=null;
       payoutIntent=null;payoutAmount='';payoutMessage='';
-      body.innerHTML=access(error.signInUrl);
+      body.innerHTML=access();
     }
     async function load(focusPanel=false,quiet=false) {
       if(!alive)return;
@@ -464,14 +495,14 @@ const dukaanPartners = (() => {
           payoutAmount='';payoutMessage='confirmed';
         }
         restored=true;data=result;payoutIntent=stored;payoutStorageError=storageError;
-        pageNumbers={referrals:result.referrals?.page??0,entries:result.entries?.page??0,payouts:result.payoutRequests?.page??0};
+        pageNumbers={refState:result.referrals?.filter||'',referrals:result.referrals?.page??0,entries:result.entries?.page??0,payouts:result.payoutRequests?.page??0};
         draw();
-        if(focusPanel)body.querySelector('#partner-content')?.focus({preventScroll:true});
+        if(focusPanel)body.querySelector('#partner-content')?.focus();
       } catch(error) {
         if(!alive||seq!==requestNumber||error.name==='AbortError')return;
-        if(error.status===401){signIn(error);return;}
+        if(error.status===401){signIn();return;}
         if(data&&(focusPanel||quiet)){
-          pageNumbers={referrals:data.referrals?.page??0,entries:data.entries?.page??0,payouts:data.payoutRequests?.page??0};
+          pageNumbers={refState:data.referrals?.filter||'',referrals:data.referrals?.page??0,entries:data.entries?.page??0,payouts:data.payoutRequests?.page??0};
           draw();notify(t('Could not refresh these details. Please try again.','تعذّر تحديث هذه التفاصيل. يرجى المحاولة مجدداً.'));return;
         }
         clearNotices();data=null;body.innerHTML=`<section class="partner-panel"><h1>${t('Partner account','حساب الشريك')}</h1>
@@ -510,7 +541,7 @@ const dukaanPartners = (() => {
         if(outcome.kind==='confirmed')pageNumbers={...pageNumbers,payouts:0};
       }catch(error){
         if(!alive)return;
-        if(error.status===401){signIn(error);return;}
+        if(error.status===401){signIn();return;}
         if(error.message==='payout_storage')payoutStorageError=true;
         try{payoutIntent=await payoutRecord(id)||null;}catch{payoutStorageError=true;}
         payoutMessage=payoutStorageError?'payout_storage':'unconfirmed';
@@ -555,7 +586,7 @@ const dukaanPartners = (() => {
         if(data)notify(action==='apply'?t('Application submitted.','أُرسل طلب الشراكة.'):action==='claim'?t('Invitation claimed.','تم قبول الدعوة.'):t('Profile saved.','حُفظ الملف الشخصي.'));
       } catch(error) {
         if(!alive)return;
-        if(error.status===401){signIn(error);return;}
+        if(error.status===401){signIn();return;}
         status.textContent=errorMessage(error);
         const field=form?.elements.namedItem(error.field||'');
         if(field&&error.status!==409)field.setAttribute('aria-invalid','true');
@@ -603,6 +634,12 @@ const dukaanPartners = (() => {
         dirty=false;draft=null;draftRevision=null;load();return;
       }
       if(button.hasAttribute('data-partner-claim')){mutate('claim');return;}
+      if(button.hasAttribute('data-vendor-refresh')){notices?.refresh();load(true);return;}
+
+      if(button.hasAttribute('data-ref-stage')){
+        pageNumbers={...pageNumbers,refState:button.dataset.refStage,referrals:0};
+        currentTab='referrals';load(true);return;
+      }
       if(button.hasAttribute('data-partner-open-payouts')){setTab('payouts','panel');return;}
       if(button.hasAttribute('data-partner-payout-refresh')){notices?.refresh();refreshPayouts();return;}
       if(button.hasAttribute('data-partner-tab')){setTab(button.dataset.partnerTab,true);return;}
@@ -649,7 +686,7 @@ const dukaanPartners = (() => {
       window.removeEventListener('focus',refreshPayouts);document.removeEventListener('visibilitychange',refreshPayouts);
     };
   }
-  return {page,mount};
+  return {page,mount,referralLink,photo};
 })();
 
 function partnersPage(){return dukaanPartners.page();}

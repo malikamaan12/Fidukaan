@@ -139,11 +139,17 @@ export async function partnerDirectory(db:D1Database,url:URL){
 }
 export async function listPartners(db:D1Database,url:URL){
   const page=pageNumber(url,'page'),{from,bindings}=partnerFilter(url);
-  const [total,list,summary]=await db.batch([
+  const [total,list,counts]=await db.batch([
     db.prepare('SELECT count(*) AS total'+from).bind(...bindings),
     db.prepare('SELECT *'+from+' ORDER BY created_at DESC,id LIMIT ? OFFSET ?').bind(...bindings,pageSize,page*pageSize),
-    db.prepare('SELECT status,COUNT(*) AS total FROM partner_accounts GROUP BY status')
+    db.prepare('SELECT status,role,COUNT(*) AS total FROM partner_accounts GROUP BY status,role')
   ]);
+  const summary:Record<string,number>={},roleSummary:Record<string,number>={};
+  const summaryRole=url.searchParams.get('role')||'';
+  for(const row of counts.results as {status:string;role:string;total:number}[]){
+    summary[row.status]=(summary[row.status]||0)+row.total;
+    if(row.role===summaryRole)roleSummary[row.status]=row.total;
+  }
   return {accounts:(list.results as AccountRow[]).map(accountDto),total:Number((total.results[0] as {total:number}).total),page,pageSize,
-    summary:Object.fromEntries((summary.results as {status:string,total:number}[]).map(row=>[row.status,row.total]))};
+    summary,summaryRole,roleSummary};
 }

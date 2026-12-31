@@ -16,6 +16,39 @@ function bindAdminPrintModel(root,brief,id){
 }
 const adminCopy={en:{withdrawn:'Withdrawn',expired:'Expired',fresh:'Create fresh quote',freshBased:'New quote based on',freshValidity:'Choose a new validity date, or leave it blank for a 30-day approval link.',freshFrom:'New offer following',changes_requested:'Changes requested',superseded:'Replaced by a revision',changeNote:'Customer’s requested changes',title:'Enquiries',subtitle:'Find requests, prepare quotes and keep the team up to date.',search:'Search name, email or service',all:'All',allServices:'All services',allStatuses:'All statuses',new:'New',reviewing:'Reviewing',quoted:'Quoted',accepted:'Accepted',declined:'Declined',draft:'Draft',issued:'Issued',filters:'Filter enquiries',shown:'Showing',of:'of',empty:'No enquiries match these filters.',limit:'Showing up to the latest 500 enquiries.',service:'Service',status:'Status',date:'Date',customer:'Customer',language:'Language',back:'Back to enquiries',request:'Request details',notes:'Internal notes',save:'Save enquiry',saved:'Saved.',failed:'Could not save. Please try again.',attachment:'Download attachment',design:'Customer selections',quoteBuilder:'Quote builder',newQuote:'New quote draft',revision:'New revision based on',add:'Add line item',description:'Description',quantity:'Quantity',unit:'Unit price (QAR)',line:'Line total',remove:'Remove',delivery:'Delivery charge (QAR)',valid:'Valid until (optional)',terms:'Terms and notes',quoteLanguage:'Quote language',subtotal:'Subtotal',total:'Total',saveDraft:'Save draft',cancelRevision:'Cancel revision',quotes:'Quote history',noQuotes:'No quotes have been created for this enquiry.',print:'Print / save PDF',revise:'Create revision',quoteStatus:'Quote status',saveStatus:'Save status',original:'Revision of',business:'Dukaan',businessPlaceholder:'Contact details coming soon',quotation:'QUOTATION',reference:'Reference',prepared:'Prepared for',issuedOn:'Created',validUntil:'Valid until',notSet:'Not specified',draftNotice:'Draft quote — subject to confirmation.',manual:'Record an approval here when a customer confirms outside the shop. An accepted quote releases the order to production.',priceHelp:'Enter QAR amounts to two decimal places.',en:'English',ar:'Arabic',copy:'Copy enquiry reference',copied:'Reference copied',quoteError:'Please check the line items, date and delivery charge.',noNotes:'No customer message provided.'},ar:{withdrawn:'مسحوب',expired:'منتهي الصلاحية',fresh:'إنشاء عرض سعر جديد',freshBased:'عرض سعر جديد بناءً على',freshValidity:'اختر تاريخ صلاحية جديداً، أو اتركه فارغاً ليبقى رابط الموافقة صالحاً لمدة ٣٠ يوماً.',freshFrom:'عرض جديد بعد',changes_requested:'طلب العميل تعديلاً',superseded:'حلّ محله عرض معدّل',changeNote:'التعديلات التي طلبها العميل',title:'الاستفسارات',subtitle:'ابحث عن الطلبات وأعد عروض الأسعار وتابع حالة العمل.',search:'ابحث بالاسم أو البريد أو الخدمة',all:'الكل',allServices:'جميع الخدمات',allStatuses:'جميع الحالات',new:'جديد',reviewing:'قيد المراجعة',quoted:'تم التسعير',accepted:'مقبول',declined:'مرفوض',draft:'مسودة',issued:'صدر',filters:'تصفية الاستفسارات',shown:'عرض',of:'من',empty:'لا توجد استفسارات تطابق البحث.',limit:'يتم عرض أحدث 500 استفسار كحد أقصى.',service:'الخدمة',status:'الحالة',date:'التاريخ',customer:'العميل',language:'اللغة',back:'العودة إلى الاستفسارات',request:'تفاصيل الطلب',notes:'ملاحظات داخلية',save:'حفظ الاستفسار',saved:'تم الحفظ.',failed:'تعذر الحفظ. يرجى المحاولة مجدداً.',attachment:'تنزيل المرفق',design:'اختيارات العميل',quoteBuilder:'إعداد عرض سعر',newQuote:'مسودة عرض جديدة',revision:'مراجعة جديدة بناءً على',add:'إضافة بند',description:'الوصف',quantity:'الكمية',unit:'سعر الوحدة (ر.ق)',line:'إجمالي البند',remove:'حذف',delivery:'رسوم التوصيل (ر.ق)',valid:'صالح حتى (اختياري)',terms:'الشروط والملاحظات',quoteLanguage:'لغة عرض السعر',subtotal:'المجموع الفرعي',total:'الإجمالي',saveDraft:'حفظ المسودة',cancelRevision:'إلغاء المراجعة',quotes:'سجل عروض الأسعار',noQuotes:'لم يتم إنشاء عروض أسعار لهذا الاستفسار.',print:'طباعة / حفظ PDF',revise:'إنشاء مراجعة',quoteStatus:'حالة عرض السعر',saveStatus:'حفظ الحالة',original:'مراجعة لـ',business:'دكان',businessPlaceholder:'بيانات الاتصال ستُضاف لاحقاً',quotation:'عرض سعر',reference:'المرجع',prepared:'معدّ لـ',issuedOn:'تاريخ الإنشاء',validUntil:'صالح حتى',notSet:'غير محدد',draftNotice:'مسودة عرض سعر — تخضع للتأكيد.',manual:'سجّل هنا الموافقة التي تتلقاها من العميل خارج المتجر ليدخل الطلب المعتمد في قائمة الإنتاج.',priceHelp:'أدخل المبالغ بالريال القطري حتى منزلتين عشريتين.',en:'الإنجليزية',ar:'العربية',copy:'نسخ مرجع الاستفسار',copied:'تم نسخ المرجع',quoteError:'يرجى التحقق من البنود والتاريخ ورسوم التوصيل.',noNotes:'لم تُقدّم رسالة من العميل.'}};
 let adminState={id:null,search:'',service:'',status:''};
+// Only keep comparisons for the mounted editors. No customer drafts in browser storage.
+const enquiryDrafts=(()=>{
+  const saved=new WeakMap();
+  function values(form){
+    return JSON.stringify([...form.querySelectorAll('input,textarea,select')].map(field=>
+      field.type==='checkbox'?field.checked:field.value));
+  }
+  const remember=form=>saved.set(form,values(form));
+  const changed=form=>saved.has(form)&&saved.get(form)!==values(form);
+  const dirty=except=>[...document.querySelectorAll('#admin-root form,[data-payment-form]')].some(form=>form!==except&&changed(form));
+  const warn=()=>confirm(studioText('This will discard unsaved edits. Continue? Cancel to keep editing.',
+    'ستفقد التعديلات غير المحفوظة. هل تريد المتابعة؟ اختر إلغاء لمواصلة التعديل.'));
+  const allow=except=>!dirty(except)||warn();
+  window.addEventListener('beforeunload',event=>{
+    if(dirty()){event.preventDefault();event.returnValue=true;}
+  });
+  document.addEventListener('click',event=>{
+    if(event.target.closest?.('#language')&&!allow()){event.preventDefault();event.stopImmediatePropagation();}
+  },true);
+  return {remember,changed,allow,replace:form=>!changed(form)||warn()};
+})();
+
+function enquiryWriteError(response,message,id){
+  if(response.redirected||[401,403].includes(response.status)){
+    message.replaceChildren(L().unauth+' ',adminSignIn('#/admin/enquiry/'+encodeURIComponent(id)));
+  }else if(response.status===404){
+    message.textContent=studioText('The record is no longer available. Return to search and check the reference.',
+      'لم يعد السجل متاحاً. عُد إلى البحث وتحقّق من المرجع.');
+  }else return false;
+  return true;
+}
+
+
 const A=()=>adminCopy[lang];
 function reminderCheckedAt(time) {
   return new Intl.DateTimeFormat(lang==='ar'?'ar-QA-u-nu-arab':'en-GB',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Qatar',calendar:'gregory'}).format(time);

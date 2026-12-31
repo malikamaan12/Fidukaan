@@ -26,6 +26,10 @@
       // Reload the matching HTML so each page keeps its own canonical,
       // language alternates, product media and structured data.
       location.replace(url.href);
+    }else if((url.pathname==='/dashboard/partners'&&route.startsWith('#/admin/'))||
+             (url.pathname==='/partners'&&route.startsWith('#/partners'))){
+      // Keep the current workspace and its staff navigation on internal moves.
+      return;
     }else if(page&&url.pathname!=='/site/'){
       url.pathname='/site/';
       url.searchParams.set('lang',locale());
