@@ -141,6 +141,21 @@ test('Legacy proofs use standard lighting and revisions preserve valid item sett
  assert.deepEqual((await ok('read',{},link)).items.map(i=>i.lighting),[25,123]);
 });
 
+test('The staff list supports versioned quick sharing without exposing tokens or PINs',async()=>{
+ const {admin,create,request}=await setup();
+ const {id,link,pin}=await create();
+ const [summary]=(await admin('list')).orders;
+ assert.equal(summary.id,id);
+ assert.equal(summary.version,1);
+ assert.ok(summary.expires>Date.now());
+ assert.deepEqual(Object.keys(summary).sort(),['customer','expires','id','name','number','paid','quotation','state','total','updated','version']);
+ const input={id,version:summary.version};
+ assert.deepEqual(await admin('access',input),{link,pin});
+ await admin('revoke',input);
+ assert.equal((await admin('list')).orders[0].expires,0);
+ assert.equal((await request('access',input,'',true)).status,404);
+});
+
 test('Items-only is default. No price, payment, staff contact or customer ID leaks',async()=>{
  const {request,create,admin,ok}=await setup();
  const {id,link}=await create();

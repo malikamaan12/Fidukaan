@@ -20,7 +20,7 @@ const descriptions={
  inventory:t('Manage chain stock, restocking and inventory reports.','إدارة مخزون السلاسل وتجديده وتقارير المخزون.')
 };
 const workspaces={
- orders:t('Orders','الطلبات'),enquiries:t('Enquiries','الاستفسارات'),catalogue:t('Catalogue','الكتالوج'),
+ orders:t('Orders','الطلبات'),customers:t('Customers','العملاء'),enquiries:t('Enquiries','الاستفسارات'),catalogue:t('Catalogue','الكتالوج'),
  inventory:t('Inventory','المخزون'),offers:t('Offers','العروض'),marketing:t('Email marketing','التسويق بالبريد'),
  partners:t('Partners','الشركاء'),activity:t('Shop activity','نشاط المتجر')
 };
@@ -189,7 +189,7 @@ function overview(allowed){
   actions.innerHTML=`<a class="button primary" href="${path('inventory')}">${t('Open inventory','فتح المخزون')} ${arrow}</a>`;
   $('#content').innerHTML='<p>'+descriptions.inventory+'</p>';return;
  }
- actions.innerHTML=`<a class="button" href="${path('orders',{new:'customer'})}">${t('New customer','عميل جديد')}</a>
+ actions.innerHTML=`<a class="button" href="${path('customers',{new:'customer'})}">${t('New customer','عميل جديد')}</a>
  <a class="button primary" href="${path('orders',{new:'order'})}">+ ${t('New order','طلب جديد')}</a>`;
  const content=$('#content');
  content.innerHTML='<p role="status">'+t('Loading orders…','تحميل الطلبات…')+'</p>';
@@ -200,11 +200,13 @@ function overview(allowed){
   const {orders}=await response.json();
   if(!content.isConnected)return;
   content.innerHTML=`<div class="metrics">${Object.keys(status).map(state=>`<button data-state="${state}" aria-pressed="false"><span class="dot ${state}"></span>${status[state]}<strong>${orders.filter(o=>o.state===state).length}</strong></button>`).join('')}</div>
-  <div class="bar"><h2>${t('Recent orders','أحدث الطلبات')}</h2><a href="${path('orders')}">${t('All orders','كل الطلبات')} ${arrow}</a></div>
+  <div class="bar"><h2>${t('Recent orders','أحدث الطلبات')}</h2><a id="allOrders" href="${path('orders')}">${t('All orders','كل الطلبات')} ${arrow}</a></div>
   <input id="lookup" type="search" placeholder="${t('Search by customer or order number','ابحث باسم العميل أو رقم الطلب')}" aria-label="${t('Search orders','بحث في الطلبات')}">
   <div id="results"></div>`;
   let filter='';
   function draw(){
+   $('#allOrders').href=path('orders',filter?{state:filter}:{});
+   $('#allOrders').innerHTML=(filter?t('View filtered orders','عرض الطلبات المطابقة'):t('All orders','كل الطلبات'))+' '+arrow;
    const term=$('#lookup').value.trim().toLowerCase();
    const visible=orders.filter(o=>(!filter||o.state===filter)&&(o.name+' #'+o.number).toLowerCase().includes(term));
    $('#results').innerHTML=visible.slice(0,8).map(o=>`<a class="order" href="${path('orders',{order:o.id})}">
@@ -230,7 +232,7 @@ async function show(){
  const {user}=await api();
  if(!user?.role)return gate();
  const owner=user.role==='owner',all=owner||user.role==='admin';
- const allowed=all?Object.keys(workspaces):[user.role];
+ const allowed=all?Object.keys(workspaces):user.role==='orders'?['orders','customers']:[user.role];
  const next=params.get('next');
  if(allowed.includes(next)){
   params.delete('next');

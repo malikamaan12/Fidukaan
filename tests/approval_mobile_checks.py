@@ -31,13 +31,19 @@ def snapshot_level(page):
 
 def adjust_lighting(browser, base, lang, order):
     page = browser.new_page(viewport={"width": 375, "height": 812}, has_touch=True, is_mobile=True)
-    staff = dict(order, id="test", customer="qa", total=None, updated=0)
+    staff = dict(order, id="test", customer="qa", total=12500, paid=2500, updated=0,
+                 expires=4102444800000)
+    customer = dict(id="qa", name=order["name"], contact="55550128")
+    closed = dict(staff, id="closed", number="OLD", state="approved", paid=12500, expires=0)
 
     def respond(route):
         body = route.request.post_data_json
         action = body["action"]
         if action == "list":
-            return route.fulfill(json={"orders": [staff], "customers": []})
+            return route.fulfill(json={"orders": [staff, closed], "customers": [customer]})
+        if action == "access":
+            assert body == dict(action="access", id="test", version=1)
+            return route.fulfill(json={"link": "fixture", "pin": "123456"})
         if action == "read":
             return route.fulfill(json=staff)
         if action == "file":
@@ -49,7 +55,22 @@ def adjust_lighting(browser, base, lang, order):
         return route.fulfill(json={"id": "test", "version": 2, "lighting": 40})
 
     page.route("**/api/approvals", respond)
-    page.goto(f"{base}/site/approvals?admin=1&order=test&lang={lang}")
+    page.goto(f"{base}/site/approvals?admin=1&lang={lang}")
+    expect(page.locator(".orderRow")).to_have_count(2)
+    expect(page.locator(".orderRow").last.locator("[data-share]")).to_have_count(0)
+    page.select_option("#paymentState", "due")
+    page.tap('[data-state="pending"]')
+    page.fill("#search", "٥٥٥٥٠١٢٨")
+    expect(page.locator(".orderRow")).to_have_count(1)
+    page.tap('[data-action="whatsapp"]')
+    expect(page.locator("#phone")).to_have_value("+97455550128")
+    page.tap("#cancel")
+    page.tap(".openOrder")
+    page.tap("#back")
+    expect(page.locator("#search")).to_have_value("٥٥٥٥٠١٢٨")
+    expect(page.locator("#paymentState")).to_have_value("due")
+    expect(page.locator('[data-state="pending"]')).to_have_attribute("aria-pressed", "true")
+    page.tap(".openOrder")
     slider = page.locator("[data-lighting]")
     save = page.locator("[data-save-lighting]")
     page.tap('.tabs [data-index="1"]')

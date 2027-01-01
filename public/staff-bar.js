@@ -5,12 +5,12 @@
  const section=location.pathname.split('/')[2];
  const all=role==='owner'||role==='admin';
  const labels={
-  home:['Overview','نظرة عامة'], orders:['Orders','الطلبات'],enquiries:['Enquiries','الاستفسارات'],
+  home:['Overview','نظرة عامة'], orders:['Orders','الطلبات'],customers:['Customers','العملاء'],enquiries:['Enquiries','الاستفسارات'],
   catalogue:['Catalogue','الكتالوج'], inventory:['Inventory','المخزون'],offers:['Offers','العروض'],
   marketing:['Email marketing','التسويق بالبريد'],partners:['Partners','الشركاء'],
   activity:['Shop activity','نشاط المتجر'],team:['Team access','صلاحيات الفريق']
  };
- const keys=all?Object.keys(labels).filter(k=>k!=='team'||role==='owner'):['home',role];
+ const keys=all?Object.keys(labels).filter(k=>k!=='team'||role==='owner'):role==='orders'?['home','orders','customers']:['home',role];
  const bar=document.createElement('nav');
  bar.id='staff-bar';
  function paint(){
@@ -28,7 +28,7 @@
    <button id="staff-language" type="button">${t('العربية','English')}</button>
    <button id="staff-exit" type="button">${t('Sign out','تسجيل الخروج')}</button>`;
   bar.querySelector('#staff-language').onclick=()=>{
-    const toggle=document.getElementById(section==='orders'?'lang':'language');
+    const toggle=document.getElementById(section==='orders'||section==='customers'?'lang':'language');
     if(toggle){toggle.click();paint()}
   };
   bar.querySelector('#staff-exit').onclick=async e=>{

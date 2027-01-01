@@ -1,7 +1,7 @@
 import {staffIdentity} from './studio-password';
 import {teamSession} from './studio-team';
 
-const sections = new Set(['orders','enquiries','catalogue','offers','marketing','inventory','partners','activity']);
+const sections = new Set(['orders','customers','enquiries','catalogue','offers','marketing','inventory','partners','activity']);
 const adminHost = 'fidukaan.fidukaan.workers.dev';
 const mainHost = 'fidukaan.com';
 
@@ -49,14 +49,14 @@ export async function dashboardPage(request:Request,env:Cloudflare.Env){
   if(!user?.role){
     gate.searchParams.set('next',section);
     if(section==='partners'&&url.searchParams.get('view')==='payouts')gate.searchParams.set('view','payouts');
-    for(const name of ['new','enquiry','order']){
+    for(const name of ['new','enquiry','order','customer','state','payment']){
       const value=url.searchParams.get(name);
       if(value&&/^[a-z0-9-]{1,70}$/i.test(value))gate.searchParams.set(name,value);
     }
     return Response.redirect(gate.href,302);
   }
-  if(user.role!=='owner'&&user.role!=='admin'&&user.role!==section)return Response.redirect(gate.href,302);
-  const orders=section==='orders';
+  const orders=section==='orders'||section==='customers';
+  if(user.role!=='owner'&&user.role!=='admin'&&user.role!==(orders?'orders':section))return Response.redirect(gate.href,302);
   const source=await env.ASSETS.fetch(new URL(orders?'/site/approvals':'/site/',url));
   if(!source.ok)return new Response('Dashboard unavailable',{status:503});
   const path=section==='enquiries'?'':'/'+section;

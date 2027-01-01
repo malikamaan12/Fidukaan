@@ -81,8 +81,8 @@ export async function approvalRequest(req:Request,env:{DB:D1Database,BUCKET:R2Bu
  if(action==='list'){
   const customers=(await db.prepare('SELECT * FROM approval_customers ORDER BY created DESC').all()).results;
   const orders=(await db.prepare(query+' ORDER BY o.updated DESC').all<Row>()).results.map(r=>{
-   const {id,customer,number,name,paid,total,state,updated,quotation}=view(r);
-   return {id,customer,number,name,paid,total,state,updated,quotation};
+   const {id,customer,number,name,paid,total,state,updated,quotation,expires,version}=view(r);
+   return {id,customer,number,name,paid,total,state,updated,quotation,expires,version};
   });
   return send({customers,orders});
  }

@@ -1,14 +1,18 @@
 import {whatsappDraft,whatsappNumber} from './approval-messages.js';
 const $=s=>document.querySelector(s),main=$('main'),dialog=$('dialog'),modal=$('#modal');
-const params=new URLSearchParams(location.search),admin=location.pathname==='/dashboard/orders'||params.has('admin'),ar=params.get('lang')==='ar',t=(e,a)=>ar?a:e;
+let params=new URLSearchParams(location.search);
+const directory=location.pathname==='/dashboard/customers';
+const admin=directory||location.pathname==='/dashboard/orders'||params.has('admin'),ar=params.get('lang')==='ar',t=(e,a)=>ar?a:e;
 const key=location.hash.slice(1);
 if(!admin)document.body.classList.add('customerPage');
 let session='',lockTimer;
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const teamUrl='/dashboard'+(ar?'?lang=ar':'');
 const itemsOnly=t('Items only','القطع فقط'),withQuote=t('Items with optional quotation','القطع مع عرض سعر اختياري');
-const money=n=>n==null?'—':new Intl.NumberFormat(ar?'ar-QA':'en-QA',{style:'currency',currency:'QAR'}).format(n/100);
-const date=n=>new Intl.DateTimeFormat(ar?'ar-QA':'en-GB',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Qatar'}).format(n);
+const currency=new Intl.NumberFormat(ar?'ar-QA':'en-QA',{style:'currency',currency:'QAR'});
+const stamp=new Intl.DateTimeFormat(ar?'ar-QA':'en-GB',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Qatar'});
+const money=n=>n==null?'—':currency.format(n/100);
+const date=n=>stamp.format(n);
 const status={pending:t('Awaiting approval','بانتظار الاعتماد'),approved:t('Approved','معتمد'),changes:t('Changes requested','تعديلات مطلوبة')};
 const eventNames={reassign:t('Customer changed','تم تغيير العميل'),create:t('Order created','تم إنشاء الطلب'),revise:t('New design','تصميم جديد'),payment:t('Payment updated','تم تحديث الدفع'),approve:status.approved,changes:status.changes};
 const dimensions={width:t('Width','العرض'),height:t('Height','الارتفاع'),depth:t('Depth','العمق')};
@@ -81,7 +85,7 @@ async function api(action,body={},file,{signal,upload}={}){
 }
 function message(text){clearTimeout(timer);$('#message').textContent=text;timer=setTimeout(()=>$('#message').textContent='',6000)}
 function reset(){releaseDraft?.();releaseDraft=null;epoch++;releaseMedia?.();releaseMedia=null;
- $('#lock')?.remove();main.classList.remove('reviewPage','needsDecision');window.scrollTo(0,0)}
+ $('#lock')?.remove();main.classList.remove('reviewPage','needsDecision','desk');window.scrollTo(0,0)}
 function button(id,text,primary=false){return '<button type="button" id="'+id+'" class="'+(primary?'primary':'')+'">'+text+'</button>'}
 const pill=o=>'<span class="status '+o.state+'">'+status[o.state]+'</span>';
 const field=(label,name,value='',attr='required maxlength="100"')=>`<label>${label}<input name="${name}" value="${esc(value)}" ${attr}></label>`;
@@ -95,11 +99,17 @@ function ask(title,html,submit,fn){
  try{await fn(new FormData(modal));if(btn.isConnected)dialog.close()}catch(err){modal.querySelector('.error').textContent=err.message}finally{btn.disabled=false}};
  if(!dialog.open)dialog.showModal();
 }
-async function load(id){
+async function load(id,fromList=false){
  if(admin){
-  data=await api('list');
+  const current=epoch;
+  const [list,details]=await Promise.all([api('list'),id?api('read',{id}):null]);
+  if(current!==epoch)return;
+  data=list;order=details;
   if(!id)return dashboard();
-  order=await api('read',{id});
+  if(fromList){
+   params.set('order',id);
+   history.pushState({fromList:true},'',location.pathname+'?'+params);
+  }
  }
  else order=await api('read');
  seen.clear();selected=0;review();
@@ -212,30 +222,184 @@ function bindCustomerPicker({selectedId='',exclude='',prefill={}}={}){
  };
 }
 
+const deskLabels={
+ orders:t('Orders','الطلبات'),customers:t('Customers','العملاء'),history:t('Order history','سجل الطلبات'),
+ newOrder:t('New order','طلب جديد'),due:t('Balance due','المبلغ المتبقي'),paid:t('Paid','مدفوع'),none:t('Not priced','بدون سعر')
+};
+const paymentState=o=>o.total==null?'none':o.paid<o.total?'due':'paid';
+const balance=orders=>orders.reduce((sum,o)=>sum+(o.total==null?0:o.total-o.paid),0);
+const orderDay=new Intl.DateTimeFormat(ar?'ar-QA':'en-GB',{dateStyle:'medium',timeZone:'Asia/Qatar'});
+const countFormat=new Intl.NumberFormat(ar?'ar-QA':'en');
+const count=n=>countFormat.format(n);
+function deskUrl(section,customer){
+ const query=new URLSearchParams();
+ if(ar)query.set('lang','ar');
+ if(customer)query.set('customer',customer);
+ return '/dashboard/'+section+(query.size?'?'+query:'');
+}
+let listQuery='',lastOrder='',returnY=0;
+if(admin){
+ history.scrollRestoration='manual';
+ window.addEventListener('popstate',()=>{
+  dialog.close();
+  params=new URLSearchParams(location.search);
+  reset();
+  load(params.get('order')).catch(()=>location.reload());
+ });
+}
 function dashboard(){
- reset();
- main.innerHTML=`<p class="toolbar"><a class="muted" href="${teamUrl}">${t('Team dashboard','لوحة الفريق')}</a> / ${t('Orders','الطلبات')}</p><div class="head"><h1>${$('#label').textContent}</h1><div class="row">${button('newCustomer',t('New customer','عميل جديد'))}${button('newOrder',t('New order','طلب جديد'),true)}</div></div>
- <div class="row orderSearch"><input type="search" id="search" aria-label="${t('Search','بحث')}" placeholder="${t('Name, phone, email or order number','الاسم أو الهاتف أو البريد أو رقم الطلب')}">
- <select id="orderState" aria-label="${t('Approval status','حالة الاعتماد')}"><option value="">${t('All statuses','كل الحالات')}</option>${Object.keys(status).map(k=>'<option value="'+k+'">'+status[k]+'</option>').join('')}</select></div>
- <div class="list" id="orders"></div><h2>${t('Customers','العملاء')}</h2><div id="customers"></div>`;
- function filter(){
- const q=searchText($('#search').value);
- const matched=data.customers.filter(c=>matchesCustomer(c,q));
- const ids=new Set(matched.map(c=>c.id));
- $('#orders').innerHTML=data.orders.filter(o=>(!$('#orderState').value||o.state===$('#orderState').value)&&(ids.has(o.customer)||searchText(o.name+' #'+o.number).includes(q))).map(o=>`<button class="entry" data-order="${o.id}"><strong>#${esc(o.number)}</strong><span>${esc(o.name)}</span>${pill(o)}<span>${o.total==null?t('Not priced','بدون سعر'):money(o.paid)+' / '+money(o.total)}<br><small>${o.quotation?withQuote:itemsOnly}</small></span><small>${date(o.updated)}</small></button>`).join('')||t('No orders found.','لا توجد طلبات.');
- $('#customers').innerHTML=matched.map(c=>`<div class="line"><div><strong><bdi>${esc(c.name)}</bdi></strong><p><bdi>${esc(c.contact)}</bdi></p></div>
- <div class="row"><button type="button" data-edit-customer="${c.id}">${editCustomerText}</button>
- <button type="button" data-customer="${c.id}">${t('New order','طلب جديد')}</button></div></div>`).join('')||t('No customers found.','لم يتم العثور على عملاء.');
+ reset();main.classList.add('desk');
+ const customer=directory&&customerById(params.get('customer'));
+ const people=directory&&!customer;
+ const title=people?deskLabels.customers:customer?deskLabels.history:deskLabels.orders;
+ const other=people?'orders':'customers';
+ const all=customer?data.orders.filter(o=>o.customer===customer.id):data.orders;
+ document.title=title+' · DUKAAN';
+ const placeholder=customer?t('Order number','رقم الطلب'):people?
+  t('Name, phone, email or order number','الاسم أو الهاتف أو البريد أو رقم الطلب'):
+  t('Search orders, names or phones','ابحث بالطلب أو الاسم أو الهاتف');
+ main.innerHTML=`<div class="deskHead"><div class="deskTitle">
+ <h1>${title}</h1>
+ <a class="deskSwitch" href="${deskUrl(other)}">${deskLabels[other]} ${reviewIcon(ar?'left':'right')}</a></div>
+ <div class="row">${customer?button('editCustomer',editCustomerText):button('newCustomer',newCustomerText,people)}
+ ${button('newOrder','+ '+deskLabels.newOrder,!people)}</div></div>
+ ${customer?`<section class="profileSummary"><div><h2><bdi>${esc(customer.name)}</bdi></h2>
+ <bdi>${esc(customer.contact)}</bdi></div><div><small>${deskLabels.orders}</small><strong>${count(all.length)}</strong></div>
+ <div><small>${deskLabels.due}</small><strong><bdi>${all.some(o=>o.total!=null)?money(balance(all)):'—'}</bdi></strong></div></section>`:''}
+ <div class="deskFilters">
+ <label class="deskSearch">${reviewIcon('search')}<input id="search" type="search" autocomplete="off" aria-label="${placeholder}" placeholder="${people||customer?placeholder:t('Search orders','بحث في الطلبات')}"></label>
+ ${people?'':`<select id="paymentState" aria-label="${t('Payment status','حالة الدفع')}">
+   <option value="">${t('All payments','كل المدفوعات')}</option>
+   ${['due','paid','none'].map(k=>`<option value="${k}">${deskLabels[k]}</option>`).join('')}</select>
+ <div id="orderState" role="group" aria-label="${t('Approval status','حالة الاعتماد')}"></div>`}
+ </div>
+ <div class="deskReport"><small id="matchCount" role="status"></small>
+ <button type="button" id="clearList" hidden>${t('Clear filters','مسح الفلاتر')}</button></div>
+ <div id="${people?'customers':'orders'}"></div>`;
+ const search=$('#search'),payment=$('#paymentState'),states=$('#orderState');
+ search.value=listQuery;
+ const list=people?$('#customers'):$('#orders');
+ const groups=new Map();
+ for(const o of all){
+  if(!groups.has(o.customer))groups.set(o.customer,[]);
+  groups.get(o.customer).push(o);
  }
- $('#search').oninput=filter;$('#orderState').onchange=filter;filter();
- $('#orders').onclick=e=>{const id=e.target.closest('[data-order]')?.dataset.order;if(id)load(id).catch(e=>message(e.message))};
- $('#customers').onclick=e=>{
-  const {customer,editCustomer:id}=e.target.dataset;
-  if(id)editCustomer(customerById(id),filter);
-  else if(customer)edit(null,customer);
+ let state=Object.hasOwn(status,params.get('state'))?params.get('state'):'';
+ if(!people){
+  if(['due','paid','none'].includes(params.get('payment')))payment.value=params.get('payment');
+  const labels={'':t('All','الكل'),pending:t('Pending','بانتظار الاعتماد'),changes:t('Changes','تعديلات'),approved:status.approved};
+  states.innerHTML=Object.entries(labels).map(([key,label])=>
+   `<button type="button" data-state="${key}" title="${status[key]||back}">${label} <span></span></button>`).join('');
+  states.onclick=e=>{
+   const btn=e.target.closest('[data-state]');
+   if(btn){state=btn.dataset.state;filter()}
+  };
+  payment.onchange=filter;
+ }
+ function filter(){
+  listQuery=search.value;
+  const term=searchText(listQuery);
+  const byNumber=o=>searchText('#'+o.number).includes(term);
+  const matches=new Set(data.customers.filter(c=>matchesCustomer(c,term)).map(c=>c.id));
+  let results;
+  if(people){
+   results=data.customers.filter(c=>matches.has(c.id)||groups.get(c.id)?.some(byNumber));
+   list.innerHTML=results.map(c=>customerRow(c,groups.get(c.id)||[])).join('');
+  }else{
+   const subset=all.filter(o=>(!term||byNumber(o)||!customer&&matches.has(o.customer))&&
+    (!payment.value||paymentState(o)===payment.value));
+   for(const btn of states.children){
+    const key=btn.dataset.state;
+    btn.setAttribute('aria-pressed',String(key===state));
+    btn.querySelector('span').textContent=count(key?subset.filter(o=>o.state===key).length:subset.length);
+   }
+   for(const [key,value] of [['state',state],['payment',payment.value]]){
+    if(value)params.set(key,value);else params.delete(key);
+   }
+   const query=params.size?'?'+params:'';
+   if(query!==location.search)history.replaceState(history.state,'',location.pathname+query);
+   results=state?subset.filter(o=>o.state===state):subset;
+   list.innerHTML=results.map(orderRow).join('');
+  }
+  const due=people||customer?0:balance(results);
+  $('#matchCount').textContent=(people?deskLabels.customers:deskLabels.orders)+' · '+count(results.length)+
+   (due?'   /   '+deskLabels.due+' '+money(due):'');
+  $('#clearList').hidden=!term&&(people||!state&&!payment.value);
+  if(!results.length)list.innerHTML=`<p class="deskEmpty">${people?t('No customers found.','لم يتم العثور على عملاء.'):t('No orders found.','لم يتم العثور على طلبات.')}</p>`;
+ }
+ $('#clearList').onclick=()=>{search.value='';state='';if(payment)payment.value='';filter();search.focus()};
+ search.oninput=filter;
+ filter();
+ const refresh=()=>load();
+ if(customer)$('#editCustomer').onclick=()=>editCustomer(customer,refresh);
+ else $('#newCustomer').onclick=newCustomer;
+ $('#newOrder').onclick=()=>edit(null,customer?.id);
+ list.onclick=async e=>{
+  const btn=e.target.closest('button');
+  if(!btn)return;
+  const key=btn.dataset;
+  if(key.editCustomer)return editCustomer(customerById(key.editCustomer),refresh);
+  if(key.customer)return edit(null,key.customer);
+  const source=all.find(o=>o.id===(key.order||key.share));
+  if(!source)return;
+  try{
+   if(key.order){
+    lastOrder=source.id;returnY=window.scrollY;
+    await load(source.id,true);
+    $('#back')?.focus({preventScroll:true});
+   }else await quickShare(source,key.action,btn);
+  }catch(error){message(error.message)}
  };
- $('#newCustomer').onclick=()=>newCustomer();
- $('#newOrder').onclick=()=>edit();
+ if(lastOrder){
+  const row=Array.from(list.querySelectorAll('[data-order]')).find(b=>b.dataset.order===lastOrder);
+  if(row){window.scrollTo(0,returnY);row.focus({preventScroll:true})}
+  lastOrder='';
+ }
+}
+function customerRow(c,orders){
+ const owing=balance(orders);
+ const latest=orders[0];
+ return `<article class="customerRow">
+ <a href="${deskUrl('customers',c.id)}"><span class="customerInfo"><strong><bdi>${esc(c.name)}</bdi></strong>
+ <small><bdi>${esc(c.contact)||t('No contact saved','لا توجد بيانات اتصال')}</bdi></small></span>
+ <span class="customerActivity"><strong>${deskLabels.orders} · ${count(orders.length)}</strong>
+ <small>${latest?orderDay.format(latest.updated):t('No orders yet','لا توجد طلبات بعد')}</small></span>
+ <span class="customerDue">${owing?`${deskLabels.due} <bdi>${money(owing)}</bdi>`:''}</span>
+ <span class="historyLink">${deskLabels.history} ${reviewIcon(ar?'left':'right')}</span></a>
+ <div><button type="button" data-edit-customer="${c.id}" aria-label="${editCustomerText} · ${esc(c.name)}">${t('Edit','تعديل')}</button>
+ <button type="button" data-customer="${c.id}">+ ${deskLabels.newOrder}</button></div></article>`;
+}
+function orderRow(o){
+ const pay=paymentState(o),ref=esc(o.number);
+ const action=(name,icon,text)=>`<button type="button" data-share="${o.id}" data-action="${name}" aria-label="${text} · #${ref}" title="${text}">${reviewIcon(icon)}<span>${text}</span></button>`;
+ return `<article class="orderRow"><button class="openOrder" type="button" data-order="${o.id}">
+ <span class="orderName"><strong><bdi>${esc(o.name)}</bdi></strong>
+ <small><bdi>#${ref}</bdi> · ${orderDay.format(o.updated)}</small></span>
+ <span class="orderStatus">${pill(o)}<small>${o.quotation?t('Quotation available','عرض السعر متاح'):itemsOnly}</small></span>
+ <span class="orderPrice ${pay}">${pay==='none'?deskLabels.none:
+  `<strong>${deskLabels[pay]} <bdi>${money(pay==='due'?o.total-o.paid:o.total)}</bdi></strong>${pay==='due'?`<small>${t('Paid','المدفوع')} <bdi>${money(o.paid)}</bdi> / <bdi>${money(o.total)}</bdi></small>`:''}`}</span>
+ ${reviewIcon(ar?'left':'right')}</button>
+ <div class="shareTools">${o.expires>Date.now()?
+  action('whatsapp','chat',whatsapp)+action('qr','qr',t('QR & PIN','QR ورمز الدخول'))+action('copy','link',t('Copy link','نسخ الرابط')):
+  `<button type="button" data-order="${o.id}">${t('Link inactive · View order','الرابط غير نشط · عرض الطلب')} ${reviewIcon(ar?'left':'right')}</button>`}</div></article>`;
+}
+let shareRequest=0;
+async function quickShare(source,action,btn){
+ const request=++shareRequest;
+ const {id,version}=source;
+ btn.disabled=true;
+ try{
+  const result=await api('access',{id,version,original:restoredLinks.get(source)});
+  if(request!==shareRequest||!btn.isConnected||dialog.open)return;
+  if(action==='copy'&&result.link){
+   try{
+    await navigator.clipboard.writeText(approvalUrl(result.link));
+    message(t('Link copied. Send the PIN separately.','تم نسخ الرابط. أرسل رمز الدخول بشكل منفصل.'));
+    return;
+   }catch{ /* The dialog also offers manual copy on restricted browsers. */ }
+  }
+  if(request===shareRequest&&btn.isConnected&&!dialog.open)share(result.link,result.pin,action==='whatsapp',source);
+ }finally{btn.disabled=false}
 }
 function newCustomer(){
  ask(t('New customer','عميل جديد'),
@@ -243,8 +407,8 @@ function newCustomer(){
   field(customerContact,'contact','','maxlength="150" dir="auto"')+
   button('startOrder',t('Add items & preview in 3D','إضافة قطع ومعاينتها بالأبعاد الثلاثة')),
   save,async f=>{
-   await api('customer',Object.fromEntries(f));
-   await load();message(t('Customer added.','تمت إضافة العميل.'));
+   const {id}=await api('customer',Object.fromEntries(f));
+   location.assign(deskUrl('customers',id));
   });
  $('#startOrder').onclick=()=>{
   const details=Object.fromEntries(new FormData(modal));
@@ -272,7 +436,7 @@ function edit(o,customer,prefill){
  <div id="items"></div><div class="bar">${button('add',t('+ Add item','+ إضافة قطعة'))}<button class="primary">${o?t('Save revision','حفظ التعديل'):t('Create order','إنشاء الطلب')}</button></div></form>
  <div id="transfer" hidden><div class="bar"><span id="transferText" role="status"></span>
  ${button('cancelTransfer',t('Cancel upload','إلغاء الرفع'))}</div><progress max="1" value="0" aria-labelledby="transferText"></progress></div></div>`;
- $('#back').onclick=()=>o?review():dashboard();
+ $('#back').onclick=()=>o?review():load().catch(error=>message(error.message));
  const recipient=o?null:bindCustomerPicker({selectedId:customer,prefill});
  const includeQuote=()=>$('#edit').elements.mode.value==='quotation';
  function syncPrices(){
@@ -423,7 +587,7 @@ function edit(o,customer,prefill){
    cancelUpload.hidden=true;
    progress(t('Saving order…','جارٍ حفظ الطلب…'),1);
    const result=await api(o?'revise':'create',{items,quotation:includeQuote(),id:o?.id,version:o?.version,...target,number});
-   await load(result.id);if(result.pin)share(result.link,result.pin);
+   await load(result.id,!o);if(result.pin&&order?.id===result.id)share(result.link,result.pin);
   }catch(err){
    message(stop.signal.aborted?t('Upload cancelled. Your draft is still here.','تم إلغاء الرفع. بقيت مسودة الطلب محفوظة هنا.'):
     err instanceof TypeError?t('Upload interrupted. Try again.','انقطع الرفع. حاول مرة أخرى.'):err.message);
@@ -436,10 +600,10 @@ function edit(o,customer,prefill){
 let qrStyle='blue';
 const restoredLinks=new WeakMap();
 const whatsapp=t('WhatsApp','واتساب'),qrHeading=t('QR code & PIN','رمز QR ورمز الدخول');
-function shareWhatsApp(url,pin,backToCode){
- const customer=data.customers.find(c=>c.id===order.customer);
+function shareWhatsApp(url,pin,backToCode,source){
+ const customer=customerById(source.customer);
  const saved=whatsappNumber(customer?.contact);
- ask(whatsapp,`<p><strong><bdi>#${esc(order.number)}</bdi></strong> · <bdi>${esc(order.name)}</bdi></p>
+ ask(whatsapp,`<p><strong><bdi>#${esc(source.number)}</bdi></strong> · <bdi>${esc(source.name)}</bdi></p>
  <label>${t('Customer’s WhatsApp number','رقم واتساب العميل')}
  <input type="tel" dir="ltr" id="phone" inputmode="tel" maxlength="32" autocomplete="off" placeholder="+974" value="${saved?'+'+saved:''}" aria-describedby="recipient"></label>
  <div class="bar recipient"><small id="recipient" aria-live="polite"></small>
@@ -473,17 +637,20 @@ function shareWhatsApp(url,pin,backToCode){
  $('#showCode').onclick=backToCode;
  (saved?$('#waLink'):phone).focus({preventScroll:true});
 }
-function share(token,pin,viaWhatsApp=false){
+function approvalUrl(token){
  const origin=location.hostname==='fidukaan.fidukaan.workers.dev'?'https://fidukaan.com':location.origin;
- const url=origin+'/site/approvals?lang='+(ar?'ar':'en')+'#'+token;
- const number=order.number,expiry=order.expires;
+ return origin+'/site/approvals?lang='+(ar?'ar':'en')+'#'+token;
+}
+function share(token,pin,viaWhatsApp=false,source=order){
+ const url=approvalUrl(token);
+ const number=source.number,expiry=source.expires;
  const expires=new Intl.DateTimeFormat(ar?'ar-QA':'en-GB',{dateStyle:'medium',timeZone:'Asia/Qatar'}).format(expiry);
- const openDrafts=()=>shareWhatsApp(url,pin,()=>share(token,pin));
+ const openDrafts=()=>shareWhatsApp(url,pin,()=>share(token,pin,false,source),source);
  if(token&&viaWhatsApp)return openDrafts();
  const designs=[['blue',t('Cobalt','أزرق')],['maroon',t('Maroon','عنابي')],['ink',t('Ink','أسود')]];
  const zoomIn=t('Enlarge','تكبير'),zoomOut=t('Back to options','العودة للخيارات');
  const preview=t('Preview card','معاينة البطاقة'),rawCode=t('Show QR','عرض الرمز');
- ask(viaWhatsApp?whatsapp:qrHeading,`<div class="qrInfo"><strong><bdi>#${esc(number)}</bdi></strong> · ${order.quotation?withQuote:itemsOnly}
+ ask(viaWhatsApp?whatsapp:qrHeading,`<div class="qrInfo"><strong><bdi>#${esc(number)}</bdi></strong> · ${source.quotation?withQuote:itemsOnly}
  <small>${t('Link expires','تنتهي صلاحية الرابط في')} ${expires}</small></div>
  ${token?`<div class="designs" role="group" aria-label="${t('QR design','تصميم الرمز')}">${designs.map(([id,name])=>`<button type="button" data-design="${id}" aria-pressed="${qrStyle===id}">${name}</button>`).join('')}</div>
  <button type="button" id="zoomQr" aria-pressed="false" aria-label="${zoomIn}">
@@ -513,12 +680,12 @@ function share(token,pin,viaWhatsApp=false){
  if(!token){
   $('#restore').onclick=async()=>{
    try{
-    const original=$('#original').value.trim().split('#')[1],source=order,restore=$('#restore');
+    const original=$('#original').value.trim().split('#')[1],restore=$('#restore');
     if(!original)throw Error(errors.mismatch);
-    const result=await api('access',{id:order.id,version:order.version,original});
-    if(!restore.isConnected||source!==order)return;
+    const result=await api('access',{id:source.id,version:source.version,original});
+    if(!restore.isConnected||!dialog.open)return;
     restoredLinks.set(source,result.link);
-    share(result.link,result.pin,viaWhatsApp);
+    share(result.link,result.pin,viaWhatsApp,source);
    }catch(err){modal.querySelector('.error').textContent=err.message}
   };
   return;
@@ -615,6 +782,10 @@ function summary(o,q){
 }
 function reviewIcon(name){
  const shapes={
+  search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0ZM15 15l6 6',
+  chat:'M4 17a9 9 0 1 1 3 3L2 22ZM8 8l2 2-1 1q1 3 4 4l1-1 2 2q-2 3-6-1t-2-7Z',
+  qr:'M3 3h6v6H3ZM15 3h6v6h-6ZM3 15h6v6H3ZM15 15h2v2h-2ZM21 14v4m-7 3h4m3 0h.1',
+  link:'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2',
   sun:'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
   cube:'M12 2 3 7v10l9 5 9-5V7L12 2ZM3 7l9 5 9-5M12 12v10',
   photo:'M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM3 17l5-5 4 4 4-5 5 6M13 8a1 1 0 1 0 2 0 1 1 0 1 0-2 0',
@@ -931,6 +1102,7 @@ function review(){
  main.innerHTML=`${admin?'<div class="toolbar">'+button('back',back)+'</div>':''}
  ${!admin?reviewTitle(o,i):`<div class="head"><div><div class="eyebrow">${t('Order','الطلب')} #${esc(o.number)} · ${t('Revision','النسخة')} ${o.revision}</div><h1>${esc(o.name)}</h1></div>${pill(o)}</div>`}
  ${admin?`<div class="row customerTools"><bdi>${esc(customerById(o.customer)?.contact)}</bdi>
+ <a class="btn" href="${deskUrl('customers',o.customer)}">${deskLabels.history}</a>
  ${button('editCustomer',editCustomerText)}
  ${o.canReassign?button('changeCustomer',t('Change customer','تغيير العميل')):''}</div>`:''}
  <div class="split"><div>
@@ -963,7 +1135,7 @@ function review(){
   $('#itemAfter').onclick=()=>changeItem((selected+1)%o.items.length,'#itemAfter');
  }
  $('#refresh').onclick=()=>load(id).catch(e=>message(e.message));
- const update=async(action,body={})=>{const result=await api(action,{id,revision:o.revision,version:o.version,...body});await load(id);if(result.pin)share(result.link,result.pin)};
+ const update=async(action,body={})=>{const result=await api(action,{id,revision:o.revision,version:o.version,...body});await load(id);if(result.pin&&order?.id===id)share(result.link,result.pin)};
  if(admin){
  $('#editCustomer').onclick=()=>editCustomer(customerById(o.customer),()=>load(id));
  if($('#changeCustomer'))$('#changeCustomer').onclick=()=>{
@@ -975,20 +1147,19 @@ function review(){
    t('Change and issue new link','تغيير وإصدار رابط جديد'),()=>update('reassign',{confirm:true,...recipient()}));
   recipient=bindCustomerPicker({exclude:o.customer});
  };
+ if(directory)$('#back').textContent=params.has('customer')?deskLabels.history:deskLabels.customers;
  $('#back').onclick=()=>{
+  if(history.state?.fromList)return history.back();
   params.delete('order');history.replaceState(null,'',location.pathname+(params.size?'?'+params:''));
-  dashboard();
+  load().catch(error=>message(error.message));
  };$('#revise').onclick=()=>edit(o);
  if($('#visibility'))$('#visibility').onclick=()=>ask($('#visibility').textContent,
  '<p>'+t('This changes the current customer link immediately. Design approval stays unchanged.','يتغيّر ما يظهر في رابط العميل فورًا دون تغيير حالة اعتماد التصميم.')+'</p>',save,()=>update('visibility',{quotation:!o.quotation}));
  if($('#payment'))$('#payment').onclick=()=>ask(t('Update payment','تحديث الدفع'),field(t('Total received so far · QAR','إجمالي المبلغ المستلم · ر.ق'),'paid',o.paid/100,'type="number" min="0" max="'+o.total/100+'" step=".01" required')+'<p>'+t('Records a payment update only. No money is collected.','تسجيل حالة الدفع فقط دون تحصيل أي مبلغ.')+'</p>',save,f=>update('payment',{paid:Math.round(+f.get('paid')*100)}));
- for(const selector of ['#access','#whatsapp'])if($(selector))$(selector).onclick=async()=>{
-  try{
-   const result=await api('access',{id,version:o.version,original:restoredLinks.get(o)});
-   if(order===o&&$(selector))share(result.link,result.pin,selector==='#whatsapp');
-  }
-  catch(err){message(err.message)}
- };
+ for(const selector of ['#access','#whatsapp']){
+  const btn=$(selector);
+  if(btn)btn.onclick=()=>quickShare(o,selector==='#whatsapp'?'whatsapp':'qr',btn).catch(err=>message(err.message));
+ }
  if($('#resetPin'))$('#resetPin').onclick=()=>ask(t('Reset PIN?','تغيير رمز الدخول؟'),
   '<p>'+t('The link stays the same. The old PIN and current sessions will stop working.','يبقى الرابط كما هو ويتوقف الرمز السابق والجلسات الحالية عن العمل.')+'</p>',
   t('Reset PIN','تغيير رمز الدخول'),()=>update('resetPin'));
@@ -1028,11 +1199,7 @@ function review(){
 }
 async function start(){
  if(!admin&&!key)throw Error(errors.missing);
- await load();
- if(admin&&params.get('order')){
-  const id=params.get('order');
-  if(data.orders.some(o=>o.id===id))await load(id);
- }
+ await load(admin?params.get('order'):undefined);
  if(admin&&params.has('new')){
   const kind=params.get('new');
   params.delete('new');
@@ -1050,6 +1217,6 @@ async function start(){
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 start().catch(e=>{
  if(e.locked)return;
- const login=teamUrl+(ar?'&':'?')+'next=orders';
+ const login=teamUrl+(ar?'&':'?')+'next='+(directory?'customers':'orders');
  main.innerHTML='<h2>'+esc(e.message)+'</h2>'+(admin?'<div class="actions"><a class="btn primary" href="'+login+'">'+t('Sign in','تسجيل الدخول')+'</a><a class="btn" href="'+teamUrl+'">'+t('Team dashboard','لوحة الفريق')+'</a></div>':'');
 });

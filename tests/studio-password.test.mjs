@@ -156,7 +156,7 @@ test('only an owner can initiate a pending login and only an active invite can o
 
 test('dashboard sections require a current role and keep sensitive responses private',async t=>{
  const {page,ownerLogin,call,issue,sqlite}=harness(t);
- for(const section of ['orders','enquiries','catalogue','inventory','offers','marketing','partners','activity']){
+ for(const section of ['orders','customers','enquiries','catalogue','inventory','offers','marketing','partners','activity']){
   const gate=await page('/'+section+'?lang=ar','shop=guest');
   assert.equal(gate.status,302);
   assert.equal(gate.headers.get('Location'),origin+'/dashboard?lang=ar&next='+section);
@@ -171,7 +171,13 @@ test('dashboard sections require a current role and keep sensitive responses pri
  await call({...setup,token:await issue(staff,ownerSession)});
  const limited=(await call(login)).headers.get('set-cookie').split(';')[0];
  assert.equal((await page('/orders',limited)).status,200);
+ assert.equal((await page('/customers',limited)).status,200);
+ const history=await page('/customers?customer=abc-123&payment=due&state=pending&lang=ar','shop=guest');
+ assert.equal(history.headers.get('Location'),origin+'/dashboard?lang=ar&next=customers&customer=abc-123&state=pending&payment=due');
  assert.equal((await page('/catalogue',limited)).status,302);
+ sqlite.exec("UPDATE studio_team SET role='inventory'");
+ assert.equal((await page('/customers',limited)).status,302);
  sqlite.exec('UPDATE studio_team SET enabled=0');
+ assert.equal((await page('/customers',limited)).status,302);
  assert.equal((await page('/orders',limited)).status,302);
 });
