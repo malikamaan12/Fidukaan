@@ -24,12 +24,15 @@ export async function mount(host,bytes,ar){
  object.position.sub(box.getCenter(new T.Vector3()));root.add(object);root.scale.setScalar(2/size);
  const scene=new T.Scene();
  const renderer=new T.WebGLRenderer({alpha:true,antialias:true});
+ // Roll off bright reflections before display so light finishes retain their detail.
+ renderer.toneMapping=T.NeutralToneMapping;
+ renderer.toneMappingExposure=.74;
  const canvas=renderer.domElement;
  canvas.tabIndex=0;canvas.setAttribute('aria-label',ar?'نموذج ثلاثي الأبعاد، استخدم الأسهم للتدوير':'3D proof. Arrow keys rotate, plus and minus zoom, Home resets.');
  host.replaceChildren(canvas);
  const generator=new T.PMREMGenerator(renderer),room=new RoomEnvironment(),env=generator.fromScene(room,.06);
  scene.environment=env.texture;scene.environmentIntensity=.52;room.dispose();generator.dispose();
- const key=new T.DirectionalLight(0xfff7ed,1.4);key.position.set(3,5,4);
+ const key=new T.DirectionalLight(0xffffff,1.4);key.position.set(3,5,4);
  scene.add(root,key,new T.HemisphereLight(0xffffff,0xdcd5cd,.76));
  const controls=new OrbitControls(camera,canvas);
  controls.enablePan=false;controls.minDistance=1.3;controls.maxDistance=12;

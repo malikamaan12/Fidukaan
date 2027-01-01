@@ -67,6 +67,24 @@ def review(browser, base, lang):
     expect(page.locator("#imageSurface img")).to_be_visible()
     expect(page.locator("#photoSource")).to_have_text(
         "3D snapshot" if lang == "en" else "لقطة من المجسم")
+    # The white fixture should stay bright with headroom for highlights.
+    # Ignore transparent background and antialiased edges.
+    level = page.locator("#imageSurface img").evaluate("""img => {
+        const canvas = document.createElement('canvas');
+        canvas.width = img.naturalWidth;
+        canvas.height = img.naturalHeight;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0);
+        const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+        let sum = 0, count = 0;
+        for (let i = 0; i < pixels.length; i += 4) {
+            if (pixels[i+3] !== 255) continue;
+            sum += Math.max(pixels[i], pixels[i+1], pixels[i+2]);
+            count++;
+        }
+        return count ? sum / count : 0;
+    }""")
+    assert 175 < level < 245, f"Unexpected white model exposure: {level}"
     page.tap("#approve")
     expect(page.locator("#modal .primary")).to_be_visible()
     page.tap("#cancel")
