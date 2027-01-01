@@ -2,6 +2,7 @@ import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {lightingRange} from '../lib/approval-lighting.ts';
 async function parse(bytes){
  const manager=new T.LoadingManager();
  manager.setURLModifier(url=>{if(!/^(blob:|data:image\/)/.test(url))throw Error('Embedded assets only');return url});
@@ -14,7 +15,7 @@ function release(object){
  object.traverse(o=>{o.geometry?.dispose();for(const m of [o.material].flat().filter(Boolean)){for(const tex of Object.values(m))if(tex?.isTexture)tex.dispose();m.dispose()}});
 }
 export async function validate(bytes){const {object}=await parse(bytes);release(object)}
-export async function mount(host,bytes,ar){
+export async function mount(host,bytes,ar,lighting=lightingRange.standard){
  const {object,box}=await parse(bytes);
  const camera=new T.PerspectiveCamera(32,1,.01,100);
  const extent=box.getSize(new T.Vector3());
@@ -26,7 +27,11 @@ export async function mount(host,bytes,ar){
  const renderer=new T.WebGLRenderer({alpha:true,antialias:true});
  // Roll off bright reflections before display so light finishes retain their detail.
  renderer.toneMapping=T.NeutralToneMapping;
- renderer.toneMappingExposure=.74;
+ function applyExposure(value){
+  lighting=T.MathUtils.clamp(value,lightingRange.min,lightingRange.max);
+  renderer.toneMappingExposure=.74*lighting/lightingRange.standard;
+ }
+ applyExposure(lighting);
  const canvas=renderer.domElement;
  canvas.tabIndex=0;canvas.setAttribute('aria-label',ar?'نموذج ثلاثي الأبعاد، استخدم الأسهم للتدوير':'3D proof. Arrow keys rotate, plus and minus zoom, Home resets.');
  host.replaceChildren(canvas);
@@ -65,5 +70,7 @@ export async function mount(host,bytes,ar){
  camera.position.multiplyScalar(fit()/previous);controls.update();draw();
  }
  const observer=new ResizeObserver(resize);observer.observe(host);resize();view('reset');
- return {view,zoom,snapshot,dispose(){observer.disconnect();controls.dispose();release(object);env.dispose();renderer.dispose();canvas.remove()}};
+ return {view,zoom,snapshot,lightingRange,get lighting(){return lighting},
+  setLighting(value){applyExposure(value);draw()},
+  dispose(){observer.disconnect();controls.dispose();release(object);env.dispose();renderer.dispose();canvas.remove()}};
 }

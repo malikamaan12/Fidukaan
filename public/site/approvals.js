@@ -323,10 +323,11 @@ function edit(o,customer,prefill){
      if(current!==active)return;
      const bytes=file?await file.arrayBuffer():await api('file',{id:o.id,file:original.model});
      if(current!==active)return;
-     const instance=await v.mount(host,bytes,ar);
+     const instance=await v.mount(host,bytes,ar,el.item.lighting);
      if(file)ready.add(file);
      if(current!==active)return instance.dispose();
      current.instance=instance;
+     lightingControl(panel.querySelector('.stage'),instance,value=>{el.item.lighting=value});
      views.hidden=false;
      views.onclick=e=>{if(e.target.dataset.view)instance.view(e.target.dataset.view)};
     }catch{
@@ -340,6 +341,7 @@ function edit(o,customer,prefill){
   open.onclick=show;
   model.onchange=()=>{
    if(active?.panel===panel)closePreview();
+   el.item.lighting=model.files[0]?undefined:original.lighting;
    check();
    open.hidden=(!model.files[0]&&!original.model)||!!fileIssue(model.files[0],true);
    if(model.files[0]&&!open.hidden)show();
@@ -367,8 +369,9 @@ function edit(o,customer,prefill){
  <div class="draftPreview" hidden></div>
  <div class="bar draftActions"><button type="button" data-preview hidden>${t('Preview in 3D','معاينة ثلاثية الأبعاد')}</button>
  <button type="button" data-remove>${t('Remove item','حذف القطعة')}</button></div>`;
+ el.item={...i};
  bindPreview(el,i);
- el.item=i;$('#items').append(el);syncPrices();
+ $('#items').append(el);syncPrices();
  }
  (o?.items||[{}]).forEach(add);$('#add').onclick=()=>add();
  $('#edit').onsubmit=async e=>{
@@ -388,7 +391,7 @@ function edit(o,customer,prefill){
    transfer.scrollIntoView({block:'nearest'});
    for(const [index,el] of rows.entries()){
     const val=k=>el.elements.namedItem(k).value;
-    const item={name:val('name'),notes:val('notes'),qty:+val('qty'),price:val('price')===''?null:Math.round(+val('price')*100)};
+    const item={name:val('name'),notes:val('notes'),qty:+val('qty'),price:val('price')===''?null:Math.round(+val('price')*100),lighting:el.item.lighting};
     for(const k of Object.keys(dimensions))item[k]=+val(k);
     for(const k of ['model','photo']){
      const file=el.elements.namedItem(k).files[0];
@@ -612,6 +615,7 @@ function summary(o,q){
 }
 function reviewIcon(name){
  const shapes={
+  sun:'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
   cube:'M12 2 3 7v10l9 5 9-5V7L12 2ZM3 7l9 5 9-5M12 12v10',
   photo:'M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM3 17l5-5 4 4 4-5 5 6M13 8a1 1 0 1 0 2 0 1 1 0 1 0-2 0',
   expand:'M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5',
@@ -760,15 +764,66 @@ function bindExpansion(stage,title){
  };
  return close;
 }
+function lightingControl(anchor,viewer,change,save){
+ const {min,max,standard}=viewer.lightingRange;
+ const format=new Intl.NumberFormat(ar?'ar-QA':'en',{style:'percent'});
+ const panel=document.createElement('div');
+ panel.className='modelLighting';
+ panel.innerHTML=`<label>${reviewIcon('sun')}${t('Lighting','الإضاءة')}
+  <input data-lighting type="range" min="${min}" max="${max}" step="1" value="${viewer.lighting}">
+  <bdi aria-hidden="true"></bdi></label>
+  <button type="button" data-light-default>${t('Default','الافتراضي')}</button>
+  ${save?`<button type="button" data-save-lighting class="primary">${t('Save lighting','حفظ الإضاءة')}</button>`:
+   `<small>${t('Saves with the order','تُحفظ مع الطلب')}</small>`}`;
+ const slider=panel.querySelector('input'),value=panel.querySelector('bdi');
+ const restore=panel.querySelector('[data-light-default]'),submit=panel.querySelector('[data-save-lighting]');
+ let saved=viewer.lighting,saving=false;
+ function sync(){
+  value.textContent=format.format(viewer.lighting/100);
+  slider.setAttribute('aria-valuetext',value.textContent);
+  slider.disabled=saving;
+  restore.disabled=saving||viewer.lighting===standard;
+  if(submit)submit.disabled=saving||viewer.lighting===saved;
+ }
+ slider.oninput=()=>{
+  viewer.setLighting(slider.valueAsNumber);
+  change(viewer.lighting);
+  sync();
+ };
+ restore.onclick=()=>{slider.value=standard;slider.oninput();slider.focus()};
+ if(submit)submit.onclick=async()=>{
+  saving=true;sync();
+  try{
+   await save(viewer.lighting);
+   saved=viewer.lighting;
+   if(panel.isConnected)message(t('Lighting saved for this item.','تم حفظ إضاءة هذه القطعة.'));
+  }catch(error){message(error.message)}
+  finally{saving=false;sync()}
+ };
+ sync();anchor.after(panel);
+ return panel;
+}
 function mountReviewMedia(i,id,onReady){
  const stage=$('.proofMedia'),host=$('#modelSurface'),image=$('#imageSurface');
+ const slot=stage.parentElement,o=order,index=selected;
  const help=$('.mediaHelp'),modelHelp=help.textContent;
  const toggle=$('#photo'),model=$('#modelMode'),angle=$('#angle'),source=$('#photoSource');
  const controls=stage.querySelectorAll('.scaleTools button');
  const stop=new AbortController(),fetchFile=file=>api('file',{id,file},null,{signal:stop.signal});
  const endExpansion=bindExpansion(stage,i.name);
- let viewer,photo,imageUrl,loading=false,imageMode=false,failed=false;
+ let viewer,photo,imageUrl,lightPanel,loading=false,imageMode=false,failed=false;
+ function invalidateSnapshot(){
+  if(i.photo||!photo)return;
+  photo.dispose();photo=null;image.replaceChildren();
+  URL.revokeObjectURL(imageUrl);imageUrl=null;
+ }
+ async function saveLighting(lighting){
+  const result=await api('lighting',{id,version:o.version,index,model:i.model,lighting});
+  i.lighting=result.lighting;
+  o.version=result.version;
+ }
  function updateTools(){
+  if(lightPanel)lightPanel.hidden=imageMode||(!i.photo&&loading);
   for(const control of controls)control.disabled=imageMode?!photo:!viewer;
   angle.disabled=!viewer;
   angle.parentNode.hidden=imageMode;source.hidden=!imageMode;
@@ -822,9 +877,10 @@ function mountReviewMedia(i,id,onReady){
   try{
    const [v,bytes]=await Promise.all([import('./interactive/approval-viewer.js'),fetchFile(i.model)]);
    if(stop.signal.aborted)return;
-   const instance=await v.mount(host,bytes,ar);
+   const instance=await v.mount(host,bytes,ar,i.lighting);
    if(stop.signal.aborted)return instance.dispose();
    viewer=instance;
+   if(admin)lightPanel=lightingControl(slot,viewer,invalidateSnapshot,saveLighting);
    updateTools();onReady();
    if(imageMode&&!i.photo)loadPhoto();
   }catch{

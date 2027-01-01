@@ -91,7 +91,7 @@ async function setup(autoLogin=true){
 test('Only staff can manage customers and orders. Guessed IDs and expired keys fail closed',async()=>{
  const {request,create,sqlite}=await setup();
  const {id,link}=await create();
- for(const action of ['list','read','create','customer','share','payment','visibility','revise','revoke']){
+ for(const action of ['list','read','create','customer','share','payment','visibility','lighting','revise','revoke']){
   assert.equal((await request(action,{id})).status,403);
   if(action!=='read')assert.equal((await request(action,{id},link,true)).status,403);
  }
@@ -99,6 +99,46 @@ test('Only staff can manage customers and orders. Guessed IDs and expired keys f
  assert.equal((await request('read',{},id)).status,404);
  sqlite.prepare('UPDATE approval_orders SET expires=1').run();
  assert.equal((await request('read',{},link)).status,404);
+});
+
+test('Lighting is saved per item without changing approval, access, pricing or payments',async()=>{
+ const {admin,create,ok,request,item}=await setup();
+ const {id,link,pin}=await create({items:[{...item,lighting:65},{...item,lighting:135}]});
+ await ok('approve',{version:1,revision:1,confirm:true},link);
+ await admin('payment',{id,version:2,paid:100});
+ const before=await ok('read',{},link);
+ assert.deepEqual(before.items.map(i=>i.lighting),[65,135]);
+ const change={id,version:3,index:1,model:item.model,lighting:82};
+ assert.equal((await request('lighting',change,link)).status,403);
+ assert.deepEqual(await admin('lighting',change),{id,version:4,lighting:82});
+ assert.equal((await request('lighting',change,'',true)).status,409);
+ assert.equal((await request('lighting',{...change,version:4,model:'different.glb'},'',true)).status,409);
+ const after=await ok('read',{},link);
+ before.items[1].lighting=82;
+ assert.deepEqual(after,{...before,version:4});
+ assert.equal(after.state,'approved');
+ assert.equal((await admin('read',{id})).paid,100);
+ assert.equal((await request('quotation',{version:4},link)).status,403);
+ const access=await admin('access',{id,version:4});
+ assert.equal(access.pin,pin);assert.equal(access.link,link);
+});
+
+test('Legacy proofs use standard lighting and revisions preserve valid item settings',async()=>{
+ const {admin,create,ok,request,item,sqlite}=await setup();
+ const {id,link}=await create({items:[item,{...item,lighting:175}]});
+ sqlite.exec("UPDATE approval_orders SET body=json_remove(body,'$.items[0].lighting')");
+ assert.deepEqual((await ok('read',{},link)).items.map(i=>i.lighting),[100,175]);
+ const change={id,version:1,index:0,model:item.model,lighting:25};
+ for(const lighting of [null,24,176,1.5,'75']){
+  assert.equal((await request('lighting',{...change,lighting},'',true)).status,400);
+  assert.equal((await request('revise',{id,version:1,items:[{...item,lighting}]},'',true)).status,400);
+ }
+ for(const index of [-1,2,0.5]){
+  assert.equal((await request('lighting',{...change,index},'',true)).status,400);
+ }
+ await admin('lighting',change);
+ await admin('revise',{id,version:2,items:[item,{...item,lighting:123}]});
+ assert.deepEqual((await ok('read',{},link)).items.map(i=>i.lighting),[25,123]);
 });
 
 test('Items-only is default. No price, payment, staff contact or customer ID leaks',async()=>{

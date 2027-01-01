@@ -9,6 +9,77 @@ from playwright.sync_api import expect, sync_playwright
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def snapshot_level(page):
+    expect(page.locator("#imageSurface img")).to_be_visible()
+    # Ignore transparent background and antialiased edges.
+    return page.locator("#imageSurface img").evaluate("""img => {
+        const canvas = document.createElement('canvas');
+        canvas.width = img.naturalWidth;
+        canvas.height = img.naturalHeight;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0);
+        const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+        let sum = 0, count = 0;
+        for (let i = 0; i < pixels.length; i += 4) {
+            if (pixels[i+3] !== 255) continue;
+            sum += Math.max(pixels[i], pixels[i+1], pixels[i+2]);
+            count++;
+        }
+        return count ? sum / count : 0;
+    }""")
+
+
+def adjust_lighting(browser, base, lang, order):
+    page = browser.new_page(viewport={"width": 375, "height": 812}, has_touch=True, is_mobile=True)
+    staff = dict(order, id="test", customer="qa", total=None, updated=0)
+
+    def respond(route):
+        body = route.request.post_data_json
+        action = body["action"]
+        if action == "list":
+            return route.fulfill(json={"orders": [staff], "customers": []})
+        if action == "read":
+            return route.fulfill(json=staff)
+        if action == "file":
+            return route.fulfill(path=ROOT / "tests/fixtures/tetrahedron.glb",
+                                 content_type="model/gltf-binary")
+        assert body == dict(action="lighting", id="test", index=1, version=1, model="a.glb", lighting=40)
+        order["items"][1]["lighting"] = body["lighting"]
+        order["version"] = 2
+        return route.fulfill(json={"id": "test", "version": 2, "lighting": 40})
+
+    page.route("**/api/approvals", respond)
+    page.goto(f"{base}/site/approvals?admin=1&order=test&lang={lang}")
+    slider = page.locator("[data-lighting]")
+    save = page.locator("[data-save-lighting]")
+    page.tap('.tabs [data-index="1"]')
+    expect(slider).to_have_value("100")
+    expect(save).to_be_disabled()
+    page.tap("#photo")
+    expect(slider).to_be_hidden()
+    level = snapshot_level(page)
+    assert 175 < level < 245, f"Unexpected default exposure: {level}"
+    page.tap("#modelMode")
+    slider.press("Home")
+    expect(slider).to_have_value("25")
+    page.tap("[data-light-default]")
+    expect(slider).to_have_value("100")
+    slider.fill("40")
+    expect(save).to_be_enabled()
+    page.tap("#photo")
+    assert snapshot_level(page) < level - 40
+    page.tap("#modelMode")
+    save.tap()
+    expect(page.locator("#message")).not_to_be_empty()
+    assert order["version"] == 2
+    page.tap('.tabs [data-index="0"]')
+    expect(slider).to_have_value("100")
+    page.tap('.tabs [data-index="1"]')
+    expect(slider).to_have_value("40")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.close()
+
+
 def review(browser, base, lang):
     page = browser.new_page(viewport={"width": 375, "height": 812}, has_touch=True,
                             is_mobile=True, reduced_motion="reduce")
@@ -16,8 +87,10 @@ def review(browser, base, lang):
     page.on("pageerror", lambda error: errors.append(str(error)))
     item = dict(name="Vase", model="a.glb", photo="vase.webp", qty=1, width=90, height=200,
                 depth=85, notes="")
+    second = dict(item, name="Second item", photo="")
     order = dict(name="Review test", number="QA", revision=1, version=1, state="pending",
-                 quotation=False, history=[], items=[item, dict(item, name="Second item", photo="")])
+                 quotation=False, history=[], items=[item, second])
+    adjust_lighting(browser, base, lang, order)
 
     def respond(route):
         body = route.request.post_data_json
@@ -63,28 +136,13 @@ def review(browser, base, lang):
     page.set_viewport_size({"width": 375, "height": 812})
     page.tap("#nextReview")
     expect(page.locator("#approve")).to_be_enabled(timeout=20000)
+    expect(page.locator("[data-lighting], [data-save-lighting]")).to_have_count(0)
     page.tap("#photo")
     expect(page.locator("#imageSurface img")).to_be_visible()
     expect(page.locator("#photoSource")).to_have_text(
         "3D snapshot" if lang == "en" else "لقطة من المجسم")
-    # The white fixture should stay bright with headroom for highlights.
-    # Ignore transparent background and antialiased edges.
-    level = page.locator("#imageSurface img").evaluate("""img => {
-        const canvas = document.createElement('canvas');
-        canvas.width = img.naturalWidth;
-        canvas.height = img.naturalHeight;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0);
-        const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-        let sum = 0, count = 0;
-        for (let i = 0; i < pixels.length; i += 4) {
-            if (pixels[i+3] !== 255) continue;
-            sum += Math.max(pixels[i], pixels[i+1], pixels[i+2]);
-            count++;
-        }
-        return count ? sum / count : 0;
-    }""")
-    assert 175 < level < 245, f"Unexpected white model exposure: {level}"
+    level = snapshot_level(page)
+    assert 110 < level < 165, f"Unexpected dimmed exposure: {level}"
     page.tap("#approve")
     expect(page.locator("#modal .primary")).to_be_visible()
     page.tap("#cancel")

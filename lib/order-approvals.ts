@@ -1,6 +1,7 @@
 import {glbHeader,modelUpload} from './approval-model';
+import {lightingRange} from './approval-lighting';
 import {approvalKey,linkFor,pinFor,validSession,unlock,type Gate} from './approval-pin';
-type Item={name:string,qty:number,price:number|null,width:number,height:number,depth:number,notes:string,model:string,photo:string};
+type Item={name:string,qty:number,price:number|null,width:number,height:number,depth:number,notes:string,model:string,photo:string,lighting?:number};
 type Proof={items:Item[],quotation?:boolean,revision:number,state:string,history:{event:string,date:number,revision:number,note:string}[],paid:number};
 type Row=Gate&{number:string,customer:string,name:string,body:string,version:number,expires:number,updated:number};
 const uuid=()=>crypto.randomUUID();
@@ -17,6 +18,7 @@ function num(n:number,max:number,min=1){
  return n;
 }
 const total=(p:Proof)=>p.items.reduce((sum,i)=>sum+i.qty*(i.price??0),0);
+const lightingLevel=(value:number)=>num(value,lightingRange.max,lightingRange.min);
 const priced=(p:Proof)=>p.items.every(i=>i.price!==null);
 function customerView(row:Row,p:Proof){
  // Send an allowlist. A hidden quotation must never reach the browser,
@@ -24,8 +26,8 @@ function customerView(row:Row,p:Proof){
  return {
   name:row.name,number:row.number,version:row.version,revision:p.revision,state:p.state,
   quotation:p.quotation===true&&priced(p),
-  items:p.items.map(({name,notes,qty,width,height,depth,model,photo})=>
-    ({name,notes,qty,width,height,depth,model,photo})),
+  items:p.items.map(({name,notes,qty,width,height,depth,model,photo,lighting})=>
+    ({name,notes,qty,width,height,depth,model,photo,lighting:lighting??lightingRange.standard})),
   history:p.history.filter(h=>h.event!=='payment'&&h.event!=='reassign')
  };
 }
@@ -147,6 +149,16 @@ export async function approvalRequest(req:Request,env:{DB:D1Database,BUCKET:R2Bu
   return new Response(obj.body,{headers:{...headers,'Content-Type':obj.httpMetadata?.contentType||'application/octet-stream'}});
  }
  if(row&&d.version!==row.version)return fail('stale',409);
+ if(action==='lighting'&&row&&staff){
+  // A presentation change must not replace the proof or reopen an approved design.
+  const item=p.items[num(d.index,p.items.length-1,0)];
+  if(item.model!==d.model)return fail('stale',409);
+  item.lighting=lightingLevel(d.lighting);
+  const saved=await db.prepare('UPDATE approval_orders SET body=?,updated=?,version=version+1 WHERE id=? AND version=?')
+   .bind(JSON.stringify(p),now,row.id,row.version).run();
+  if(!saved.meta.changes)return fail('stale',409);
+  return send({id:row.id,version:row.version+1,lighting:item.lighting});
+ }
  const id=row?.id||uuid();
  let note='',link='';
  if(action==='create'||action==='revise'){
@@ -158,7 +170,15 @@ export async function approvalRequest(req:Request,env:{DB:D1Database,BUCKET:R2Bu
    if(!/^[a-f0-9-]{36}\.(glb|jpg|png|webp)$/.test(f)||model!==f.endsWith('.glb')||!await bucket.head('proofs/'+f))return fail('file');
    return f;
   };
-  p.items=await Promise.all(d.items.map(async(i:Item)=>({name:field(i.name),notes:field(i.notes,1000,true),price:i.price===null&&!p.quotation?null:num(i.price as number,100000000,0),qty:num(i.qty,1000),width:num(i.width,100000),height:num(i.height,100000),depth:num(i.depth,100000),model:await file(i.model,true),photo:await file(i.photo,false)})));
+  p.items=await Promise.all(d.items.map(async(i:Item,index:number)=>{
+   const previous=p.items[index];
+   const retained=previous?.model===i.model?previous?.lighting:undefined;
+   return {name:field(i.name),notes:field(i.notes,1000,true),
+    price:i.price===null&&!p.quotation?null:num(i.price as number,100000000,0),
+    qty:num(i.qty,1000),width:num(i.width,100000),height:num(i.height,100000),depth:num(i.depth,100000),
+    lighting:i.lighting===undefined?retained??lightingRange.standard:lightingLevel(i.lighting),
+    model:await file(i.model,true),photo:await file(i.photo,false)};
+  }));
   if((!priced(p)&&p.paid>0)||total(p)<p.paid)return fail('amount');
   p.revision++;p.state='pending';
  }else if(action==='approve'||action==='changes'){
